@@ -333,8 +333,9 @@
       directorPaintBaseline = mainPaints();
       let loaded=false;
       if(!shared){try{
-        if(requestedRapidType){
-          const s=win.B737UnifiedFlightScenarioV1.loadScenario({airport:by('flightAirport').value,runway:by('flightRunway').value,preset:'MANUAL',airborne:true,holdStart:true,altitudeFt:30000,headingDeg:90,speedKt:279,vsFpm:0});
+        if(requestedRapidType||win.B737QRHInitialRequestV1){
+          const request=win.B737QRHInitialRequestV1;
+          const s=win.B737UnifiedFlightScenarioV1.loadScenario({airport:by('flightAirport').value,runway:by('flightRunway').value,preset:'MANUAL',airborne:true,holdStart:true,altitudeFt:request?.altitudeFt??30000,headingDeg:90,speedKt:request?.speedKt??279,vsFpm:request?.vsFpm??0});
           if(!s||!win.B737PoweredGeneralPresetsV1?.applyCruise)throw Error('Cruise owner unavailable');
           win.B737PoweredGeneralPresetsV1.applyCruise(s);loaded=true;
         }else loaded=win.B737UnifiedFlightScenarioV1?.startFromSelection?.(null)===true;
@@ -360,7 +361,7 @@
       const active = scenario?.getDiagnostics?.()?.active === true;
       const powered=win.B737PoweredGeneralPresetsV1;
       const p=powered?.getStatus();
-      const poweredSetup=Boolean(requestedRapidType)||powered?.applies(state?.preset);
+      const poweredSetup=Boolean(requestedRapidType||win.B737QRHInitialRequestV1)||powered?.applies(state?.preset);
       if(poweredSetup&&p?.state===state.preset&&p.timedOut&&!p.coreReady){
         preparationFailed('Preset incomplete: '+p.missing.map(k=>k+(p.reasons?.[k]?': '+p.reasons[k]:'')).join(' | '));return;
       }
@@ -388,7 +389,7 @@
     stage.unifiedWelcome = 'entered';
     welcome.hidden = true;
     mark('entered');
-    if(requestedRapidType)win.B737UnifiedFlightScenarioV1?.pause(false);
+    if(requestedRapidType||win.B737QRHInitialRequestV1)win.B737UnifiedFlightScenarioV1?.pause(false);
     by('viewport')?.focus({preventScroll: true});
   }
 
@@ -467,7 +468,7 @@
       const p=win.B737PoweredGeneralPresetsV1?.getStatus?.();
       if(p?.state===state?.preset&&p?.timedOut&&!p.coreReady){
         preparationFailed('Preset incomplete: '+p.missing.map(k=>k+(p.reasons?.[k]?': '+p.reasons[k]:'')).join(' | '));
-      }else if(now-scenarioStartedAt>40000&&(requestedRapidType||['READY_FOR_START','READY_FOR_TAKEOFF'].includes(state?.preset))){
+      }else if(now-scenarioStartedAt>40000&&(requestedRapidType||win.B737QRHInitialRequestV1||['READY_FOR_START','READY_FOR_TAKEOFF'].includes(state?.preset))){
         const keys=[...(p?.missing||[]),...(p?.pending||[])];
         preparationFailed('Cockpit preparation timed out: '+(keys.map(k=>k+(p.reasons?.[k]?': '+p.reasons[k]:'')).join(' | ')||'Readiness gate not satisfied'));
       }

@@ -816,7 +816,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "1e7b90c809423bd3d00fa0be4bfb6a1a84f963f5015c545999eca38570298e30"
+      "sha256": "f8c7f34ba5d7371905bf8ebd0ec93425dbabdeef21a9243e44266786ab9e5f13"
     },
     {
       "path": "panel-mosaic-lab/cockpit/irs-13seg-display-v2.css",
@@ -1608,7 +1608,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/procedure-trainer-v2.js",
-      "sha256": "3b12b21bf5118769bccdb43fd70fa0c187aeeeaae7a8d08f157e3c8185dec6cd"
+      "sha256": "f85f4fe96f2482aa1480abf70d260bbea57955f2a63a2ef7181e55a214500021"
     },
     {
       "path": "panel-mosaic-lab/cockpit/recessed-overhead-v2.css",
@@ -1716,7 +1716,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/unified-welcome-v1.js",
-      "sha256": "92d83745ec9c2207a4e195dc374271ae0728f64292f49a8a2c5abd9343e34b85"
+      "sha256": "216da8bd704463146b47d8733cbf49254bcf627a67cb001a7b590fb3a21e39f4"
     },
     {
       "path": "panel-mosaic-lab/cockpit/unified-workspace-v1.css",
