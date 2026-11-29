@@ -12,7 +12,11 @@ assert.match(header,/id="failuresHeaderOpen"/);
 assert.ok(header.indexOf('groundPowerHeader')<header.indexOf('failuresHeaderOpen'),
  'FAILURES must remain alongside Ground Power');
 assert.match(html,/failures-header-v1\.js\?v=FAILURES-FUEL-0002/);
-assert.match(html,/failures-header-v1\.css\?v=FAILURES-FUEL-0002/);
+const mountedCSS=fs.readFileSync(path.join(base,'panel-mosaic-lab/cockpit/unified-css-safe-04-v1.css'),'utf8');
+assert.match(html,/unified-css-safe-04-v1\.css\?v=BOOT-SAFE-0001/);
+const embedded=mountedCSS.match(/\/\* BEGIN failures-header-v1\.css [a-f0-9]{40} \*\/\s*([\s\S]*?)\s*\/\* END failures-header-v1\.css \*\//);
+assert.ok(embedded,'FAILURES CSS must be mounted in the optimized bundle');
+assert.equal(embedded[1].trim(),css.trim());
 assert.match(css,/#failuresHeaderPopover\[hidden\]/);
 assert.match(css,/touch-action:manipulation/);
 assert.equal(Failures.ids().length,24);
