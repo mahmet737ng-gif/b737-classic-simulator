@@ -28,7 +28,13 @@ for(const g of Gauge.gauges){
 const html=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/index.html'),'utf8');
 const overlay=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/isn-engine-gauges.js'),'utf8');
 const host=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/isn-cockpit.js'),'utf8');
-for(const name of ['isn-engine-gauges.css','isn-engine-gauge-model.js','isn-engine-gauges.js'])assert.ok(html.includes(name));
+for(const name of ['isn-engine-gauge-model.js','isn-engine-gauges.js'])assert.ok(html.includes(name),name);
+const gaugeCSS=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/isn-engine-gauges.css'),'utf8');
+const safeCSS=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/unified-css-safe-02-v1.css'),'utf8');
+assert.ok(html.includes('unified-css-safe-02-v1.css?v=BOOT-SAFE-0001'));
+const embeddedGaugeCSS=safeCSS.match(/\/\* BEGIN isn-engine-gauges\.css [a-f0-9]{40} \*\/\s*([\s\S]*?)\s*\/\* END isn-engine-gauges\.css \*\//);
+assert.ok(embeddedGaugeCSS,'Gauge CSS must be in mounted CSS bundle');
+assert.equal(embeddedGaugeCSS[1].trim(),gaugeCSS.trim(),'Gauge styling remains byte-identical except surrounding whitespace');
 assert.ok(overlay.includes('data-piece="engine"'));
 assert.ok(host.includes('b737:isn-start-indications'));
 assert.ok(host.includes('isn-engine-start-dynamics-v1.js'));
