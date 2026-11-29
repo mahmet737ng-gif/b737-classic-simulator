@@ -55,7 +55,9 @@ const airconSettings=fs.readFileSync(path.join(__dirname,'aircraft-settings.js')
 const airconParent=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
 assert.ok(airconSettings.includes("action:'aircon-background', family:selected.family.id"),'Settings swaps the visible OH20');
 assert.ok(airconParent.includes("command('aircon-background'"),'New overhead frames restore aircraft family');
-const html=fs.readFileSync(path.join(__dirname,'overhead-stage.html'),'utf8');for(const src of ['performance/overhead-renderer.js?v=PERF-0001','app.js?v=EXTL-INBOARD-L-CENTER-0003','rotary-motion-rm0002.js?v=RM-0004','rotary-guards.js?v=LABEL-DETENT-METER-SYNC-0003','rotary-guards-model.js?v=RM-0003','overhead-bridge.js?v=PRESS-OH22-DCPCS-WHITE-WHEEL-0001'])assert.ok(html.includes(src),src);
+const html=fs.readFileSync(path.join(__dirname,'overhead-stage.html'),'utf8');for(const src of ['performance/overhead-renderer.js?v=PERF-0001','interactive-overhead/app.js?v=FINAL10-OH-SCENARIO-0001','rotary-motion-rm0002.js?v=RM-0004','rotary-guards.js?v=LABEL-DETENT-METER-SYNC-0003','rotary-guards-model.js?v=RM-0003','overhead-bridge.js?v=CREW-ACTUAL-DETENT-0001'])assert.ok(html.includes(src),src);
+assert.ok(fs.readFileSync(path.join(__dirname,'../interactive-overhead/app.js'),'utf8').includes('EXTL-INBOARD-L-CENTER-0003'),'Inboard L owner photo registration remains present');
+assert.ok(oh20Bridge.includes('DCPCS_Background_Owner.png'),'DCPCS owner plate remains present');
 assert.match(html,/interactive-overhead\/lights\.js\?v=[A-Za-z0-9_.-]+/,'Embedded OH14 lighting script must use explicit release-cache version');assert.ok(!html.includes('data-cockpit-entry'));
 const overheadRelease=a.regions.find(r=>r.id==='overhead').embeddedUrl;
 assert.ok(overheadRelease.startsWith('./overhead-stage.html?')&&new URL(overheadRelease,'https://unified.example/').searchParams.has('v'),
@@ -132,7 +134,8 @@ for(const detent of flapManifest.detents){
  const point=require('./flap-lever-model').nativePoint(background,target);
  assert.ok(point.x>background.x+background.w/2,'FLAP tooth must sit to the right of the throttle core');
 }
-assert.ok(unified.includes('flap-lever-test.js?v=FLAP-BMP-0006-PHOTO-FIT'),'Require photo-registered nine-position FLAP actuator release');
+assert.ok(unified.includes('flap-lever-test.js?v=FLAP-SETTLED-SYNC-0001'),'Require photo-registered nine-position FLAP actuator release');
+assert.ok(fs.readFileSync(path.join(__dirname,'flap-lever-test.js'),'utf8').includes('b737:flap-lever-settled'),'Flap detent synchronization remains mounted');
 const safeFlapCss=fs.readFileSync(path.join(__dirname,'unified-css-safe-02-v1.css'),'utf8');
 assert.ok(safeFlapCss.includes('BEGIN flap-lever-test.css'),
  'Flap lever CSS is loaded once in the optimized, order-preserving bundle');
