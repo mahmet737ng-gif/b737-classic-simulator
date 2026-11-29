@@ -816,7 +816,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "f8c7f34ba5d7371905bf8ebd0ec93425dbabdeef21a9243e44266786ab9e5f13"
+      "sha256": "9778b11afab1fd7024bd029df21bb44af97fca1b8ad2d485b48840ee712b07f6"
     },
     {
       "path": "panel-mosaic-lab/cockpit/irs-13seg-display-v2.css",
@@ -949,6 +949,10 @@
     {
       "path": "panel-mosaic-lab/cockpit/manual-n1-live-v1.css",
       "sha256": "40a09735f039ee64500c8f51834e49635b013db4cb7b54bffe5a7d5545746b46"
+    },
+    {
+      "path": "panel-mosaic-lab/cockpit/master-state-capture-v1.js",
+      "sha256": "b3ff3df57fcd636f885a511a7285da1f2c9f71cb2e525c8d8b75e0b3a2170d31"
     },
     {
       "path": "panel-mosaic-lab/cockpit/mcp-front-actual-photo-v3.css",
