@@ -56,7 +56,7 @@ test('Clickable native controls and annunciator glass are excluded from the hit 
  assert.equal(gesture.isInteractive({closest:selector=>selector.includes('.owner18-guard')?{}:null}),true);
  assert.equal(gesture.isInteractive({closest:()=>null}),false);
 });
-function setupLiveGesture(){
+function setupLiveGesture(role){
  let now=1000,opened=0,sourceReady=true,isSwitch=false;
  const tile={
   dataset:{key:'OH15'},
@@ -73,7 +73,7 @@ function setupLiveGesture(){
   querySelectorAll(sel){return sel.includes('.atlas-piece')?[tile]:[];}
  };
  const frame={contentDocument:doc,getAttribute:()=> './overhead-stage.html',addEventListener(t,cb){frameListeners[t]=cb;}};
- const document={readyState:'complete',baseURI:'https://example.test/panel-mosaic-lab/cockpit/',
+ const document={documentElement:{dataset:role?{crewRole:role}:{}},readyState:'complete',baseURI:'https://example.test/panel-mosaic-lab/cockpit/',
   getElementById:id=>id==='overheadFrame'?frame:null};
  const window={B737OverheadLabGestureV1:gesture,B737AntiIceTestLabV2:{open(){opened++;}},
   addEventListener(){},innerHeight:800};
@@ -104,6 +104,10 @@ test('Unified integration: three different blank points do not launch; changing 
  f.tap(250,300);f.tap(252,301);f.tap(253,302);
  assert.equal(f.opens(),1);
  assert.equal(f.available().length,26);
+});
+test('Crew role restriction still prevents pilot opening instructor lab',async()=>{
+ const f=setupLiveGesture('captain');assert.ok(await f.initialized());
+ f.tap(250,300);f.tap(250,300);f.tap(250,300);assert.equal(f.opens(),0);
 });
 test('The dispatcher and original OH15 lab are loaded without mutating locked photo assets',()=>{
  const index=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
