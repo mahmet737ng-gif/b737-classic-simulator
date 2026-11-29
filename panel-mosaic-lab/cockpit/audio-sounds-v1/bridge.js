@@ -1,4 +1,4 @@
-/* Hooks verified against main 3e823cd; no generic click sound, no changes to guard runtime. */
+/* SOUNDS-ZIP-0003: actual pinned control owners; no global click sound or propulsion changes. */
 (function(w){'use strict';
  const doc=w.document, base=new URL('./',doc.currentScript.src), AC=w.AudioContext||w.webkitAudioContext;
  if(!AC||!w.B737NonPropulsionPlayerV1){doc.documentElement.dataset.nonpropulsionAudio='unsupported';return;}
@@ -12,28 +12,68 @@
  const play=(id,gain)=>usable()&&player.play(id,{gain:gain??.44});
  const loop=(id,key,gain)=>usable()&&player.loop(id,key,gain);
  const on=(event,fn)=>w.addEventListener(event,e=>fn(e.detail||{},e));
- const skip=d=>d.crewReplay===true||d.visualOnly===true||d.initial===true||/PRESET|SCENARIO|INITIAL|RESET|SYNC|RESTORE|AIRCRAFT_GENERAL_STATE|EXTERNAL|CREW_REPLAY/i.test(String(d.source||'')+' '+String(d.reason||'')+' '+String(d.method||''));
+ const skip=d=>d.crewReplay===true||d.visualOnly===true||d.initial===true||/PRESET|SCENARIO|INITIAL|RESET|SYNC|RESTORE|AIRCRAFT_GENERAL_STATE|EXTERNAL|CREW_REPLAY/i.test(String(d.source||'')+' '+String(d.reason||'')+' '+String(d.method||'')+' '+String(d.origin||''));
  const guards=new Map();const seen=new WeakSet();
+ const lastGestures=new WeakMap();
+ function gesture(e,owner=doc){if(e?.isTrusted!==false){lastGestures.set(owner,w.performance.now());unlock();}}
+ function local(owner=doc){const t=lastGestures.get(owner);return Number.isFinite(t)&&w.performance.now()-t<850;}
+ const playedByControl=Object.create(null);
+ function tick(id,clip,gain){const now=w.performance.now();if(now-(playedByControl[id]??-Infinity)<26)return false;playedByControl[id]=now;return play(clip,gain);}
+ const FUEL=/^fuel-(?:center-[lr]|[12]-(?:aft|fwd))$/i;
+ const LANDING=/^landing-(?:in|out)-[lr]$/i;
+ function rotary(d){if(skip(d)||d.previous===d.next)return;const id=String(d.id||'');if(!id)return;const small=/brightness|(?:flight|cabin|landing)-alt|cabin-rate|temperature/i.test(id);tick('OH:'+id,small?'small_rotary':'rotary',.38);}
+ function recessed(d){if(d.pressed===true&&d.source==='recessed-hardware-v2'&&d.id)tick('recess:'+d.id,'button',.42);}
+
  function guard(d){if(skip(d)||!d.id)return;const now={closed:d.closed,value:d.value};const prev=guards.get(d.id);guards.set(d.id,now);
   if(prev&&prev.closed===now.closed&&prev.value===now.value)return;
   const action=String(d.action||'').toLowerCase();if(action==='open'||(prev?.closed===true&&now.closed===false))play('guard_open');else if(action==='close'||(prev?.closed===false&&now.closed===true))play('guard_close');else if(d.previousValue!=null&&d.previousValue!==d.value)play('guarded_switch');}
  on('b737:guard-changed',guard);
  function toggle(d){if(skip(d))return;const id=String(d.id||d.control||'').toLowerCase();if(!id)return;const val=d.value??d.position??d.next??d.state;if(val===undefined)return;
   if(d.previous!==undefined&&d.previous===val)return;
-  if(/fuel.*pump|pump.*fuel/.test(id))play('fuel_pump_switch');else if(/landing.*light|land.*light/.test(id))play('landing_light_switch');else play(/^(off|false|0)$/i.test(String(val))?'switch_off':'switch_on');}
+  if(FUEL.test(id)||/fuel.*pump|pump.*fuel/.test(id))play('fuel_pump_switch');else if(LANDING.test(id)||/landing.*light|land.*light/.test(id))play('landing_light_switch');else play(/^(off|false|0|neutral|closed|retract)$/i.test(String(val))?'switch_off':'switch_on');}
  // The overhead owner publishes accepted events; parent postMessage is deliberately not replayed for a second sound.
- function bindFrame(frame){let cw;try{cw=frame.contentWindow;if(!cw||seen.has(cw.document))return;seen.add(cw.document);cw.document.addEventListener('pointerdown',unlock,true);cw.document.addEventListener('keydown',unlock,true);
-  cw.addEventListener('b737:switch-change',e=>toggle(e.detail||{}));cw.addEventListener('b737:rotary-change',e=>{if(!skip(e.detail||{}))play('rotary');});
+ function bindFrame(frame){let cw;try{cw=frame.contentWindow;if(!cw||seen.has(cw.document))return;seen.add(cw.document);const child=cw.document;
+  for(const name of ['pointerdown','pointerup','wheel','keydown'])child.addEventListener(name,e=>gesture(e,child),true);
+  cw.addEventListener('b737:switch-change',e=>toggle(e.detail||{}));cw.addEventListener('b737:rotary-change',e=>rotary(e.detail||{}));
+  cw.addEventListener('b737:recessed-button',e=>recessed(e.detail||{}));
+  if(frame.dataset.clockSeat&&/clock-embedded-v5\.html/.test(cw.location.pathname)){
+   child.addEventListener('click',e=>{if(e.isTrusted===false)return;const b=e.target.closest?.('button.hot,button.detent');if(!b)return;
+    const rotaryControl=b.id==='et'||b.id==='gmt'||b.classList.contains('detent');play(rotaryControl?'small_rotary':'button',.38);},true);
+   child.addEventListener('wheel',e=>{if(e.isTrusted===false||!e.deltaY)return;if(e.target.closest?.('#et,#gmt'))tick('clock:'+frame.dataset.clockSeat,'small_rotary',.38);},true);
+  }
   // owner18 guard sends a mirrored parent event; do not bind it again in the child.
  }catch{}}
  function scan(){for(const f of doc.querySelectorAll('iframe')){if(!f.dataset.nonpropulsionAudioBound){f.dataset.nonpropulsionAudioBound='1';f.addEventListener('load',()=>bindFrame(f));}bindFrame(f);}}
- doc.addEventListener('pointerdown',unlock,true);doc.addEventListener('keydown',unlock,true);
+ for(const name of ['pointerdown','pointerup','wheel','keydown'])doc.addEventListener(name,e=>gesture(e),true);
+ on('b737:switch-change',toggle);on('b737:rotary-change',rotary);on('b737:recessed-button',recessed);
+ const efisPrevious=new Map();
+ function efis(d){if(!['CAPT','FO'].includes(d.seat)||!d.state)return;const prev=efisPrevious.get(d.seat);efisPrevious.set(d.seat,d.state);
+  if(skip(d)||['mount','engine-view'].includes(d.control)||!local())return;
+  const c=d.control,small=['dh','adi','hsi','wxInner'].includes(c),rot=['mode','range'].includes(c);
+  const old=small?(c==='dh'?prev?.dh:prev?.brightness?.[c]):rot?prev?.[c]:c==='rst'?prev?.dhResetCount:prev?.options?.[c];
+  const next=small?(c==='dh'?d.state.dh:d.state.brightness?.[c]):rot?d.state[c]:c==='rst'?d.state.dhResetCount:d.state.options?.[c];
+  if(next===undefined||old===next)return;
+  tick('efis:'+d.seat+':'+c,small?'small_rotary':rot?'rotary':'button',.38);
+ }
+ on('b737:unified-efis-control',efis);
+ const aspPrevious=new Map();
+ on('b737:asp-control',d=>{if(skip(d)||!d.seat||!d.channel||!['mic','volume'].includes(d.kind))return;
+  const id=d.seat+':'+d.kind+':'+d.channel,prev=aspPrevious.get(id);aspPrevious.set(id,{selected:d.selected,volume:d.volume});
+  if(d.kind==='mic'||prev?.selected!==d.selected)tick('asp:'+id,'button',.35);
+  else if(prev.volume!==d.volume)tick('asp:'+id,'small_rotary',.3);
+ });
+ on('b737:asp-vbr-select',d=>{if(!skip(d)&&local())tick('asp-vbr:'+String(d.seat||''),'small_rotary',.35);});
+ on('b737:autobrake-selector-changed',d=>{if(!skip(d)&&d.detent!==d.previous&&local())tick('autobrake','rotary',.42);});
+ on('b737:crew-fire-panel-command',d=>{if(skip(d)||!local())return;const kind=String(d.type||'');if(kind==='SELECT_LOOP'||kind==='ROTATE')play('rotary');else if(kind==='PULL'||kind==='OVERRIDE')play('guarded_switch');else if(['BELL_CUTOUT','TEST','EXT_TEST'].includes(kind))play('button');});
+
  on('b737:cockpit-mounted',scan);if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',scan,{once:true});else scan();
  const mo=new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.tagName==='IFRAME'||n.querySelector?.('iframe')))))scan();});mo.observe(doc.documentElement,{childList:true,subtree:true});
  on('b737:mcp-value-change',d=>{if(!skip(d)&&d.previous!==d.value)play('mcp_knob',.32);});
  on('b737:mcp-button-request',d=>{if(!skip(d))play('button');});
+ on('b737:mcp-lamp-toggle',d=>{if(!skip(d)&&d.method==='click')play('button');});
  on('b737:unified-vhf-frequency',d=>{if(d.part!=='external'&&Number.isFinite(d.direction)&&d.direction!==0)play('radio_knob',.35);});
- on('b737:sixpack-recall',d=>{if(!skip(d))play('recall');});
+ on('b737:sixpack-lamp-test',d=>{if(d.held===true&&!d.crewReplay)play('recall');});
+ on('b737:sixpack-acknowledge',d=>{if(!skip(d)&&local())play('button');});
  on('b737:landing-gear-command',d=>{if(!skip(d))play('switch_on');});
  on('b737:landing-gear-indications',d=>{if(d.transit===true)loop('gear_travel','gear_travel',.24);else if(d.transit===false)player.stop('gear_travel');});
  let actualFlap=null,flapMotorTimer=0;on('b737:trailing-flaps',d=>{if(!Number.isFinite(d.position))return;if(actualFlap!==null&&Math.abs(d.position-actualFlap)>.0001&&!skip(d)){loop('flap_motor','flap_motor',.22);w.clearTimeout(flapMotorTimer);flapMotorTimer=w.setTimeout(()=>player.stop('flap_motor'),300);}actualFlap=d.position;});
@@ -41,7 +81,7 @@
  function tcasClip(text){return tcasMap[String(text||'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/ +/g,' ').trim()]||null;}
  function cb(action){if(action==='PULL')return play('cb_pull');if(action==='PUSH')return play('cb_reset');return false;}
  function tcas(text){const id=tcasClip(text);if(!id||!player.has(id))return false;return play(id,.78);}
- on('b737:mcp-hardware-change',d=>{if(skip(d)||d.value===d.previous)return;const id=String(d.id||'');if(/(^|[-_])AT($|[-_])|AT_ARM/i.test(id))play('at_switch');else if(/FD/i.test(id))play('fd_switch');else if(d.kind==='wheel')play('mcp_knob',.32);else if(d.kind==='push')play('button');else if(d.kind!=='button')toggle(d);});
+ on('b737:mcp-hardware-change',d=>{if(skip(d)||d.value===d.previous)return;const id=String(d.id||'');if(/(^|[-_])AT($|[-_])|AT_ARM/i.test(id))play('at_switch');else if(/FD/i.test(id))play('fd_switch');else if(d.kind==='wheel')play('mcp_knob',.32);else if(d.kind==='push'){if(d.value===true)play('button');}else if(d.kind!=='button')toggle(d);});
  let flap=0;on('b737:flap-ready',d=>{if(Number.isFinite(d.position))flap=d.position;});
  on('b737:flap-lever-command',d=>{if(!Number.isFinite(d.detent))return;if(!skip(d)&&d.detent!==flap)play(d.detent>flap?'flap_down':'flap_up');flap=d.detent;});
  on('b737:flap-lever-settled',d=>{if(!skip(d))play('flap_snap');});
@@ -55,5 +95,5 @@
  function command(d){if(skip(d)||!contractActive.has(d.id))return false;const a=manifest.find(x=>x.id===d.id);if(!a)return false;if(a.mode==='loop'){if(d.active===false)return player.stop(d.id);if(d.active===true)return loop(d.id,d.id,d.gain??.25);return false;}return d.confirmed===true?play(d.id,d.gain):false;}
  on('b737:nonpropulsion-audio',command);
  w.addEventListener('pagehide',()=>{abort.abort();mo.disconnect();player.stopAll();context.close().catch(()=>{});});
- w.B737NonPropulsionAudioV1=Object.freeze({preload,unlock,ready:()=>status.prepared&&!status.error&&player.ready(),failed:()=>!!status.error,armed:()=>context.state==='running',activateContract,command,tcas,cb,diagnostics:()=>({...player.diagnostics(),...status,contractActive:[...contractActive]})});
+ w.B737NonPropulsionAudioV1=Object.freeze({preload,unlock,ready:()=>status.prepared&&!status.error&&player.ready(),failed:()=>!!status.error,armed:()=>context.state==='running',activateContract,command,tcas,cb,physicalKey:id=>typeof id==='string'&&/^(?:CDU_(?:CAPT|FO)_)?[A-Z0-9_]+$/.test(id)&&play('button',.34),diagnostics:()=>({...player.diagnostics(),...status,contractActive:[...contractActive],routingRevision:'SOUNDS-ZIP-0003'})});
 })(window);

@@ -248,6 +248,13 @@
       "sha256": "cd3ee91305a12fc9a99d7883e3c62119dadfaa3019c650f88da7ba5d8e58a920",
       "bytes": 508804,
       "owner": "adapter"
+    },
+    {
+      "id": "small_rotary",
+      "file": "small_rotary.wav",
+      "owner": "adapter",
+      "bytes": 1456,
+      "git_sha": "cb8025ba39d939b117ca69eaad7a6e74d87cd25a"
     }
   ]
 }
