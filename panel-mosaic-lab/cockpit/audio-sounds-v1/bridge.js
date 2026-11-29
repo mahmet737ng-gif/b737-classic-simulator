@@ -12,10 +12,10 @@
  const play=(id,gain)=>usable()&&player.play(id,{gain:gain??.44});
  const loop=(id,key,gain)=>usable()&&player.loop(id,key,gain);
  const on=(event,fn)=>w.addEventListener(event,e=>fn(e.detail||{},e));
- const skip=d=>d.crewReplay===true||d.visualOnly===true||d.initial===true||/PRESET|SCENARIO|INITIAL|RESET|SYNC|RESTORE|AIRCRAFT_GENERAL_STATE|EXTERNAL|CREW_REPLAY/i.test(String(d.source||'')+' '+String(d.reason||'')+' '+String(d.method||'')+' '+String(d.origin||''));
+ const skip=d=>d.crewReplay===true||d.visualOnly===true||d.initial===true||/PRESET|SCENARIO|INITIAL|RESET|SYNC|RESTORE|AIRCRAFT_GENERAL_STATE|EXTERNAL|CREW_REPLAY/i.test(String(d.source||'')+' '+String(d.reason||'')+' '+String(d.method||'')+' '+String(d.origin||'')+' '+String(d.action||''));
  const guards=new Map();const seen=new WeakSet();
- const lastGestures=new WeakMap();
- function gesture(e,owner=doc){if(e?.isTrusted!==false){lastGestures.set(owner,w.performance.now());unlock();}}
+ const lastGestures=new WeakMap();let lastControl=null;
+ function gesture(e,owner=doc){if(e?.isTrusted!==false){lastGestures.set(owner,w.performance.now());if(owner===doc)lastControl=e.target||null;unlock();}}
  function local(owner=doc){const t=lastGestures.get(owner);return Number.isFinite(t)&&w.performance.now()-t<850;}
  const playedByControl=Object.create(null);
  function tick(id,clip,gain){const now=w.performance.now();if(now-(playedByControl[id]??-Infinity)<26)return false;playedByControl[id]=now;return play(clip,gain);}
@@ -46,6 +46,12 @@
  function scan(){for(const f of doc.querySelectorAll('iframe')){if(!f.dataset.nonpropulsionAudioBound){f.dataset.nonpropulsionAudioBound='1';f.addEventListener('load',()=>bindFrame(f));}bindFrame(f);}}
  for(const name of ['pointerdown','pointerup','wheel','keydown'])doc.addEventListener(name,e=>gesture(e),true);
  on('b737:switch-change',toggle);on('b737:rotary-change',rotary);on('b737:recessed-button',recessed);
+ // IRS owner-locked controls: observe accepted physical events only; never modify IRS code.
+ w.addEventListener('b737:irs-visual-key',e=>{const d=e.detail||{};if(d.source==='OH-02'&&d.key&&local())play('button',.36);},true);
+ on('b737:irs-upper-visual-change',d=>{if(skip(d)||!local()||!/^(?:drag|wheel|keyboard|click|ui|wheel-inner|drag-inner|click-inner|keyboard-inner)$/i.test(String(d.source)))return;tick('irs-upper:'+d.type,d.type==='brightness'?'small_rotary':'rotary',.38);});
+ on('b737:irs-sys-dspl-visual-change',d=>{if(!skip(d)&&local()&&/^(?:drag|wheel|keyboard|click)$/i.test(String(d.source)))play(d.system==='L'?'switch_off':'switch_on',.38);});
+ const irsModes=new Map();
+ on('b737:irs-trainer-state',d=>{for(const side of ['L','R']){const next=d.units?.[side]?.mode;if(!next)continue;const old=irsModes.get(side);irsModes.set(side,next);if(old&&old!==next&&local()&&lastControl?.closest?.('[data-msu-mini]')?.dataset.msuMini===side)tick('irs-msu:'+side,'rotary',.38);}});
  const efisPrevious=new Map();
  function efis(d){if(!['CAPT','FO'].includes(d.seat)||!d.state)return;const prev=efisPrevious.get(d.seat);efisPrevious.set(d.seat,d.state);
   if(skip(d)||['mount','engine-view'].includes(d.control)||!local())return;
