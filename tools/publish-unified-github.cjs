@@ -71,6 +71,8 @@ function publish(){
    const source=path.join(ROOT,'tools','peer-room',file);
    bytes.set(COCKPIT+file,fs.readFileSync(source));
   }
+  // Add checksum-verified cockpit sounds to the actual pinned release.
+  require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   // Static resources are served within the repository's project URL, not /.
   // Only browser runtime files are overlaid; the existing public Pages tree
   // supplies original reference artwork and shared source dependencies.

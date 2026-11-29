@@ -1,0 +1,323 @@
+{
+  "version": "SOUNDS-ZIP-0001",
+  "assets": [
+    {
+      "id": "switch_on",
+      "source": "sounds/custom/Switch1.wav",
+      "mode": "one-shot",
+      "condition": "Accepted mechanical toggle transition to ON",
+      "owner": "adapter",
+      "file": "switch_on.wav",
+      "bytes": 25164,
+      "sha256": "6141147c600b97ff277b5fc2ca47c4db6a46905f607cb6ba628dde58e069e4ac"
+    },
+    {
+      "id": "switch_off",
+      "source": "sounds/custom/Switch2.wav",
+      "mode": "one-shot",
+      "condition": "Accepted mechanical toggle transition to OFF",
+      "owner": "adapter",
+      "file": "switch_off.wav",
+      "bytes": 20552,
+      "sha256": "980e2853c6e30f589a1b875cba7480ff50ae4192ffee9e92a811ad1699a7da11"
+    },
+    {
+      "id": "guard_open",
+      "source": "sounds/custom/SwitchGuardOpen.wav",
+      "mode": "one-shot",
+      "condition": "Guard transitions closed to open",
+      "owner": "adapter",
+      "file": "guard_open.wav",
+      "bytes": 11880,
+      "sha256": "a9fbe1c5e33fcd5d89d17a8091949106fd845c0a09eef4cef7a6f07c93e2fbe9"
+    },
+    {
+      "id": "guard_close",
+      "source": "sounds/custom/SwitchGuardClose.wav",
+      "mode": "one-shot",
+      "condition": "Guard transitions open to closed",
+      "owner": "adapter",
+      "file": "guard_close.wav",
+      "bytes": 18820,
+      "sha256": "212c10f9282f63cf8583d6dcf0f10d8f4bd8370bda6840ca3b584c2de073eeca",
+      "source_sha256": "819e06f88cd6a0f8c80a554c83d98b8901d06eaf93d5f68ec805f4bb760169eb",
+      "leading_silence_removed_ms": 36.871
+    },
+    {
+      "id": "guarded_switch",
+      "source": "sounds/custom/xswitch_safety.wav",
+      "mode": "one-shot",
+      "condition": "Accepted guarded switch movement",
+      "owner": "adapter",
+      "file": "guarded_switch.wav",
+      "bytes": 12668,
+      "sha256": "481612b5646ed377f708990e20d6a9a61b536d61003e63155ccead7b508ee18b"
+    },
+    {
+      "id": "button",
+      "source": "sounds/custom/button.wav",
+      "mode": "one-shot",
+      "condition": "Accepted momentary pushbutton",
+      "owner": "adapter",
+      "file": "button.wav",
+      "bytes": 14220,
+      "sha256": "f57f04716a2affbc375e3268f7217756cb298699c61c902bba862d631957a925"
+    },
+    {
+      "id": "rotary",
+      "source": "sounds/custom/xrotary_knob.wav",
+      "mode": "one-shot",
+      "condition": "One physical rotary detent",
+      "owner": "adapter",
+      "file": "rotary.wav",
+      "bytes": 6716,
+      "sha256": "76cb0b484b8e196e2143f55170f3aa902717c61fa5870a401b93209f73b46baa"
+    },
+    {
+      "id": "radio_knob",
+      "source": "sounds/custom/xradio_knob.wav",
+      "mode": "one-shot",
+      "condition": "One radio tuning detent",
+      "owner": "adapter",
+      "file": "radio_knob.wav",
+      "bytes": 1792,
+      "sha256": "3b3085d0e7f0331a40e9bd89bcf0604c9131ab6b262d4d2c5423e9fa71036ce1"
+    },
+    {
+      "id": "mcp_knob",
+      "source": "sounds/custom/mcp_knob.wav",
+      "mode": "one-shot",
+      "condition": "One accepted MCP knob detent",
+      "owner": "adapter",
+      "file": "mcp_knob.wav",
+      "bytes": 6816,
+      "sha256": "121d00050926ab1e121bfef5b946f0783d9ba8b405227cca7c2264b157c7289a"
+    },
+    {
+      "id": "at_switch",
+      "source": "sounds/custom/AT_switch.wav",
+      "mode": "one-shot",
+      "condition": "A/T arm paddle motion",
+      "owner": "adapter",
+      "file": "at_switch.wav",
+      "bytes": 64156,
+      "sha256": "b80424844e82c33ce1ef09543a74d42f783c91ed0d5a456306cfb46c0dd63d2d"
+    },
+    {
+      "id": "fd_switch",
+      "source": "sounds/custom/FD_switch.wav",
+      "mode": "one-shot",
+      "condition": "Flight director paddle motion",
+      "owner": "adapter",
+      "file": "fd_switch.wav",
+      "bytes": 52348,
+      "sha256": "49f12e7cfeb54c68d4918f8ad2f48aa98e07bce2c5dae675f5a2c2cb4a68d05a"
+    },
+    {
+      "id": "fuel_pump_switch",
+      "source": "sounds/custom/FuelPumpSwitches.wav",
+      "mode": "one-shot",
+      "condition": "Fuel pump switch motion (not pump motor)",
+      "owner": "adapter",
+      "file": "fuel_pump_switch.wav",
+      "bytes": 21840,
+      "sha256": "75af367213993383cdf267f8a104fb93a33067d8092038a7ca7815b7357f3e6c"
+    },
+    {
+      "id": "landing_light_switch",
+      "source": "sounds/custom/landlight_switch.wav",
+      "mode": "one-shot",
+      "condition": "Landing light switch motion",
+      "owner": "adapter",
+      "file": "landing_light_switch.wav",
+      "bytes": 13924,
+      "sha256": "1433f9c6d4b6195b8ef827d4e7f04e80716ceafc17e01e8ac5ccfc0b86db18f3"
+    },
+    {
+      "id": "cb_pull",
+      "source": "sounds/custom/breaker.wav",
+      "mode": "one-shot",
+      "condition": "Circuit breaker physically pulled",
+      "owner": "adapter",
+      "file": "cb_pull.wav",
+      "bytes": 68480,
+      "sha256": "79d2e30abe194ced3b4e42120537280e8eb59314abb79b9d24a0f232a47c04f3"
+    },
+    {
+      "id": "cb_reset",
+      "source": "sounds/custom/breaker2.wav",
+      "mode": "one-shot",
+      "condition": "Circuit breaker reset",
+      "owner": "adapter",
+      "file": "cb_reset.wav",
+      "bytes": 58492,
+      "sha256": "e9ce0d74a79ea34b80d86d351c7d7152515c519f563b0ea7c7806af122dc0d5a"
+    },
+    {
+      "id": "flap_up",
+      "source": "sounds/custom/flap_lever_up.wav",
+      "mode": "one-shot",
+      "condition": "Accepted flap lever command toward smaller detent",
+      "owner": "adapter",
+      "file": "flap_up.wav",
+      "bytes": 10644,
+      "sha256": "4eb1c053fdb08dcb3926f78e627fed6b3732b436ff67d4d8c04a77c4b7bd7257"
+    },
+    {
+      "id": "flap_down",
+      "source": "sounds/custom/flap_lever_down.wav",
+      "mode": "one-shot",
+      "condition": "Accepted flap lever command toward larger detent",
+      "owner": "adapter",
+      "file": "flap_down.wav",
+      "bytes": 9968,
+      "sha256": "f24282e1d490f7c8244460c15b9e375ed90dfe723dac5ba72672dcb7082b3c34"
+    },
+    {
+      "id": "flap_snap",
+      "source": "sounds/custom/flap_lever_snap.wav",
+      "mode": "one-shot",
+      "condition": "Flap handle reaches detent",
+      "owner": "adapter",
+      "file": "flap_snap.wav",
+      "bytes": 6584,
+      "sha256": "ee6a3403e4e2d1c9cc7fd31a0491c041feeccd912dd2877232f359e3fa9b7143"
+    },
+    {
+      "id": "park_set",
+      "source": "sounds/custom/parkbrk_set.wav",
+      "mode": "one-shot",
+      "condition": "Parking brake set",
+      "owner": "adapter",
+      "file": "park_set.wav",
+      "bytes": 72236,
+      "sha256": "1d4f6f5c499498c2bddff3977dc9365d3440594f74b56042b8d15074a9739f67"
+    },
+    {
+      "id": "park_release",
+      "source": "sounds/custom/parkbrk_rel.wav",
+      "mode": "one-shot",
+      "condition": "Parking brake released",
+      "owner": "adapter",
+      "file": "park_release.wav",
+      "bytes": 51180,
+      "sha256": "f84c17c0fb3ec4237a220dddfd549eca842f914663ff3387d0956fb921b707bc"
+    },
+    {
+      "id": "recall",
+      "source": "sounds/custom/recallpnl.wav",
+      "mode": "one-shot",
+      "condition": "Recall panel press",
+      "owner": "adapter",
+      "file": "recall.wav",
+      "bytes": 28096,
+      "sha256": "4968f72129992a9233b85edbe9ef8316ca217030e627471d36716ab8152362d8"
+    },
+    {
+      "id": "trim_stop",
+      "source": "sounds/custom/trim_stop.wav",
+      "mode": "one-shot",
+      "condition": "Manual trim motion ends",
+      "owner": "adapter",
+      "file": "trim_stop.wav",
+      "bytes": 13780,
+      "sha256": "4548bb1f1a269403911e28384397e686323ce73409f295806ba269d36fa0f8ad"
+    },
+    {
+      "id": "trim_fast_stop",
+      "source": "sounds/custom/trimfast_stop.wav",
+      "mode": "one-shot",
+      "condition": "Electric trim motion ends",
+      "owner": "adapter",
+      "file": "trim_fast_stop.wav",
+      "bytes": 134130,
+      "sha256": "9f4a1de7e9621cf07d687c38b87e75f29fbaccd7d511d3676500f8443df43b0c"
+    },
+    {
+      "id": "trim_fast",
+      "source": "sounds/custom/trimfast.wav",
+      "mode": "loop",
+      "condition": "Actual main electric trim moving; stop on release or cutout",
+      "owner": "adapter",
+      "file": "trim_fast.wav",
+      "bytes": 355264,
+      "sha256": "0622a1f1b4bbea20bd8b9c29c7d894374337bd4081fc8e44f9984d96cdbee16c"
+    },
+    {
+      "id": "trim_slow",
+      "source": "sounds/custom/trimslow.wav",
+      "mode": "loop",
+      "condition": "Actual autopilot or manual trim motion; stop when motion ends",
+      "owner": "adapter",
+      "file": "trim_slow.wav",
+      "bytes": 985536,
+      "sha256": "2a25461d7a1e6ea547105a49d6251b1806c27b7aca4406da17123d13ba4ae7eb"
+    },
+    {
+      "id": "flap_motor",
+      "source": "sounds/custom/flap_engine.wav",
+      "mode": "loop",
+      "condition": "Actual flap movement with valid hydraulic/electrical drive; no engine/APU changes",
+      "owner": "adapter",
+      "file": "flap_motor.wav",
+      "bytes": 257272,
+      "sha256": "3148a8c03ea21046fd6599ffa9d1915cd899d852a821f35b6f3009fe4ac8dd21"
+    },
+    {
+      "id": "tcas_clear",
+      "source": "sounds/custom/tcas_clear_of_conflict.wav",
+      "mode": "one-shot",
+      "condition": "TCAS clear of conflict transition",
+      "owner": "adapter",
+      "file": "tcas_clear.wav",
+      "bytes": 217208,
+      "sha256": "ee7fc29d5322edd50b87165716a79158c222573f9a39b50fdd144f1e41482020",
+      "source_sha256": "018e8934f22f6d67554743b4b2de8cb2a87e6bda1ee3ef3ba9b5db1ade33cd94",
+      "leading_silence_removed_ms": 38.662
+    },
+    {
+      "id": "tcas_climb",
+      "source": "sounds/custom/tcas_climb_climb.wav",
+      "mode": "one-shot",
+      "condition": "TCAS climb advisory",
+      "owner": "adapter",
+      "file": "tcas_climb.wav",
+      "bytes": 336460,
+      "sha256": "dfc8840aac46fe7aca2fd4568e906600edce91f7a8c4831f72af91e99ab42f63",
+      "source_sha256": "0c7f318fbf8ff74f225ae51f973a8a09c029bbd3254aa3cd82846dc989ac5c5d",
+      "leading_silence_removed_ms": 160.748
+    },
+    {
+      "id": "tcas_descend",
+      "source": "sounds/custom/tcas_descend_descend.wav",
+      "mode": "one-shot",
+      "condition": "TCAS descend advisory",
+      "owner": "adapter",
+      "file": "tcas_descend.wav",
+      "bytes": 347704,
+      "sha256": "f1084e2dea77aa67d0273fae6a9bd7fbb2c37f7e20b913f7b613f2fbf821268c",
+      "source_sha256": "9fdb42123c012f42136b02524c31b9378e5ac056fe4c30bd93547e8934a5d830",
+      "leading_silence_removed_ms": 60.703
+    },
+    {
+      "id": "tcas_traffic",
+      "source": "sounds/custom/tcas_traffic_traffic.wav",
+      "mode": "one-shot",
+      "condition": "TCAS traffic advisory",
+      "owner": "adapter",
+      "file": "tcas_traffic.wav",
+      "bytes": 278422,
+      "sha256": "9f745d29d6d4738c6241639880d0317975a66cd5aa0c79976b4ca73ac1120203"
+    },
+    {
+      "id": "gear_travel",
+      "source": "sounds/systems/B733 gear.wav",
+      "mode": "loop",
+      "condition": "Actual gear transit",
+      "owner": "adapter",
+      "file": "gear_travel.wav",
+      "bytes": 508804,
+      "sha256": "cd3ee91305a12fc9a99d7883e3c62119dadfaa3019c650f88da7ba5d8e58a920"
+    }
+  ]
+}

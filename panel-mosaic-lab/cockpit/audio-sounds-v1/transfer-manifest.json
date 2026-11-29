@@ -1,0 +1,253 @@
+{
+  "schema": "b737-nonpropulsion-audio-transfer/1",
+  "assets": [
+    {
+      "id": "switch_on",
+      "file": "switch_on.wav",
+      "git_sha": "c5ee937d655e9af40b498af550b6cff4ab29fd39",
+      "sha256": "6141147c600b97ff277b5fc2ca47c4db6a46905f607cb6ba628dde58e069e4ac",
+      "bytes": 25164,
+      "owner": "adapter"
+    },
+    {
+      "id": "switch_off",
+      "file": "switch_off.wav",
+      "git_sha": "bf2af02d1ac309ae1ab51d830b4d246fc56e8ca5",
+      "sha256": "980e2853c6e30f589a1b875cba7480ff50ae4192ffee9e92a811ad1699a7da11",
+      "bytes": 20552,
+      "owner": "adapter"
+    },
+    {
+      "id": "guard_open",
+      "file": "guard_open.wav",
+      "git_sha": "cab21657b8faf9625dd5aa4ed841ecbf8cdafb08",
+      "sha256": "a9fbe1c5e33fcd5d89d17a8091949106fd845c0a09eef4cef7a6f07c93e2fbe9",
+      "bytes": 11880,
+      "owner": "adapter"
+    },
+    {
+      "id": "guard_close",
+      "file": "guard_close.wav",
+      "git_sha": "b35ba316c9ae18f1e3189b8a7ec9ecb46283ae73",
+      "sha256": "212c10f9282f63cf8583d6dcf0f10d8f4bd8370bda6840ca3b584c2de073eeca",
+      "bytes": 18820,
+      "owner": "adapter"
+    },
+    {
+      "id": "guarded_switch",
+      "file": "guarded_switch.wav",
+      "git_sha": "f004fac122c02f687e63822094138886a18903ef",
+      "sha256": "481612b5646ed377f708990e20d6a9a61b536d61003e63155ccead7b508ee18b",
+      "bytes": 12668,
+      "owner": "adapter"
+    },
+    {
+      "id": "button",
+      "file": "button.wav",
+      "git_sha": "cf9740671b31c04b576bfe4e0fd0ca89836808c7",
+      "sha256": "f57f04716a2affbc375e3268f7217756cb298699c61c902bba862d631957a925",
+      "bytes": 14220,
+      "owner": "adapter"
+    },
+    {
+      "id": "rotary",
+      "file": "rotary.wav",
+      "git_sha": "bcd1fe2f332cbeb37b976343e9e6a35ecb422127",
+      "sha256": "76cb0b484b8e196e2143f55170f3aa902717c61fa5870a401b93209f73b46baa",
+      "bytes": 6716,
+      "owner": "adapter"
+    },
+    {
+      "id": "radio_knob",
+      "file": "radio_knob.wav",
+      "git_sha": "2611f086c2ba92456ab550e818a6583fbf5ca45a",
+      "sha256": "3b3085d0e7f0331a40e9bd89bcf0604c9131ab6b262d4d2c5423e9fa71036ce1",
+      "bytes": 1792,
+      "owner": "adapter"
+    },
+    {
+      "id": "mcp_knob",
+      "file": "mcp_knob.wav",
+      "git_sha": "cf9ab6b7ba17b92f17df430101c1c09aa3b189f8",
+      "sha256": "121d00050926ab1e121bfef5b946f0783d9ba8b405227cca7c2264b157c7289a",
+      "bytes": 6816,
+      "owner": "adapter"
+    },
+    {
+      "id": "at_switch",
+      "file": "at_switch.wav",
+      "git_sha": "bdc75a7b4441a65ac02642aebd1647404714683d",
+      "sha256": "b80424844e82c33ce1ef09543a74d42f783c91ed0d5a456306cfb46c0dd63d2d",
+      "bytes": 64156,
+      "owner": "adapter"
+    },
+    {
+      "id": "fd_switch",
+      "file": "fd_switch.wav",
+      "git_sha": "ed9e742c677a13074f9c737949e265f0e71719c8",
+      "sha256": "49f12e7cfeb54c68d4918f8ad2f48aa98e07bce2c5dae675f5a2c2cb4a68d05a",
+      "bytes": 52348,
+      "owner": "adapter"
+    },
+    {
+      "id": "fuel_pump_switch",
+      "file": "fuel_pump_switch.wav",
+      "git_sha": "009efa5a4d65649160d3c926d3a458cffa8087bb",
+      "sha256": "75af367213993383cdf267f8a104fb93a33067d8092038a7ca7815b7357f3e6c",
+      "bytes": 21840,
+      "owner": "adapter"
+    },
+    {
+      "id": "landing_light_switch",
+      "file": "landing_light_switch.wav",
+      "git_sha": "0b581d390e3d5b63454a98f8549ba88a88d765a7",
+      "sha256": "1433f9c6d4b6195b8ef827d4e7f04e80716ceafc17e01e8ac5ccfc0b86db18f3",
+      "bytes": 13924,
+      "owner": "adapter"
+    },
+    {
+      "id": "cb_pull",
+      "file": "cb_pull.wav",
+      "git_sha": "eb9907d63f852810e867d22f46faffc614c9e790",
+      "sha256": "79d2e30abe194ced3b4e42120537280e8eb59314abb79b9d24a0f232a47c04f3",
+      "bytes": 68480,
+      "owner": "adapter"
+    },
+    {
+      "id": "cb_reset",
+      "file": "cb_reset.wav",
+      "git_sha": "27e628e32925499a5b6daca505d56bea6c2daeee",
+      "sha256": "e9ce0d74a79ea34b80d86d351c7d7152515c519f563b0ea7c7806af122dc0d5a",
+      "bytes": 58492,
+      "owner": "adapter"
+    },
+    {
+      "id": "flap_up",
+      "file": "flap_up.wav",
+      "git_sha": "ca0fc64d01fc09e49a5f0e29d61e45da4827bebd",
+      "sha256": "4eb1c053fdb08dcb3926f78e627fed6b3732b436ff67d4d8c04a77c4b7bd7257",
+      "bytes": 10644,
+      "owner": "adapter"
+    },
+    {
+      "id": "flap_down",
+      "file": "flap_down.wav",
+      "git_sha": "f612ce43be59065e1accd7693df77c1cb20b7d7c",
+      "sha256": "f24282e1d490f7c8244460c15b9e375ed90dfe723dac5ba72672dcb7082b3c34",
+      "bytes": 9968,
+      "owner": "adapter"
+    },
+    {
+      "id": "flap_snap",
+      "file": "flap_snap.wav",
+      "git_sha": "6a49d8a9ef712cb1c403a8f07a3fffc12370d1eb",
+      "sha256": "ee6a3403e4e2d1c9cc7fd31a0491c041feeccd912dd2877232f359e3fa9b7143",
+      "bytes": 6584,
+      "owner": "adapter"
+    },
+    {
+      "id": "park_set",
+      "file": "park_set.wav",
+      "git_sha": "be33b761855d154a2295b712755861069b04b5f9",
+      "sha256": "1d4f6f5c499498c2bddff3977dc9365d3440594f74b56042b8d15074a9739f67",
+      "bytes": 72236,
+      "owner": "adapter"
+    },
+    {
+      "id": "park_release",
+      "file": "park_release.wav",
+      "git_sha": "15a96ccd8ca5fec834577f61657dca7b5c815564",
+      "sha256": "f84c17c0fb3ec4237a220dddfd549eca842f914663ff3387d0956fb921b707bc",
+      "bytes": 51180,
+      "owner": "adapter"
+    },
+    {
+      "id": "recall",
+      "file": "recall.wav",
+      "git_sha": "2590dbddbb4ec8fbaf0872153cae9e04a3e1d8b7",
+      "sha256": "4968f72129992a9233b85edbe9ef8316ca217030e627471d36716ab8152362d8",
+      "bytes": 28096,
+      "owner": "adapter"
+    },
+    {
+      "id": "trim_stop",
+      "file": "trim_stop.wav",
+      "git_sha": "4a11d8b00334fca50c683e93871c4e1e7bdc2a87",
+      "sha256": "4548bb1f1a269403911e28384397e686323ce73409f295806ba269d36fa0f8ad",
+      "bytes": 13780,
+      "owner": "adapter"
+    },
+    {
+      "id": "trim_fast_stop",
+      "file": "trim_fast_stop.wav",
+      "git_sha": "162d3746f24d47d0816f209f018620e7c81bb5b4",
+      "sha256": "9f4a1de7e9621cf07d687c38b87e75f29fbaccd7d511d3676500f8443df43b0c",
+      "bytes": 134130,
+      "owner": "adapter"
+    },
+    {
+      "id": "trim_fast",
+      "file": "trim_fast.wav",
+      "git_sha": "cecb31152822b84f71d85010627f2e8c78a45f63",
+      "sha256": "0622a1f1b4bbea20bd8b9c29c7d894374337bd4081fc8e44f9984d96cdbee16c",
+      "bytes": 355264,
+      "owner": "adapter"
+    },
+    {
+      "id": "trim_slow",
+      "file": "trim_slow.wav",
+      "git_sha": "d39c8f2a9ec083e4c3702ee9e2398334b56e9bad",
+      "sha256": "2a25461d7a1e6ea547105a49d6251b1806c27b7aca4406da17123d13ba4ae7eb",
+      "bytes": 985536,
+      "owner": "adapter"
+    },
+    {
+      "id": "flap_motor",
+      "file": "flap_motor.wav",
+      "git_sha": "882b772f79fe8822c6d02016a6a5a1a39c8bc8ed",
+      "sha256": "3148a8c03ea21046fd6599ffa9d1915cd899d852a821f35b6f3009fe4ac8dd21",
+      "bytes": 257272,
+      "owner": "adapter"
+    },
+    {
+      "id": "tcas_clear",
+      "file": "tcas_clear.wav",
+      "git_sha": "2c44c5c411712b2a594ec56f2b89417b0d21fedb",
+      "sha256": "ee7fc29d5322edd50b87165716a79158c222573f9a39b50fdd144f1e41482020",
+      "bytes": 217208,
+      "owner": "adapter"
+    },
+    {
+      "id": "tcas_climb",
+      "file": "tcas_climb.wav",
+      "git_sha": "9d4e2f6cb48af214cdc5e3a09e56991f54aaa25c",
+      "sha256": "dfc8840aac46fe7aca2fd4568e906600edce91f7a8c4831f72af91e99ab42f63",
+      "bytes": 336460,
+      "owner": "adapter"
+    },
+    {
+      "id": "tcas_descend",
+      "file": "tcas_descend.wav",
+      "git_sha": "09a971d16a3387fa019de48368e617f2aed4b912",
+      "sha256": "f1084e2dea77aa67d0273fae6a9bd7fbb2c37f7e20b913f7b613f2fbf821268c",
+      "bytes": 347704,
+      "owner": "adapter"
+    },
+    {
+      "id": "tcas_traffic",
+      "file": "tcas_traffic.wav",
+      "git_sha": "d17b6b613630a09e0308f001597d4692e5da3a95",
+      "sha256": "9f745d29d6d4738c6241639880d0317975a66cd5aa0c79976b4ca73ac1120203",
+      "bytes": 278422,
+      "owner": "adapter"
+    },
+    {
+      "id": "gear_travel",
+      "file": "gear_travel.wav",
+      "git_sha": "723984de83f205a864679dc5cd64838f07183914",
+      "sha256": "cd3ee91305a12fc9a99d7883e3c62119dadfaa3019c650f88da7ba5d8e58a920",
+      "bytes": 508804,
+      "owner": "adapter"
+    }
+  ]
+}
