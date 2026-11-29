@@ -1068,7 +1068,7 @@
         "ON",
         "START"
       ],
-      "default": "ON",
+      "default": "OFF",
       "basis": "owner guide image; mounted at existing socket in locked source",
       "springReturn": {
         "START": "ON"

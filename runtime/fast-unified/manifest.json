@@ -568,7 +568,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/cold-dark-general-preset-v1.js",
-      "sha256": "32db27a555175195d1ea5c5fe942e4e5bf33c090c57f8fc938cd2fff46e12c6d"
+      "sha256": "a1b6fb9dbf2175c2e51961ceebcdb97f9cc5d89c4bda62fb6a4531f26d7a15fa"
     },
     {
       "path": "panel-mosaic-lab/cockpit/conventional-eadi-socket-v1.js",
@@ -816,7 +816,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "9778b11afab1fd7024bd029df21bb44af97fca1b8ad2d485b48840ee712b07f6"
+      "sha256": "c41fd630110729a9877324cd009a7e45c93c3e25781b8ea21f899b4ecf8fd5ef"
     },
     {
       "path": "panel-mosaic-lab/cockpit/irs-13seg-display-v2.css",
@@ -908,7 +908,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/irs-trainer-unified-v1.js",
-      "sha256": "57d629b9f1ff61283c2869e8c6a31f6d6e40cdf17012974a6c7e0947c827fa86"
+      "sha256": "f7d1e1c5e76301847851eb1bc9b408414c7abd5f3a706167442f9589ba347f70"
     },
     {
       "path": "panel-mosaic-lab/cockpit/irs-upper-dspl-v1.css",
@@ -952,7 +952,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/master-state-capture-v1.js",
-      "sha256": "b3ff3df57fcd636f885a511a7285da1f2c9f71cb2e525c8d8b75e0b3a2170d31"
+      "sha256": "ff4d1246d93ec5cebb2eb94ba913b0983c8861956ffaf7bfd83045f3be3a6a2e"
     },
     {
       "path": "panel-mosaic-lab/cockpit/mcp-front-actual-photo-v3.css",
@@ -1744,7 +1744,7 @@
     },
     {
       "path": "panel-mosaic-lab/interactive-overhead/app.js",
-      "sha256": "58502aff6c3568c72dd3f1f223b7e18e9e6f177e540fe71c7253e7e1d9cf3c58"
+      "sha256": "4f6f12c9080f9b473c31eefd0bcd59224ff7a7e522b8afd617f5137fce2efe5c"
     },
     {
       "path": "panel-mosaic-lab/interactive-overhead/instance-faces.json",
@@ -1788,7 +1788,7 @@
     },
     {
       "path": "panel-mosaic-lab/interactive-overhead/registry.json",
-      "sha256": "2b71d3595c5af7786eef7cb642f17a0215684cfbd7b5ca380fb73bce0167a751"
+      "sha256": "e9727df0ae0d10b5bc836677f99154c9192aff1fc873ca1982d573f4090bb240"
     },
     {
       "path": "panel-mosaic-lab/interactive-overhead/rotary-guards-model.js",

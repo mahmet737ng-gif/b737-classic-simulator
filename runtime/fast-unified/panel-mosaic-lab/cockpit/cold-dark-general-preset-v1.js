@@ -58,8 +58,8 @@
     if(!oh||!eng)return false;
     if(!once.has('APU_OFF')){if(!oh.setScenarioSwitch('apu-start','OFF')?.accepted)return false;once.add('APU_OFF');}
     if(eng.getStartState().phase.apu!=='OFF')return false;
-    if(oh.getState()['apu-start']!=='ON')oh.setScenarioSwitch('apu-start','ON');
-    return oh.getState()['apu-start']==='ON'&&eng.getStartState().phase.apu==='OFF';
+    if(oh.getState()['apu-start']!=='OFF')oh.setScenarioSwitch('apu-start','OFF');
+    return oh.getState()['apu-start']==='OFF'&&eng.getStartState().phase.apu==='OFF';
    });
    for(const id of electricalDisconnect)attempt(id,()=>!!oh&&pulse(oh,id,'OFF'));
    for(const [id,[value,closed]] of Object.entries(guards))attempt('guard:'+id,()=>{
@@ -69,9 +69,10 @@
    });
    attempt('IRS',()=>{
     const irs=win.B737IRSTrainerUnified,src=win.B737UnifiedEfisSources;
-    if(!irs||!src)return false;
+    if(!irs||!src||!rg?.setCrewRotary)return false;
     if(!once.has('IRS')){for(const side of ['L','R'])irs.setMode(side,'OFF');irs.stopMotion();irs.setPowerMode('AIRCRAFT');src.setPreset('LIVE');once.add('IRS');}
-    return ['L','R'].every(side=>irs.getState().units[side].mode==='OFF'&&!irs.getState().units[side].positionValid)&&src.getPreset()==='LIVE';
+    for(const side of ['L','R']){const id='irs-mode-'+side.toLowerCase();if(rg.getState().rotaries?.[id]!=='OFF')rg.setCrewRotary(id,'OFF');}
+    return ['L','R'].every(side=>irs.getState().units[side].mode==='OFF'&&!irs.getState().units[side].positionValid&&rg.getState().rotaries?.['irs-mode-'+side.toLowerCase()]==='OFF')&&src.getPreset()==='LIVE';
    });
    attempt('AUTOBRAKE',()=>{const a=win.B737AutobrakeUnified;if(!a)return false;if(a.getState().selector!=='OFF')a.setSelector('OFF');return a.getState().selector==='OFF';});
    attempt('SPEEDBRAKE',()=>{const a=win.B737SpeedbrakeLever;if(!a?.mounted())return false;const down=a.stops.find(x=>x.key==='DOWN');if(!down||down.t!==0)return false;if(a.get()!==down.t)a.set('DOWN');return a.get()===down.t;});

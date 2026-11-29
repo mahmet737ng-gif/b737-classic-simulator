@@ -157,6 +157,8 @@ function tick(seconds){
 }
 function update(){
  renderPanel();paintDisplay();
+ // The installed MSU is the selector authority; mirror its detents into the legacy overhead map, never the reverse.
+ try{const mirror=root.document.getElementById('overheadFrame')?.contentWindow?.B737RotaryGuards;if(mirror?.setCrewRotary){for(const side of SIDES){const id='irs-mode-'+side.toLowerCase(),value=get(side).mode;if(mirror.getState().rotaries?.[id]!==value)mirror.setCrewRotary(id,value);}}}catch(_){/* capture will report unavailable/mismatched mirror */}
  root.dispatchEvent(new CustomEvent('b737:irs-trainer-state',{detail:snapshot()}));
 }
 function snapshot(){

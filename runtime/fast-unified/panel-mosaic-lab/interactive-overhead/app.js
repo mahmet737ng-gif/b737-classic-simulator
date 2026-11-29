@@ -339,8 +339,8 @@ window.B737OverheadToggles=Object.freeze({getState:()=>engine.snapshot(),
    if(!rr.ok||!lr.ok)throw Error('Toggle metadata unavailable');registry=await rr.json();const layout=await lr.json();model.validate(registry,layout);
    let saved={};try{saved=JSON.parse(localStorage.getItem(STORAGE)||'{}')||{};}catch{}
    // Unified embeds this same approved, spring-return APU switch.
-   // On each Unified launch show ON; standalone overhead keeps saved detents.
-   if(window.frameElement?.id==='overheadFrame')saved['apu-start']='ON';
+   // Do not overwrite a persisted physical detent. Cold & Dark explicitly selects OFF.
+   if(window.frameElement?.id==='overheadFrame'&&!['OFF','ON'].includes(saved['apu-start']))saved['apu-start']='OFF';
    // Repair the previously stuck DOWN/ON value once for this release.
    // Future user OFF/ARMED/ON selections remain persisted as usual.
    const OH14_REPAIR_KEY=STORAGE+':OH14-INPUT-RELEASE-0018';
