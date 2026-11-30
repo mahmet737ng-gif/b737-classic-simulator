@@ -73,6 +73,7 @@ const path=require('node:path');
   }
   console.log('CONVENTIONAL_GEAR_SIX_REAL_BROWSER_PASS',JSON.stringify(report));
   await page.waitForSelector('#b737LandingGearSelector',{timeout:15000});
+  await page.screenshot({path:'/tmp/b737-conventional-gear-pixel-qa.png',timeout:20000});
   const gearLever=await page.evaluate(()=>{
     const track=document.getElementById('b737LandingGearSelector');
     const art=track?.querySelector('.b737-gear-handle');
