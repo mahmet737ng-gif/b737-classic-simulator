@@ -73,6 +73,10 @@ const path=require('node:path');
   }
   console.log('CONVENTIONAL_GEAR_SIX_REAL_BROWSER_PASS',JSON.stringify(report));
   await page.waitForSelector('#b737LandingGearSelector',{timeout:15000});
+  await page.waitForFunction(()=>{
+    const t=document.querySelector('#fo-owner-panel-v1 .unified-tat-eis');
+    return !!t&&!t.hidden&&t.getBoundingClientRect().width>20;
+  },{timeout:15000});
   await page.screenshot({path:'/tmp/b737-conventional-gear-pixel-qa.png',timeout:20000});
   const gearLever=await page.evaluate(()=>{
     const track=document.getElementById('b737LandingGearSelector');
@@ -80,19 +84,28 @@ const path=require('node:path');
     const rect=n=>{const r=n?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height}:null;};
     const layout=window.B737EngineIndicationModeV1?.layout?.()||null;
     const direct=layout?window.B737LandingGearCoreV1?.conventionalGeometry?.(layout)||null:null;
-    const tat=document.querySelector('.unified-tat-eis');
     const fo=document.querySelector('#region-main .texture-piece[data-piece="fo-inner"]');
     const engine=document.querySelector('#region-main .texture-piece[data-piece="engine"]');
     const foOwner=document.getElementById('fo-owner-panel-v1');
+    const tat=foOwner?.querySelector('.unified-tat-eis')||document.querySelector('.unified-tat-eis');
     const result={mode:document.documentElement.dataset.engineIndication,
       track:rect(track),handle:rect(art),layout,direct,
       engine:rect(engine),foInner:rect(fo),foOwner:rect(foOwner),
       geometry:window.B737LandingGearUnifiedV1?.getActiveVisualGeometry?.()||null,
-      tat:{hidden:tat?.hidden,rect:rect(tat),text:tat?.textContent||''},
+      tat:{hidden:tat?.hidden,rect:rect(tat),text:tat?.textContent||'',parent:tat?.parentElement?.id||tat?.parentElement?.dataset?.piece||null},
       sprite:art?getComputedStyle(art).backgroundImage:null};
     if(track)track.style.visibility='hidden';
     return result;
   });
+  if(!gearLever.tat||gearLever.tat.hidden||gearLever.tat.parent!=='fo-owner-panel-v1')
+    throw new Error('Conventional TAT readout is not mounted in the F/O photo window');
+  const foRect=gearLever.foOwner,tatRect=gearLever.tat.rect;
+  const relative={left:(tatRect.x-foRect.x)/foRect.w,top:(tatRect.y-foRect.y)/foRect.h,
+    width:tatRect.w/foRect.w,height:tatRect.h/foRect.h};
+  if(Math.abs(relative.left-.030)>.015||Math.abs(relative.top-.315)>.02||
+     Math.abs(relative.width-.066)>.02||Math.abs(relative.height-.035)>.015)
+    throw new Error('Conventional TAT display is outside the photographed aperture: '+JSON.stringify(relative));
+  gearLever.tat.relative=relative;
   console.log('CONVENTIONAL_GEAR_LEVER_DIAGNOSTIC',JSON.stringify(gearLever));
   await page.screenshot({path:'/tmp/b737-conventional-gear-selector-hidden.png',timeout:20000});
   await page.evaluate(()=>{const n=document.getElementById('b737LandingGearSelector');if(n)n.style.visibility='';});

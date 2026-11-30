@@ -17,3 +17,8 @@
 .texture-piece[data-piece="engine"] .unified-tat-eis{position:absolute;left:81.65%;top:27.65%;width:5.65%;height:2.65%;display:flex;align-items:center;justify-content:center;color:#43ed81;font:700 12px/1 monospace;background:transparent;pointer-events:none;z-index:7;white-space:nowrap}
 .texture-piece[data-piece="engine"] .unified-tat-eis[hidden]{display:none!important}
 .reference-mode .unified-tat-eis{display:none!important}
+
+/* Conventional F/O TAT display — registered to the photographed black window. */
+#fo-owner-panel-v1 .unified-tat-eis{
+ left:3.0%;top:31.5%;width:6.6%;height:3.5%;z-index:60;
+}
