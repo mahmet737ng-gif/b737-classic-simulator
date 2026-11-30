@@ -32,6 +32,10 @@ assert.ok(js.includes('engineInstruments:mode'),'No second competing state store
 assert.ok(css.includes('.conventional-engine-panel-v1'),'Isolated overlay missing');
 assert.ok(css.includes('data-engine-indication="CONVENTIONAL"'),'Conventional CSS toggle missing');
 assert.ok(html.includes('engine-indication-mode-v1.js'),'Unified JS not installed');
+const tmd=file('panel-mosaic-lab/cockpit/thrust-mode-annunciator-v1.js');
+assert.ok(tmd.includes('const tmdVisible=eis&&!dark,tatVisible=!dark;'),
+ 'TAT must remain powered/displayed in Conventional while the EIS-only TMD remains isolated');
+assert.ok(tmd.includes('tat.hidden=!tatVisible;'),'Conventional TAT readout must not be hidden with EIS TMD');
 const modeBundle=file('panel-mosaic-lab/cockpit/unified-css-safe-03-v1.css');
 assert.match(modeBundle,/\/\* BEGIN engine-indication-mode-v1\.css [a-f0-9]{40} \*\//,
   'Conventional mode CSS must be present in the existing safe bundle, not as a 37th stylesheet link');

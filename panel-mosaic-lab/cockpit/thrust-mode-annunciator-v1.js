@@ -64,18 +64,18 @@
    const bus=win.B737ISNCockpitV1?.getState?.()?.state?.electrical?.bus;
    const feeds=['generator1','generator2','transfer1','transfer2','dc1','dc2','acStandby','battery','switchedHotBattery','dcStandby'];
    const dark=!!bus&&feeds.every(id=>bus[id]===false);
-   const visible=eis&&!dark;
+   const tmdVisible=eis&&!dark,tatVisible=!dark;
    const flight=win.B737UnifiedFlightScenarioV1?.getState?.();
    const alt=Number.isFinite(flight?.altitudeFt)?flight.altitudeFt:0;
    const mach=Number.isFinite(flight?.mach)?flight.mach:Number.isFinite(flight?.tasKt)?Math.min(.95,Math.max(0,flight.tasKt/660)):0;
    const sat=15-1.98*Math.min(36089,alt)/1000;
    const temperature=Math.round((sat+273.15)*(1+.2*mach*mach)-273.15);
-   tat.hidden=!visible;tat.textContent=(temperature>=0?'+':'')+temperature;
+   tat.hidden=!tatVisible;tat.textContent=(temperature>=0?'+':'')+temperature;
    tat.title='ISA +15°C sea level, 1.98°C per 1000 ft, ideal ram rise (training approximation)';
    const next=resolve(observation());
-   const changed=mode?.mode!==next.mode||mode?.origin!==next.origin||face.hidden===visible;
+   const changed=mode?.mode!==next.mode||mode?.origin!==next.origin||face.hidden===tmdVisible;
    if(changed){
-    face.hidden=!visible;
+    face.hidden=!tmdVisible;
     if(face.textContent!==next.mode)face.textContent=next.mode;
     face.dataset.source=next.origin;
     face.title='FCOM 7.10.1–2 · '+next.origin+
