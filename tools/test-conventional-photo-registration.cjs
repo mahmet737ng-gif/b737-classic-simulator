@@ -81,8 +81,11 @@ const path=require('node:path');
     const layout=window.B737EngineIndicationModeV1?.layout?.()||null;
     const direct=layout?window.B737LandingGearCoreV1?.conventionalGeometry?.(layout)||null:null;
     const tat=document.querySelector('.unified-tat-eis');
+    const fo=document.querySelector('#region-main .texture-piece[data-piece="fo-inner"]');
+    const engine=document.querySelector('#region-main .texture-piece[data-piece="engine"]');
     const result={mode:document.documentElement.dataset.engineIndication,
       track:rect(track),handle:rect(art),layout,direct,
+      engine:rect(engine),foInner:rect(fo),
       geometry:window.B737LandingGearUnifiedV1?.getActiveVisualGeometry?.()||null,
       tat:{hidden:tat?.hidden,rect:rect(tat),text:tat?.textContent||''},
       sprite:art?getComputedStyle(art).backgroundImage:null};
