@@ -29,7 +29,7 @@
  }
  function mount(win){
   const doc=win.document;
-  let face=null,tat=null,mode=null,revision=0,fmcPacket=null;
+  let face=null,tat=null,mode=null,revision=0,fmcPacket=null,tatHostObserver=null;
   function fmcSignal(){
    const net=win.B737UnifiedAvionicsNetworkV1;
    const record=net?.getSignal?.('fmc.computed');
@@ -45,6 +45,16 @@
    return {phase:s?.phase??null,elapsedSec:s?.elapsedSec??0,
     togaPhase:toga?.phase??'OFF',fmcMode:fmc.mode,fmcConfirmed:fmc.confirmed};
   }
+  function watchTatHost(){
+   if(tatHostObserver||!win.MutationObserver)return;
+   const root=doc.querySelector('#region-main .region-native')||doc.body;
+   if(!root)return;
+   tatHostObserver=new win.MutationObserver(()=>{
+    if(!doc.getElementById('fo-owner-panel-v1'))return;
+    tatHostObserver.disconnect();tatHostObserver=null;present();
+   });
+   tatHostObserver.observe(root,{childList:true,subtree:true});
+  }
   function present(){
    const piece=doc.querySelector('#region-main .texture-piece[data-piece="engine"]');
    if(!piece)return false;
@@ -56,26 +66,31 @@
     face.setAttribute('aria-label','Thrust Mode Display, FMC N1 limit');
     face.setAttribute('role','status');
     piece.appendChild(face);
-    tat?.remove();
-    tat=doc.createElement('output');tat.className='unified-tat-eis';
-    tat.setAttribute('aria-label','Total air temperature, training ISA model, degrees Celsius');piece.appendChild(tat);
    }
-   const eis=doc.documentElement.dataset.engineIndication!=='CONVENTIONAL';
+   if(!tat){
+    tat=doc.createElement('output');tat.className='unified-tat-eis';
+    tat.setAttribute('aria-label','Total air temperature, training ISA model, degrees Celsius');
+   }
+   const conventional=doc.documentElement.dataset.engineIndication==='CONVENTIONAL';
+   const tatHost=conventional?doc.getElementById('fo-owner-panel-v1'):piece;
+   if(tatHost&&tat.parentNode!==tatHost)tatHost.appendChild(tat);
+   else if(conventional&&!tatHost)watchTatHost();
+   const eis=!conventional;
    const bus=win.B737ISNCockpitV1?.getState?.()?.state?.electrical?.bus;
    const feeds=['generator1','generator2','transfer1','transfer2','dc1','dc2','acStandby','battery','switchedHotBattery','dcStandby'];
    const dark=!!bus&&feeds.every(id=>bus[id]===false);
-   const visible=eis&&!dark;
+   const tmdVisible=eis&&!dark,tatVisible=!dark&&(!conventional||!!tatHost);
    const flight=win.B737UnifiedFlightScenarioV1?.getState?.();
    const alt=Number.isFinite(flight?.altitudeFt)?flight.altitudeFt:0;
    const mach=Number.isFinite(flight?.mach)?flight.mach:Number.isFinite(flight?.tasKt)?Math.min(.95,Math.max(0,flight.tasKt/660)):0;
    const sat=15-1.98*Math.min(36089,alt)/1000;
    const temperature=Math.round((sat+273.15)*(1+.2*mach*mach)-273.15);
-   tat.hidden=!visible;tat.textContent=(temperature>=0?'+':'')+temperature;
+   tat.hidden=!tatVisible;tat.textContent=(temperature>=0?'+':'')+temperature;
    tat.title='ISA +15°C sea level, 1.98°C per 1000 ft, ideal ram rise (training approximation)';
    const next=resolve(observation());
-   const changed=mode?.mode!==next.mode||mode?.origin!==next.origin||face.hidden===visible;
+   const changed=mode?.mode!==next.mode||mode?.origin!==next.origin||face.hidden===tmdVisible;
    if(changed){
-    face.hidden=!visible;
+    face.hidden=!tmdVisible;
     if(face.textContent!==next.mode)face.textContent=next.mode;
     face.dataset.source=next.origin;
     face.title='FCOM 7.10.1–2 · '+next.origin+

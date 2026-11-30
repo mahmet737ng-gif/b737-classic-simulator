@@ -103,6 +103,21 @@ assert.deepEqual(core.step(core.select(transit,'OFF',{onGround:false}),20,3000).
 assert.equal(core.lamps(core.select(initial,'OFF',{onGround:false})).main.nose.red,true);
 assert.equal(core.lamps(upDone,{onGround:false,radioAltitudeFt:500,thrustIdle:true}).main.nose.red,true);
 
+// Conventional photo-only registration: identical state logic, distinct artwork/hitboxes.
+const convLayout={x:761,y:127,sourceWidth:1463,sourceHeight:1075,
+ matrix:[613/1463,0,0,475.5578947368421/1075,0,0]};
+for(const scale of [.25,.5,1,1.5,2,3]){
+ const g=core.conventionalGeometry({...convLayout,matrix:[
+  convLayout.matrix[0]*scale,0,0,convLayout.matrix[3]*scale,0,0]});
+ assert.ok(g);
+ for(const detent of ['UP','OFF','DN']){
+  assert.ok(g.top[detent]>=0&&g.top[detent]+g.artHeight<=g.height);
+  assert.equal(core.detentAtVisualY(g.wheelY[detent],g),detent);
+  assert.ok(Math.abs(g.top[detent]+core.VISUAL.artWheelY[detent]*g.artHeight/core.VISUAL.artHeight-g.wheelY[detent])<1e-8);
+ }
+}
+assert.deepEqual(core.eisGeometry().top,core.VISUAL.top);
+assert.equal(core.conventionalGeometry(null),null);
 const sprite=path.join(__dirname,'assets','landing-gear-classic-3state.webp');
 const bytes=fs.readFileSync(sprite);
 assert.ok(bytes.byteLength>1000&&bytes.byteLength<12500,'sprite must fit 100-kilobit ceiling');

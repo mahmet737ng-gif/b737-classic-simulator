@@ -102,6 +102,7 @@ const {chromium}=require('playwright');
    for(const engine of [1,2])for(const signal of ['n1','egt','n2','fuelFlow']){
     const id=signal+'_'+engine;
     const group=document.querySelector('[data-conventional-readout="'+id+'"]');
+    const aperture=document.querySelector('[data-conventional-backplate="'+id+'"]');
     const spec=convSpecs.find(s=>s.id===id);
     const source=dots.getReadings()[id].value;
     const pointerValue=needles.getReadings()[id].value;
@@ -116,7 +117,8 @@ const {chromium}=require('playwright');
      (signal==='n2'?0:optic.status==='PHOTO_VERIFIED'?optic.correctionDeg:0);
     found.push({id,actual:group?.dataset.value,expected,source,pointerValue,
      actualAngle,expectedAngle,visibleTapes:visual,visibleFixed:fallback,
-     rect:group?.getBoundingClientRect()?.width||0});
+     rect:aperture?.getBoundingClientRect()?.width||0,
+     glyphRect:group?.getBoundingClientRect()?.width||0});
    }
    return found;
   });
@@ -126,7 +128,7 @@ const {chromium}=require('playwright');
     item.id+' settled photo instrument has no visible digit glyphs');
    assert.ok(Number.isFinite(item.actualAngle)&&Math.abs(item.actualAngle-item.expectedAngle)<.00051,
     item.id+' pointer differs from its measured dial detent');
-   assert.ok(item.rect>0,item.id+' readout has no physical browser window');
+   assert.ok(item.rect>0,item.id+' photographed readout aperture has no physical browser window');
    if(Number.isFinite(item.source)&&Number.isFinite(item.pointerValue))
     assert.ok(Math.abs(item.source-item.pointerValue)<.01,
      item.id+' digit and needle follow different live ECU sources');

@@ -32,7 +32,18 @@ assert.ok(js.includes('engineInstruments:mode'),'No second competing state store
 assert.ok(css.includes('.conventional-engine-panel-v1'),'Isolated overlay missing');
 assert.ok(css.includes('data-engine-indication="CONVENTIONAL"'),'Conventional CSS toggle missing');
 assert.ok(html.includes('engine-indication-mode-v1.js'),'Unified JS not installed');
-assert.ok(html.includes('engine-indication-mode-v1.css'),'Unified CSS not installed');
+const tmd=file('panel-mosaic-lab/cockpit/thrust-mode-annunciator-v1.js');
+assert.ok(tmd.includes('const tmdVisible=eis&&!dark,tatVisible=!dark&&(!conventional||!!tatHost);'),
+ 'TAT must remain powered/displayed in Conventional while the EIS-only TMD remains isolated');
+assert.ok(tmd.includes('tat.hidden=!tatVisible;'),'Conventional TAT readout must not be hidden with EIS TMD');
+assert.ok(tmd.includes("doc.getElementById('fo-owner-panel-v1')"),
+ 'Conventional TAT must mount on the F/O photo, not the EIS engine-photo coordinates');
+const tmdCss=file('panel-mosaic-lab/cockpit/thrust-mode-annunciator-v1.css');
+assert.ok(tmdCss.includes('#fo-owner-panel-v1 .unified-tat-eis'),
+ 'Conventional TAT aperture must be photo-registered');
+const modeBundle=file('panel-mosaic-lab/cockpit/unified-css-safe-03-v1.css');
+assert.match(modeBundle,/\/\* BEGIN engine-indication-mode-v1\.css [a-f0-9]{40} \*\//,
+  'Conventional mode CSS must be present in the existing safe bundle, not as a 37th stylesheet link');
 console.log('PASS: default EIS, user preference persists, SVG face with six lamp sockets, reversible isolated Unified mount');
 
 // Exercise the actual mount: a drawn legacy SVG must never be requested.
