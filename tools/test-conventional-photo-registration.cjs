@@ -83,9 +83,10 @@ const path=require('node:path');
     const tat=document.querySelector('.unified-tat-eis');
     const fo=document.querySelector('#region-main .texture-piece[data-piece="fo-inner"]');
     const engine=document.querySelector('#region-main .texture-piece[data-piece="engine"]');
+    const foOwner=document.getElementById('fo-owner-panel-v1');
     const result={mode:document.documentElement.dataset.engineIndication,
       track:rect(track),handle:rect(art),layout,direct,
-      engine:rect(engine),foInner:rect(fo),
+      engine:rect(engine),foInner:rect(fo),foOwner:rect(foOwner),
       geometry:window.B737LandingGearUnifiedV1?.getActiveVisualGeometry?.()||null,
       tat:{hidden:tat?.hidden,rect:rect(tat),text:tat?.textContent||''},
       sprite:art?getComputedStyle(art).backgroundImage:null};
