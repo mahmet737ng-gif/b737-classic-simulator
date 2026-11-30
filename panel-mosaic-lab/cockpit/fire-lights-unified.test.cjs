@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'), fs=require('node:fs'),path=require('
 const dir=__dirname,root=path.resolve(dir,'../..'), M=require('./fire-lights-model.js');
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'fire-protection-lab/reference/unified-fire-approved-v6.json'),'utf8'));
 const asm=JSON.parse(fs.readFileSync(path.join(dir,'assembly.json'),'utf8'));
-const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),js=fs.readFileSync(path.join(dir,'fire-lights-unified.js'),'utf8'),css=fs.readFileSync(path.join(dir,'fire-lights-unified.css'),'utf8');
+const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),js=fs.readFileSync(path.join(dir,'fire-lights-unified.js'),'utf8'),css=fs.readFileSync(path.join(dir,'fire-lights-unified.css'),'utf8'),cssBundle=fs.readFileSync(path.join(dir,'unified-css-safe-02-v1.css'),'utf8');
 let checked=0;function ok(value,why){checked++;assert.ok(value,why);}
 const b=s=>M.region(s);
 ok(M.validate(),'V6 11 lamp coordinate model');
@@ -44,8 +44,10 @@ ok(js.includes("const p=model.percent(slot)"),'Each lens uses its calibrated pos
 ok(js.includes("node.dataset.illuminated=String(vals[id])"),'Immediate physical lamp state');
 ok(!js.includes('img.src'),'No replacement images while testing lamps');
 ok(css.includes('[data-illuminated="true"]'),'Lamp brightness is projected locally');
-for(const filename of ['fire-lights-model.js','fire-lights-unified.js','fire-lights-unified.css']){
+for(const filename of ['fire-lights-model.js','fire-lights-unified.js']){
  ok(html.includes(filename+'?v=FIRELAMP-0007'),'Cache-busted Unified asset '+filename);
 }
+ok(/\/\* BEGIN fire-lights-unified\.css [a-f0-9]{40} \*\//.test(cssBundle),
+ 'Fire-light CSS must be present in the existing safe bundle, not as an extra stylesheet link');
 new vm.Script(js,{filename:'fire-lights-unified.js'});
 console.log('PASS FIRELAMP-0007 '+checked+' checks: 11 registered lenses with synchronous on/off states and no image swap.');
