@@ -216,19 +216,6 @@
   function update(){
    const main=native(),l=layout();
    if(!main||!l)return false;
-   // The AUTO BRAKE selector is independent of the protected Anti-Skid
-   // switch. Mount it immediately even while the guard is still mounting.
-   const rotary=point(l,REF.autobrake.center);
-   const kw=REF.autobrake.diameter*l.matrix[0],kh=REF.autobrake.diameter*l.matrix[3];
-   const knobEl=createKnob();
-   Object.assign(knobEl.style,{
-    left:rotary.x.toFixed(3)+'px',top:rotary.y.toFixed(3)+'px',
-    width:kw.toFixed(3)+'px',height:kh.toFixed(3)+'px'
-   });
-   if(knobEl.parentElement!==main)main.append(knobEl);
-   placeDetentLabels(main,l);
-   const commonDetent=shared()?.getState()?.selector;
-   if(DETENTS.includes(commonDetent)){selected=commonDetent;render();}
    guard=main.querySelector('.owner18-guard-control[data-guard-id="antiskid"]');
    if(!guard)return false;
    bindAntiSkid();
@@ -236,6 +223,8 @@
    const gw=guard.offsetWidth||parseFloat(guard.style.width),gh=guard.offsetHeight||parseFloat(guard.style.height);
    if(!(gw>0&&gh>0))return false;
    const physical=bounding(l,REF.antiskid.center,gw,gh);
+   const rotary=point(l,REF.autobrake.center);
+   const kw=REF.autobrake.diameter*l.matrix[0],kh=REF.autobrake.diameter*l.matrix[3];
    if(!style){style=doc.createElement('style');style.id=cssId;doc.head.append(style);}
    const rule='html[data-engine-indication="CONVENTIONAL"] #region-main .region-native > .owner18-guard-control[data-guard-id="antiskid"]';
    const signature=[physical.x,physical.y,gw,gh].map(n=>n.toFixed(3)).join('|');
@@ -243,6 +232,13 @@
     style.textContent=rule+'{left:'+physical.x.toFixed(3)+'px!important;top:'+physical.y.toFixed(3)+'px!important;}';
     lastSignature=signature;
    }
+   const knobEl=createKnob();
+   Object.assign(knobEl.style,{
+    left:rotary.x.toFixed(3)+'px',top:rotary.y.toFixed(3)+'px',
+    width:kw.toFixed(3)+'px',height:kh.toFixed(3)+'px'
+   });
+   if(knobEl.parentElement!==main)main.append(knobEl);
+   placeDetentLabels(main,l);
    ready=true;
    doc.documentElement.dataset.conventionalControlsReady='true';
    return true;
@@ -280,8 +276,8 @@
   function bootstrap(){
    const saved=selected;
    selected=shared()?.getState()?.selector||'OFF';
+   if(saved!==selected)set(saved,'restore');
    queue();
-   if(shared()&&saved!==selected)set(saved,'restore');
   }
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',bootstrap,{once:true});
   else bootstrap();

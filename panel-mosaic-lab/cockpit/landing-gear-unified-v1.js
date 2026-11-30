@@ -9,7 +9,7 @@
   if(root)root.B737LandingGearCoreV1=api.core;
   if(!root?.document)return;
   const doc=root.document,POS=api.core.POS,VISUAL=api.core.VISUAL;
-  let state=api.core.initial(),track=null,handle=null,aux=null,lastPublished='',lastAt=0,visualGeometry=null;
+  let state=api.core.initial(),track=null,handle=null,aux=null,lastPublished='',lastAt=0;
   let flaps=0,radioAltitude=null,ground=null,hydPsi=null,lever1=null,lever2=null;
   let warning=null,gearHorn=false,audioContext=null,audioOsc=null,audioGain=null,ticker=0;
   const safeNumber=v=>Number.isFinite(v)?v:null;
@@ -87,7 +87,7 @@
   function publish(force=false){
     if(track){track.dataset.detent=state.lever;track.setAttribute('aria-valuenow',String({UP:0,OFF:1,DN:2}[state.lever]));track.setAttribute('aria-label','Landing gear selector '+state.lever+'. Tap or drag: UP, OFF, DOWN.');
       if(handle){handle.style.backgroundPosition={UP:'0% 50%',OFF:'50% 50%',DN:'100% 50%'}[state.lever];
-        handle.style.top=(visualGeometry||VISUAL).top[state.lever]+'px';}}
+        handle.style.top=VISUAL.top[state.lever]+'px';}}
     const l=api.core.lamps(state,{onGround:ground,radioAltitudeFt:radioAltitude,thrustIdle:lever1!==null&&lever2!==null&&(lever1<=10||lever2<=10)});
     if(aux){
       for(const id of POS){const el=aux.querySelector('[data-aux-gear="'+id+'"]');
@@ -146,19 +146,8 @@
     emit('b737:landing-gear-command',{position,lockOverride:opts.lockOverride===true});
     return true;
   }
-  function refreshVisual(){
-    if(!track||!handle)return false;
-    const conventional=doc.documentElement.dataset.engineIndication==='CONVENTIONAL';
-    const g=conventional?api.core.conventionalGeometry(root.B737EngineIndicationModeV1?.layout?.()):api.core.eisGeometry();
-    if(!g)return false;
-    visualGeometry=g;
-    Object.assign(track.style,{left:g.x+'px',top:g.y+'px',width:g.width+'px',height:g.height+'px'});
-    Object.assign(handle.style,{left:g.artLeft+'px',width:g.artWidth+'px',height:g.artHeight+'px',top:g.top[state.lever]+'px'});
-    track.dataset.installation=conventional?'CONVENTIONAL':'EIS';
-    return true;
-  }
   function mount(){
-    if(track?.isConnected){refreshVisual();return true;}
+    if(track?.isConnected)return true;
     const host=doc.querySelector('#region-main .region-native');
     if(!host)return false;
     // Native canvas coordinates: locked FO-inner photo x=1222,y=127,
@@ -174,13 +163,13 @@
     box.style.cssText='position:absolute;left:'+x.toFixed(2)+'px;top:'+y.toFixed(2)+'px;width:'+VISUAL.width+'px;height:'+VISUAL.height+'px;z-index:21;cursor:pointer;touch-action:none;user-select:none;outline-offset:3px;background:transparent';
     const art=doc.createElement('div');art.className='b737-gear-handle';
     art.style.cssText='position:absolute;left:8px;width:'+VISUAL.artWidth+'px;height:'+VISUAL.artHeight+'px;pointer-events:none;background-image:url("'+sprite+'");background-size:300% 100%;background-repeat:no-repeat;filter:drop-shadow(0 2px 3px #0008)';
-    box.append(art);host.append(box);track=box;handle=art;refreshVisual();
+    box.append(art);host.append(box);track=box;handle=art;
     function press(event){
       if(event.type==='pointerdown'){if(event.button!==0)return;box.setPointerCapture?.(event.pointerId);ensureAudio();audioContext?.resume?.();}
       if(event.type==='pointerup'){
         const r=box.getBoundingClientRect();
         // Detent hit zones track the three physical wheel centers, not the old oversized box.
-        if(r.height>0){const g=visualGeometry||VISUAL;select(api.core.detentAtVisualY((event.clientY-r.top)*g.height/r.height,g));}}
+        select(api.core.detentAtY((event.clientY-r.top)*VISUAL.height/r.height));}
     }
     box.addEventListener('pointerdown',press);
     box.addEventListener('pointerup',press);
@@ -204,7 +193,6 @@
     publish(true);return true;
   }
   root.addEventListener('b737:cockpit-mounted',mount);
-  root.addEventListener('b737:engine-indication-view',mount);
   root.addEventListener('b737:cockpit-lights-ready',()=>{mount();publish(true);});
   root.addEventListener('load',mount);
   if(doc.readyState!=='loading')mount();
@@ -231,7 +219,6 @@
     cutoutHorn:()=>{warning?.cutoutGear?.();sound(hornState());},
     refresh:()=>{source();publish(true);return api.core.lamps(state);},
     getSpriteUrl:()=>sprite,getVisualSpec:()=>VISUAL,
-    getActiveVisualGeometry:()=>visualGeometry?{...visualGeometry}:null,
     getNominalCycleSeconds:()=>api.core.NOMINAL_CYCLE_SEC,
     version:'ATA32-GEAR-0005'
   });
@@ -251,29 +238,6 @@
     top:Object.freeze({UP:6,OFF:65,DN:125}),
     wheelY:Object.freeze({UP:40,OFF:125,DN:210})});
   const detentAtY=y=>y<82.5?'UP':y<167.5?'OFF':'DN';
-  const eisGeometry=()=>({...VISUAL,x:1222+VISUAL.photoX*(372/918)-VISUAL.width/2,
-    y:127+VISUAL.photoY*(694.156862745098/1713),artLeft:8});
-  // Non-EIS source-photo registration: derived from the owner's 2026-11-30
-  // screenshot against the 1463 x 1075 panorama. Wheel centers follow the
-  // three printed detents, independently of EIS and the original artwork.
-  const CONV_VISUAL=Object.freeze({centerX:1354,slotTop:365,slotBottom:780,
-    width:106,artWidth:100,artHeight:150,wheelSourceY:Object.freeze({UP:433,OFF:567,DN:666})});
-  function conventionalGeometry(layout){
-    if(!layout||layout.sourceWidth!==1463||layout.sourceHeight!==1075)return null;
-    const [sx,b,c,sy,tx,ty]=layout.matrix||[];
-    if(![sx,sy,tx,ty,layout.x,layout.y].every(Number.isFinite)||sx<=0||sy<=0||b!==0||c!==0)return null;
-    const r=CONV_VISUAL,artHeight=r.artHeight*sy;
-    const wheelY=Object.fromEntries(Object.entries(r.wheelSourceY).map(([k,y])=>[k,(y-r.slotTop)*sy]));
-    const top=Object.fromEntries(Object.entries(wheelY).map(([k,y])=>[k,y-VISUAL.artWheelY[k]*artHeight/VISUAL.artHeight]));
-    return {x:layout.x+tx+(r.centerX-r.width/2)*sx,y:layout.y+ty+r.slotTop*sy,
-      width:r.width*sx,height:(r.slotBottom-r.slotTop)*sy,artWidth:r.artWidth*sx,
-      artHeight,artLeft:(r.width-r.artWidth)*sx/2,wheelY,top};
-  }
-  function detentAtVisualY(y,g){
-    if(g===VISUAL||!g?.wheelY)return detentAtY(y);
-    const w=g.wheelY;
-    return y<(w.UP+w.OFF)/2?'UP':y<(w.OFF+w.DN)/2?'OFF':'DN';
-  }
   const initial=()=>({lever:'DN',target:'DOWN',
     gear:{nose:'DOWN',left:'DOWN',right:'DOWN'},
     progress:{nose:1,left:1,right:1},elapsed:{nose:0,left:0,right:0},lastReject:null});
@@ -311,5 +275,5 @@
     })),
     auxiliary:Object.fromEntries(POS.map(id=>[id,s.gear[id]==='DOWN']))
   });
-  return {core:Object.freeze({POS,VISUAL,CONV_VISUAL,HYD_MIN_PSI,NOMINAL_CYCLE_SEC,detentAtY,eisGeometry,conventionalGeometry,detentAtVisualY,initial,select,step,lamps})};
+  return {core:Object.freeze({POS,VISUAL,HYD_MIN_PSI,NOMINAL_CYCLE_SEC,detentAtY,initial,select,step,lamps})};
 });
