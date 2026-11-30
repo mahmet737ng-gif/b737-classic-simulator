@@ -150,7 +150,7 @@
   // Instructor feed-matrix is not part of the aircraft instruments.
   // Never calculate the 16-row diagnostic DOM on every ECU tick while
   // Controls is closed; the real EIS/conventional paint remains unchanged.
-  if(!document.body.classList.contains('side-open'))return;
+  if(!document.body?.classList?.contains?.('side-open'))return;
   const owner=$('#isnQuickEngineControls');if(!owner)return;
   let node=$('#isnEngineInstrumentFeedsV1');
   if(!node){

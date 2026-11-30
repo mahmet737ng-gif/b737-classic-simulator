@@ -7,7 +7,7 @@ const path=require('node:path');
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
- const errors=[];page.on('pageerror',e=>errors.push(String(e).slice(0,500)));
+ const errors=[];page.on('pageerror',e=>errors.push(String(e?.stack||e).slice(0,1200)));
  try{
   const response=await page.goto('http://127.0.0.1:8788/panel-mosaic-lab/cockpit/?v=CONV-LAMP-PIXEL-0003',
     {waitUntil:'domcontentloaded',timeout:60000});
@@ -72,7 +72,21 @@ const path=require('node:path');
       item.id+' original photo has no dark glass at calibrated centre: '+item.sample);
   }
   console.log('CONVENTIONAL_GEAR_SIX_REAL_BROWSER_PASS',JSON.stringify(report));
-  await page.screenshot({path:'/tmp/b737-conventional-gear-pixel-qa.png',timeout:20000});
+  await page.waitForSelector('#b737LandingGearSelector',{timeout:15000});
+  const gearLever=await page.evaluate(()=>{
+    const track=document.getElementById('b737LandingGearSelector');
+    const art=track?.querySelector('.b737-gear-handle');
+    const rect=n=>{const r=n?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height}:null;};
+    const result={mode:document.documentElement.dataset.engineIndication,
+      track:rect(track),handle:rect(art),
+      geometry:window.B737LandingGearUnifiedV1?.getActiveVisualGeometry?.()||null,
+      sprite:art?getComputedStyle(art).backgroundImage:null};
+    if(track)track.style.visibility='hidden';
+    return result;
+  });
+  console.log('CONVENTIONAL_GEAR_LEVER_DIAGNOSTIC',JSON.stringify(gearLever));
+  await page.screenshot({path:'/tmp/b737-conventional-gear-selector-hidden.png',timeout:20000});
+  await page.evaluate(()=>{const n=document.getElementById('b737LandingGearSelector');if(n)n.style.visibility='';});
   await page.evaluate(()=>window.B737EngineIndicationModeV1.setMode('EIS'));
   await page.waitForFunction(()=>document.documentElement.dataset.engineIndication==='EIS',null,{timeout:25000});
   const restored=await page.evaluate(()=>{
