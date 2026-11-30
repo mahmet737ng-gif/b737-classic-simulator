@@ -19,14 +19,17 @@ test('TO/GA is not mistaken for an FMC limit or the four-column FMA',()=>{
  assert.equal(T.resolve({phase:'INITIAL_CLIMB',elapsedSec:60}).mode,'CLB');
  assert.equal(T.resolve({phase:'CRUISE'}).mode,'CRZ');
 });
-test('Only rendered inside EIS primary plate, not in the engine oil panel or EADI',()=>{
+test('TMD remains EIS-only while Conventional TAT is registered on the F/O photo',()=>{
  const base=path.join(__dirname,'../panel-mosaic-lab/cockpit');
  const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
  const css=fs.readFileSync(path.join(base,'thrust-mode-annunciator-v1.css'),'utf8');
  const js=fs.readFileSync(path.join(base,'thrust-mode-annunciator-v1.js'),'utf8');
  assert.ok(html.includes('thrust-mode-annunciator-v1.js'));
  assert.ok(css.includes('.texture-piece[data-piece="engine"]'));
- assert.ok(js.includes("dataset.engineIndication!=='CONVENTIONAL'"));
+ assert.ok(js.includes("dataset.engineIndication==='CONVENTIONAL'"));
+ assert.ok(js.includes('const tmdVisible=eis&&!dark'));
+ assert.ok(js.includes("doc.getElementById('fo-owner-panel-v1')"));
+ assert.ok(css.includes('#fo-owner-panel-v1 .unified-tat-eis'));
  assert.ok(!js.includes('B737McpAFDSBridgeV1?.command'));
 });
 
