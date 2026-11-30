@@ -33,7 +33,7 @@ assert.ok(css.includes('.conventional-engine-panel-v1'),'Isolated overlay missin
 assert.ok(css.includes('data-engine-indication="CONVENTIONAL"'),'Conventional CSS toggle missing');
 assert.ok(html.includes('engine-indication-mode-v1.js'),'Unified JS not installed');
 const tmd=file('panel-mosaic-lab/cockpit/thrust-mode-annunciator-v1.js');
-assert.ok(tmd.includes('const tmdVisible=eis&&!dark,tatVisible=!dark;'),
+assert.ok(tmd.includes('const tmdVisible=eis&&!dark,tatVisible=!dark&&(!conventional||!!tatHost);'),
  'TAT must remain powered/displayed in Conventional while the EIS-only TMD remains isolated');
 assert.ok(tmd.includes('tat.hidden=!tatVisible;'),'Conventional TAT readout must not be hidden with EIS TMD');
 assert.ok(tmd.includes("doc.getElementById('fo-owner-panel-v1')"),
