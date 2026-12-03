@@ -140,7 +140,13 @@
   apuFuelPath(){return this.fuel.apuSupply(this.pumps());}
   fuelPath(device,{fuelStartLever}={}){
    if(!IDS.includes(device))throw Error('Unknown engine');
-   const snap=this.chain.get(),obs=snap.observations?.[device];
+   return this.projectFuelPath(device,fuelStartLever,this.chain.get());
+  }
+  // Synchronous projection for callers already holding a fresh observation.
+  // Never reuse a snapshot across a command or simulation step.
+  projectFuelPath(device,fuelStartLever,snap){
+   if(!IDS.includes(device))throw Error('Unknown engine');
+   const obs=snap.observations?.[device];
    const n2=obs?.feedback?.n2Percent?.value??null;
    // Engine-driven suction requires rotation, not AC pump power. Keeping the
    // independent 5% threshold simulated preserves IDLE-at-zero valve motion.
@@ -185,7 +191,7 @@
     const current=this.chain.get();
     const phase=current.phase[id],lever=current.observations[id].feedback.fuelStartLever.value;
     if(!['MOTORING','AWAIT_FUEL_LEVER_IDLE'].includes(phase)&&lever!=='IDLE')continue;
-    const supply=this.fuelPath(id);
+    const supply=this.projectFuelPath(id,undefined,current);
     this.chain.setFuelAvailable(id,supply.available===true);
    }
   }
@@ -239,7 +245,8 @@
    }
    return this.get();
   }
-  get(){const snap=this.chain.get();const paths=Object.fromEntries(IDS.map(d=>[d,this.fuelPath(d)]));
+  get(snap=this.chain.get()){
+   const paths=Object.fromEntries(IDS.map(d=>[d,this.projectFuelPath(d,undefined,snap)]));
    const engines=Object.fromEntries(IDS.map(d=>[d,{phase:snap.phase[d],
     n1ActualSimPct:snap.runningEnvelope?.engines?.[d]?.n1Percent??null,
     n2Percent:snap.observations?.[d]?.feedback?.n2Percent?.value??null,

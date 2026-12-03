@@ -2,7 +2,7 @@
 // Patch only the camera modules in GitHub Pages' separately pinned release.
 // Leave other pinned behavior and the protected panel artwork untouched.
 const fs=require('node:fs'),path=require('node:path');
-const CAMERA='DESKTOP-CAMERA-0002',prefix='panel-mosaic-lab/cockpit/';
+const CAMERA='DESKTOP-CAMERA-0003',prefix='panel-mosaic-lab/cockpit/';
 function install({bytes,root,release}){
  const movedBundles=[];
  const read=name=>fs.readFileSync(path.join(root,prefix,name),'utf8').trim();
@@ -44,9 +44,17 @@ function install({bytes,root,release}){
     app=app.slice(0,a)+replaceSpan(app.slice(a),source.slice(b),start,end);
    }else app=replaceSpan(app,source,start,end);
   }
-  return app.replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0002&ledev');
+  return app.replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0003&ledev');
  });
+ for(const name of ['wheel-pan-model-v1.js','pan-stability-v1.js'])write(prefix+name,read(name));
  for(const name of ['unified-pinch-v1.js','overhead-pinch-bridge-v1.js','overhead-bridge.js'])module(name,()=>read(name));
+ module('avionics-data-network-v1.js',()=>fs.readFileSync(path.join(root,'engine/runtime/avionics-data-network-v1.js'),'utf8').trim());
+ module('avionics-fmc-computer-v1.js',fmc=>replaceSpan(fmc,
+  fs.readFileSync(path.join(root,'engine/integration/avionics-fmc-computer-v1.js'),'utf8'),
+  ' function connect(network){',' return Object.freeze({INPUTS,project,connect});'));
+ module('avionics-network-runtime-v1.js',adapter=>replaceSpan(adapter,read('avionics-network-runtime-v1.js'),
+  ' function fmcFeedsAndRoute(){',' const computer=Computer.connect(network);')
+  .replace('  connectExternal,refresh,topics:network.topics,','  connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,'));
  // The pinned runtime APU display uses the same getter. Carry over just
  // its snapshot-copy path, leaving start timing and all model logic pinned.
  const apuPath='engine/integration/isn-apu-start-chain-v1.js';
@@ -59,13 +67,29 @@ function install({bytes,root,release}){
  if(cloneStart<0||cloneEnd<=cloneStart||apu.split(cloneAnchor).length!==2||before<0||after<0)throw Error('Missing pinned instrument snapshot markers');
  const apuGetter=apu.slice(before,after).replaceAll('copy(', 'copySnapshot(').replace('faultStatus:copySnapshot(faultStatus)', 'faultStatus');
  write(apuPath,(apu.slice(0,before)+apuGetter+apu.slice(after)).replace(cloneAnchor,()=>apuSource.slice(cloneStart,cloneEnd)+cloneAnchor));
+ // Cut repeated full snapshots out of the hot read path. Retain the
+ // pinned loadout defaults, failure behavior, and all testbench dynamics.
+ const fuelPath='engine/integration/isn-09-12-runtime-v1.js';
+ const ecuPath='engine/integration/isn-13-18-ecu-testbench-v1.js';
+ const fuelSource=fs.readFileSync(path.join(root,fuelPath),'utf8');
+ const replaceOnce=(body,from,to)=>{
+  if(body.split(from).length!==2)throw Error('Missing pinned read-path marker '+from);
+  return body.replace(from,()=>to);
+ };
+ let fuel=replaceSpan(get(fuelPath),fuelSource,'  fuelPath(device,','  setEnvironment(');
+ fuel=replaceSpan(fuel,fuelSource,'  refreshFuelDelivery(){','  planThrust(');
+ const oldGet='  get(){const snap=this.chain.get();const paths=Object.fromEntries(IDS.map(d=>[d,this.fuelPath(d)]));';
+ const newGet='  get(snap=this.chain.get()){\n   const paths=Object.fromEntries(IDS.map(d=>[d,this.projectFuelPath(d,undefined,snap)]));';
+ write(fuelPath,replaceOnce(fuel,oldGet,newGet));
+ const ecu=replaceOnce(get(ecuPath),' get(){const base=this.core.get(),snap=this.chain.get();',' get(){const snap=this.chain.get(),base=this.core.get(snap);');
+ write(ecuPath,replaceOnce(ecu,"this.core.fuelPath(id,{fuelStartLever:'IDLE'});","this.core.projectFuelPath(id,'IDLE',snap);"));
  const isnPath=prefix+'isn-cockpit.js',isn=get(isnPath),loaderMarker='    script.onload=resolve;';
  if(!release||isn.split(loaderMarker).length!==2)throw Error('Missing pinned instrument loader marker');
- write(isnPath,isn.replace(loaderMarker,()=>("    if(global==='B737ISNAPUStartChainV1')script.src+='&camera="+CAMERA+"&ghRelease="+release.slice(0,12)+"';\n"+loaderMarker)));
+ write(isnPath,isn.replace(loaderMarker,()=>("    if(['B737ISNAPUStartChainV1','B737ISN0912RuntimeV1','B737ISN1318ECUTestbenchV1'].includes(global))script.src+='&camera="+CAMERA+"&ghRelease="+release.slice(0,12)+"';\n"+loaderMarker)));
  write(prefix+'performance-loader.js',read('performance-loader.js'));
  for(const name of ['index.html','overhead-stage.html','cdu-stage.html']){
   const f=prefix+name;
-  let s=get(f).replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0002&ledev');
+  let s=get(f).replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0003&ledev');
   s=s.replace(/((?:src|href)="[^"]*(?:desktop-bundle-[a-f0-9]+|performance-loader)\.js)([^"]*)"/g,(match,base,query)=>{
    if(!base.endsWith('performance-loader.js')&&!movedBundles.some(name=>base.endsWith(name)))return match;
    return base+query+(query?'&amp;':'?')+'camera='+CAMERA+'"';
@@ -73,7 +97,13 @@ function install({bytes,root,release}){
   if(name==='index.html'){
    const appTag=/<script\s+src="\.\/desktop-bundle-a7262b13b5fc72a5\.js[^"]*"[^>]*><\/script>/;
    if(!appTag.test(s))throw Error('Missing pinned camera app entry script');
-   s=s.replace(/(isn-apu-start-chain-v1\.js\?[^"]*)"/g,(_,url)=>url.replace('ELEC-LIVE-0001','V1-ENGINE-FAILURE-0001')+'&amp;camera='+CAMERA+'"');
+   const dynamicRevisions={
+    'isn-apu-start-chain-v1.js':'V1-ENGINE-FAILURE-0001',
+    'isn-09-12-runtime-v1.js':'FUEL-DEFAULT-6000-01',
+    'isn-13-18-ecu-testbench-v1.js':'V1-ENGINE-FAILURE-0001'
+   };
+   s=s.replace(/((isn-(?:apu-start-chain|09-12-runtime|13-18-ecu-testbench)-v1\.js)\?[^"]*)"/g,
+    (_,url,file)=>url.replace(/([&;]v=)[^&"]+/, '$1'+dynamicRevisions[file])+'&amp;camera='+CAMERA+'"');
    s=s.replace(/(src="\.\/isn-cockpit\.js\?[^"]*)"/,'$1&amp;camera='+CAMERA+'"');
    s=s.replace(appTag,tag=>['wheel-pan-model-v1.js','pan-stability-v1.js']
     .map(file=>'<script src="./'+file+'?v='+CAMERA+'" defer></script>').join('')+tag);

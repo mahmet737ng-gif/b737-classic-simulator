@@ -450,14 +450,14 @@ class Testbench{
    }
   }
   return this.get();}
- get(){const base=this.core.get(),snap=this.chain.get();
+ get(){const snap=this.chain.get(),base=this.core.get(snap);
   const engines={};const alerts=[];
   for(const id of ENGINES){
    const e=base.engines[id],oil=this.oil[id],needle=this.coast[id],phase=e.phase;
    const running=phase==='RUNNING';
    // Probe the actual ISN-12 source graph as though IDLE were selected. This
    // includes engine-driven suction when motor N2 is rotating, not only pumps.
-   const fuelReady=this.core.fuelPath(id,{fuelStartLever:'IDLE'});
+   const fuelReady=this.core.projectFuelPath(id,'IDLE',snap);
    const n2Observed=snap.observations[id].feedback.n2Percent.value;
    const startCue=fuelReady.reason; // State only; no pilot-facing instructions.
    engines[id]={phase,n1Percent:round(needle.n1),n2Percent:round(needle.n2),

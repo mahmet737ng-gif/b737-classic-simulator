@@ -84,8 +84,9 @@
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
-  const out=network.producer('FMC');let previous='',updating=false;
+  const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false;
   function refresh(){
+   if(batchDepth){dirty=true;return null;}
    if(updating)return null;
    updating=true;
    try{const value=project(network),fingerprint=JSON.stringify(value);
@@ -93,9 +94,17 @@
     return value;
    }finally{updating=false;}
   }
+  function batch(apply){
+   batchDepth++;
+   try{return apply();}
+   finally{
+    batchDepth--;
+    if(!batchDepth&&dirty){dirty=false;refresh();}
+   }
+  }
   const unsub=network.subscribe('*',msg=>{if(msg.topic!=='fmc.computed')refresh();},{replay:false});
   refresh();
-  return Object.freeze({refresh,getState:()=>copy(project(network)),disconnect:unsub});
+  return Object.freeze({refresh,batch,getState:()=>copy(project(network)),disconnect:unsub});
  }
  return Object.freeze({INPUTS,project,connect});
 });

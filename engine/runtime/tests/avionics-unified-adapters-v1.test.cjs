@@ -79,3 +79,24 @@ test('Unified sensor ingest accepts installed device channel and propagates to F
  assert.equal(n.getFmcInputs().radioUpdate.fixComputed,false);
  assert.throws(()=>n.connectExternal('ADC'),/OWNER_ALREADY_CONNECTED/);
 });
+
+test('Unified samples the ECU once per health tick and reports diagnostics on demand',()=>{
+ const w=mount(),n=w.B737UnifiedAvionicsNetworkV1;
+ let samples=0;
+ const original=w.B737ISNCockpitV1.getECUState;
+ w.B737ISNCockpitV1.getECUState=()=>{
+  samples++;
+  const state=original();
+  state.aircraft.iasKt=200+samples;
+  state.fuel.tanksKg.main1+=samples;
+  return state;
+ };
+ assert.equal(w.tick(),undefined);
+ assert.equal(samples,1);
+ assert.equal(n.getSignal('flightcontext.state').value.iasKt,201);
+ assert.equal(n.getSignal('fuel.quantity').value.totalKg,5201);
+ const diagnostics=n.refresh();
+ assert.equal(samples,2);
+ assert.equal(diagnostics.schema,'B737_AVIONICS_NETWORK_V1');
+ assert.equal(diagnostics.stale,0);
+});

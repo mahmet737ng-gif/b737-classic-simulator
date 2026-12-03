@@ -62,13 +62,19 @@
   const state=new Map(),owners=new Set(),listeners=new Map(),trace=[],errors=[];
   let revision=0;
   function error(item){errors.push(item);if(errors.length>32)errors.shift();if(typeof onError==='function')onError(item);}
+  function expired(topic,stored,stamp){
+   return stored.quality==='VALID'&&stamp-stored.receivedAtMs>CATALOG[topic].ttl;
+  }
   function read(topic){
    if(!Object.hasOwn(CATALOG,topic))throw Error('UNKNOWN_TOPIC_'+topic);
    const stored=state.get(topic);
    if(!stored)return {topic,owner:CATALOG[topic].owner,quality:'UNKNOWN',origin:'UNVERIFIED',value:null,revision:0,receivedAtMs:null,reason:'NO_SOURCE_CONNECTED'};
-   const next=copy(stored),ttl=CATALOG[topic].ttl;delete next.fingerprint;
-   if(next.quality==='VALID'&&now()-next.receivedAtMs>ttl){next.quality='STALE';next.reason='TIME_TO_LIVE_EXCEEDED';}
-   return next;
+   const stale=expired(topic,stored,now());
+   // The fingerprint contains the entire payload again as JSON; keep it
+   // internal rather than copying and dropping it on every signal read.
+   return {topic,owner:stored.owner,quality:stale?'STALE':stored.quality,
+    origin:stored.origin,value:copy(stored.value),revision:stored.revision,
+    receivedAtMs:stored.receivedAtMs,reason:stale?'TIME_TO_LIVE_EXCEEDED':copy(stored.reason)};
   }
   function producer(owner){
    if(!/^[A-Z][A-Z_0-9]{1,32}$/.test(owner))throw Error('INVALID_OWNER');
@@ -93,7 +99,7 @@
     revision++;
     const next={topic,owner,quality,origin,value:payload,revision,receivedAtMs:stamp,reason,fingerprint};
     state.set(topic,next);
-    const record=read(topic);delete record.fingerprint;
+    const record=read(topic);
     trace.push({topic,owner,quality,revision,receivedAtMs:stamp});
     if(trace.length>256)trace.shift();
     for(const key of [topic,'*'])for(const listener of [...(listeners.get(key)||[])])try{listener(copy(record));}catch(e){error({topic,consumerError:String(e?.message||e),revision});}
@@ -110,7 +116,19 @@
    return ()=>listeners.get(topic)?.delete(fn);
   }
   function snapshot(){return Object.fromEntries(Object.keys(CATALOG).map(topic=>[topic,read(topic)]));}
-  function audit(){const signals=Object.values(snapshot());return {schema:'B737_AVIONICS_NETWORK_V1',revision,totalTopics:signals.length,valid:signals.filter(x=>x.quality==='VALID').length,stale:signals.filter(x=>x.quality==='STALE').length,unavailable:signals.filter(x=>x.quality==='UNKNOWN').map(x=>x.topic),invalid:signals.filter(x=>x.quality==='INVALID').map(x=>x.topic),owners:[...owners],errors:copy(errors),trace:copy(trace)};}
+  function audit(){
+   let valid=0,stale=0;
+   const invalid=[],unavailable=[],topics=Object.keys(CATALOG),stamp=now();
+   for(const topic of topics){
+    const sample=state.get(topic);
+    if(!sample||sample.quality==='UNKNOWN')unavailable.push(topic);
+    else if(expired(topic,sample,stamp))stale++;
+    else if(sample.quality==='VALID')valid++;
+    else if(sample.quality==='INVALID')invalid.push(topic);
+   }
+   return {schema:'B737_AVIONICS_NETWORK_V1',revision,totalTopics:topics.length,
+    valid,stale,unavailable,invalid,owners:[...owners],errors:copy(errors),trace:copy(trace)};
+  }
   return Object.freeze({producer,read,subscribe,snapshot,audit,topics:()=>Object.keys(CATALOG),getRevision:()=>revision});
  }
  return Object.freeze({CATALOG,QUALITIES,ORIGINS,createNetwork});

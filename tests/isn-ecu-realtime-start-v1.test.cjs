@@ -20,6 +20,18 @@ assert.equal(s.get().timing.apuReadyMs,85000);
 assert.equal(s.get().timing.engineMotoringMs,28000);
 assert.equal(s.get().timing.engineLightoffMs,37000);
 assert.equal(s.get().engines.engine1.phase,'OFF');
+// A display read samples the start chain exactly once and stays detached.
+const coldReading=s.get();
+const originalGet=s.chain.get;
+let snapshotReads=0;
+s.chain.get=function(){snapshotReads++;return originalGet.call(this);};
+try{
+ const sample=s.get();
+ assert.equal(snapshotReads,1);
+ assert.deepEqual(sample,coldReading);
+ sample.engines.engine1.n2Percent=123;
+ assert.deepEqual(s.get(),coldReading);
+}finally{s.chain.get=originalGet;}
 s.battery(true);
 s.startAPU();
 assert.equal(s.get().apu.phase,'INLET_DOOR');

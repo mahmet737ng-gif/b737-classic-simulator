@@ -125,8 +125,8 @@
    displayRoute:r.displayRoute??null,legsVerified:r.legsVerified===true,discontinuitiesUnknown:r.discontinuitiesUnknown!==false,
    routeSource:'DUAL_CDU_SHARED_SESSION',transactional:true},'CREW_ENTRY');
  }
- function engine(){
-  const e=snapshotFns.ecu();
+ function engine(sample){
+  const e=sample.ecu();
   if(!e?.engines)return;
   for(const n of [1,2]){
    const v=e.engines['engine'+n];if(!v||typeof v!=='object')continue;
@@ -137,12 +137,11 @@
   // An ECU fuel-flow indication is NOT a fuel-quantity summation signal.
   // Fuel quantity stays UNKNOWN until an authoritative summation adapter is attached.
  }
- function auxiliarySystems(){
-  const ecu=snapshotFns.ecu();
+ function auxiliarySystems(sample){
+  const ecu=sample.ecu();
   if(!ecu)return;
   const aircraft=ecu.aircraft;
-  const scenarioApi=root.B737UnifiedFlightScenarioV1;
-  const scenario=scenarioApi?.getDiagnostics?.()?.active===true?scenarioApi.getState?.():null;
+  const scenario=sample.scenario();
   if(scenario||(aircraft&&typeof aircraft==='object'))
    send('FLIGHT_CONTEXT','flightcontext.state',{
     pressureAltitudeFt:scenario?.altitudeFt??aircraft?.pressureAltitudeFt??null,
@@ -160,8 +159,8 @@
    send('FUEL','fuel.pumps',{observations:pumps,
     note:'INCLUDES_HYDRAULIC_PUMPS; EQUIPMENT_FEED_ASSIGNMENTS_UNVERIFIED'},'TRAINING_SCENARIO');
  }
- function fuelQuantity(){
-  const fuel=snapshotFns.ecu()?.fuel;
+ function fuelQuantity(sample){
+  const fuel=sample.ecu()?.fuel;
   const t=fuel?.tanksKg;
   if(!t||!['main1','main2','center'].every(k=>typeof t[k]==='number'&&Number.isFinite(t[k])&&t[k]>=0))return;
   const totalKg=t.main1+t.main2+t.center;
@@ -169,10 +168,9 @@
    source:'ISN09_12_SIMULATED_TANKS_NOT_A_VERIFIED_FUEL_SUMMATION_UNIT',
    trainingModel:true},'TRAINING_SCENARIO');
  }
- function airGround(){
-  const scenarioApi=root.B737UnifiedFlightScenarioV1;
-  const scenario=scenarioApi?.getDiagnostics?.()?.active===true?scenarioApi.getState?.():null;
-  const a=snapshotFns.ecu()?.aircraft;
+ function airGround(sample){
+  const scenario=sample.scenario();
+  const a=sample.ecu()?.aircraft;
   if(scenario||typeof a?.onGround==='boolean'){
    send('AIRGROUND','aircraft.airground',{onGround:scenario?!scenario.airborne:a.onGround,
     source:scenario?'FLIGHT_SCENARIO_INSTRUCTOR_OVERRIDE':'ISN13_18_TRAINING_FLIGHT_CONTEXT'},'TRAINING_SCENARIO');
@@ -202,13 +200,31 @@
   const time=new Date();
   send('CLOCK','clock.utc',{isoUtc:time.toISOString(),epochMs:time.valueOf()},'LIVE_SYSTEM');
  }
+ const adapters=[electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,profile,clock];
+ // One consistent set of observed values per poll; each getter copies a
+ // large simulation snapshot, so avoid refetching it for each topic.
+ function once(get){
+  let called=false,value;
+  return ()=>{
+   if(!called){called=true;value=get();}
+   return value;
+  };
+ }
  function refresh(){
   refreshPending=false;
-  for(const f of [electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,profile,clock])try{f()}catch(e){
-   faults.push({source:f.name,error:String(e.message||e)});if(faults.length>32)faults.shift();
-  }
-  computer.refresh(); // Let TTL expiry invalidate computed FMC even without new sensor frames.
-  return network.audit();
+  const sample={
+   ecu:once(snapshotFns.ecu),
+   scenario:once(()=>{
+    const api=root.B737UnifiedFlightScenarioV1;
+    return api?.getDiagnostics?.()?.active===true?api.getState?.():null;
+   })
+  };
+  computer.batch(()=>{
+   for(const f of adapters)try{f(sample)}catch(e){
+    faults.push({source:f.name,error:String(e.message||e)});if(faults.length>32)faults.shift();
+   }
+   computer.refresh(); // Recheck TTL even when no sensor value changed.
+  });
  }
  const computer=Computer.connect(network);
  network.subscribe('*',record=>{
@@ -234,7 +250,7 @@
   getSignal:topic=>{flushRefresh();return network.read(topic)},getSnapshot:()=>{flushRefresh();return network.snapshot()},
   getDiagnostics:()=>{flushRefresh();return {...network.audit(),adapterErrors:clone(faults)}},
   getFmcInputs:()=>{flushRefresh();return computer.getState()},subscribe:(...args)=>{flushRefresh();return network.subscribe(...args)},
-  connectExternal,refresh,topics:network.topics,
+  connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,
   configureSensorIngress(options){
    if(!sensorIngress)throw Error('SENSOR_INGRESS_MODULE_NOT_LOADED');
    if(options?.equipment)for(const [kind,nums] of Object.entries(options.equipment)){

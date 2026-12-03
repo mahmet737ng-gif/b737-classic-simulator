@@ -81,3 +81,39 @@ test('source expiry removes readiness even without new event',()=>{
  now=3000;assert.equal(f.getState().guidance.routeEvidenceReady,false);
  assert.equal(n.read('irs.left').quality,'STALE');
 });
+
+test('a same-tick batch publishes one settled FMC projection and preserves freshness',()=>{
+ let time=0;
+ const n=Net.createNetwork({now:()=>time}),f=Fmc.connect(n);
+ const route=n.producer('CDU'),gps=n.producer('GPS'),feeds=n.producer('FMC_FEEDS');
+ const computed=[];
+ n.subscribe('fmc.computed',r=>computed.push(r.value),{replay:false});
+ f.batch(()=>{
+  publish(route,'crew.flightplan',{origin:'OIII',dest:'OIMM',active:true,legsVerified:true,discontinuitiesUnknown:false},'CREW_ENTRY');
+  f.batch(()=>{
+   publish(gps,'navigation.gps1',{fixValid:true,lat:35.6,lon:51.3});
+   publish(feeds,'electrical.fmcFeeds',{FMC1:{feed:'PRESENT'},FMC2:{feed:'UNKNOWN'}});
+  });
+  assert.equal(computed.length,0);
+  f.refresh();
+ });
+ assert.equal(computed.length,1);
+ assert.equal(computed[0].guidance.routeEvidenceReady,true);
+ assert.deepEqual(computed[0],f.getState());
+ time=3000;
+ f.batch(()=>f.refresh());
+ assert.equal(computed.length,2);
+ assert.equal(computed[1].guidance.routeEvidenceReady,false);
+ const stats=n.audit(),records=Object.values(n.snapshot());
+ for(const key of ['VALID','STALE'])assert.equal(stats[key.toLowerCase()],records.filter(x=>x.quality===key).length);
+ assert.deepEqual(stats.unavailable,records.filter(x=>x.quality==='UNKNOWN').map(x=>x.topic));
+});
+
+test('read does not expose a fingerprint or share nested state with independent readers',()=>{
+ const n=Net.createNetwork();
+ publish(n.producer('FUEL'),'fuel.quantity',{totalKg:2200,tanksKg:{main1:1200,main2:1000,center:0}});
+ const reading=n.read('fuel.quantity');
+ assert.equal(Object.hasOwn(reading,'fingerprint'),false);
+ reading.value.tanksKg.main1=42;
+ assert.equal(n.read('fuel.quantity').value.tanksKg.main1,1200);
+});

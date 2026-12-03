@@ -43,6 +43,7 @@
     script.async=false;
     script.src=new URL(path,moduleBase).href+'?cb=CB-UNIFIED-0001&v='+(global==='B737ISN1318ECUTestbenchV1'?'APU-OIL4-0001-ENG-OIL-DYNAMIC-0002':global==='B737PneumaticsV6'?'AIRCON-FCOM-0001':global==='B737ISNUnifiedControlRouterV1'?'ENGINE-START-ACK-0001':global==='B737ClassicFuelSystemV1'?'ATA28-FAILURES-FUEL-0002':'ELEC-LIVE-0001');
     if(global==='B737ISNAPUStartChainV1')script.src+='&snapshot=0001';
+    if(global==='B737ISN0912RuntimeV1'||global==='B737ISN1318ECUTestbenchV1')script.src+='&snapshot=0003';
     script.onload=resolve;
     script.onerror=()=>reject(Error('Missing integration script '+path));
     document.head.append(script);
