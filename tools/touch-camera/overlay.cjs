@@ -32,6 +32,7 @@ function install({bytes,root,release}){
   for(const [start,end] of [
    [' const wheelController=', ' const panGuard='],
    [' let wheelZoom=null,',' function focus('],
+   [' function panWheel(', ' function command('],
    ["  if(d.kind==='wheel-pan')", ' function updateCduStatus('],
    ["  if(d.kind==='wheel-pan')","  updateCduStatus();"],
    [" vp.addEventListener('wheel',",' async function start()']
@@ -46,11 +47,6 @@ function install({bytes,root,release}){
   return app.replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0002&ledev');
  });
  for(const name of ['unified-pinch-v1.js','overhead-pinch-bridge-v1.js','overhead-bridge.js'])module(name,()=>read(name));
- const cdu=prefix+'cdu-bridge.js',bridge=get(cdu);
- const wheelMarker="kind:'zoom',delta:e.deltaY,";
- if(bridge.split(wheelMarker).length!==2)throw Error('Missing pinned CDU wheel handler');
- write(cdu,bridge.replace(wheelMarker,wheelMarker+'deltaMode:e.deltaMode,'));
- for(const name of ['wheel-pan-model-v1.js','pan-stability-v1.js'])write(prefix+name,read(name));
  // The pinned runtime APU display uses the same getter. Carry over just
  // its snapshot-copy path, leaving start timing and all model logic pinned.
  const apuPath='engine/integration/isn-apu-start-chain-v1.js';
@@ -70,8 +66,8 @@ function install({bytes,root,release}){
  for(const name of ['index.html','overhead-stage.html','cdu-stage.html']){
   const f=prefix+name;
   let s=get(f).replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0002&ledev');
-  s=s.replace(/((?:src|href)="[^"]*(?:desktop-bundle-[a-f0-9]+|performance-loader|cdu-bridge)\.js)([^"]*)"/g,(match,base,query)=>{
-   if(!base.endsWith('performance-loader.js')&&!base.endsWith('cdu-bridge.js')&&!movedBundles.some(name=>base.endsWith(name)))return match;
+  s=s.replace(/((?:src|href)="[^"]*(?:desktop-bundle-[a-f0-9]+|performance-loader)\.js)([^"]*)"/g,(match,base,query)=>{
+   if(!base.endsWith('performance-loader.js')&&!movedBundles.some(name=>base.endsWith(name)))return match;
    return base+query+(query?'&amp;':'?')+'camera='+CAMERA+'"';
   });
   if(name==='index.html'){
