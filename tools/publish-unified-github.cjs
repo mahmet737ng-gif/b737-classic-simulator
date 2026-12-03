@@ -73,6 +73,7 @@ function publish(){
   }
   // Add checksum-verified cockpit sounds to the actual pinned release.
   require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
+  require('./touch-camera/overlay.cjs').install({bytes,root:ROOT});
   // Static resources are served within the repository's project URL, not /.
   // Only browser runtime files are overlaid; the existing public Pages tree
   // supplies original reference artwork and shared source dependencies.

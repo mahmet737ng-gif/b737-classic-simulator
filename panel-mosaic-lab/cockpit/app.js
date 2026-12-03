@@ -53,7 +53,7 @@
   const region=document.createElement('section'),overheadFrame=document.createElement('iframe');
   overheadFrame.id='overheadFrame';
   overheadFrame.title='Interactive Overhead LGT-0003';
-  overheadFrame.src=layout.embeddedUrl+'&photoInput=PHOTO-INPUT-0001&ledev=LEDEV-0006&lelogic=LEDEV-STAGED-V1&aspObs=ASP-OBS-CENTER-0005-FACE&pmc=PMC-GLASS-0004';
+  overheadFrame.src=layout.embeddedUrl+'&photoInput=PHOTO-INPUT-0001&camera=0001&ledev=LEDEV-0006&lelogic=LEDEV-STAGED-V1&aspObs=ASP-OBS-CENTER-0005-FACE&pmc=PMC-GLASS-0004';
   region.append(overheadFrame);
   return region;
  }
@@ -216,7 +216,7 @@
   const y=(r?r.top:0)-v.top+pending.y*(r?r.height/pending.frame.clientHeight:1);
   const left=vp.scrollLeft,top=vp.scrollTop;
   const offsetX=parseFloat(scene.style.left)||0,offsetY=parseFloat(scene.style.top)||0;
-  pending.anchor={kind:'wheel-commit',x,y,left,top,offsetX,offsetY,
+  pending.anchor={kind:'wheel-commit',x,y,left,top,offsetX,offsetY,width:vp.clientWidth,height:vp.clientHeight,
    sourceX:(left+x-offsetX)/zoom,sourceY:(top+y-offsetY)/zoom};
  }
  function previewWheelZoom(){
@@ -224,9 +224,8 @@
   const pending=wheelZoom;if(!pending)return;
   const trace=window.B737BootTrace,start=trace?performance.now():0;
   if(!pending.anchor)captureWheelAnchor(pending);
-  const {x,y,left,top,offsetX,offsetY,sourceX,sourceY}=pending.anchor,scale=pending.next;
-  const dx=x+left-offsetX-sourceX*scale,dy=y+top-offsetY-sourceY*scale;
-  scene.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';
+  const {x,y,sourceX,sourceY}=pending.anchor,scale=pending.next;
+  paintTouchCamera(pending.anchor,scale,touchPosition(pending.anchor,scale,sourceX*scale-x,sourceY*scale-y));
   trace?.zoom('wheel-preview',start,scale,undefined,pending.inputTime);
  }
  function queueWheelZoom(delta,x,y,inputTime,child=null){
@@ -250,46 +249,78 @@
  function frameInputTime(message){
   return Number.isFinite(message.inputAt)?message.inputAt-performance.timeOrigin:undefined;
  }
- // Responsive two-finger zoom adapter for the outer canvas. This touches only
- // viewport transforms, never protected cockpit artwork or switch geometry.
+ // TOUCH-CAMERA-0001: paint only a transform while fingers are moving.
+ // Read viewport geometry once. The preview and committed camera use the
+ // same bounds so lifting a finger at a canvas edge cannot snap the view.
+ function touchCamera(){
+  if(!assembly)return null;
+  finishWheelZoom();
+  wheelController?.cancel();
+  endParentDrag();
+  if(drag?.source==='iframe')drag=null;
+  const left=vp.scrollLeft,top=vp.scrollTop;
+  const offsetX=parseFloat(scene.style.left)||0,offsetY=parseFloat(scene.style.top)||0;
+  window.B737ImageLoader.setTouchCameraActive?.(true);
+  return {zoom,left,top,offsetX,offsetY,width:vp.clientWidth,height:vp.clientHeight};
+ }
+ function touchPosition(start,scale,targetX,targetY){
+  const w=assembly.canvas.width*scale,h=assembly.canvas.height*scale;
+  const offsetX=Math.max(0,(start.width-w)/2),offsetY=Math.max(0,(start.height-h)/2);
+  return {
+   offsetX,offsetY,
+   left:model.clamp(targetX+offsetX,0,Math.max(0,Math.ceil(w)-start.width)),
+   top:model.clamp(targetY+offsetY,0,Math.max(0,Math.ceil(h)-start.height))
+  };
+ }
+ function paintTouchCamera(start,scale,pos){
+  const dx=start.left-pos.left+pos.offsetX-start.offsetX;
+  const dy=start.top-pos.top+pos.offsetY-start.offsetY;
+  const transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';
+  if(start.transform!==transform)scene.style.transform=start.transform=transform;
+ }
+ function settleTouchCamera(){
+  window.B737ImageLoader.setTouchCameraActive?.(false);
+  scheduleViewRefresh();
+ }
  window.B737UnifiedPinchAdapterV1=Object.freeze({
+  beginPan:touchCamera,
+  movePan(start,dx,dy){
+   if(!start||![dx,dy].every(Number.isFinite))return;
+   const pos=touchPosition(start,start.zoom,start.left-start.offsetX-dx,start.top-start.offsetY-dy);
+   paintTouchCamera(start,start.zoom,pos);
+   start.pos=pos;
+  },
+  endPan(start){
+   if(start?.pos){
+    scene.style.transform='scale('+zoom+')';
+    vp.scrollTo(start.pos.left,start.pos.top);
+   }
+   settleTouchCamera();
+  },
   begin(distance,x,y){
-   if(!assembly||!Number.isFinite(distance)||distance<2)return null;
-   finishWheelZoom();
-   wheelController?.cancel();
-   endParentDrag();
-   if(drag?.source==='iframe')drag=null;
-   const beforeX=parseFloat(scene.style.left)||0,beforeY=parseFloat(scene.style.top)||0;
-   const left=vp.scrollLeft,top=vp.scrollTop;
-   return {distance,zoom,left,top,x,y,
-    offsetX:beforeX,offsetY:beforeY,
-    sourceX:(left+x-beforeX)/zoom,
-    sourceY:(top+y-beforeY)/zoom};
+   if(![distance,x,y].every(Number.isFinite)||distance<2)return null;
+   const start=touchCamera();
+   if(!start)return null;
+   return Object.assign(start,{distance,
+    sourceX:(start.left+x-start.offsetX)/start.zoom,
+    sourceY:(start.top+y-start.offsetY)/start.zoom});
   },
   move(start,distance,x,y){
-   if(!start||!assembly||![distance,x,y].every(Number.isFinite)||distance<2)return;
+   if(!start||![distance,x,y].every(Number.isFinite)||distance<2)return;
    const profiler=window.B737InteractionProfilerV1,trace=window.B737BootTrace;
    const started=profiler||trace?performance.now():0;
    const next=model.clamp(start.zoom*distance/start.distance,.04,2);
-   // Compositor-only preview: freeze the scroll range, parent position and
-   // texture level while the fingers move. One scene transform keeps the
-   // exact aircraft source point under the moving gesture midpoint.
-   // Layout, sizer, scroll and inherited --zoom commit exactly ONCE on end.
-   const dx=x+start.left-start.offsetX-start.sourceX*next;
-   const dy=y+start.top-start.offsetY-start.sourceY*next;
-   scene.style.transform='translate('+dx+'px,'+dy+'px) scale('+next+')';
+   paintTouchCamera(start,next,touchPosition(start,next,start.sourceX*next-x,start.sourceY*next-y));
    start.latestZoom=next;start.latestX=x;start.latestY=y;
    trace?.zoom('pinch-preview',started,next);
    if(profiler)profiler.markWork('ZOOM compositor preview transform',performance.now()-started);
   },
   end(start){
-   if(!assembly)return;
    if(start&&Number.isFinite(start.latestZoom)){
-    // Commit the preview's exact zoom anchor in one geometry/scroll pass.
-    // The former applyZoom path ran this work on EVERY touch frame.
     applyZoom(start.latestZoom,0,0,start.latestX,start.latestY,start);
+    commitZoomPresentation();
    }
-   commitZoomPresentation();
+   settleTouchCamera();
   }
  });
  function focus(id){wheelController?.cancel();focused=id;const r=model.target(assembly,id);if(!r)return;const scale=model.fit(r,vp.clientWidth,vp.clientHeight);applyZoom(scale,0,0,0,0);vp.scrollLeft=Math.max(0,(r.x+r.w/2)*zoom-vp.clientWidth/2);vp.scrollTop=Math.max(0,r.y*zoom-38);for(const b of document.querySelectorAll('[data-focus]'))b.classList.toggle('active',b.dataset.focus===id);const labels={all:'Full Cockpit',overhead:'Interactive Overhead',main:'Main Panel',pedestal:'Pedestal','cdu-captain':'Captain CDU','cdu-first-officer':'First Officer CDU','cdu-both':'Captain and First Officer CDUs'};byId('viewLabel').textContent=labels[id];byId('selectionTitle').textContent=r.label||'ALL COCKPIT';byId('selectionDescription').textContent=id.startsWith('cdu-')?'Approved 70-key CDU; independent display with shared FMC data':id==='overhead'?'110 interactive lamps and controls from approved artwork':id==='pedestal'?'Original Throttle Quadrant, Fire Panel and radios arranged independently without overlap':'Original source photos assembled with preserved aspect ratios';byId('selectionSize').textContent='';byId('originalLink').hidden=true;}

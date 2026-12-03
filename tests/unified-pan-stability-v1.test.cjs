@@ -78,3 +78,75 @@ test('resize anchor adjustment keeps same source pixel at viewport center',()=>{
  assert.match(file('app.js'),/oldWidth-vp\.clientWidth/);
  assert.match(file('app.js'),/oldHeight-vp\.clientHeight/);
 });
+
+test('touch transport batches swipes, preserves taps, and ignores iframe transform feedback',()=>{
+ const vm=require('node:vm');
+ const handlers={},windowHandlers={},frames=new Map(),calls=[];
+ let id=0,frameReads=0;
+ const source={},viewport={style:{},addEventListener:(type,fn)=>handlers[type]=fn,
+  getBoundingClientRect:()=>({left:0,top:50})};
+ const oh={contentWindow:source,clientWidth:1000,clientHeight:1000,
+  getBoundingClientRect(){frameReads++;return {left:20,top:100,width:500,height:500};}};
+ const adapter={};
+ for(const fn of ['beginPan','movePan','endPan','begin','move','end']){
+  adapter[fn]=(...a)=>{calls.push([fn,...a]);return {}};
+ }
+ const window={B737UnifiedPinchAdapterV1:adapter,addEventListener:(t,fn)=>windowHandlers[t]=fn};
+ vm.runInNewContext(file('unified-pinch-v1.js'),{
+  window,document:{getElementById:name=>name==='viewport'?viewport:oh},
+  location:{origin:'https://test.invalid'},requestAnimationFrame:fn=>{frames.set(++id,fn);return id;},
+  cancelAnimationFrame:n=>frames.delete(n)
+ });
+ const step=()=>{const f=[...frames.values()];frames.clear();for(const fn of f)fn();};
+ const touch=(x,y,n=1)=>({identifier:n,clientX:x,clientY:y});
+ const dispatch=(type,touches,changedTouches=[],isControl=false)=>{
+  const e={type,touches,changedTouches,target:{closest:()=>isControl},cancelable:true,
+   preventDefault(){this.prevented=true;},stopImmediatePropagation(){}};
+  handlers[type](e);return e;
+ };
+ dispatch('touchstart',[touch(10,10)],[],true);
+ assert.equal(dispatch('touchend',[],[touch(10,10)]).prevented,undefined);
+ assert.equal(calls.length,0);
+ dispatch('touchstart',[touch(150,200)]);
+ for(let i=1;i<=100;i++)dispatch('touchmove',[touch(150-i,200-i)]);
+ assert.equal(calls.length,0);
+ assert.equal(frames.size,1);
+ step();
+ assert.deepEqual(calls.map(x=>x[0]),['beginPan','movePan']);
+ assert.deepEqual(calls[1].slice(2),[-100,-100]);
+ dispatch('touchend',[],[touch(48,98)]);
+ assert.deepEqual(calls[2].slice(2),[-102,-102]);
+ assert.equal(calls[3][0],'endPan');
+ calls.length=0;
+ const send=(kind,p,origin='https://test.invalid')=>windowHandlers.message({origin,source,data:{type:'b737:cockpit-overhead',kind,...p}});
+ send('pinch-start',{x:120,y:100,distance:100,screenX:80,screenY:150,screenDistance:50},'https://else.invalid');
+ assert.equal(calls.length,0);
+ send('pinch-start',{x:120,y:100,distance:100,screenX:80,screenY:150,screenDistance:50});
+ assert.deepEqual(calls[0],['begin',50,80,100]);
+ for(let i=1;i<=100;i++)send('pinch-move',{screenX:80+i,screenY:150,screenDistance:80});
+ step();
+ assert.deepEqual(calls[1].slice(2),[80,180,100]);
+ assert.equal(frameReads,1);
+ send('pinch-end',{});
+ assert.equal(calls[2][0],'end');
+ assert.equal(calls.length,3);
+});
+
+test('pinch with a third finger or reversed touch order keeps the original pair',()=>{
+ const vm=require('node:vm'),handlers={},samples=[],frames=[];
+ const vp={style:{},getBoundingClientRect:()=>({left:10,top:20}),addEventListener:(t,f)=>handlers[t]=f};
+ const window={addEventListener(){},B737UnifiedPinchAdapterV1:{
+  begin(...v){samples.push(v);return {}},move(_, ...v){samples.push(v)},end(){samples.push('end')}
+ }};
+ vm.runInNewContext(file('unified-pinch-v1.js'),{window,document:{getElementById:()=>vp},
+  requestAnimationFrame:f=>frames.push(f),cancelAnimationFrame(){}});
+ const t=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
+ const send=(type,touches,changedTouches=[])=>handlers[type]({type,touches,changedTouches,target:{closest:()=>false},
+  cancelable:true,preventDefault(){},stopImmediatePropagation(){}});
+ send('touchstart',[t(1,50,100),t(2,150,100)]);
+ send('touchstart',[t(3,940,920),t(1,50,100),t(2,150,100)]);
+ send('touchmove',[t(2,160,110),t(3,200,600),t(1,40,110)]);
+ frames.shift()();
+ send('touchend',[t(2,160,110),t(3,200,600)],[t(1,30,110)]);
+ assert.deepEqual(samples,[[100,90,80],[120,90,90],[130,85,90],'end']);
+});

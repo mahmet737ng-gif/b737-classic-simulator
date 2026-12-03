@@ -246,7 +246,7 @@
   pendingPan=null;
  }
  document.addEventListener('pointerdown',e=>{
-  if(e.button!==0||isControl(e))return;
+  if(e.pointerType==='touch'||e.button!==0||isControl(e))return;
   if(drag!==null)flushPan();
   drag=e.pointerId;
   send({kind:'pan-start',screenX:e.screenX,screenY:e.screenY});
@@ -257,6 +257,7 @@
   if(!panFrame)panFrame=requestAnimationFrame(()=>{panFrame=0;flushPan();});
  });
  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+  if(drag!==e.pointerId)return;
   if(drag!==null){
    if(type==='pointerup'&&e.pointerId===drag&&Number.isFinite(e.screenX)&&Number.isFinite(e.screenY))
     pendingPan={screenX:e.screenX,screenY:e.screenY};

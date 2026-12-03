@@ -1,180 +1,131 @@
-/* UNIFIED-PINCH-0001 — zoom and pan the cockpit, never the browser page.
-   Works over the main panel and pedestal, plus the embedded overhead iframe.
-   One-finger taps on real hardware controls are deliberately not intercepted.
-*/
+/* TOUCH-CAMERA-0001: one owner for touch camera input, separate from hardware. */
 (function(){
  'use strict';
- const viewport=document.getElementById('viewport');
- if(!viewport)return;
- const adapter=()=>window.B737UnifiedPinchAdapterV1;
- const clampPoint=(e)=>{
-  // The viewport boundary is stationary during scroll/zoom. Cache its rect
-  // for the gesture to avoid forced layout reads after the prior zoom frame.
-  const r=pinchViewportRect||(pinchViewportRect=viewport.getBoundingClientRect());
-  const a=e.touches[0],b=e.touches[1];
+ const vp=document.getElementById('viewport');
+ if(!vp)return;
+ const camera=()=>window.B737UnifiedPinchAdapterV1;
+ const controls='button,input,select,textarea,a,[contenteditable="true"],[role="slider"],[role="switch"],[role="button"],[data-control],.cockpit-light,.mounted-light,.mounted-toggle,.mounted-rotary,.guard-node,.rg-detent-hit,.cdu-station';
+ // Never race the native scroll gesture against a camera driven by a touch.
+ // Mouse, wheel, keyboard and normal taps still use their original paths.
+ vp.style.touchAction='none';
+ let current=null,frame=0,queued=null,blocked=false;
+ const prevent=e=>{if(e.cancelable)e.preventDefault();};
+ const find=(touches,id)=>Array.from(touches).find(t=>t.identifier===id);
+ function flush(){
+  frame=0;
+  const g=current,point=queued;
+  queued=null;
+  if(!g||!point)return;
+  if(g.kind==='pinch')camera()?.move(g.start,point.distance,point.x,point.y);
+  else{
+   const dx=point.x-g.x,dy=point.y-g.y;
+   if(!g.start&&Math.hypot(dx,dy)>5)g.start=camera()?.beginPan();
+   if(g.start)camera()?.movePan(g.start,dx,dy);
+  }
+ }
+ function paint(point){
+  if(!point)return;
+  queued=point;
+  if(!frame)frame=requestAnimationFrame(flush);
+ }
+ function finish(){
+  if(frame)cancelAnimationFrame(frame);
+  flush();
+  const g=current;current=null;
+  if(g?.start){
+   if(g.kind==='pinch')camera()?.end(g.start);
+   else camera()?.endPan(g.start);
+  }
+ }
+ function pinchPoint(touches,g){
+  const a=find(touches,g.ids[0]),b=find(touches,g.ids[1]);
+  if(!a||!b)return null;
   return {distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),
-   x:(a.clientX+b.clientX)/2-r.left,y:(a.clientY+b.clientY)/2-r.top};
- };
- const interactive='button,input,select,textarea,a,[contenteditable="true"],[role="slider"],[role="switch"],[role="button"],[data-control],.cockpit-light,.mounted-light';
- let gesture=null,oneFinger=null,suppressRemaining=false,iframeBlocked=false,pinchViewportRect=null;
- // A touch controller can send many move events before the display can paint.
- // Coalesce only the viewport pan writes; never alter the aircraft controls,
- // switch/guard hit testing, or the final finger-end scroll location.
- function flushOneFinger(){
-  const current=oneFinger;
-  if(!current)return;
-  if(current.frame!==undefined){
-   cancelAnimationFrame(current.frame);
-   current.frame=undefined;
-  }
-  if(current.pending){
-   viewport.scrollLeft=current.left-current.pending.dx;
-   viewport.scrollTop=current.top-current.pending.dy;
-   current.pending=null;
-  }
-  oneFinger=null;
+   x:(a.clientX+b.clientX)/2-g.rect.left,y:(a.clientY+b.clientY)/2-g.rect.top};
  }
- function moveOneFinger(current,dx,dy){
-  current.pending={dx,dy};
-  if(current.frame!==undefined)return;
-  current.frame=requestAnimationFrame(()=>{
-   current.frame=undefined;
-   if(oneFinger!==current)return;
-   const point=current.pending;
-   current.pending=null;
-   if(!point)return;
-   viewport.scrollLeft=current.left-point.dx;
-   viewport.scrollTop=current.top-point.dy;
-  });
+ function startPinch(source,point,details){
+  finish();
+  const start=point&&camera()?.begin(point.distance,point.x,point.y);
+  if(start)current={source,kind:'pinch',start,...details};
  }
- function begin(point,kind){
-  if(!adapter()||!point||point.distance<2)return;
-  // Flush the last one-finger coordinate before capturing the pinch anchor.
-  flushOneFinger();
-  const start=adapter().begin(point.distance,point.x,point.y);
-  if(!start)return;
-  gesture={kind,start};
-  if(kind==='overhead')iframeBlocked=true;
- }
- // Coalesce high-frequency touchmove messages to the next screen frame.
- // A single paint uses the newest midpoint/scale without intermediate layouts.
- function move(point,kind){
-  if(!gesture||gesture.kind!==kind||!adapter())return;
-  const current=gesture;
-  current.nextPoint=point;
-  if(current.frame!==undefined)return;
-  current.frame=requestAnimationFrame(()=>{
-   current.frame=undefined;
-   const queued=current.nextPoint;
-   current.nextPoint=null;
-   if(gesture!==current||!queued)return;
-   const latest=typeof queued==='function'?queued():queued;
-   if(latest)adapter()?.move(current.start,latest.distance,latest.x,latest.y);
-  });
- }
- function finish(kind,remaining){
-  if(gesture?.kind===kind){
-   const current=gesture;
-   if(current.frame!==undefined)cancelAnimationFrame(current.frame);
-   // Preserve the final finger position when the gesture ends before paint.
-   const queued=current.nextPoint;
-   const latest=typeof queued==='function'?queued():queued;
-   if(latest)adapter()?.move(current.start,latest.distance,latest.x,latest.y);
-   // Restore exact display-label geometry and schedule source image quality
-   // only when the pinch finishes; never during its compositor frame loop.
-   adapter()?.end?.(current.start);
-   gesture=null;
-  }
-  if(remaining>0)suppressRemaining=true;
-  else {suppressRemaining=false;flushOneFinger();}
-  if(kind==='overhead'&&remaining===0)iframeBlocked=false;
-  if(kind==='parent')pinchViewportRect=null;
- }
- viewport.addEventListener('touchstart',e=>{
+ vp.addEventListener('touchstart',e=>{
   if(e.touches.length>=2){
-   if(!gesture||gesture.kind!=='parent')pinchViewportRect=null;
-   const point=clampPoint(e);
-   if(!gesture||gesture.kind!=='parent')begin(point,'parent');
-   oneFinger=null;
-   if(e.cancelable)e.preventDefault();
-   e.stopImmediatePropagation(); // suppress the older native pinch listener
-  }else if(e.touches.length===1&&!suppressRemaining&&!gesture){
-   const el=e.target;
-   if(el instanceof Element&&el.closest(interactive)){oneFinger=null;return}
-   const touch=e.touches[0];
-   oneFinger={id:touch.identifier,x:touch.clientX,y:touch.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
-  }
- },{capture:true,passive:false});
- viewport.addEventListener('touchmove',e=>{
-  if(e.touches.length>=2){
-   const point=clampPoint(e);
-   if(!gesture||gesture.kind!=='parent')begin(point,'parent');
-   move(point,'parent');
-   if(e.cancelable)e.preventDefault();
-   e.stopImmediatePropagation();
-  }else if(gesture||suppressRemaining){
-   if(e.cancelable)e.preventDefault();
-   e.stopImmediatePropagation();
-  }else if(oneFinger&&e.touches.length===1){
-   const touch=e.touches[0];
-   if(touch.identifier!==oneFinger.id)return;
-   const dx=touch.clientX-oneFinger.x,dy=touch.clientY-oneFinger.y;
-   moveOneFinger(oneFinger,dx,dy);
-   if(e.cancelable)e.preventDefault();
-  }
- },{capture:true,passive:false});
- const end=e=>{
-  if(e.touches.length<2&&gesture?.kind==='parent')finish('parent',e.touches.length);
-  if(oneFinger){
-   // Touchend may contain a final coordinate not present in touchmove.
-   const finalTouch=Array.from(e.changedTouches||[]).find(t=>t.identifier===oneFinger.id);
-   if(finalTouch)oneFinger.pending={
-    dx:finalTouch.clientX-oneFinger.x,dy:finalTouch.clientY-oneFinger.y
-   };
-   if(finalTouch||e.touches.length===0)flushOneFinger();
-  }
-  if(e.touches.length===0)suppressRemaining=false;
- };
- viewport.addEventListener('touchend',end,{capture:true,passive:true});
- viewport.addEventListener('touchcancel',end,{capture:true,passive:true});
- // The overhead is an iframe. Touch events cannot bubble across frames, so its
- // gesture bridge sends a midpoint in local iframe coordinates.
- function convertFromOverhead(data,frame){
-  if(!Number.isFinite(data.distance)||data.distance<2||!Number.isFinite(data.x)||!Number.isFinite(data.y))return null;
-  const r=frame.getBoundingClientRect(),v=viewport.getBoundingClientRect();
-  const factor=r.width/(frame.clientWidth||2220);
-  if(!Number.isFinite(factor)||factor<=0)return null;
-  return {distance:data.distance,x:r.left-v.left+data.x*factor,y:r.top-v.top+data.y*factor};
- }
- window.addEventListener('message',e=>{
-  const frame=document.getElementById('overheadFrame');
-  if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='b737:cockpit-overhead')return;
-  const d=e.data;
-  if(d.kind==='pinch-start'){
-   const point=convertFromOverhead(d,frame);
-   if(point)begin(point,'overhead');
-   return;
-  }
-  if(d.kind==='pinch-move'){
-   // An iframe reports many touch-move messages during one screen frame.
-   // Defer the expensive parent/iframe rect reads until the one rAF that
-   // actually applies the zoom. The latest midpoint always wins.
-   if(!gesture||gesture.kind!=='overhead'){
-    const first=convertFromOverhead(d,frame);
-    if(first)begin(first,'overhead');
+   if(current?.source!=='parent'||current.kind!=='pinch'){
+    const details={ids:[e.touches[0].identifier,e.touches[1].identifier],rect:vp.getBoundingClientRect()};
+    startPinch('parent',pinchPoint(e.touches,details),details);
    }
-   if(gesture?.kind==='overhead')move(()=>convertFromOverhead(d,frame),'overhead');
-   return;
+   blocked=true;
+   prevent(e);e.stopImmediatePropagation();
+  }else if(!blocked&&!current&&!e.target.closest?.(controls)){
+   const t=e.touches[0];
+   if(t)current={source:'parent',kind:'pan',id:t.identifier,x:t.clientX,y:t.clientY};
   }
-  if(d.kind==='pinch-end'){
-   finish('overhead',Math.max(0,Number(d.remaining)||0));
-   return;
+ },{capture:true,passive:false});
+ vp.addEventListener('touchmove',e=>{
+  const g=current;
+  if(g?.source==='parent'){
+   if(g.kind==='pinch')paint(pinchPoint(e.touches,g));
+   else if(!blocked&&e.touches.length===1){
+    const t=find(e.touches,g.id);
+    if(t)paint({x:t.clientX,y:t.clientY});
+   }
+   prevent(e);
   }
-  // Block the old one-pointer pan stream during a multi-touch overhead gesture.
-  if(iframeBlocked&&['pan-start','pan-move','pan-end'].includes(d.kind)){
-   e.stopImmediatePropagation();
+  if(blocked){prevent(e);e.stopImmediatePropagation();}
+ },{capture:true,passive:false});
+ function end(e){
+  const g=current;
+  if(g?.source==='parent'){
+   if(g.kind==='pinch'&&!pinchPoint(e.touches,g)){
+    if(e.type==='touchend'){
+     const final=pinchPoint([...e.touches,...e.changedTouches],g);
+     if(final?.distance>=2)paint(final);
+    }
+    finish();
+   }else if(g.kind==='pan'&&!find(e.touches,g.id)){
+    const t=e.type==='touchend'&&find(e.changedTouches,g.id);
+    if(t)paint({x:t.clientX,y:t.clientY});
+    if(g.start||queued&&Math.hypot(queued.x-g.x,queued.y-g.y)>5)prevent(e);
+    finish();
+   }
+  }
+  if(blocked)prevent(e);
+  if(e.touches.length===0)blocked=false;
+ }
+ for(const type of ['touchend','touchcancel'])vp.addEventListener(type,end,{capture:true,passive:false});
+ const validPoint=d=>Number.isFinite(d.x)&&Number.isFinite(d.y);
+ const validPinch=d=>[d.screenX,d.screenY,d.screenDistance].every(Number.isFinite)&&d.screenDistance>0;
+ window.addEventListener('message',e=>{
+  const f=document.getElementById('overheadFrame'),d=e.data;
+  if(!f||e.source!==f.contentWindow||e.origin!==location.origin||d?.type!=='b737:cockpit-overhead')return;
+  if(d.kind==='touch-pan-start'&&validPoint(d)){
+   finish();
+   current={source:'overhead',kind:'pan',x:d.x,y:d.y};
+  }else if(d.kind==='touch-pan-move'&&current?.source==='overhead'&&current.kind==='pan'&&validPoint(d)){
+   paint({x:d.x,y:d.y});
+  }else if(d.kind==='touch-pan-end'&&current?.source==='overhead'&&current.kind==='pan'){
+   if(validPoint(d))paint({x:d.x,y:d.y});
+   finish();
+  }else if(d.kind==='pinch-start'&&validPoint(d)&&validPinch(d)&&d.distance>=2){
+   finish();
+   const r=f.getBoundingClientRect(),v=vp.getBoundingClientRect();
+   const fx=r.width/f.clientWidth,fy=r.height/f.clientHeight;
+   const distance=d.distance*fx,ratio=distance/d.screenDistance;
+   if(!Number.isFinite(ratio)||ratio<=0)return;
+   const point={distance,x:r.left-v.left+d.x*fx,y:r.top-v.top+d.y*fy};
+   startPinch('overhead',point,{point,ratio,screenX:d.screenX,screenY:d.screenY});
+  }else if(current?.source==='overhead'&&current.kind==='pinch'){
+   const g=current;
+   if((d.kind==='pinch-move'||d.kind==='pinch-end')&&validPinch(d)){
+    // Screen-space deltas are independent of our last iframe transform.
+    // Re-reading the transformed iframe rect would feed prior motion back in.
+    paint({distance:d.screenDistance*g.ratio,
+     x:g.point.x+(d.screenX-g.screenX)*g.ratio,
+     y:g.point.y+(d.screenY-g.screenY)*g.ratio});
+   }
+   if(d.kind==='pinch-end')finish();
   }
  },true);
- window.addEventListener('resize',()=>{pinchViewportRect=null;});
- window.B737UnifiedPinchV1=Object.freeze({version:'UNIFIED-PINCH-0003'});
+ for(const type of ['resize','blur'])window.addEventListener(type,()=>{finish();blocked=false;},true);
+ window.B737UnifiedPinchV1=Object.freeze({version:'TOUCH-CAMERA-0001'});
 })();
