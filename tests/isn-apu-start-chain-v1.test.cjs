@@ -27,6 +27,12 @@ assert.equal(result.electrical.generator1,false,'ISN03 cold scenario supersedes 
 assert.equal(result.electrical.battery,true);
 assert.equal(result.bleed.apuBleedValveOpen,false,'APU selected bleed not supplied until running');
 
+// The fast display snapshot must still be a detached, writable copy.
+const clone=chain.get();
+clone.phase.apu='NOT_A_REAL_PHASE';
+clone.observations.apu.feedback.inletDoorOpen.value='NOT_AN_OBSERVATION';
+assert.deepEqual(chain.get(),result,'editing a rendered snapshot cannot mutate the live trainer');
+
 // APU physical START switch is momentary. Instructor training timeline is synthetic.
 chain.event({id:'apu-start',kind:'toggle',next:'START'});
 assert.equal(chain.get().phase.apu,'INLET_DOOR');

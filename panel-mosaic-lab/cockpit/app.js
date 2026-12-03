@@ -11,7 +11,7 @@
    window.B737CduSgRouteV1?.setContext({origin:value('ORIGIN'),destination:value('DEST')});
   });
  window.B737UnifiedFmc=Object.freeze({attach(seat,source,peer){const c=cduFrames.get(seat);if(!c||c.child.contentWindow!==source)throw Error('Unknown CDU frame');return fmcSession.attach(seat,peer);}});
- const wheelController=window.B737WheelPanModelV1?.createController(vp);
+ const wheelController=window.B737WheelPanModelV1?.createController(vp,{ease:1});
  const panGuard=window.B737PanStabilityV1;
  let galleryMounted=false,viewRefreshTimer=0;
  let lastViewportWidth=vp.clientWidth,lastViewportHeight=vp.clientHeight;
@@ -53,7 +53,7 @@
   const region=document.createElement('section'),overheadFrame=document.createElement('iframe');
   overheadFrame.id='overheadFrame';
   overheadFrame.title='Interactive Overhead LGT-0003';
-  overheadFrame.src=layout.embeddedUrl+'&photoInput=PHOTO-INPUT-0001&camera=0001&ledev=LEDEV-0006&lelogic=LEDEV-STAGED-V1&aspObs=ASP-OBS-CENTER-0005-FACE&pmc=PMC-GLASS-0004';
+  overheadFrame.src=layout.embeddedUrl+'&photoInput=PHOTO-INPUT-0001&camera=0002&ledev=LEDEV-0006&lelogic=LEDEV-STAGED-V1&aspObs=ASP-OBS-CENTER-0005-FACE&pmc=PMC-GLASS-0004';
   region.append(overheadFrame);
   return region;
  }
@@ -202,6 +202,7 @@
   wheelZoom=null;wheelZoomFrame=0;wheelZoomSettle=0;
   scene.style.transform='scale('+zoom+')';
   window.B737ImageLoader.setZoomPreview(false);
+  window.B737ImageLoader.setTouchCameraActive?.(false);
  }
  function finishWheelZoom(){
   if(!wheelZoom)return;
@@ -228,15 +229,19 @@
   paintTouchCamera(pending.anchor,scale,touchPosition(pending.anchor,scale,sourceX*scale-x,sourceY*scale-y));
   trace?.zoom('wheel-preview',start,scale,undefined,pending.inputTime);
  }
- function queueWheelZoom(delta,x,y,inputTime,child=null){
-  if(!assembly||!Number.isFinite(delta)||!delta||![x,y].every(Number.isFinite))return;
+ function queueWheelZoom(delta,x,y,inputTime,child=null,deltaMode=0){
+  if(!assembly||drag||!Number.isFinite(delta)||!delta||![x,y].every(Number.isFinite))return;
   const previous=wheelZoom?.next??zoom;
-  const next=model.clamp(previous*(delta<0?1.12:1/1.12),.04,2);
+  // Preserve the familiar 12% zoom per 120px mouse notch, but do not
+  // treat every high-resolution touchpad packet as a full notch.
+  const factor=window.B737WheelPanModelV1?.zoomFactor(delta,deltaMode)??1;
+  const next=model.clamp(previous*factor,.04,2);
   if(next===previous)return;
   if(!wheelZoom){
    wheelController?.cancel();
    wheelZoom={next,x,y,frame:child,inputTime,anchor:null};
    window.B737ImageLoader.setZoomPreview(true);
+   window.B737ImageLoader.setTouchCameraActive?.(true);
   }
   wheelZoom.next=next;
   if(!wheelZoomFrame){
@@ -257,7 +262,7 @@
   finishWheelZoom();
   wheelController?.cancel();
   endParentDrag();
-  if(drag?.source==='iframe')drag=null;
+  endIframeDrag();
   const left=vp.scrollLeft,top=vp.scrollTop;
   const offsetX=parseFloat(scene.style.left)||0,offsetY=parseFloat(scene.style.top)||0;
   window.B737ImageLoader.setTouchCameraActive?.(true);
@@ -347,19 +352,17 @@
     window.dispatchEvent(new CustomEvent('b737:efis-overhead-selectors',{detail:{[id]:next}}));
   }
   if(d.kind==='selected-light'){byId('lampSelect').value=d.id;renderLights();}
-  if(d.kind==='wheel-pan'){panWheel(d);return;}
+  if(d.kind==='wheel-pan'){finishWheelZoom();panWheel(d);return;}
   if(d.kind==='pan-start'&&Number.isFinite(d.screenX)&&Number.isFinite(d.screenY)){
    finishWheelZoom();wheelController?.cancel();endParentDrag();
-   drag={lastX:d.screenX,lastY:d.screenY,source:'iframe'};dragged=false;
+   endIframeDrag();
+   drag={lastX:d.screenX,lastY:d.screenY,source:'iframe',camera:null};dragged=false;
   }
   if(d.kind==='pan-move'&&drag?.source==='iframe'&&Number.isFinite(d.screenX)&&Number.isFinite(d.screenY)){
-   const step=panGuard?.step({x:drag.lastX,y:drag.lastY},
-    {x:d.screenX,y:d.screenY},vp);
-   drag.lastX=d.screenX;drag.lastY=d.screenY;
-   if(step?.accepted)panGuard.boundedPan(vp,step.dx,step.dy);
+   queueDesktopPan(d.screenX,d.screenY);
   }
-  if(d.kind==='pan-end'&&drag?.source==='iframe')drag=null;
-  if(d.kind==='zoom'){queueWheelZoom(d.delta,d.clientX,d.clientY,frameInputTime(d),frame);return;}
+  if(d.kind==='pan-end')endIframeDrag();
+  if(d.kind==='zoom'){queueWheelZoom(d.delta,d.clientX,d.clientY,frameInputTime(d),frame,d.deltaMode);return;}
  }
  window.addEventListener('message',receiveOverhead);
  function updateCduStatus(){byId('cduStatus').textContent=cduSeats.map(seat=>{const s=cduStates.get(seat);const font=s?.typography?(' · '+s.typography.version+' · '+(s.typography.correct?'✓':'⚠')+' '+(s.typography.nativePx||'?')+'px · 24A '+Math.round(s.typography.width24Px||0)+'px / 25A '+Math.round(s.typography.width25Px||0)+'px · '+s.typography.color):'';return (seat==='CAPT'?'Captain':'First Officer')+': '+(s?.error?'Load Error':s?.ready?(s.page||'Ready'):'Loading')+font;}).join(' · ')||'CDU OFF';}
@@ -369,8 +372,8 @@
   if(d.kind==='state'&&typeof d.page==='string')cduStates.set(d.seat,{...previous,page:d.page.slice(0,50)});
   if(d.kind==='error')cduStates.set(d.seat,{...previous,error:true});
   if(d.kind==='typography'&&d.version==='CDU-24COL-0006')cduStates.set(d.seat,{...previous,typography:{version:d.version,correct:d.correct===true,nativePx:d.actualFontPx,labelPx:d.labelPx,color:d.color,columns:d.columns,width24Px:d.width24Px,width25Px:d.width25Px,widthPx:d.widthPx}});
-  if(d.kind==='wheel-pan'){panWheel(d);return;}
-  if(d.kind==='zoom'){queueWheelZoom(d.delta,d.clientX,d.clientY,frameInputTime(d),c.child);return;}
+  if(d.kind==='wheel-pan'){finishWheelZoom();panWheel(d);return;}
+  if(d.kind==='zoom'){queueWheelZoom(d.delta,d.clientX,d.clientY,frameInputTime(d),c.child,d.deltaMode);return;}
   updateCduStatus();
  });
  for(const seat of cduSeats){
@@ -388,39 +391,66 @@
  byId('inspectorToggle').onclick=e=>{const active=!document.body.classList.contains('side-open');document.body.classList.toggle('side-open',active);e.currentTarget.setAttribute('aria-expanded',String(active));};
  byId('lampSelect').onchange=renderLights;byId('lampFault').onchange=e=>command('fault',{id:byId('lampSelect').value,active:e.target.checked});byId('resetScenario').onclick=()=>command('reset-scenario');byId('resetControls').onclick=()=>command('reset-controls');
  vp.addEventListener('wheel',e=>{
-  if(e.ctrlKey||e.metaKey){e.preventDefault();queueWheelZoom(e.deltaY,e.clientX,e.clientY,e.timeStamp);return;}
+  if(e.defaultPrevented)return;
+  if(e.ctrlKey||e.metaKey){
+   if(e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+   e.preventDefault();queueWheelZoom(e.deltaY,e.clientX,e.clientY,e.timeStamp,null,e.deltaMode);return;
+  }
   finishWheelZoom();
-  // Outer cockpit pans directly; embedded OH/CDU send same-origin wheel-pan messages.
-  if(e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
-  if(panWheel(e))e.preventDefault();
+  // Chrome's native scrolling handles ordinary wheel and precision trackpad
+  // packets. Only frames unable to scroll this parent send custom pan events.
  },{passive:false});
  // Pan only on inert panel surfaces. Interactive instruments retain their click/drag inputs.
  const panControlSelector='button,input,select,textarea,a,iframe,[contenteditable="true"],[role="button"],[role="switch"],[role="slider"],[data-control],.cockpit-light,.mounted-light,.mounted-toggle,.mounted-rotary,.guard-node,.rg-detent-hit,.cdu-station';
  let panPaintFrame=0,pendingPointerPosition=null;
- function paintParentPan(){
+ function startDesktopPan(d){
+  const width=vp.clientWidth,height=vp.clientHeight;
+  window.B737ImageLoader.setTouchCameraActive?.(true);
+  d.camera={left:vp.scrollLeft,top:vp.scrollTop,clientWidth:width,clientHeight:height,
+   maxX:Math.max(0,vp.scrollWidth-width),maxY:Math.max(0,vp.scrollHeight-height)};
+ }
+ function paintDesktopPan(){
   panPaintFrame=0;
   const point=pendingPointerPosition;
   pendingPointerPosition=null;
-  if(drag?.source!=='parent'||!point)return;
-  const step=panGuard?.step({x:drag.lastX,y:drag.lastY},point,vp);
+  if(!drag||!point)return;
+  if(!drag.camera)startDesktopPan(drag);
+  const c=drag.camera;
+  const step=panGuard?.step({x:drag.lastX,y:drag.lastY},point,c);
   drag.lastX=point.x;drag.lastY=point.y;
-  if(step?.accepted)panGuard.boundedPan(vp,step.dx,step.dy);
+  if(!step?.accepted)return;
+  const left=model.clamp(c.left-step.dx,0,c.maxX),top=model.clamp(c.top-step.dy,0,c.maxY);
+  if(left===c.left&&top===c.top)return;
+  c.left=left;c.top=top;
+  vp.scrollTo(left,top);
+ }
+ function queueDesktopPan(x,y){
+  pendingPointerPosition={x,y};
+  if(!panPaintFrame)panPaintFrame=requestAnimationFrame(paintDesktopPan);
+ }
+ function finishDesktopPan(){
+  if(panPaintFrame)cancelAnimationFrame(panPaintFrame);
+  paintDesktopPan();
+  if(drag?.camera)settleTouchCamera();
+  drag=null;
+ }
+ function endIframeDrag(){
+  if(drag?.source==='iframe')finishDesktopPan();
  }
  function endParentDrag(pointerId){
   if(drag?.source!=='parent')return;
   if(pointerId!==undefined&&pointerId!==drag.pointer)return;
-  if(panPaintFrame)cancelAnimationFrame(panPaintFrame);
-  paintParentPan();
-  const id=drag.pointer;drag=null;
+  const id=drag.pointer;
+  finishDesktopPan();
   vp.classList.remove('dragging');
   if(vp.hasPointerCapture?.(id))vp.releasePointerCapture(id);
   dragged=false;
  }
  vp.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='mouse'||e.button!==0||e.target.closest?.(panControlSelector))return;
-  finishWheelZoom();wheelController?.cancel();endParentDrag();
+  finishWheelZoom();wheelController?.cancel();endParentDrag();endIframeDrag();
   drag={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,
-   source:'parent',pointer:e.pointerId,started:false};
+   source:'parent',pointer:e.pointerId,started:false,camera:null};
   dragged=false;
  });
  vp.addEventListener('pointermove',e=>{
@@ -432,14 +462,13 @@
    if(!vp.hasPointerCapture(e.pointerId))vp.setPointerCapture(e.pointerId);
   }
   if(!drag.started)return;
-  pendingPointerPosition={x:e.clientX,y:e.clientY};
-  if(!panPaintFrame)panPaintFrame=requestAnimationFrame(paintParentPan);
+  queueDesktopPan(e.clientX,e.clientY);
   if(e.cancelable)e.preventDefault();
  });
  window.addEventListener('pointerup',e=>endParentDrag(e.pointerId));
  window.addEventListener('pointercancel',e=>endParentDrag(e.pointerId));
  vp.addEventListener('lostpointercapture',e=>endParentDrag(e.pointerId));
- window.addEventListener('blur',()=>endParentDrag());
+ window.addEventListener('blur',()=>{endParentDrag();endIframeDrag();});
  // UNIFIED-PINCH owns two-finger zoom and one-finger pan. Do not register
  // a second legacy touchmove/zoom listener: competing writers cause jumps.
  vp.addEventListener('touchstart',()=>wheelController?.cancel(),{passive:true});
@@ -450,7 +479,7 @@
   resizeTimer=setTimeout(()=>{
    if(!assembly)return;
    endParentDrag();
-   if(drag?.source==='iframe')drag=null;
+   endIframeDrag();
    // Preserve the same source pixel under the viewport center. Using the
    // NEW width for both old/new anchors shifts the image on every resize.
    const oldWidth=lastViewportWidth||vp.clientWidth;

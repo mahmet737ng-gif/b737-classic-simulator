@@ -20,6 +20,31 @@
    engineMotoringMs:28000,engineLightoffMs:37000,engineIdleSettleMs:8000})
  });
  const copy=v=>JSON.parse(JSON.stringify(v));
+ // Copy the hot, JSON-shaped presentation snapshot without serializing and
+ // parsing its whole tree on every instrument update. Keep the public
+ // snapshot detached and retain JSON conversion for non-plain values.
+ function copySnapshot(value){
+  if(value===null)return null;
+  switch(typeof value){
+   case 'number':return Number.isFinite(value)?value+0:null;
+   case 'boolean':case 'string':return value;
+   case 'undefined':case 'function':case 'symbol':return undefined;
+  }
+  if(Array.isArray(value)){
+   const result=new Array(value.length);
+   for(let i=0;i<value.length;i++)result[i]=copySnapshot(value[i])??null;
+   return result;
+  }
+  const proto=Object.getPrototypeOf(value);
+  if((proto!==Object.prototype&&proto!==null)||typeof value.toJSON==='function')return copy(value);
+  const result={};
+  for(const key of Object.keys(value)){
+   if(key==='__proto__')return copy(value);
+   const item=copySnapshot(value[key]);
+   if(item!==undefined)result[key]=item;
+  }
+  return result;
+ }
  // The fault is a classroom curve. Queue its crossing before the normal
  // completion checkpoint so a large advance() cannot skip the 725°C gate.
  const HIGH_EGT_THRESHOLD_MS=(()=>{let low=0,high=Dynamics.duration.lightoffMs;
@@ -516,21 +541,21 @@
      this.start.core.pack.electricalState.faults.APU_FAILED!==true;
    projected['apu-gen-off-bus']=apuGeneratorAvailable&&!apuConnected;
    projected['apu-low-pressure']=['INLET_DOOR','STARTING'].includes(this.phase.apu);
-   return {clockMs:this.time,phase:copy(this.phase),apuProtectionReason:this.apuProtectionReason,lastError:this.lastError,timingProfile:this.timingProfile,timing:copy(this.timing),
-     trainingStartDuctPsi:copy(this.startDuctPsi),
-     effectiveEngineStartTiming:copy(Object.fromEntries(['engine1','engine2'].map(id=>[id,this.startDuration(id)]))),trainingFaults:copy(this.trainingFaults),
+   return {clockMs:this.time,phase:copySnapshot(this.phase),apuProtectionReason:this.apuProtectionReason,lastError:this.lastError,timingProfile:this.timingProfile,timing:copySnapshot(this.timing),
+     trainingStartDuctPsi:copySnapshot(this.startDuctPsi),
+     effectiveEngineStartTiming:copySnapshot(Object.fromEntries(['engine1','engine2'].map(id=>[id,this.startDuration(id)]))),trainingFaults:copySnapshot(this.trainingFaults),
     runningEnvelope:{
      origin:ORIGIN,quality:'SIMULATION_APPROX_ONLY',
      onGround:this.flight.onGround,pressureAltitudeFt:this.flight.pressureAltitudeFt,
-      iasKt:this.flight.iasKt,throttle:copy(this.throttle),
-     engines:copy(Object.fromEntries(['engine1','engine2'].map(d=>[d,this.phase[d]==='RUNNING'?
+      iasKt:this.flight.iasKt,throttle:copySnapshot(this.throttle),
+     engines:copySnapshot(Object.fromEntries(['engine1','engine2'].map(d=>[d,this.phase[d]==='RUNNING'?
       this.operating[d]?.values??null:null]))),
-     limits:copy(Dynamics.ENVELOPE)
+     limits:copySnapshot(Dynamics.ENVELOPE)
     },
-    faultStatus:copy(faultStatus),
-    sources:copy(engine.network.source),electrical:copy(pack.electrical.bus),
-    selectedSources:copy(pack.electrical.source),bleed:copy(this.start.core.Pneumatics.derive(this.start.core.pneumaticState).bleed),
-    controls:copy(this.controls),projected,observations:copy(engine.observation),
+    faultStatus,
+    sources:copySnapshot(engine.network.source),electrical:copySnapshot(pack.electrical.bus),
+    selectedSources:copySnapshot(pack.electrical.source),bleed:copySnapshot(this.start.core.Pneumatics.derive(this.start.core.pneumaticState).bleed),
+    controls:copySnapshot(this.controls),projected,observations:copySnapshot(engine.observation),
     trainingNotice:'TRAINING_SEQUENCE_SIMULATED: continuous classroom interpolation between compressed checkpoints; NOT calibrated engine/APU performance or sensor evidence'};
   }
  }

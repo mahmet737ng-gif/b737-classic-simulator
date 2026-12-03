@@ -218,6 +218,14 @@
    if(idleTimer&&typeof win.clearTimeout==='function')win.clearTimeout(idleTimer);
    idleTimer=win.setTimeout(()=>{idleTimer=0;schedule();},340);
   }
+  function noteScroll(event){
+   // During native scrolling, reuse already-loaded textures rather than
+   // measuring every tile at 10Hz. Refresh once when input settles.
+   if(event.target.id!=='viewport'){noteMotion();return;}
+   lastMotionAt=Date.now();
+   if(idleTimer)win.clearTimeout(idleTimer);
+   idleTimer=win.setTimeout(()=>{idleTimer=0;schedule(0);},180);
+  }
   function assign(img,source){
    const key=sourceKey(source),asset=manifest?.images[key];
    img.dataset.perfSource=source;
@@ -252,7 +260,7 @@
    // Real texture image insertions still schedule the usual priority loader.
   }
   new win.MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)scan(node);}).observe(doc.documentElement,{childList:true,subtree:true});
-  doc.addEventListener('scroll',noteMotion,{capture:true,passive:true});
+  doc.addEventListener('scroll',noteScroll,{capture:true,passive:true});
   win.addEventListener('resize',noteMotion);
   win.addEventListener('b737:performance-view',noteMotion);
   win.addEventListener('b737:cockpit-mounted',()=>schedule());

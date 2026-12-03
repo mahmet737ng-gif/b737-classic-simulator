@@ -58,8 +58,10 @@ test('startup adopts existing early pan instead of resetting focus; all scripted
  assert.match(app,/const visualHandoff=panGuard\?\.handoff/);
  assert.ok(app.indexOf('const visualHandoff=panGuard?.handoff')<app.indexOf('  mount();'));
  assert.match(app,/if\(visualHandoff\)[\s\S]*?else focus\(window\.B737VisualFirstShellV1/);
- assert.equal((app.match(/panGuard\.boundedPan\(vp,step\.dx,step\.dy\)/g)||[]).length,2,
-  'parent and iframe both use incremental guarded movement');
+ assert.match(app,/queueDesktopPan\(d\.screenX,d\.screenY\)/);
+ assert.match(app,/queueDesktopPan\(e\.clientX,e\.clientY\)/);
+ assert.match(app,/panGuard\?\.step\(.*point,c\)/,'desktop pan uses cached geometry');
+ assert.match(app,/vp\.scrollTo\(left,top\)/,'one write for both scroll axes');
  assert.match(app,/finishWheelZoom\(\);wheelController\?\.cancel\(\);endParentDrag\(\);/);
  assert.match(html,/pan-stability-v1\.js\?v=PAN-STABLE-0004/);
  assert.ok(html.indexOf('pan-stability-v1.js')<html.indexOf('app.js?'));

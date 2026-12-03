@@ -51,3 +51,23 @@ test('PERF-0002 programmatic focus cancels wheel inertia',()=>{
  vp.scrollTop=1500;assert.equal(vp.scrollTop,1500);
  assert.equal(controller.pan({deltaY:'bad',deltaX:0}),false);
 });
+test('precision zoom uses proportional wheel magnitude without changing mouse notches',()=>{
+ assert.ok(Math.abs(M.zoomFactor(-120,0)-1.12)<1e-10);
+ assert.ok(Math.abs(M.zoomFactor(-3,1)-1.12)<1e-10);
+ assert.ok(Math.abs(M.zoomFactor(1,2)-1/1.12)<1e-10);
+ assert.ok(Math.abs(M.zoomFactor(-2,0)**8-1.01523)<.0001);
+ assert.ok(Math.abs(M.zoomFactor(-9999,0)-1.12**3)<1e-10);
+});
+test('forwarded precision wheel keeps subpixel motion and scrolls both axes in one frame',()=>{
+ const jobs=[];const writes=[];
+ const vp={scrollLeft:10,scrollTop:10,scrollWidth:200,scrollHeight:200,clientWidth:100,clientHeight:100,
+  scrollTo(x,y){writes.push([x,y]);this.scrollLeft=x;this.scrollTop=y;}};
+ const model=M.createController(vp,{ease:1,requestFrame:f=>(jobs.push(f),jobs.length),cancelFrame(){}});
+ const pan=(x,y)=>model.pan({deltaX:x,deltaY:y,deltaMode:0});
+ for(let i=0;i<4;i++){pan(.25,.25);assert.equal(jobs.length,1);jobs.shift()();}
+ assert.deepEqual(writes,[[11,11]]);
+ pan(13,-6);pan(2,5);
+ assert.equal(jobs.length,1);jobs.shift()();
+ assert.deepEqual(writes,[[11,11],[26,10]]);
+ assert.equal(model.active(),false);
+});
