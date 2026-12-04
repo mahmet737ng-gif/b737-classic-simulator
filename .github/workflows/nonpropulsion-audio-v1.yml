@@ -1,0 +1,32 @@
+name: Non-Propulsion Cockpit Audio Wiring
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'panel-mosaic-lab/cockpit/index.html'
+      - 'panel-mosaic-lab/cockpit/audio-sounds-v1/**'
+      - 'tools/nonpropulsion-audio/**'
+      - '.github/workflows/nonpropulsion-audio-v1.yml'
+  pull_request:
+    paths:
+      - 'panel-mosaic-lab/cockpit/index.html'
+      - 'panel-mosaic-lab/cockpit/audio-sounds-v1/**'
+      - 'tools/nonpropulsion-audio/**'
+      - '.github/workflows/nonpropulsion-audio-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio-wiring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate audio runtime syntax
+        run: |
+          node --check panel-mosaic-lab/cockpit/audio-sounds-v1/player.js
+          node --check panel-mosaic-lab/cockpit/audio-sounds-v1/bridge.js
+      - name: Verify live Unified wiring, all 32 clips, first-gesture unlock and sound routing
+        run: node tools/nonpropulsion-audio/test-controls.cjs

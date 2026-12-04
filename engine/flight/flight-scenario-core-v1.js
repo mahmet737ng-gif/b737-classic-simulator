@@ -104,7 +104,7 @@
   const vs=ground?0:vsInput;
   const guidance={lateralMode:manual&&bank!==0?'BANK':'HEADING',verticalMode:kind==='FINAL_10'?'ALTITUDE':isFinal?'GLIDEPATH':'VS',
    headingDeg:heading,bankCommandDeg:bank,bankLimitDeg:25,altitudeFt:ground?runwayElevationFt+3000:alt,
-   vsFpm:ground?1500:vs,speedKt:ground?150:speed};
+   vsFpm:ground?1500:vs,speedKt:ground?150:speed,speedHoldMode:'NONE'};
   return {schema:'B737_FLIGHT_SCENARIO_STATE_V1',revision:1,
    icao,airportName:airport.name,runway,runwayHeadingTrueDeg:hdg,threshold:anchor,
    preset:kind,phase:ground?'GROUND_READY':isFinal?'FINAL_APPROACH':'AIRBORNE',
@@ -132,6 +132,7 @@
    case 'BANK':next.target.bankCommandDeg=finite(action.value,-30,30,'BANK');next.target.lateralMode='BANK';break;
    case 'BANK_LIMIT':next.target.bankLimitDeg=finite(action.value,10,30,'BANK_LIMIT');break;
    case 'ALT_ACQ':{
+    next.target.speedHoldMode='NONE';
     const selected=finite(action.value,0,65000,'ALT_ACQ_ALTITUDE');
     if(!AltCapture)throw Error('ALT_ACQ_TRAINING_ENGINE_MISSING');
     if(next.altitudeCapture?.phase!=='ACQUIRE'||
@@ -142,6 +143,7 @@
     break;
    }
    case 'ALTITUDE':
+    next.target.speedHoldMode='NONE';
     next.target.altitudeFt=finite(action.value,0,65000,'ALTITUDE');
     next.target.verticalMode='ALTITUDE';
     if(next.altitudeCapture?.phase!=='HELD'||
@@ -149,16 +151,22 @@
      next.altitudeCapture=null;
     break;
    case 'PITCH':
+    next.target.speedHoldMode='NONE';
     next.target.pitchDeg=finite(action.value,-10,15,'PITCH');
     next.target.verticalMode='PITCH';next.altitudeCapture=null;
     if(action.source!=='TRAINER_AUTO_TO'&&action.source!=='FCC_CMD')
      next.takeoffAutoMode=false;
     break;
    case 'VS':
+    next.target.speedHoldMode='NONE';
     next.target.vsFpm=finite(action.value,-5000,5000,'VS');
     next.target.verticalMode='VS';next.altitudeCapture=null;
     break;
-   case 'SPEED':next.target.speedKt=finite(action.value,0,450,'SPEED');break;
+   case 'SPEED':
+    next.target.speedKt=finite(action.value,0,450,'SPEED');
+    next.target.speedHoldMode=action.mode==='MCP_LVL_CHG'?'MCP_LVL_CHG':'NONE';
+    break;
+   case 'SPEED_HOLD_RELEASE':next.target.speedHoldMode='NONE';break;
    case 'AERO_CONFIG':
     if(!Envelope?.DETENTS?.includes(action.flapLever)||
       typeof action.slatsFull!=='boolean')throw RangeError('AERO_CONFIG_INPUT');
@@ -181,6 +189,7 @@
     });
     break;
    case 'MANUAL_HOLD':
+    next.target.speedHoldMode='NONE';
     // Autopilot disconnect: preserve last observed bank and vertical motion.
     // Do not let obsolete HDG SEL / ALT targets keep steering the aircraft.
     next.target.lateralMode='BANK';
@@ -197,6 +206,7 @@
     next.phase='TAKEOFF_ROLL';next.groundRoll=true;break;
    case 'STOP':
     if(state.airborne)throw Error('CANNOT_STOP_AIRBORNE');
+    next.target.speedHoldMode='NONE';
     next.phase='GROUND_READY';next.groundRoll=false;next.iasKt=0;next.gsKt=0;next.vsFpm=0;break;
    case 'PAUSE':next.paused=!!action.value;break;
    default:throw RangeError('UNKNOWN_ACTION');
@@ -276,12 +286,19 @@
   }else if(observed&&s.airborne&&!landingRoll){
    const n1Equivalent=32+propulsion.engines.reduce((sum,e)=>
     sum+(e.running?clamp(e.n1Percent-32,0,65):0),0)/2;
+   const mcpLvlChg=target.speedHoldMode==='MCP_LVL_CHG';
+   // The observed-N1 classroom plant must include the same pitch/energy
+   // response used by the FCC speed loop. Keep the legacy coefficient and
+   // envelope for every other mode; LVL CHG uses a dedicated training-only
+   // path-energy coefficient so MCP IAS can be held with actual N1 feedback.
+   const verticalEnergyCoefficient=mcpLvlChg?16:3;
    const requiredN1=clamp(42+.105*s.iasKt+.0002*s.iasKt*s.iasKt+
-    3*s.vsFpm/1000,32,92);
+    verticalEnergyCoefficient*s.vsFpm/1000,32,mcpLvlChg?110:92);
    const accelerationKtSec=clamp((n1Equivalent-requiredN1)*.065,-2,1.8);
    s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
    s.propulsion={source:'ISN18_OBSERVED_N1_TRAINING_PLANT',
-    n1Equivalent,requiredN1,accelerationKtSec};
+    n1Equivalent,requiredN1,accelerationKtSec,
+    speedHoldMode:mcpLvlChg?'MCP_LVL_CHG':'NONE',verticalEnergyCoefficient};
   }else{
    s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
    s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};

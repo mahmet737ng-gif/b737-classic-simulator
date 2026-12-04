@@ -311,7 +311,12 @@
   if(!fcc?.follow)return;
   previouslyCoupled=true;
   const commands=fcc.follow(state);
-  if(!commands?.actions?.length)return;
+  if(!commands)return;
+  const hasLvlChgSpeed=commands.actions?.some(action=>
+   action.type==='SPEED'&&action.mode==='MCP_LVL_CHG')===true;
+  if(!hasLvlChgSpeed&&state.target.speedHoldMode==='MCP_LVL_CHG')
+   state=Core.command(state,{type:'SPEED_HOLD_RELEASE'});
+  if(!commands.actions?.length)return;
   const matches=action=>{
    const t=state.target;
    switch(action.type){
@@ -323,7 +328,9 @@
      state.altitudeCapture?.phase==='ACQUIRE'&&
      Math.abs(t.altitudeFt-action.value)<.01;
     case 'ALTITUDE':return t.verticalMode==='ALTITUDE'&&Math.abs(t.altitudeFt-action.value)<.01;
-    case 'SPEED':return Math.abs(t.speedKt-action.value)<.01;
+    case 'SPEED':return Math.abs(t.speedKt-action.value)<.01&&
+     (action.mode==='MCP_LVL_CHG'?t.speedHoldMode==='MCP_LVL_CHG':
+      t.speedHoldMode!=='MCP_LVL_CHG');
     default:return false;
    }
   };
