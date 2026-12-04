@@ -4,18 +4,74 @@
  if(!AC||!w.B737NonPropulsionPlayerV1){doc.documentElement.dataset.nonpropulsionAudio='unsupported';return;}
  const context=new AC(),abort=new AbortController(),player=w.B737NonPropulsionPlayerV1.create({context,fetcher:u=>w.fetch(u,{signal:abort.signal}),base});
  const status={error:null,prepared:false};let manifest=[];
+ let gestureSeen=false,unlockPromise=null;
+ const queuedPlays=[],queuedLoops=new Map();
  const live=()=>!doc.getElementById('unifiedWelcome')||doc.getElementById('unifiedWelcome').hidden;
  const usable=()=>live()&&status.prepared&&!status.error&&context.state==='running';
- const timeout=w.setTimeout(()=>{if(!status.prepared){status.error='Audio preload timed out';abort.abort();doc.documentElement.dataset.nonpropulsionAudio='failed';}},20000);
- const preload=w.fetch(new URL('manifest.json',base),{signal:abort.signal}).then(r=>{if(!r.ok)throw Error('audio manifest '+r.status);return r.json();}).then(m=>{manifest=m.assets;return player.prepare(manifest);}).then(ok=>{if(status.error)return false;status.prepared=ok;if(!ok)status.error='Audio bank incomplete';doc.documentElement.dataset.nonpropulsionAudio=ok?'ready':'failed';return ok;}).catch(e=>{status.error=String(e);doc.documentElement.dataset.nonpropulsionAudio='failed';return false;}).finally(()=>w.clearTimeout(timeout));
- function unlock(){if(context.state==='suspended')context.resume().catch(e=>{console.warn('Audio unlock will retry on next pilot gesture',e);});}
- const play=(id,gain)=>usable()&&player.play(id,{gain:gain??.44});
- const loop=(id,key,gain)=>usable()&&player.loop(id,key,gain);
+ function flushPending(){
+  if(!usable())return false;
+  const now=w.performance.now();
+  for(const item of queuedPlays.splice(0)){
+   if(now-item.at<=1800)player.play(item.id,{gain:item.gain});
+  }
+  for(const [key,item] of queuedLoops)player.loop(item.id,key,item.gain);
+  queuedLoops.clear();
+  return true;
+ }
+ function stateChanged(){
+  doc.documentElement.dataset.nonpropulsionAudio=status.error?'failed':
+   status.prepared?(context.state==='running'?'ready':'locked'):'loading';
+  if(context.state==='running')flushPending();
+ }
+ context.addEventListener?.('statechange',stateChanged);
+ const timeout=w.setTimeout(()=>{if(!status.prepared){status.error='Audio preload timed out';abort.abort();queuedPlays.length=0;queuedLoops.clear();doc.documentElement.dataset.nonpropulsionAudio='failed';}},20000);
+ const preload=w.fetch(new URL('manifest.json',base),{signal:abort.signal}).then(r=>{if(!r.ok)throw Error('audio manifest '+r.status);return r.json();}).then(m=>{manifest=m.assets;return player.prepare(manifest);}).then(ok=>{if(status.error)return false;status.prepared=ok;if(!ok)status.error='Audio bank incomplete';stateChanged();return ok;}).catch(e=>{status.error=String(e);queuedPlays.length=0;queuedLoops.clear();doc.documentElement.dataset.nonpropulsionAudio='failed';return false;}).finally(()=>w.clearTimeout(timeout));
+ function unlock(){
+  if(context.state==='running'){flushPending();return Promise.resolve(true);}
+  if(context.state==='closed')return Promise.resolve(false);
+  if(!unlockPromise){
+   try{
+    // Called synchronously from a trusted gesture, before any async decoding.
+    unlockPromise=Promise.resolve(context.resume()).then(()=>{
+     stateChanged();return context.state==='running';
+    }).catch(e=>{
+     console.warn('Audio unlock will retry on next pilot gesture',e);return false;
+    }).finally(()=>{unlockPromise=null;});
+   }catch(e){console.warn('Audio unlock will retry on next pilot gesture',e);return Promise.resolve(false);}
+  }
+  return unlockPromise;
+ }
+ function play(id,gain){
+  if(!live()||status.error)return false;
+  const level=gain??.44;
+  if(status.prepared&&context.state==='running')return player.play(id,{gain:level});
+  if(!gestureSeen)return false;
+  if(queuedPlays.length>=16)queuedPlays.shift();
+  queuedPlays.push({id,gain:level,at:w.performance.now()});
+  return true;
+ }
+ function loop(id,key,gain){
+  if(!live()||status.error)return false;
+  const loopKey=String(key||id),level=gain??.40;
+  if(status.prepared&&context.state==='running')return player.loop(id,loopKey,level);
+  if(!gestureSeen)return false;
+  queuedLoops.set(loopKey,{id,gain:level});
+  return true;
+ }
+ function stop(key){
+  queuedLoops.delete(String(key));
+  return status.prepared&&context.state==='running'?player.stop(key):false;
+ }
  const on=(event,fn)=>w.addEventListener(event,e=>fn(e.detail||{},e));
  const skip=d=>d.crewReplay===true||d.visualOnly===true||d.initial===true||/PRESET|SCENARIO|INITIAL|RESET|SYNC|RESTORE|AIRCRAFT_GENERAL_STATE|EXTERNAL|CREW_REPLAY/i.test(String(d.source||'')+' '+String(d.reason||'')+' '+String(d.method||'')+' '+String(d.origin||'')+' '+String(d.action||''));
  const guards=new Map();const seen=new WeakSet();
  const lastGestures=new WeakMap();let lastControl=null;
- function gesture(e,owner=doc){if(e?.isTrusted!==false){lastGestures.set(owner,w.performance.now());if(owner===doc)lastControl=e.target||null;unlock();}}
+ function gesture(e,owner=doc){
+  if(e?.isTrusted===false)return;
+  gestureSeen=true;lastGestures.set(owner,w.performance.now());
+  if(owner===doc)lastControl=e.target||null;
+  unlock();
+ }
  function local(owner=doc){const t=lastGestures.get(owner);return Number.isFinite(t)&&w.performance.now()-t<850;}
  const playedByControl=Object.create(null);
  function tick(id,clip,gain){const now=w.performance.now();if(now-(playedByControl[id]??-Infinity)<26)return false;playedByControl[id]=now;return play(clip,gain);}
@@ -45,6 +101,10 @@
  }catch{}}
  function scan(){for(const f of doc.querySelectorAll('iframe')){if(!f.dataset.nonpropulsionAudioBound){f.dataset.nonpropulsionAudioBound='1';f.addEventListener('load',()=>bindFrame(f));}bindFrame(f);}}
  for(const name of ['pointerdown','pointerup','wheel','keydown'])doc.addEventListener(name,e=>gesture(e),true);
+ const resumeAfterReturn=()=>{if(gestureSeen&&!doc.hidden&&context.state!=='running')unlock();};
+ doc.addEventListener('visibilitychange',resumeAfterReturn);
+ w.addEventListener('focus',resumeAfterReturn);
+ w.addEventListener('pageshow',resumeAfterReturn);
  on('b737:switch-change',toggle);on('b737:rotary-change',rotary);on('b737:recessed-button',recessed);
  // IRS owner-locked controls: observe accepted physical events only; never modify IRS code.
  w.addEventListener('b737:irs-visual-key',e=>{const d=e.detail||{};if(d.source==='OH-02'&&d.key&&local())play('button',.36);},true);
@@ -100,6 +160,6 @@
  function activateContract(ids){const list=manifest.filter(a=>a.owner==='contract'&&ids.includes(a.id));return player.prepare(list,['contract']).then(()=>{for(const a of list)contractActive.add(a.id);return list.map(a=>a.id);});}
  function command(d){if(skip(d)||!contractActive.has(d.id))return false;const a=manifest.find(x=>x.id===d.id);if(!a)return false;if(a.mode==='loop'){if(d.active===false)return player.stop(d.id);if(d.active===true)return loop(d.id,d.id,d.gain??.25);return false;}return d.confirmed===true?play(d.id,d.gain):false;}
  on('b737:nonpropulsion-audio',command);
- w.addEventListener('pagehide',()=>{abort.abort();mo.disconnect();player.stopAll();context.close().catch(()=>{});});
+ w.addEventListener('pagehide',()=>{abort.abort();mo.disconnect();queuedPlays.length=0;queuedLoops.clear();player.stopAll();context.close().catch(()=>{});});
  w.B737NonPropulsionAudioV1=Object.freeze({preload,unlock,ready:()=>status.prepared&&!status.error&&player.ready(),failed:()=>!!status.error,armed:()=>context.state==='running',activateContract,command,tcas,cb,physicalKey:id=>typeof id==='string'&&/^(?:CDU_(?:CAPT|FO)_)?[A-Z0-9_]+$/.test(id)&&play('button',.34),diagnostics:()=>({...player.diagnostics(),...status,contractActive:[...contractActive],routingRevision:'SOUNDS-ZIP-0003'})});
 })(window);
