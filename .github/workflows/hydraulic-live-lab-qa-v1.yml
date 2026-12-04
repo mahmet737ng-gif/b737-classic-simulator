@@ -10,6 +10,7 @@ on:
       - 'panel-mosaic-lab/cockpit/overhead-test-labs-v1.js'
       - 'panel-mosaic-lab/interactive-overhead/app.js'
       - 'tests/hydraulic-live-lab-v1.test.cjs'
+      - 'tests/hydraulic-training-curves-v1.test.cjs'
       - 'tools/test-hydraulic-live-lab-browser.cjs'
       - '.github/workflows/hydraulic-live-lab-qa-v1.yml'
   workflow_dispatch:
@@ -31,6 +32,7 @@ jobs:
           node --check panel-mosaic-lab/cockpit/hydraulic-live-lab-v1.js
           node --test tests/hydraulic-gauge-calibration-v2.test.cjs
           node --test tests/hydraulic-live-lab-v1.test.cjs
+          node --test tests/hydraulic-training-curves-v1.test.cjs
           node --test tests/overhead-test-labs-v1.test.cjs
       - name: Build exact production Unified
         run: node tools/build-unified-web.cjs
