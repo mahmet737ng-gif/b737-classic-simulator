@@ -276,14 +276,16 @@
   if(q<15)strength*=clamp(q/15,0,1);
   if(faulted(s,token+'_OVHT'))strength*=.65;
   const outPressure=clamp(3000*strength,0,3500);
-  const ratedFlowGpm=PUMP_RATINGS[p.kind].ratedFlowGpm;
-  const flowGpm=pumpFlowGpm(p.kind,strength);
-  const hydraulicPowerHp=hydraulicPowerHpFn(flowGpm,PUMP_RATINGS[p.kind].ratedPressurePsi);
+  const curveKind=p.kind==='ENG'?'EDP':'EMDP';
+  const rating=PUMP_RATINGS[curveKind];
+  const ratedFlowGpm=rating.ratedFlowGpm;
+  const flowGpm=pumpFlowGpm(curveKind,strength);
+  const hydraulicPowerHp=hydraulicPowerHpFn(flowGpm,rating.ratedPressurePsi);
   const overheat=faulted(s,token+'_OVHT');
   return {id,system:sys,kind:p.kind,switch:s.switches[id],powered:bus,running,blocked,
    active,delivering:outPressure>1500,pressurePsi:outPressure,overheat,
    ratedFlowGpm,flowGpm:Number(flowGpm.toFixed(2)),hydraulicPowerHp:Number(hydraulicPowerHp.toFixed(2)),
-   ratedPressurePsi:PUMP_RATINGS[p.kind].ratedPressurePsi,
+   ratedPressurePsi:rating.ratedPressurePsi,
    lowPressure:outPressure<2000,fireLampInhibited:blocked&&p.kind==='ENG'};
  }
  function evaluate(s){
