@@ -275,10 +275,10 @@
   if(!inletOk)strength*=.5;
   if(q<15)strength*=clamp(q/15,0,1);
   if(faulted(s,token+'_OVHT'))strength*=.65;
-  const outPressure=clamp((p.kind==='ENG'?3000:2700)*strength,0,3500);
+  const outPressure=clamp(3000*strength,0,3500);
   const ratedFlowGpm=PUMP_RATINGS[p.kind].ratedFlowGpm;
   const flowGpm=pumpFlowGpm(p.kind,strength);
-  const hydraulicPowerHp=hydraulicPowerHpFn(flowGpm,outPressure);
+  const hydraulicPowerHp=hydraulicPowerHpFn(flowGpm,PUMP_RATINGS[p.kind].ratedPressurePsi);
   const overheat=faulted(s,token+'_OVHT');
   return {id,system:sys,kind:p.kind,switch:s.switches[id],powered:bus,running,blocked,
    active,delivering:outPressure>1500,pressurePsi:outPressure,overheat,
