@@ -20,11 +20,30 @@ let now=1000;const evs=new Map(),de=new Map();
 const add=(m,n,f)=>{if(!m.has(n))m.set(n,[]);m.get(n).push(f)};
 const doc={currentScript:{src:'https://test.invalid/audio/bridge.js'},documentElement:{dataset:{}},readyState:'complete',getElementById:()=>null,querySelectorAll:()=>[],addEventListener:(n,f)=>add(de,n,f)};
 const fake={prepare:async()=>true,ready:()=>true,has:id=>ids.has(id),play:(id)=>{assert(ids.has(id),id);clips.push(id);return true},loop:(id)=>{assert(ids.has(id),id);clips.push(id);return true},stop(){},stopAll(){},diagnostics:()=>({})};
-const w={document:doc,performance:{now:()=>now},AudioContext:class{state='running';resume(){return Promise.resolve()}close(){return Promise.resolve()}},B737NonPropulsionPlayerV1:{create:()=>fake},fetch:async()=>({ok:true,json:async()=>manifest}),setTimeout:()=>1,clearTimeout(){},addEventListener:(n,f)=>add(evs,n,f)};
+let resumeAudio=null,audioContext=null;
+class TestAudioContext{
+ constructor(){this.state='suspended';this.listeners=new Map();audioContext=this;}
+ addEventListener(name,fn){add(this.listeners,name,fn);}
+ resume(){return new Promise(resolve=>{resumeAudio=()=>{this.state='running';for(const fn of this.listeners.get('statechange')||[])fn();resolve();};});}
+ close(){return Promise.resolve();}
+}
+const w={document:doc,performance:{now:()=>now},AudioContext:TestAudioContext,B737NonPropulsionPlayerV1:{create:()=>fake},fetch:async()=>({ok:true,json:async()=>manifest}),setTimeout:()=>1,clearTimeout(){},addEventListener:(n,f)=>add(evs,n,f)};
 vm.runInNewContext(src,{window:w,URL,AbortController,MutationObserver:class{observe(){}disconnect(){}},console});
 const fire=(n,d)=>{now+=40;for(const f of evs.get(n)||[])f({detail:d})};
 const last=(id)=>assert.equal(clips.at(-1),id);
 (async()=>{assert(await w.B737NonPropulsionAudioV1.preload);
+ assert.equal(audioContext.state,'suspended','Autoplay begins locked until a real pilot gesture');
+ assert.equal(doc.documentElement.dataset.nonpropulsionAudio,'locked');
+ for(const fn of de.get('pointerdown')||[])fn({isTrusted:true,target:{}});
+ const unlock=w.B737NonPropulsionAudioV1.unlock();
+ assert.equal(typeof resumeAudio,'function','Trusted gesture must request resume immediately');
+ fire('b737:switch-change',{id:'pitot-a',previous:'OFF',next:'ON'});
+ assert.equal(clips.length,0,'The first sound is retained while AudioContext is still resuming');
+ resumeAudio();
+ await unlock;
+ assert.equal(audioContext.state,'running');
+ assert.equal(doc.documentElement.dataset.nonpropulsionAudio,'ready');
+ last('switch_on');
  for(const id of ['fuel-center-l','fuel-center-r','fuel-1-aft','fuel-1-fwd','fuel-2-fwd','fuel-2-aft']){fire('b737:switch-change',{id,previous:'OFF',next:'ON',reason:'step'});last('fuel_pump_switch')}
  for(const id of ['landing-out-l','landing-out-r','landing-in-l','landing-in-r']){fire('b737:switch-change',{id,previous:'OFF',next:'ON'});last('landing_light_switch')}
  fire('b737:switch-change',{id:'pitot-a',previous:'OFF',next:'ON'});last('switch_on');
