@@ -54,15 +54,20 @@ assert.equal(guarded.lastRejection,'AP_ENGAGEMENT_INHIBITED_DISENGAGE_BAR');
 guarded=fly(guarded,15000,{apDisengageBarUp:true});
 guarded=Core.transition(guarded,{type:'BUTTON',id:'CMD_A'});
 assert.equal(guarded.modes.autopilot,'CMD_A');
-// TO/GA ground selection blanks MCP IAS/MACH for both engine states.
+// Ground TO/GA blanks MCP speed even with one operating engine;
+// airborne single-engine GA retains the target display per Chapter 4.
 for(const singleEngine of [false,true]){
  let toga=Core.transition(ready(10000),{type:'TOGA_ENGAGED',confirmed:true,
-  source:'SIMULATED_FCC',singleEngine});
+  source:'SIMULATED_FCC',singleEngine,ground:true});
  assert.equal(Core.output(toga).togaActive,true);
  assert.equal(Core.output(toga).displayBlank.speed,true,
-  'TO/GA must blank the MCP speed window on the ground, including single-engine state');
+  'Ground TO/GA must blank the MCP speed window, including single-engine state');
  const released=Core.transition(toga,{type:'BUTTON',id:'VS'});
  assert.equal(Core.output(released).displayBlank.speed,false,
   'selecting a new pitch mode releases TO/GA speed blanking');
 }
+const airborneSingle=Core.transition(ready(10000),{type:'TOGA_ENGAGED',confirmed:true,
+ source:'SIMULATED_FCC',singleEngine:true,ground:false});
+assert.equal(Core.output(airborneSingle).displayBlank.speed,false,
+ 'Airborne single-engine GA retains the MCP speed target display');
 console.log('PASS Chapter 4 LVL CHG: climb N1, descent RETARD/ARM, selected altitude transition, early climb inhibition, no evidence guard');
