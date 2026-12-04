@@ -2,6 +2,19 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../../panel-mosaic-lab/cockpit/audio-sounds-v1/bridge.js'),'utf8');
 const manifest=require('../../panel-mosaic-lab/cockpit/audio-sounds-v1/manifest.json');
+const html=fs.readFileSync(path.join(__dirname,'../../panel-mosaic-lab/cockpit/index.html'),'utf8');
+const audioDir=path.join(__dirname,'../../panel-mosaic-lab/cockpit/audio-sounds-v1');
+const playerTag='<script src="./audio-sounds-v1/player.js?v=SOUNDS-ZIP-0004" defer></script>';
+const bridgeTag='<script src="./audio-sounds-v1/bridge.js?v=SOUNDS-ZIP-0004" defer></script>';
+assert.ok(html.includes(playerTag),'Unified must load the non-propulsion audio player');
+assert.ok(html.includes(bridgeTag),'Unified must load the physical-control audio bridge');
+assert.ok(html.indexOf(playerTag)<html.indexOf(bridgeTag),'Player must load before its bridge');
+assert.equal(manifest.assets.length,32,'All 32 approved sound effects must remain registered');
+for(const asset of manifest.assets){
+ const file=path.join(audioDir,asset.file);
+ assert.ok(fs.existsSync(file),'Missing audio clip '+asset.file);
+ assert.equal(fs.statSync(file).size,asset.bytes,'Wrong audio byte size: '+asset.file);
+}
 const clips=[],ids=new Set(manifest.assets.map(a=>a.id));
 let now=1000;const evs=new Map(),de=new Map();
 const add=(m,n,f)=>{if(!m.has(n))m.set(n,[]);m.get(n).push(f)};
