@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const read=p=>fs.readFileSync(p,'utf8');
 const html=read('panel-mosaic-lab/cockpit/index.html');
 const controller=read('panel-mosaic-lab/cockpit/flight-scenario-panel-v1.js');
@@ -45,4 +45,11 @@ test('main window opens without flight dependencies, then existing controls init
  assert.equal(win.B737UnifiedFlightScenarioV1.getState().icao,'OIMM');
  fire('flightPause');assert.equal(win.B737UnifiedFlightScenarioV1.getDiagnostics().paused,true);
  fire('flightScenarioHeader');assert.equal(nodes.get('flightScenarioDialog').open,true);
+});
+
+test('main Unified shell loads all approved physical-control sounds and unlocks the first sound on a pilot gesture',()=>{
+ const run=spawnSync(process.execPath,[path.join(__dirname,'../tools/nonpropulsion-audio/test-controls.cjs')],
+  {encoding:'utf8',timeout:15000});
+ assert.equal(run.status,0,(run.stdout||'')+'\n'+(run.stderr||''));
+ assert.match(run.stdout,/PASS actual control routes/);
 });
