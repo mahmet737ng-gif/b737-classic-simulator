@@ -22,6 +22,63 @@
  const BRAKE_MRG=Object.freeze({alternateThresholdPsi:1500,prechargePsi:1000,
   nominalPsi:3000,minimumFullApplications:6,
   trainingPsiPerFullApplication:(3000-1000)/6});
+
+ // ATA 29 TRAINING CURVES v1.
+ // Source anchors: B737 Classic Cockpit Companion OCR p.90 gives approx.
+ // EDP 22 gpm @ 3000 psi; EMDP 6 gpm @ 2700 psi; standby 3 gpm @ 2700 psi
+ // (first value in the printed 3/4/5/NG paired notation). LAN ATA 32-40
+ // gives 200 in3 oil-side capacity and 1000 psi N2 precharge at 25 C.
+ // Intermediate samples and transients are training approximations.
+ const CURVES=Object.freeze({
+  sourceAnchors:Object.freeze({
+   EDP:Object.freeze({ratedFlowGpm:22,ratedPressurePsi:3000,source:'B737 Cockpit Companion OCR, PDF p.90; Classic first value'}),
+   EMDP:Object.freeze({ratedFlowGpm:6,ratedPressurePsi:2700,source:'B737 Cockpit Companion OCR, PDF p.90; Classic first value'}),
+   STANDBY:Object.freeze({ratedFlowGpm:3,ratedPressurePsi:2700,source:'B737 Cockpit Companion OCR, PDF p.90; Classic first value'}),
+   accumulator:Object.freeze({oilCapacityIn3:200,nitrogenPrechargePsi:1000,temperatureC:25,source:'Lufthansa LAN ATA 32-40, page 136'})
+  }),
+  systemPressure:Object.freeze({minimumBeforeCautionPsi:2200,preflightCheckMinimumPsi:2800,nominalPsi:3000,maximumPsi:3500}),
+  accumulatorPressureSamplesPsi:Object.freeze([1000,1200,1500,1800,2000,2200,2500,2700,3000,3200,3500]),
+  pumpSpeedFractions:Object.freeze([0,.25,.5,.75,1]),
+  leakSeverity:Object.freeze([
+   Object.freeze({id:'SEALED',ratePctPerSecond:0}),
+   Object.freeze({id:'TRACE',ratePctPerSecond:.09}),
+   Object.freeze({id:'SLOW',ratePctPerSecond:.9}),
+   Object.freeze({id:'RAPID',ratePctPerSecond:5})
+  ]),
+  notes:Object.freeze([
+   'Pump flow versus shaft-speed is a linear ideal-displacement training curve, not a measured aircraft pump map.',
+   'EDP engine speed is assumed nominal while the current trainer only exposes ENG RUNNING; no N2 sensor is modelled here.',
+   'EMDP and standby pump flow are nominal energized points; start-up, wear, temperature and viscosity effects are not source-calibrated.',
+   'Accumulator pressure-volume samples use isothermal Boyle-law interpolation with absolute pressure and nominal LAN charge/capacity.',
+   'Leak rates are training controls inherited from the current trainer, not measured aircraft leakage rates.'
+  ])
+ });
+ const PUMP_RATINGS=Object.freeze({
+  EDP:CURVES.sourceAnchors.EDP,EMDP:CURVES.sourceAnchors.EMDP,STANDBY:CURVES.sourceAnchors.STANDBY
+ });
+ function pumpFlowGpm(kind,speedFraction=1){
+  const p=PUMP_RATINGS[kind];if(!p)throw Error('Unknown hydraulic pump kind '+kind);
+  return p.ratedFlowGpm*clamp(Number(speedFraction)||0,0,1);
+ }
+ function hydraulicPowerHpFn(flowGpm,pressurePsi){
+  return Math.max(0,Number(flowGpm)||0)*Math.max(0,Number(pressurePsi)||0)/1714;
+ }
+ const ACC=CURVES.sourceAnchors.accumulator,ATM=14.7;
+ function accumulatorAtPressure(gaugePsi){
+  const p=Math.max(0,Number(gaugePsi)||0),pre=ACC.nitrogenPrechargePsi+ATM;
+  const abs=p+ATM;
+  const gas=abs<=pre?ACC.oilCapacityIn3:ACC.oilCapacityIn3*pre/abs;
+  const oil=clamp(ACC.oilCapacityIn3-gas,0,ACC.oilCapacityIn3);
+  return Object.freeze({pressurePsi:p,gasVolumeIn3:gas,oilVolumeIn3:oil,
+   oilVolumePct:oil/ACC.oilCapacityIn3*100});
+ }
+ function accumulatorAtOilVolume(oilIn3){
+  const oil=clamp(Number(oilIn3)||0,0,ACC.oilCapacityIn3);
+  const gas=Math.max(.001,ACC.oilCapacityIn3-oil);
+  const abs=(ACC.nitrogenPrechargePsi+ATM)*ACC.oilCapacityIn3/gas;
+  return accumulatorAtPressure(Math.max(0,abs-ATM));
+ }
+ const ACCUMULATOR_CURVE=Object.freeze(CURVES.accumulatorPressureSamplesPsi.map(p=>accumulatorAtPressure(p)));
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const PUMP=Object.freeze({
   'hyd-eng-1':{system:'A',kind:'ENG',feed:'eng1',label:'ENG 1 · SYSTEM A'},
@@ -214,14 +271,19 @@
   const inletOk=env.reservoirAir&&!faulted(s,'RES_'+sys+'_AIR_LOSS');
   const active=s.switches[id]==='ON'&&running&&bus&&!blocked&&!fail&&q>3;
   let strength=active?1:0;
-  if(faulted(s,token+'_PUMP_LOW'))strength=.48;
+  if(active&&faulted(s,token+'_PUMP_LOW'))strength=.48;
   if(!inletOk)strength*=.5;
   if(q<15)strength*=clamp(q/15,0,1);
   if(faulted(s,token+'_OVHT'))strength*=.65;
-  const outPressure=clamp(3000*strength,0,3500);
+  const outPressure=clamp((p.kind==='ENG'?3000:2700)*strength,0,3500);
+  const ratedFlowGpm=PUMP_RATINGS[p.kind].ratedFlowGpm;
+  const flowGpm=pumpFlowGpm(p.kind,strength);
+  const hydraulicPowerHp=hydraulicPowerHpFn(flowGpm,outPressure);
   const overheat=faulted(s,token+'_OVHT');
   return {id,system:sys,kind:p.kind,switch:s.switches[id],powered:bus,running,blocked,
    active,delivering:outPressure>1500,pressurePsi:outPressure,overheat,
+   ratedFlowGpm,flowGpm:Number(flowGpm.toFixed(2)),hydraulicPowerHp:Number(hydraulicPowerHp.toFixed(2)),
+   ratedPressurePsi:PUMP_RATINGS[p.kind].ratedPressurePsi,
    lowPressure:outPressure<2000,fireLampInhibited:blocked&&p.kind==='ENG'};
  }
  function evaluate(s){
@@ -343,8 +405,9 @@
   return s;
  }
  return Object.freeze({
-  VERSION:'HYD-LAB-CORE-0002-MRG-BRAKES',BRAKE_MRG,PUMP,FAULTS,PRESETS,
-  initial,loadPreset,command,step,evaluate,
+  VERSION:'HYD-LAB-CORE-0003-ATA29-TRAINING-CURVES',BRAKE_MRG,CURVES,ACCUMULATOR_CURVE,
+  pumpFlowGpm,hydraulicPowerHp:hydraulicPowerHpFn,accumulatorAtPressure,accumulatorAtOilVolume,
+  PUMP,FAULTS,PRESETS,initial,loadPreset,command,step,evaluate,
   getFault:id=>FAULTS.find(x=>x.id===id)||null,clone:COPY
  });
 });
