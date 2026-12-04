@@ -23,6 +23,7 @@
   nominalPsi:3000,minimumFullApplications:6,
   trainingPsiPerFullApplication:(3000-1000)/6});
 
+ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  // ATA 29 TRAINING CURVES v1.
  // Source anchors: B737 Classic Cockpit Companion OCR p.90 gives approx.
  // EDP 22 gpm @ 3000 psi; EMDP 6 gpm @ 2700 psi; standby 3 gpm @ 2700 psi
@@ -79,7 +80,6 @@
   return accumulatorAtPressure(Math.max(0,abs-ATM));
  }
  const ACCUMULATOR_CURVE=Object.freeze(CURVES.accumulatorPressureSamplesPsi.map(p=>accumulatorAtPressure(p)));
- const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const PUMP=Object.freeze({
   'hyd-eng-1':{system:'A',kind:'ENG',feed:'eng1',label:'ENG 1 · SYSTEM A'},
   'hyd-elec-2':{system:'A',kind:'ELEC',feed:'ac2',label:'ELEC 2 · SYSTEM A'},
