@@ -151,17 +151,23 @@
    }
   }else if(pitchMode==='LVL_CHG'){
    if(valid(v.speed)&&valid(v.altitude)&&mcp.speedDisplayMode==='IAS'){
-    const climb=Math.sign(v.altitude-flight.altitudeFt);
+    const altitudeError=v.altitude-flight.altitudeFt;
+    const climb=altitudeError>50?1:altitudeError< -50?-1:0;
     const iasError=v.speed-flight.iasKt;
-    // LVL CHG regulates IAS with pitch. A climb clearance must not
-    // accidentally turn into descent merely because target IAS is high.
-    const climbRate=climb>0?clamp(1700-iasError*12,0,2400):
-     climb<0?clamp(-1700-iasError*12,-2400,0):0;
-    out.actions.push({type:'SPEED',value:v.speed});
+    // LVL CHG is a pitch-owned MCP IAS loop. Increase pitch/vertical path
+    // when fast; reduce it when slow, without reversing a selected climb
+    // into a descent (or a selected descent into a climb). The 70 fpm/kt
+    // gain and 0..2400 fpm schedule are instructor-only training dynamics.
+    const speedCorrection=iasError*70;
+    const climbRate=climb>0?clamp(1700-speedCorrection,0,2400):
+     climb<0?clamp(-1700-speedCorrection,-2400,0):0;
     if(!acquireAltitude(v.altitude)){
      out.actions.push({type:'VS',value:climbRate});
      out.pitchCommandDeg=pitchForVs(climbRate);
     }
+    // Applied last so the plant enables its LVL CHG-only pitch/IAS response
+    // after any V/S or altitude-acquisition command from this same FCC frame.
+    out.actions.push({type:'SPEED',value:v.speed,mode:'MCP_LVL_CHG'});
     out.pitchValid=true;
    }else out.reasons.push('LVL_CHG_VALID_IAS_AND_ALTITUDE_REQUIRED');
   }else if(pitchMode==='VNAV'){
