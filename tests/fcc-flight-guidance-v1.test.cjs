@@ -87,6 +87,49 @@ test('CWS does not fabricate a new HDG SEL pitch/roll command and retracts FD ba
  assert.equal(o.actions.find(a=>a.type==='HEADING').value,frame().trueHeadingDeg);
  assert.equal(o.actions.find(a=>a.type==='ALTITUDE').value,frame().altitudeFt);
 });
+test('LVL CHG schedules pitch against MCP IAS error in climb and descent',()=>{
+ const m=mcp();m.modes.vertical='LVL_CHG';m.values.speed=160;m.values.altitude=12000;
+ const f=frame();
+ const slowClimb=evaluateMag(Guidance.createState(),m,{...f,iasKt:150});
+ const fastClimb=evaluateMag(Guidance.createState(),m,{...f,iasKt:170});
+ const slowClimbVs=slowClimb.actions.find(a=>a.type==='VS').value;
+ const fastClimbVs=fastClimb.actions.find(a=>a.type==='VS').value;
+ assert.ok(slowClimbVs<fastClimbVs,'slow IAS reduces climb pitch; high IAS increases it');
+ assert.ok(slowClimb.actions.some(a=>a.type==='SPEED'&&a.value===160&&a.mode==='MCP_LVL_CHG'));
+ m.values.altitude=5000;
+ const slowDescent=evaluateMag(Guidance.createState(),m,{...f,iasKt:150,altitudeFt:8000});
+ const fastDescent=evaluateMag(Guidance.createState(),m,{...f,iasKt:170,altitudeFt:8000});
+ assert.ok(slowDescent.actions.find(a=>a.type==='VS').value<
+  fastDescent.actions.find(a=>a.type==='VS').value,
+  'slow IAS deepens descent; high IAS shallows it');
+});
+test('LVL CHG follows MCP IAS with observed engine N1 in climb and descent',()=>{
+ const run=(initial)=>{
+  const m=mcp();m.modes.vertical='LVL_CHG';m.values.speed=160;
+  m.values.altitude=initial.altitudeFt+(initial.direction==='CLIMB'?3000:-3000);
+  let f=Flight.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+   speedKt:initial.iasKt,altitudeFt:initial.altitudeFt,headingDeg:85,vsFpm:0});
+  let fccState=Guidance.createState();
+  const engines={valid:true,engines:[
+   {running:true,n1Percent:initial.n1},{running:true,n1Percent:initial.n1}]};
+  for(let i=0;i<300;i++){
+   const result=Guidance.evaluate(fccState,m,f);
+   fccState=result.state;
+   for(const action of result.actions)f=Flight.command(f,action);
+   f=Flight.step(f,.1,engines);
+  }
+  assert.equal(f.target.speedHoldMode,'MCP_LVL_CHG');
+  assert.equal(f.propulsion.speedHoldMode,'MCP_LVL_CHG');
+  assert.equal(f.propulsion.verticalEnergyCoefficient,16);
+  assert.ok(Math.abs(f.iasKt-160)<=2.5,
+   'MCP IAS should converge despite observed N1: '+f.iasKt.toFixed(1));
+  return f;
+ };
+ const climb=run({direction:'CLIMB',iasKt:150,altitudeFt:9000,n1:90});
+ assert.ok(climb.altitudeFt>9000&&climb.vsFpm>0);
+ const descent=run({direction:'DESCENT',iasKt:170,altitudeFt:12000,n1:38});
+ assert.ok(descent.altitudeFt<12000&&descent.vsFpm<0);
+});
 test('LVL CHG creates pitch/speed guidance; VNAV lacks invented profile',()=>{
  const m=mcp();m.modes.vertical='LVL_CHG';
  let o=evaluateMag(Guidance.createState(),m,frame());
