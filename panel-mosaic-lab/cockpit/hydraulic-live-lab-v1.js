@@ -208,6 +208,7 @@
     '<h3>ENGINE INSTRUMENTS & BRAKE PRESSURE · ORIGINAL PHOTO</h3><div class="hydlab-gauges" id="hydGauges"></div>'+
     '<h3>FLIGHT CONTROL / STANDBY HYD · OH07</h3><div class="hydlab-oh07-group"><div class="hydlab-oh07-source" id="hydOH07Photo" aria-label="Original OH07 flight control hydraulic annunciator photo"></div><div id="hydStandbyLamps" class="hydlab-standby"></div></div>'+
     '<h3>SYSTEM USERS / INTERDEPENDENCIES · LIVE TRAINING MODEL</h3><div id="hydDownstream" class="hydlab-dependents"></div>'+
+    '<h3>TRAINING CURVES · SOURCE ANCHORS + APPROXIMATIONS</h3><div id="hydTrainingCurves" class="hydlab-curves"></div>'+
     '<div class="hydlab-tools"><button type="button" id="hydBrake">BRAKE APPLICATION ×1</button>'+
     '<button type="button" id="hydStep">ADVANCE +15 s</button><button type="button" id="hydLampTest">LAMP TEST</button>'+
     '<button type="button" id="hydAck">MASTER CAUTION ACK</button><button type="button" id="hydRecall">RECALL</button>'+
@@ -375,6 +376,54 @@
     const el=document.createElement('span');el.textContent=name+' · '+(value?'YES':'NO');
     el.dataset.ok=String(value);return el;
    }));
+  }
+  const curveHost=$('hydTrainingCurves');
+  if(curveHost){
+   const speed=Core.CURVES.pumpSpeedFractions;
+   const pumpSeries=[
+    {name:'EDP',kind:'EDP',color:'#39a6ff'},
+    {name:'EMDP',kind:'EMDP',color:'#e4b04d'},
+    {name:'STANDBY',kind:'STANDBY',color:'#57c785'}
+   ];
+   const pumpPoints=pumpSeries.map(series=>speed.map((x,i)=>{
+    const y=Core.pumpFlowGpm(series.kind,x);
+    return (38+x*510)+','+(142-y/22*112);
+   }).join(' '));
+   const acc=Core.ACCUMULATOR_CURVE;
+   const accPoints=acc.map(p=>{
+    const x=(p.pressurePsi-1000)/(3500-1000);
+    const y=p.oilVolumeIn3/200;
+    return (38+x*510)+','+(142-y*112);
+   }).join(' ');
+   const pumpRows=Object.values(out.pumps).map(p=>
+    '<tr><td>'+safe(p.id.replace('hyd-','').toUpperCase())+'</td><td>'+p.flowGpm.toFixed(2)+'</td><td>'+p.pressurePsi.toFixed(0)+'</td><td>'+p.hydraulicPowerHp.toFixed(2)+'</td></tr>'
+   ).join('');
+   const accNow=Core.accumulatorAtPressure(out.pressurePsi.BRAKE);
+   curveHost.innerHTML=
+    '<div class="hyd-curve-grid">'+
+     '<section><strong>PUMP FLOW · NORMALIZED DRIVE</strong>'+
+      '<svg viewBox="0 0 570 175" role="img" aria-label="Educational pump flow curves">'+
+       '<path d="M38 18V142H548" fill="none" stroke="#91a4b7" stroke-width="1"/>'+
+       '<path d="M38 86H548M38 30H548" stroke="#667788" opacity=".3" stroke-dasharray="3 4"/>'+
+       pumpSeries.map((s,i)=>'<polyline points="'+pumpPoints[i]+'" fill="none" stroke="'+s.color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>').join('')+
+       '<text x="38" y="160" fill="currentColor" font-size="10">0%</text><text x="515" y="160" fill="currentColor" font-size="10">100%</text>'+
+       '<text x="8" y="22" fill="currentColor" font-size="10">22</text><text x="8" y="145" fill="currentColor" font-size="10">0</text>'+
+       '<text x="230" y="173" fill="currentColor" font-size="10">NORMALIZED DRIVE</text></svg>'+
+      '<small>EDP 22 · EMDP 6 · Standby 3 US gpm at the source-backed rated point. Straight-line interpolation is training-only.</small>'+
+     '</section>'+
+     '<section><strong>ACCUMULATOR · OIL VOLUME / PRESSURE</strong>'+
+      '<svg viewBox="0 0 570 175" role="img" aria-label="Educational accumulator pressure volume curve">'+
+       '<path d="M38 18V142H548" fill="none" stroke="#91a4b7" stroke-width="1"/>'+
+       '<path d="M38 86H548M38 30H548" stroke="#667788" opacity=".3" stroke-dasharray="3 4"/>'+
+       '<polyline points="'+accPoints+'" fill="none" stroke="#57c785" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+
+       '<circle cx="'+(38+(out.pressurePsi.BRAKE-1000)/2500*510)+'" cy="'+(142-accNow.oilVolumeIn3/200*112)+'" r="5" fill="#e4b04d"/>'+
+       '<text x="38" y="160" fill="currentColor" font-size="10">1000 PSI</text><text x="490" y="160" fill="currentColor" font-size="10">3500 PSI</text>'+
+       '<text x="8" y="22" fill="currentColor" font-size="10">200</text><text x="8" y="145" fill="currentColor" font-size="10">0</text>'+
+       '<text x="235" y="173" fill="currentColor" font-size="10">PRESSURE · OIL VOLUME IN³</text></svg>'+
+      '<small>Current accumulator estimate: '+accNow.oilVolumeIn3.toFixed(1)+' in³ oil · '+accNow.gasVolumeIn3.toFixed(1)+' in³ nitrogen volume.</small>'+
+     '</section></div>'+
+     '<table class="hyd-curve-table"><thead><tr><th>PUMP</th><th>FLOW GPM</th><th>OUT PSI</th><th>HYD HP</th></tr></thead><tbody>'+pumpRows+'</tbody></table>'+
+     '<small class="hyd-curve-disclaimer">TRAINING MODEL ONLY · pump intermediate points and accumulator Boyle-law curve are educational approximations; source anchors are identified in ATA29_TRAINING_CURVE_MODEL_V1.md.</small>';
   }
   for(const input of dialog.querySelectorAll('[data-hyd-env]'))input.checked=!!model.env[input.dataset.hydEnv];
   for(const b of dialog.querySelectorAll('[data-hyd-flaps]'))
