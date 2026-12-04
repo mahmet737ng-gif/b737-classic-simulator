@@ -84,3 +84,17 @@
  background:#1b3445;color:#e4eef3;font:600 11px Consolas,monospace;cursor:pointer}
 .hydlab-flaps button[aria-pressed="true"]{background:#5e4724;border-color:#dcb165;color:#ffdb93}
 @media(max-width:650px){.hydlab-dependents{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ATA 29 educational source-anchor curves; isolated from the frozen cockpit mosaic. */
+.hydlab-curves{display:grid;gap:8px;margin:8px 0 14px;min-width:0}
+.hyd-curve-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hyd-curve-grid section{min-width:0;padding:9px;border:1px solid #405e72;border-radius:5px;background:#142633}
+.hyd-curve-grid section>strong{display:block;color:#d7e8ef;font:700 11px/1.35 "Segoe UI",Arial,sans-serif}
+.hyd-curve-grid svg{display:block;width:100%;height:auto;margin:4px 0}
+.hyd-curve-grid small,.hyd-curve-disclaimer{display:block;color:#a8c0cc;font:10px/1.45 "Segoe UI",Arial,sans-serif}
+.hyd-curve-table{width:100%;border-collapse:collapse;font:10px Consolas,monospace;color:#d4e4ec}
+.hyd-curve-table th,.hyd-curve-table td{padding:5px 7px;border:1px solid #365367;text-align:right}
+.hyd-curve-table th:first-child,.hyd-curve-table td:first-child{text-align:left}
+.hyd-curve-table th{background:#203b4d;color:#b9d1dd}
+.hyd-curve-disclaimer{color:#e4bd7b;margin-top:3px}
+@media(max-width:700px){.hyd-curve-grid{grid-template-columns:1fr}}
