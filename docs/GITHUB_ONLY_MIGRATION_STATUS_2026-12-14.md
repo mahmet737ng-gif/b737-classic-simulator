@@ -4,8 +4,9 @@
 
 The live gateway source branch
 `unified-engine-out-final10-20261125` at commit
-`33f883b0eb10c2914762af0fcf79bc0f612fbc2b` is ported as an isolated
-`gateway/` subtree based on the current `main` branch. The original deployed
+`33f883b0eb10c2914762af0fcf79bc0f612fbc2b` was ported as an isolated
+`gateway/` subtree based on current `main`. PR #97 was merged successfully
+on 2026-12-14; merge commit: `e398f39151949cbd075e28336f9ad3547fa4fbe4`. The original deployed
 branch is intentionally not merged wholesale because it has diverged heavily
 from the current simulator repository.
 
@@ -43,7 +44,8 @@ secrets are re-provisioned, and authenticated UI/crew-room smoke tests pass.
 
 ## Remaining completion gates
 
-1. Merge and validate the reviewed gateway source port.
+1. Run and pass the gateway validation workflow. At the latest check,
+   GitHub Actions run `49167519216` was queued and had no conclusion yet.
 2. Change repository visibility to Private and review public history/Pages exposure.
 3. Export the live PostgreSQL database and protected configuration without
    exposing secrets or private navigation data in Git.
