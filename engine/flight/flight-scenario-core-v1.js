@@ -229,6 +229,8 @@
    s.radioAltitudeFt=Math.max(0,s.altitudeFt-s.elevationFt);return s;
   }
   const groundRoll=s.phase==='TAKEOFF_ROLL',landingRoll=s.phase==='LANDING_ROLL';
+  if(!groundRoll)delete s.groundPerformance;
+  if(!s.airborne)delete s.flightPerformance;
   const commandedSpeed=landingRoll?0:groundRoll?165:target.speedKt;
   const rate=groundRoll?2.4:landingRoll?1.8:s.iasKt<commandedSpeed?1.2:1;
   // Shared ISN-18 ECU N1 is the sole observed propulsion input. Do not
