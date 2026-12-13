@@ -115,7 +115,7 @@
    airborne:!ground,groundRoll:false,lat:latitude,lon:longitude,
    altitudeFt:alt,radioAltitudeFt:Math.max(0,alt-runwayElevationFt),
    elevationFt:runwayElevationFt,iasKt:speed,tasKt:initialAirData?.tasKt??speed,mach:initialAirData?.mach??null,
-   gsKt:speed,trueHeadingDeg:heading,trueTrackDeg:heading,
+   gsKt:initialAirData?.tasKt??speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
    massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
