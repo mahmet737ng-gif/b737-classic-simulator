@@ -68,7 +68,7 @@ test('at 73 kt engine idle yields negative speed trend, while real N1 spool yiel
  const decel=Core.step(s,1,idle);
  assert.ok(decel.iasKt<73);
  assert.ok(decel.propulsion.accelerationKtSec<0);
- assert.equal(decel.propulsion.source,'ISN18_OBSERVED_N1_GROUND_TRAINING_PLANT');
+ assert.equal(decel.propulsion.source,'EPFSI_PHYSICAL_GROUND_ROLL_MODEL');
  const missing=Core.step(s,1);
  assert.ok(missing.iasKt<73,'lost engine feedback cannot create acceleration');
  const takeoff={valid:true,engines:[{running:true,n1Percent:95},{running:true,n1Percent:95}]};
