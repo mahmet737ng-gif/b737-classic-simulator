@@ -189,17 +189,9 @@ test('AFM FL370 operating limit blocks positive vertical speed even with two eng
  assert.equal(next.operatingAltitudeLimitActive,true);
 });
 
-test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
- let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
-  altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
- s=Core.command(s,{type:'ALT_ACQ',value:42000});
- const oei={valid:true,engines:[{running:true,n1Percent:98},{running:false,n1Percent:0}]};
- const initialAltitude=s.altitudeFt,initialElapsed=s.altitudeCapture.elapsedSec;
- for(let i=0;i<50;i++)s=Core.step(s,.1,oei);
- assert.equal(s.altitudeFt,initialAltitude,'capture curve cannot add altitude without computed excess power');
- assert.equal(s.altitudeCapture.elapsedSec,initialElapsed,'blocked capture remains resumable if power becomes available');
- assert.ok(Number.isFinite(s.altitudeCapture.durationSec));
- assert.equal(s.maxClimbFpm,0);
+test('AFM FL370 operating limit rejects an airborne scenario initialized at FL410',()=>{
+ assert.throws(()=>Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500}),RangeError);
 });
 
 test('final starts descending on glideslope and can touch down',()=>{
