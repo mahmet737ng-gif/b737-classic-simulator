@@ -120,6 +120,15 @@ test('EP-FSI serial 29340 rejects mass above AFM max takeoff weight',()=>{
   flapLever:0,flapActual:0,slatsFull:false,gearPosition:'UP'}),RangeError);
 });
 
+test('EP-FSI allows AFM max taxi mass on ground but blocks TAKEOFF_ROLL above max takeoff mass',()=>{
+ const ground=Core.newScenario({airport:'OIII',preset:'RUNWAY_READY',massKg:58286});
+ assert.equal(ground.massKg,58286);
+ assert.throws(()=>Core.command(ground,{type:'TAKEOFF_ROLL'}),RangeError);
+ assert.throws(()=>Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:5000,speedKt:180,massKg:58286}),RangeError);
+ assert.throws(()=>Core.newScenario({airport:'OIII',preset:'RUNWAY_READY',massKg:58287}),RangeError);
+});
+
 test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
