@@ -26,7 +26,7 @@
    <label>Heading MAG (°)<input id="flightHeading" type="number" min="0" max="359" step="1" value="309"></label>
    <label>Indicated speed (kt)<input id="flightSpeed" type="number" min="0" max="450" step="1" value="220"></label>
    <label>OAT (°C)<input id="flightOAT" type="number" min="-80" max="60" step="1" placeholder="ISA if blank"></label>
-   <label>Aircraft mass (kg)<input id="flightMass" type="number" min="30000" max="58059" step="100" value="54000" title="Training reference mass; live valid aircraft mass takes precedence"></label>
+   <label>Aircraft mass (kg)<input id="flightMass" type="number" min="30000" max="58286" step="100" value="54000" title="EP-FSI AFM: 58,286 kg max taxi; 58,059 kg max takeoff"></label>
    <label>Latitude (°)<input id="flightLat" type="number" min="-90" max="90" step="0.000001" value="36.2348333"></label>
    <label>Longitude (°)<input id="flightLon" type="number" min="-180" max="180" step="0.000001" value="59.643"></label>
   </div>
@@ -390,7 +390,8 @@
     flapActual<0||flapActual>40)return false;
   const ctx=win.B737UnifiedAvionicsNetworkV1?.getSignal?.('flightcontext.state');
   const observed=ctx?.quality==='VALID'?ctx.value?.massKg:null;
-  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=58059?observed:state.massKg;
+  const massLimit=state.phase==='GROUND_READY'?58286:58059;
+  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=massLimit?observed:state.massKg;
   if(state.flapLever===flapLever&&Math.abs(state.flapActual-flapActual)<1e-5&&
     state.slatsFull===slatsFull&&state.massKg===massKg&&state.gearPosition===gearPosition)return false;
   state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg,gearPosition});
