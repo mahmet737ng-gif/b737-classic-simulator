@@ -117,6 +117,7 @@
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
    massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
+   oatC:config.oatC===undefined?null:finite(config.oatC,-80,60,'OAT_C'),
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
    rotationSpeedKt:145,rotationRateDegSec:2.5,rotationTargetDeg:10,
@@ -280,7 +281,7 @@
   }else if(s.airborne&&!landingRoll&&Physical){
    const preliminaryAero=assessAero();
    const performance=observed?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,
-    altitudeFt:s.altitudeFt,flapActual:s.flapActual,gear:s.gearPosition,
+    altitudeFt:s.altitudeFt,oatC:s.oatC,flapActual:s.flapActual,gear:s.gearPosition,
     bankDeg:s.bankDeg,clMax:preliminaryAero?.clMax,engines:propulsion.engines,
     commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
    if(performance){
@@ -352,7 +353,7 @@
   }else{
    // Rebase upward capture if engine failure makes the profile unattainable.
    const plan=s.altitudeCapture;
-   const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,
+   const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,oatC:s.oatC,
     flapActual:s.flapActual,gear:s.gearPosition,bankDeg:s.bankDeg,clMax:assessAero()?.clMax,
     engines:propulsion.engines,commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
    maxClimbFpm=currentPerf?.performance.maxRocFpm??0;
