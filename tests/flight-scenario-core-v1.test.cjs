@@ -4,6 +4,17 @@ const assert=require('node:assert/strict');
 const Core=require('../engine/flight/flight-scenario-core-v1.js');
 function advance(s,seconds,dt=.1,propulsion=null){for(let i=0;i<Math.ceil(seconds/dt);i++)s=Core.step(s,dt,propulsion);return s;}
 function almost(actual,expected,tolerance=.02){assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} != ${expected}`);}
+test('pitot-static CAS to TAS and Mach remain available at FL370 without engine telemetry',()=>{
+ let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:37000,speedKt:180,headingDeg:290,vsFpm:0});
+ assert.ok(s.tasKt>370&&s.tasKt<376,'180 KCAS at FL370 should be about 373 KTAS');
+ const next=Core.step(s,.1,null);
+ assert.equal(next.iasKt,180,'IAS is held when the ECU feed is absent');
+ assert.ok(next.tasKt>370&&next.tasKt<376,'air-data conversion does not depend on engine telemetry');
+ assert.ok(next.mach>.63&&next.mach<.68);
+ assert.equal(next.maxClimbFpm,0,'no positive climb is fabricated without engine observations');
+ assert.equal(next.flightPerformance,null,'stale engine performance is cleared on source loss');
+});
 test('all airport runway options have the correct 5 and 10 NM reciprocal final geometry',()=>{
  for(const icao of ['OIMM','OIII','OISS']){
   const a=Core.AIRPORTS[icao];
