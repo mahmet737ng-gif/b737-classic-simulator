@@ -1,7 +1,7 @@
 # EP-FSI physical flight-performance model
 
 ## Scope
-Training-only model for EP-FSI, serial 29340, CFM56-3B-1 rated 20,000 lbf. It connects observed engine-running/N1 telemetry, pressure-altitude/OAT atmosphere, IAS-to-TAS density correction, weight, bank/load factor, actual trailing-edge flap position and actual landing-gear state to thrust, drag, longitudinal acceleration, available excess power, achievable positive rate of climb and inferred stall speed.
+Training-only model for EP-FSI, serial 29340, CFM56-3B-1 rated 20,000 lbf. It connects observed engine-running/N1 telemetry, pressure-altitude/OAT atmosphere, compressible IAS/CAS-to-TAS pitot-static conversion, weight, bank/load factor, actual trailing-edge flap position and actual landing-gear state to thrust, drag, longitudinal acceleration, available excess power, achievable positive rate of climb and inferred stall speed.
 
 ## Grounded source data
 - Existing EP-FSI performance module identifies registration EP-FSI, serial 29340, CFM56-3B-1, 20K rating and AFM R32 Section 4.2 Page 6; it explicitly states that complete approved N1 curve lookups are not present.
@@ -22,7 +22,7 @@ Clean parasite drag coefficient, induced drag factor, incremental gear/flap drag
 - IAS pointer scale now supports a 45 kt lower display limit.
 
 ## Known remaining validation
-This patch does not yet calibrate the inferred coefficients to the complete EP-FSI AFM, nor does it implement a separately verified mechanical IAS drum/odometer. The 45 kt pointer lower bound is implemented; exact rolling-digit mechanics remain a follow-up item. Full cockpit electrical/mechanical independence requires checking each instrument's owner path, although the scenario-driven altimeter/VSI bridge itself is not gated by electrical bus state.
+The inferred coefficients are not yet calibrated to the complete EP-FSI AFM. The existing mechanical three-column IAS drum is integrated with the 45 kt lower display scale and its carry behavior is covered by deterministic unit tests, but it has not been validated against an approved hardware drawing/AFM gauge specification. The scenario-driven altimeter/VSI/ASI bridge is independent of electrical bus state as expected for pitot-static mechanical indications; other electrical displays and each individual instrument owner still require system-level power-failure verification.
 ## Additional cockpit integration
 - The FLT PHASE initial-state panel accepts a training mass from 30,000 to 75,000 kg; an authoritative valid live mass signal takes precedence, and absence of that signal preserves the selected scenario mass.
 - The photo ASI numeric drum and pointer use a 45 kt lower operating scale while a true zero-airspeed state remains zero. For 3-digit IAS drums, lower columns pre-roll but the hundreds column changes only on the exact carry boundary (for example 199→200 kt).
