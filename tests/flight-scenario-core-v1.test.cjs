@@ -162,6 +162,19 @@ test('EP-FSI maximum operating altitude prevents climb above 37,000 ft but permi
  assert.ok(s.altitudeFt<37000,'the altitude limit does not block a commanded descent');
 });
 
+test('AFM FL370 operating altitude limit blocks further climb regardless of excess power',()=>{
+ const observed={valid:true,engines:[{running:true,n1Percent:98},{running:true,n1Percent:98}]};
+ let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:37000,speedKt:180,vsFpm:1500});
+ assert.equal(s.maxOperatingAltitudeFt,37000);
+ assert.equal(s.operatingAltitudeLimitActive,true);
+ s={...s,vsFpm:1500,target:{...s.target,verticalMode:'VS',vsFpm:1500}};
+ const next=Core.step(s,.1,observed);
+ assert.equal(next.altitudeFt,37000,'positive engine excess power cannot exceed AFM max operating altitude');
+ assert.equal(next.vsFpm,0,'vertical speed is stopped at the operating limit');
+ assert.equal(next.operatingAltitudeLimitActive,true);
+});
+
 test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
