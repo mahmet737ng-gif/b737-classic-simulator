@@ -37,3 +37,11 @@ test('same-airport new scenario generation snaps photo instruments to initial IA
  assert.equal(Motion.stepFrame(null,{schema:'INVALID',iasKt:200},.05),null);
  assert.equal(Motion.stepValue(200,null,.05),200);
 });
+
+test('a same-airport paused scenario handover snaps to the new source frame',()=>{
+ const first=sample(),prior=Motion.stepFrame(null,first,0);
+ const next={...first,scenarioGeneration:first.scenarioGeneration+1,revision:1,
+  elapsedSec:0,altitudeFt:14000,iasKt:155};
+ const presented=Motion.stepFrame(prior,next,0);
+ assert.equal(presented.altitudeFt,14000);assert.equal(presented.iasKt,155);
+});
