@@ -22,5 +22,6 @@ assert.ok(heavy.performance.maxRocFpm<down.performance.maxRocFpm,'higher aircraf
 const banked=M.evaluate({...base,bankDeg:45});
 assert.ok(banked.aero.stallKt>down.aero.stallKt,'bank load factor raises stall speed');
 const highAltitude=M.evaluate({...base,altitudeFt:30000});
-assert.ok(highAltitude.aero.stallKt>down.aero.stallKt,'lower density raises IAS stall speed');
+assert.ok(highAltitude.aero.stallTasKt>down.aero.stallTasKt,'lower density raises true stall speed');
+assert.ok(Math.abs(highAltitude.aero.stallIasKt-down.aero.stallIasKt)<5,'indicated stall speed stays close to the same EAS at altitude');
 console.log('EP-FSI physical performance tests passed');
