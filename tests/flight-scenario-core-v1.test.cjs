@@ -110,6 +110,16 @@ test('target altitude capture never overshoots commanded altitude',()=>{
  s=advance(s,130,.1,climb);almost(s.altitudeFt,10000,30);
  assert.ok(s.vsFpm<=500);
 });
+test('EP-FSI serial 29340 rejects mass above AFM max takeoff weight',()=>{
+ assert.throws(()=>Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:5000,speedKt:180,massKg:58060}),RangeError);
+ const s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:5000,speedKt:180,massKg:58059});
+ assert.equal(s.massKg,58059);
+ assert.throws(()=>Core.command(s,{type:'AERO_CONFIG',massKg:58060,
+  flapLever:0,flapActual:0,slatsFull:false,gearPosition:'UP'}),RangeError);
+});
+
 test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
