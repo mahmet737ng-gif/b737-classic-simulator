@@ -38,3 +38,6 @@ The model interprets the cockpit IAS input as CAS and solves the subsonic compre
 
 ## Ground roll model
 Takeoff ground acceleration now uses the same EP-FSI engine thrust and atmosphere lapse as the airborne model, with inferred flap/gear parasite drag, pitch/flap-dependent lift, wheel normal load and a rolling-resistance coefficient of 0.02. The lift-vs-pitch relation and tyre coefficient are training assumptions; runway slope, runway contamination, brake drag, detailed tire dynamics and a certified takeoff performance chart are not modeled. No valid ECU observation produces no positive acceleration. 
+
+## AFM serial-specific weight limits
+The uploaded Boeing 737-300 AFM R32, Section 1, physical PDF page 18, lists serial 29340 through 29342 in the same weight row: maximum taxi 58,286 kg, takeoff 58,059 kg, landing 51,709 kg and zero-fuel 47,627 kg. These limits now constrain EP-FSI scenario mass entry and the physical model; an over-limit value is rejected rather than silently treated as a valid weight. The AFM states that CG may impose lower limits, which require the applicable Weight and Balance Manual and are not calculated here. 
