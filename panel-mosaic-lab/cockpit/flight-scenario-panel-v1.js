@@ -25,6 +25,7 @@
    <label>Altitude MSL (ft)<input id="flightAlt" type="number" min="0" max="65000" step="100" value="6263"></label>
    <label>Heading MAG (°)<input id="flightHeading" type="number" min="0" max="359" step="1" value="309"></label>
    <label>Indicated speed (kt)<input id="flightSpeed" type="number" min="0" max="450" step="1" value="220"></label>
+   <label>OAT (°C)<input id="flightOAT" type="number" min="-80" max="60" step="1" placeholder="ISA if blank"></label>
    <label>Latitude (°)<input id="flightLat" type="number" min="-90" max="90" step="0.000001" value="36.2348333"></label>
    <label>Longitude (°)<input id="flightLon" type="number" min="-180" max="180" step="0.000001" value="59.643"></label>
   </div>
@@ -241,6 +242,7 @@
    const preset=selectedPreset();
    const config={airport:by('flightAirport').value,runway:by('flightRunway').value,preset,
     airborne:!['RUNWAY_READY','COLD_DARK'].includes(preset)};
+   if(by('flightOAT').value.trim()!=='')config.oatC=v('OAT');
    if(preset==='MANUAL'){
     config.altitudeFt=v('Alt');config.headingDeg=trueHeading(v('Heading'),airportPoint(Core.AIRPORTS[config.airport]));
     config.speedKt=v('Speed');
