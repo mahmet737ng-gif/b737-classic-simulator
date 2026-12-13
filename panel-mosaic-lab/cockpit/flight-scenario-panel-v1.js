@@ -258,6 +258,11 @@
    state=next;
    win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_INITIAL_POSITION'});
    active=true;pause=preset==='FINAL_10';previouslyCoupled=false;lastTick=performance.now();lastPublish=0;
+   // Explicit load boundary: display bridges clear their previous interpolation
+   // state before the first sample from this new scenario generation.
+   win.dispatchEvent(new CustomEvent('b737:flight-scenario-loaded',{detail:{
+    schema:'B737_FLIGHT_SCENARIO_LOADED_V1',scenarioGeneration:state.scenarioGeneration,
+    icao:state.icao,runway:state.runway,preset:state.preset}}));
    syncInitialEngineContext();
    if(preset!=='MANUAL'){
     by('flightAlt').value=Math.round(state.altitudeFt);
