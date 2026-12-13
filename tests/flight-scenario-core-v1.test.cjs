@@ -98,6 +98,19 @@ test('target altitude capture never overshoots commanded altitude',()=>{
  s=advance(s,130,.1,climb);almost(s.altitudeFt,10000,30);
  assert.ok(s.vsFpm<=500);
 });
+test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
+ let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
+ s=Core.command(s,{type:'ALT_ACQ',value:42000});
+ const oei={valid:true,engines:[{running:true,n1Percent:98},{running:false,n1Percent:0}]};
+ const initialAltitude=s.altitudeFt,initialElapsed=s.altitudeCapture.elapsedSec;
+ for(let i=0;i<50;i++)s=Core.step(s,.1,oei);
+ assert.equal(s.altitudeFt,initialAltitude,'capture curve cannot add altitude without computed excess power');
+ assert.equal(s.altitudeCapture.elapsedSec,initialElapsed,'blocked capture remains resumable if power becomes available');
+ assert.ok(Number.isFinite(s.altitudeCapture.durationSec));
+ assert.equal(s.maxClimbFpm,0);
+});
+
 test('final starts descending on glideslope and can touch down',()=>{
  let s=Core.newScenario({airport:'OIII',runway:'29L',preset:'FINAL_5'});
  const initial=s.altitudeFt;
