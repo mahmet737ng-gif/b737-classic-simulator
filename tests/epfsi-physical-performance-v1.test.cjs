@@ -43,11 +43,12 @@ assert.ok(ground.performance.accelerationKtSec>0,'two running engines produce po
 const groundOei=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0,
  engines:[engines[0],{running:false,n1Percent:0}]});
 assert.ok(groundOei.performance.accelerationKtSec<ground.performance.accelerationKtSec,'OEI ground acceleration is lower');
-const groundHeavy=M.evaluateGround({...base,massKg:58059,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
+const groundHeavy=M.evaluateGround({...base,massKg:58286,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
 assert.ok(groundHeavy.performance.accelerationKtSec<ground.performance.accelerationKtSec,'heavier mass reduces ground acceleration');
-assert.equal(groundHeavy.massKg,M.PROFILE.maxTakeoffMassKg);
-assert.equal(groundHeavy.massLimits.withinTakeoff,true);
-assert.equal(groundHeavy.massLimits.withinLanding,false,'AFM landing mass limit is lower than maximum takeoff mass');
+assert.equal(groundHeavy.massKg,M.PROFILE.maxTaxiMassKg);
+assert.equal(groundHeavy.massLimits.withinTakeoff,false);
+assert.equal(groundHeavy.massLimits.withinLanding,false,'AFM landing mass limit is lower than maximum taxi mass');
+assert.equal(groundHeavy.massLimits.withinZeroFuel,false);
 const groundFlaps=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:30,gear:'DOWN',pitchDeg:0});
 assert.ok(groundFlaps.aero.dragN>ground.aero.dragN,'flap extension increases takeoff-run drag');
 assert.ok(groundFlaps.aero.liftN>ground.aero.liftN,'flap extension increases takeoff-run lift');
