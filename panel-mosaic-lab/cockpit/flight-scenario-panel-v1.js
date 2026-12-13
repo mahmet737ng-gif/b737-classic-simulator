@@ -365,6 +365,11 @@
   const projection=le?.projection;
   if(!projection||!Number.isFinite(projection.tePosition))return false;
   const flapLever=le.lever,flapActual=projection.tePosition;
+  // Gear state is read from the ATA32 owner, never inferred from the selector.
+  const gearState=win.B737LandingGearUnifiedV1?.getState?.();
+  const gearValues=gearState?.gear?Object.values(gearState.gear):[];
+  const gearPosition=gearValues.length===3&&gearValues.every(x=>x==='UP')?'UP':
+   gearValues.length===3&&gearValues.every(x=>x==='DOWN')?'DOWN':'TRANSIT';
   // OWNER FINAL LE bridge exposes the approved stage and disagreement list,
   // not its locked per-slat position objects. Credit FULL only on agreement.
   const slatsFull=projection.leStage==='FULL'&&
@@ -376,8 +381,8 @@
   const observed=ctx?.quality==='VALID'?ctx.value?.massKg:null;
   const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=75000?observed:null;
   if(state.flapLever===flapLever&&Math.abs(state.flapActual-flapActual)<1e-5&&
-    state.slatsFull===slatsFull&&state.massKg===massKg)return false;
-  state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg});
+    state.slatsFull===slatsFull&&state.massKg===massKg&&state.gearPosition===gearPosition)return false;
+  state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg,gearPosition});
   return true;
  }
  function tick(){
