@@ -10,6 +10,7 @@
 })(typeof globalThis!=='undefined'?globalThis:null,function(){
  'use strict';
  const G=9.80665,KT=.514444,FTPM=196.850394,FT_PER_M=3.280839895;
+ const R=287.05287,P0=101325,T0=288.15,A0=Math.sqrt(1.4*R*T0);
  const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,wingAreaM2:91.04,referenceMassKg:54000});
  const FLAPS=Object.freeze([0,1,2,5,10,15,25,30,40]);
  // Maximum-lift schedule inherited from the existing low-speed training
@@ -62,8 +63,12 @@
   const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'UP').toUpperCase();
   const oat=Number.isFinite(input.oatC)?input.oatC:null;
   const atm=atmosphere(alt,oat);
-  const tas=ias/Math.sqrt(Math.max(.08,atm.sigma));
-  const v=tas*KT, mach=v/Math.sqrt(1.4*287.05287*atm.tempK);
+  // Interpret cockpit IAS as CAS and solve subsonic pitot-static conversion
+  // for local Mach/TAS. This avoids EAS-only underestimation at altitude.
+  const casMps=ias*KT,casMach=casMps/A0;
+  const impactPa=P0*(Math.pow(1+.2*casMach*casMach,3.5)-1);
+  const mach=Math.sqrt(5*(Math.pow(impactPa/atm.pressurePa+1,2/7)-1));
+  const v=mach*Math.sqrt(1.4*R*atm.tempK),tas=v/KT;
   const q=.5*atm.rho*v*v, weight=mass*G;
   const bank=clamp(finite(input.bankDeg,0),-65,65),load=1/Math.cos(bank*Math.PI/180);
   const clMax=finite(input.clMax,interpolateFlapClMax(flap));
@@ -100,7 +105,7 @@
   return {
    schema:'B737_EPFSI_PHYSICAL_PERFORMANCE_V1',source:'ENGINEERING_INFERENCE_NOT_AFМ',
    profile:PROFILE,assumptions:ASSUMPTIONS,altitudeFt:alt,massKg:mass,iasKt:ias,tasKt:tas,mach,
-   atmosphere:atm,configuration:{flapActual:flap,gear,bankDeg:bank,loadFactor:load},
+   atmosphere:atm,airdata:{iasCasKt:ias,mach,tasKt:tas},configuration:{flapActual:flap,gear,bankDeg:bank,loadFactor:load},
    aero:{dynamicPressurePa:q,cl,clMax,cd0,cd,dragN,stallKt,stallIasKt,stallEasKt,stallTasKt},
    propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
    performance:{excessPowerW,excessThrustN:thrustN-dragN,maxRocFpm,achievableVsFpm,accelerationKtSec:accelMps2/KT},
