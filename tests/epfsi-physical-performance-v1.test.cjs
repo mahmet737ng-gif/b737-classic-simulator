@@ -4,6 +4,11 @@ const M=require('../engine/flight/epfsi-physical-performance-v1.js');
 const engines=[{running:true,n1Percent:92},{running:true,n1Percent:92}];
 const base={massKg:54000,iasKt:180,altitudeFt:10000,flapActual:5,gear:'DOWN',engines};
 assert.ok(M.interpolateFlapClMax(30)>M.interpolateFlapClMax(0),'flaps increase the training maximum-lift coefficient');
+assert.equal(M.PROFILE.maxTaxiMassKg,58286);
+assert.equal(M.PROFILE.maxTakeoffMassKg,58059);
+assert.equal(M.PROFILE.maxLandingMassKg,51709);
+assert.equal(M.PROFILE.maxZeroFuelMassKg,47627);
+assert.throws(()=>M.evaluate({...base,massKg:58060}),RangeError);
 const down=M.evaluate(base);
 const up=M.evaluate({...base,gear:'UP'});
 assert.ok(up.aero.dragN<down.aero.dragN,'gear retraction reduces drag');
@@ -17,7 +22,7 @@ assert.ok(oei.propulsion.thrustN<down.propulsion.thrustN,'engine failure reduces
 const high=M.evaluate({...base,altitudeFt:30000});
 assert.ok(high.propulsion.thrustN<down.propulsion.thrustN,'thrust lapses with altitude');
 assert.ok(Number.isFinite(high.performance.maxRocFpm));
-const heavy=M.evaluate({...base,massKg:70000});
+const heavy=M.evaluate({...base,massKg:58059});
 assert.ok(heavy.aero.stallKt>down.aero.stallKt,'higher aircraft mass raises stall speed');
 assert.ok(heavy.performance.maxRocFpm<down.performance.maxRocFpm,'higher aircraft mass reduces available climb performance');
 const banked=M.evaluate({...base,bankDeg:45});
@@ -38,8 +43,11 @@ assert.ok(ground.performance.accelerationKtSec>0,'two running engines produce po
 const groundOei=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0,
  engines:[engines[0],{running:false,n1Percent:0}]});
 assert.ok(groundOei.performance.accelerationKtSec<ground.performance.accelerationKtSec,'OEI ground acceleration is lower');
-const groundHeavy=M.evaluateGround({...base,massKg:70000,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
+const groundHeavy=M.evaluateGround({...base,massKg:58059,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
 assert.ok(groundHeavy.performance.accelerationKtSec<ground.performance.accelerationKtSec,'heavier mass reduces ground acceleration');
+assert.equal(groundHeavy.massKg,M.PROFILE.maxTakeoffMassKg);
+assert.equal(groundHeavy.massLimits.withinTakeoff,true);
+assert.equal(groundHeavy.massLimits.withinLanding,false,'AFM landing mass limit is lower than maximum takeoff mass');
 const groundFlaps=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:30,gear:'DOWN',pitchDeg:0});
 assert.ok(groundFlaps.aero.dragN>ground.aero.dragN,'flap extension increases takeoff-run drag');
 assert.ok(groundFlaps.aero.liftN>ground.aero.liftN,'flap extension increases takeoff-run lift');
