@@ -17,11 +17,13 @@
  const Envelope=(typeof globalThis==='object'?globalThis.B737ClassicLowSpeedEnvelopeV1:null)||
   (typeof module==='object'&&typeof require==='function'?
    require('./classic-low-speed-envelope-v1.js'):null);
+ const Physical=(typeof globalThis==='object'?globalThis.B737EPFSIPhysicalPerformanceV1:null)||
+  (typeof module==='object'&&typeof require==='function'?require('./epfsi-physical-performance-v1.js'):null);
  const AltCapture=(typeof globalThis==='object'?globalThis.B737AltitudeCaptureTrainingV1:null)||
   (typeof module==='object'&&typeof require==='function'?
    require('./altitude-capture-training-v1.js'):null);
  // User-defined training ceiling, not an AFM performance guarantee.
- const OEI_MAX_CLIMB_FPM=400,OEI_HEADING_TOLERANCE_DEG=2.5;
+ const OEI_HEADING_TOLERANCE_DEG=2.5; let scenarioGeneration=0;
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
  const wrap=h=>(h%360+360)%360;
  const angle=(a,b)=>((wrap(b)-wrap(a)+540)%360)-180;
@@ -105,7 +107,7 @@
   const guidance={lateralMode:manual&&bank!==0?'BANK':'HEADING',verticalMode:kind==='FINAL_10'?'ALTITUDE':isFinal?'GLIDEPATH':'VS',
    headingDeg:heading,bankCommandDeg:bank,bankLimitDeg:25,altitudeFt:ground?runwayElevationFt+3000:alt,
    vsFpm:ground?1500:vs,speedKt:ground?150:speed};
-  return {schema:'B737_FLIGHT_SCENARIO_STATE_V1',revision:1,
+  return {schema:'B737_FLIGHT_SCENARIO_STATE_V1',revision:1,scenarioGeneration:++scenarioGeneration,
    icao,airportName:airport.name,runway,runwayHeadingTrueDeg:hdg,threshold:anchor,
    preset:kind,phase:ground?'GROUND_READY':isFinal?'FINAL_APPROACH':'AIRBORNE',
    airborne:!ground,groundRoll:false,lat:latitude,lon:longitude,
@@ -113,7 +115,7 @@
    elevationFt:runwayElevationFt,iasKt:speed,tasKt:speed,
    gsKt:speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
-   glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,autoSlatTrainingFraction:0,
+   glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||'UP'),autoSlatTrainingFraction:0,
    massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
@@ -167,6 +169,7 @@
     next.slatsFull=action.slatsFull;
     if(action.massKg!==undefined)
      next.massKg=action.massKg===null?null:finite(action.massKg,30000,75000,'MASS_KG');
+    if(action.gearPosition!==undefined){const gear=String(action.gearPosition).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;}
     // Refresh the actual-flap instructor low-speed envelope immediately,
     // including a paused 10 NM FINAL preset. Never infer TE travel from
     // flap lever selection or overwrite certified ADC/FCC speed limits.
@@ -180,6 +183,7 @@
      takeoffTrainingProfile:next.preset==='RUNWAY_READY'
     });
     break;
+   case 'GEAR_CONFIG':{const gear=String(action.position).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;break;}
    case 'MANUAL_HOLD':
     // Autopilot disconnect: preserve last observed bank and vertical motion.
     // Do not let obsolete HDG SEL / ALT targets keep steering the aircraft.
@@ -235,8 +239,8 @@
   const singleEngine=observed?propulsion.engines.filter(e=>e.running).length===1:
    state.singleEngine===true;
   s.singleEngine=singleEngine;
-  const maxClimbFpm=singleEngine?OEI_MAX_CLIMB_FPM:5000;
-  s.maxClimbFpm=maxClimbFpm;
+  let maxClimbFpm=Infinity;
+  s.maxClimbFpm=null;
   // Instructor engine-out heading stabilization. Retain the heading at
   // failure (runway heading on ground), not track or a stale MCP selection.
   if(singleEngine){
@@ -273,18 +277,25 @@
    s.iasKt=Math.max(0,s.iasKt+accelerationKtSec*dt);
    s.propulsion={source:'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
     accelerationKtSec};
-  }else if(observed&&s.airborne&&!landingRoll){
-   const n1Equivalent=32+propulsion.engines.reduce((sum,e)=>
-    sum+(e.running?clamp(e.n1Percent-32,0,65):0),0)/2;
-   const requiredN1=clamp(42+.105*s.iasKt+.0002*s.iasKt*s.iasKt+
-    3*s.vsFpm/1000,32,92);
-   const accelerationKtSec=clamp((n1Equivalent-requiredN1)*.065,-2,1.8);
-   s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
-   s.propulsion={source:'ISN18_OBSERVED_N1_TRAINING_PLANT',
-    n1Equivalent,requiredN1,accelerationKtSec};
+  }else if(s.airborne&&!landingRoll&&Physical){
+   const preliminaryAero=assessAero();
+   const performance=observed?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,
+    altitudeFt:s.altitudeFt,flapActual:s.flapActual,gear:s.gearPosition,
+    bankDeg:s.bankDeg,clMax:preliminaryAero?.clMax,engines:propulsion.engines,
+    commandedVsFpm:s.vsFpm}):null;
+   if(performance){
+    s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt*1.943844,45,450);
+    s.flightPerformance=performance;
+    s.propulsion={source:'EPFSI_PHYSICAL_THRUST_DRAG_MODEL',
+     thrustN:performance.propulsion.thrustN,dragN:performance.aero.dragN,
+     accelerationKtSec:performance.performance.accelerationKtSec,
+     quality:performance.quality};
+   }else{
+    // No valid engine telemetry means no invented thrust or speed response.
+    s.propulsion={source:'NO_VALID_ENGINE_TELEMETRY_IAS_HELD'};
+   }
   }else{
-   s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
-   s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};
+   s.propulsion={source:'NO_VALID_ENGINE_TELEMETRY_IAS_HELD'};
   }
   // Trainer aerodynamic drag responds to actual TE flap travel, not just lever
   // selection. This is NOT a calibrated performance/engine model.
@@ -294,8 +305,9 @@
    s.iasKt=Math.max(0,s.iasKt-drag);
    if(s.propulsion)s.propulsion.flapDragKtSec=preliminary.flapDragKtSec;
   }
-  // Simplified TAS=IAS approximation; density/weight/thrust modeling is deferred.
-  s.tasKt=s.iasKt;
+  // TAS is density-corrected from the shared physical performance model.
+  if(s.flightPerformance?.tasKt)s.tasKt=s.flightPerformance.tasKt;
+  else s.tasKt=s.iasKt;
   // One instructor-only Auto Slat response: request from the SAME
   // weight/flap/bank/shaker envelope, then rate-limit lift credit so neither
   // the IAS tape nor the airplane physics teleports when the request trips.
@@ -340,7 +352,13 @@
   }else{
    // Rebase upward capture if engine failure makes the profile unattainable.
    const plan=s.altitudeCapture;
-   if(singleEngine&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
+   const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,
+    flapActual:s.flapActual,gear:s.gearPosition,bankDeg:s.bankDeg,clMax:assessAero()?.clMax,
+    engines:propulsion.engines,commandedVsFpm:s.vsFpm}):null;
+   maxClimbFpm=currentPerf?.performance.maxRocFpm??Infinity;
+   s.maxClimbFpm=Number.isFinite(maxClimbFpm)?maxClimbFpm:null;
+   if(currentPerf){s.flightPerformance=currentPerf;}
+   if(singleEngine&&Number.isFinite(maxClimbFpm)&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
       plan.targetAltitudeFt>s.altitudeFt&&AltCapture){
     const remainingRate=120*(plan.targetAltitudeFt-plan.entryAltitudeFt)/plan.durationSec*
      (1-plan.elapsedSec/plan.durationSec);
@@ -411,7 +429,7 @@
    }
    // Limit actual climb after every vertical controller (including TOGA/manual)
    // and before altitude/RA integration. Descent and MCP selection stay intact.
-   if(singleEngine){
+   if(Number.isFinite(maxClimbFpm)&&s.vsFpm>0){
     s.vsFpm=Math.min(s.vsFpm,maxClimbFpm);
     if(s.flightControl&&Number.isFinite(s.flightControl.desiredVsFpm))
      s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,maxClimbFpm);
@@ -470,5 +488,5 @@
   return s;
  }
  return Object.freeze({VERSION:'FLIGHT-SCENARIO-CORE-0001',
-  OEI_MAX_CLIMB_FPM,OEI_HEADING_TOLERANCE_DEG,AIRPORTS,PRESETS,newScenario,command,step,move,distanceNm,bearing,runwayAnchor,wrap,angle});
+  OEI_HEADING_TOLERANCE_DEG,AIRPORTS,PRESETS,newScenario,command,step,move,distanceNm,bearing,runwayAnchor,wrap,angle});
 });
