@@ -11,6 +11,9 @@ Training-only model for EP-FSI, serial 29340, CFM56-3B-1 rated 20,000 lbf. It co
 ## Inferred parameters (not AFM values)
 Clean parasite drag coefficient, induced drag factor, incremental gear/flap drag, thrust lapse with density/Mach, N1-to-thrust exponent, and CLmax schedule are explicit engineering assumptions in engine/flight/epfsi-physical-performance-v1.js. They are deliberately visible and replaceable. They must be calibrated against the complete EP-FSI AFM charts or flight-test data before being treated as aircraft performance.
 
+## Certified maximum operating altitude
+- The 737-300/400/500 AFM/FCOM limitations and the 737 series Type Certificate Data Sheet identify 37,000 ft pressure altitude as the maximum operating altitude for the Classic family. The simulator therefore applies 37,000 ft as a separate operating-envelope limit: calculated thrust/drag ROC remains available as a training estimate, but positive altitude change is blocked at the maximum operating altitude. This is distinct from a service-ceiling calculation and does not alter the underlying ROC result.
+
 ## Runtime behavior
 - A valid pair of engine observations is required for engine-driven acceleration.
 - One failed engine contributes zero thrust; no fixed 400 FPM OEI ceiling is used.
