@@ -11,7 +11,7 @@
  const doc=win.document,VERSION='UNIFIED_FLIGHT_GAUGE_BRIDGE_0001';
  const by=id=>doc.getElementById(id);
  let last=null,active=false,previous=null,latest=null,queued=false,paints=0,error=null;
- let accumulatedAltitudeAngle=null;
+ let accumulatedAltitudeAngle=null,lastScenarioGeneration=null;
  const stations=['captain','firstOfficer'];
  const clone=x=>x===null?null:JSON.parse(JSON.stringify(x));
  const validApi=()=>typeof win.B737UnifiedFlightNeedles?.setAngle==='function'&&
@@ -52,6 +52,10 @@
   return true;
  }
  function schedule(frame){
+  if(Number.isFinite(frame.scenarioGeneration)&&frame.scenarioGeneration!==lastScenarioGeneration){
+   lastScenarioGeneration=frame.scenarioGeneration;
+   accumulatedAltitudeAngle=null;previous=null;active=false;last=null;
+  }
   latest=frame;
   if(queued)return;
   queued=true;
