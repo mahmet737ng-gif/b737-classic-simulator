@@ -129,6 +129,24 @@ test('EP-FSI allows AFM max taxi mass on ground but blocks TAKEOFF_ROLL above ma
  assert.throws(()=>Core.newScenario({airport:'OIII',preset:'RUNWAY_READY',massKg:58287}),RangeError);
 });
 
+test('takeoff rotation speed is weight/flap dependent and liftoff waits for wing lift support',()=>{
+ const observed={valid:true,engines:[{running:true,n1Percent:92},{running:true,n1Percent:92}]};
+ let s=Core.newScenario({airport:'OIII',preset:'RUNWAY_READY',massKg:58059});
+ s=Core.command(s,{type:'AERO_CONFIG',flapLever:5,flapActual:5,slatsFull:false,
+  gearPosition:'DOWN',massKg:58059});
+ s=Core.command(s,{type:'TAKEOFF_ROLL'});
+ s=Core.step(s,.1,observed);
+ const stall=s.groundPerformance.aero.stallIasKt;
+ const vr=Math.max(145,stall*1.10);
+ assert.ok(s.rotationSpeedKt>=stall*1.10-1e-6);
+ const below={...s,iasKt:vr,gsKt:vr,pitchDeg:7.5,rotationStarted:true,
+  takeoffAutoMode:false,target:{...s.target,verticalMode:'PITCH',pitchDeg:8}};
+ const notLifting=Core.step(below,.1,observed);
+ assert.equal(notLifting.airborne,false,'speed alone cannot force liftoff before wing lift supports weight');
+ const supported=Core.step(notLifting,.1,observed);
+ assert.equal(supported.airborne,true,'liftoff becomes available after lift reaches aircraft weight');
+});
+
 test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
