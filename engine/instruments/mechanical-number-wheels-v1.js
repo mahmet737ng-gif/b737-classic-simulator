@@ -20,7 +20,9 @@
    // For higher places use carry over the final fraction of lower digits.
    // The highest displayed drum changes only when its numeric boundary is crossed.
    // Lower drums pre-roll into the carry to keep the mechanical transition smooth.
-   const fraction=i===0&&digits>1?0:(magnitude===1?lower:clamp((lower-carryStart)/(1-carryStart),0,1));
+   const fraction=magnitude===1?lower:
+    magnitude===10?clamp((lower-carryStart)/(1-carryStart),0,1):
+    clamp((lower-(magnitude-1.1))/1.1,0,1);
    const digit=((whole%10)+10)%10;
    out.push({digit,next:(digit+1)%10,previous:(digit+9)%10,
     fraction,magnitude,digitPosition:i});
