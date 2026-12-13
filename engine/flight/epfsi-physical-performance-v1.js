@@ -74,14 +74,23 @@
   const excessPowerW=(thrustN-dragN)*v;
   const maxRocMps=Math.max(0,excessPowerW/weight);
   const maxRocFpm=maxRocMps*FTPM;
-  const stallKt=Math.sqrt(2*weight*load/(atm.rho*PROFILE.wingAreaM2*clMax))/KT;
+  const stallTasMps=Math.sqrt(2*weight*load/(atm.rho*PROFILE.wingAreaM2*clMax));
+  const stallTasKt=stallTasMps/KT;
+  const stallEasKt=stallTasKt*Math.sqrt(atm.sigma);
+  // Convert the stall-point impact pressure back to sea-level calibrated speed.
+  // IAS is represented by CAS here; instrument/position error is not modeled.
+  const stallMach=stallTasMps/Math.sqrt(1.4*287.05287*atm.tempK);
+  const stallImpactPa=atm.pressurePa*(Math.pow(1+.2*stallMach*stallMach,3.5)-1);
+  const stallCasMach=Math.sqrt(5*(Math.pow(stallImpactPa/101325+1,2/7)-1));
+  const stallIasKt=stallCasMach*Math.sqrt(1.4*287.05287*288.15)/KT;
+  const stallKt=stallIasKt;
   const actualRocFpm=finite(input.commandedVsFpm,0);
   const achievableVsFpm=actualRocFpm>0?Math.min(actualRocFpm,maxRocFpm):actualRocFpm;
   return {
    schema:'B737_EPFSI_PHYSICAL_PERFORMANCE_V1',source:'ENGINEERING_INFERENCE_NOT_AFМ',
    profile:PROFILE,assumptions:ASSUMPTIONS,altitudeFt:alt,massKg:mass,iasKt:ias,tasKt:tas,mach,
    atmosphere:atm,configuration:{flapActual:flap,gear,bankDeg:bank,loadFactor:load},
-   aero:{dynamicPressurePa:q,cl,clMax,cd0,cd,dragN,stallKt},
+   aero:{dynamicPressurePa:q,cl,clMax,cd0,cd,dragN,stallKt,stallIasKt,stallEasKt,stallTasKt},
    propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
    performance:{excessPowerW,excessThrustN:thrustN-dragN,maxRocFpm,achievableVsFpm,accelerationKtSec:accelMps2/KT},
    quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'
