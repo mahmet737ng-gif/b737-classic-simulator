@@ -18,7 +18,9 @@
    const magnitude=10**(digits-i-1),scaled=value/magnitude,whole=Math.floor(scaled);
    const lower=scaled-whole;
    // For higher places use carry over the final fraction of lower digits.
-   const fraction=magnitude===1?lower:clamp((lower-carryStart)/(1-carryStart),0,1);
+   // The highest displayed drum changes only when its numeric boundary is crossed.
+   // Lower drums pre-roll into the carry to keep the mechanical transition smooth.
+   const fraction=i===0&&digits>1?0:(magnitude===1?lower:clamp((lower-carryStart)/(1-carryStart),0,1));
    const digit=((whole%10)+10)%10;
    out.push({digit,next:(digit+1)%10,previous:(digit+9)%10,
     fraction,magnitude,digitPosition:i});
