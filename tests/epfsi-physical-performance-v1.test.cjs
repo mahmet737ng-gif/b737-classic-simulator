@@ -33,4 +33,14 @@ const oei410=M.evaluate({massKg:54000,iasKt:180,altitudeFt:41000,flapActual:0,ge
 assert.equal(oei410.propulsion.enginesRunning,1);
 assert.ok(oei410.performance.excessThrustN<0,'one engine at FL410 lacks thrust to overcome drag in the reference training condition');
 assert.equal(oei410.performance.maxRocFpm,0,'OEI flight cannot sustain a positive climb at FL410 in this reference condition');
+const ground=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
+assert.ok(ground.performance.accelerationKtSec>0,'two running engines produce positive ground acceleration');
+const groundOei=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0,
+ engines:[engines[0],{running:false,n1Percent:0}]});
+assert.ok(groundOei.performance.accelerationKtSec<ground.performance.accelerationKtSec,'OEI ground acceleration is lower');
+const groundHeavy=M.evaluateGround({...base,massKg:70000,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
+assert.ok(groundHeavy.performance.accelerationKtSec<ground.performance.accelerationKtSec,'heavier mass reduces ground acceleration');
+const groundFlaps=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:30,gear:'DOWN',pitchDeg:0});
+assert.ok(groundFlaps.aero.dragN>ground.aero.dragN,'flap extension increases takeoff-run drag');
+assert.ok(groundFlaps.aero.liftN>ground.aero.liftN,'flap extension increases takeoff-run lift');
 console.log('EP-FSI physical performance tests passed');
