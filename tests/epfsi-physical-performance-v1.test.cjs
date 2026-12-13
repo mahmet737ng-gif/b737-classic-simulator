@@ -8,6 +8,7 @@ assert.equal(M.PROFILE.maxTaxiMassKg,58286);
 assert.equal(M.PROFILE.maxTakeoffMassKg,58059);
 assert.equal(M.PROFILE.maxLandingMassKg,51709);
 assert.equal(M.PROFILE.maxZeroFuelMassKg,47627);
+assert.equal(M.PROFILE.maxOperatingAltitudeFt,37000);
 assert.throws(()=>M.evaluate({...base,massKg:58060}),RangeError);
 const down=M.evaluate(base);
 const up=M.evaluate({...base,gear:'UP'});
