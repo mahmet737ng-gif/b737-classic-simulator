@@ -97,6 +97,8 @@
   const altitudeInput=manual&&config.altitudeFt!==undefined?finite(config.altitudeFt,-1000,65000,'ALTITUDE_FT'):defaultAlt;
   const alt=ground?runwayElevationFt:altitudeInput;
   if(alt<runwayElevationFt-.01)throw RangeError('ALTITUDE_BELOW_AIRPORT_SURFACE');
+  const selectedMassKg=config.massKg===undefined?null:finite(config.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
+  if(!ground&&selectedMassKg!==null&&selectedMassKg>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE');
   const speedInput=config.speedKt!==undefined?finite(config.speedKt,0,450,'IAS_KT'):isFinal?(finalNm===5?155:142):ground?0:220;
   const speed=ground?0:speedInput;
   if(!ground&&speed<80)throw RangeError('AIRBORNE_IAS_BELOW_TRAINING_MINIMUM');
@@ -118,7 +120,7 @@
    gsKt:initialAirData?.tasKt??speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
-   massKg:config.massKg===undefined?null:finite(config.massKg,30000,58059,'EPFSI_MAX_TAKEOFF_MASS_KG'),
+   massKg:selectedMassKg,
    oatC,
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
@@ -171,7 +173,9 @@
     next.flapActual=finite(action.flapActual,0,40,'ACTUAL_TE_FLAP');
     next.slatsFull=action.slatsFull;
     if(action.massKg!==undefined)
-     next.massKg=action.massKg===null?null:finite(action.massKg,30000,58059,'EPFSI_MAX_TAKEOFF_MASS_KG');
+     const selected=action.massKg===null?null:finite(action.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
+     if(next.airborne&&selected!==null&&selected>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE');
+     next.massKg=selected;
     if(action.gearPosition!==undefined){const gear=String(action.gearPosition).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;}
     // Refresh the actual-flap instructor low-speed envelope immediately,
     // including a paused 10 NM FINAL preset. Never infer TE travel from
@@ -201,6 +205,7 @@
    case 'WIND':next.windFromDeg=wrap(finite(action.direction,0,360,'WIND_DIR'));next.windKt=finite(action.speed,0,150,'WIND_KT');break;
    case 'TAKEOFF_ROLL':
     if(state.phase!=='GROUND_READY')throw Error('NOT_GROUND_READY');
+    if(state.massKg!==null&&state.massKg>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT');
     next.phase='TAKEOFF_ROLL';next.groundRoll=true;break;
    case 'STOP':
     if(state.airborne)throw Error('CANNOT_STOP_AIRBORNE');
