@@ -23,3 +23,7 @@ Clean parasite drag coefficient, induced drag factor, incremental gear/flap drag
 
 ## Known remaining validation
 This patch does not yet calibrate the inferred coefficients to the complete EP-FSI AFM, nor does it implement a separately verified mechanical IAS drum/odometer. The 45 kt pointer lower bound is implemented; exact rolling-digit mechanics remain a follow-up item. Full cockpit electrical/mechanical independence requires checking each instrument's owner path, although the scenario-driven altimeter/VSI bridge itself is not gated by electrical bus state.
+## Additional cockpit integration
+- The FLT PHASE initial-state panel accepts a training mass from 30,000 to 75,000 kg; an authoritative valid live mass signal takes precedence, and absence of that signal preserves the selected scenario mass.
+- The photo ASI numeric drum and pointer use a 45 kt lower operating scale while a true zero-airspeed state remains zero. For 3-digit IAS drums, lower columns pre-roll but the hundreds column changes only on the exact carry boundary (for example 199→200 kt).
+- A new `scenarioGeneration` resets scenario-driven analog altitude/vertical-speed/airspeed history and the display immediately paints the new scenario's initial values on both captain and first-officer sides. This reset is scoped to the connected primary flight instruments; unrelated systems keep their own owners and reset rules.
