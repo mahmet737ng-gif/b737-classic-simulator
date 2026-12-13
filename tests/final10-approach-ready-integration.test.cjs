@@ -129,5 +129,7 @@ test('The approved TE actuator reaches 30 before scenario START in the owner 48-
  assert.deepEqual(LE.evaluate(state).mismatch,[]);
  assert.match(trainer,/presetFinal10ReadyFlaps:/);
  assert.match(trainer,/mode='FINAL_10_READY'/);
- assert.match(trainer,/if\(action.value!==te.command\)mode='NORMAL'/);
+ assert.match(trainer,/originator==='physical-flap-lever'&&cmd.type==='FLAP_LEVER'\)physicalMotion=true/);
+ assert.match(trainer,/FOLLOW_TE',position:te.actual,command:te.command/);
+ assert.match(trainer,/flapActuator:\(\)=>actuator.evaluate\(te\)/);
 });
