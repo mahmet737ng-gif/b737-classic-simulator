@@ -24,4 +24,9 @@ assert.ok(banked.aero.stallKt>down.aero.stallKt,'bank load factor raises stall s
 const highAltitude=M.evaluate({...base,altitudeFt:30000});
 assert.ok(highAltitude.aero.stallTasKt>down.aero.stallTasKt,'lower density raises true stall speed');
 assert.ok(Math.abs(highAltitude.aero.stallIasKt-down.aero.stallIasKt)<5,'indicated stall speed stays close to the same EAS at altitude');
+const oei410=M.evaluate({massKg:54000,iasKt:180,altitudeFt:41000,flapActual:0,gear:'UP',
+ engines:[{running:true,n1Percent:98},{running:false,n1Percent:0}]});
+assert.equal(oei410.propulsion.enginesRunning,1);
+assert.ok(oei410.performance.excessThrustN<0,'one engine at FL410 lacks thrust to overcome drag in the reference training condition');
+assert.equal(oei410.performance.maxRocFpm,0,'OEI flight cannot sustain a positive climb at FL410 in this reference condition');
 console.log('EP-FSI physical performance tests passed');
