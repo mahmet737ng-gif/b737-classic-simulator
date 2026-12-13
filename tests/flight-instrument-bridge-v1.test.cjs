@@ -49,6 +49,17 @@ test('new scenario generation resets both cockpit channels to new IAS and altitu
  assert.equal(r.speeds.firstOfficer.airspeedKts,200);
  assert.equal(r.api.getState().sample.altitudeFt,6150);
 });
+test('mechanical altimeter IVSI and ASI remain driven without AC or DC electrical power',()=>{
+ const r=rig(),sample={...frame(18450),acBusPowered:false,dcBusPowered:false,
+  electricalPowerAvailable:false,adcPowered:false};
+ r.emit('b737:flight-scenario-state',sample);
+ assert.equal(r.angles.captain.altimeter,162);
+ assert.equal(r.angles.firstOfficer.altimeter,162);
+ assert.ok(r.angles.captain.verticalSpeed> -90);
+ assert.equal(r.speeds.captain.airspeedKts,200);
+ assert.equal(r.speeds.firstOfficer.airspeedKts,200);
+ assert.equal(r.api.getState().active,true);
+});
 test('source stop restores previous manual needles and invalidates standby source',()=>{
  const r=rig();r.emit('b737:flight-scenario-state',frame(12000));
  r.emit('b737:flight-scenario-stopped',{});
