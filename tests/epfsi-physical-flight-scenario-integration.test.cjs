@@ -14,6 +14,13 @@ assert.ok(oneUp.maxClimbFpm<twoUp.maxClimbFpm,'OEI climb capability must come fr
 assert.equal(oneUp.flightPerformance.propulsion.enginesRunning,1);
 const a=make(),b=make();
 assert.ok(b.scenarioGeneration>a.scenarioGeneration,'scenario loads must receive a fresh generation');
+const lowSpeed=Core.newScenario({airport:'OIMM',runway:'31R',preset:'MANUAL',
+ airborne:true,altitudeFt:10000,speedKt:95,vsFpm:0,massKg:54000,gear:'UP'});
+const stalled=Core.step(lowSpeed,0.5,{valid:true,engines:[
+ {running:true,n1Percent:65},{running:true,n1Percent:65}]});
+assert.ok(stalled.flightPerformance.aero.stallCondition,'scenario should identify the low-speed stall');
+assert.ok(stalled.flightPerformance.aero.liftDeficitN>0,'scenario should calculate lost lift');
+assert.ok(stalled.vsFpm<0,'aerodynamic lift loss should drive an actual sink, not just a warning');
 const gearCommand=Core.command(a,{type:'AERO_CONFIG',flapLever:0,flapActual:0,slatsFull:false,gearPosition:'DOWN'});
 assert.equal(gearCommand.gearPosition,'DOWN');
 console.log('EP-FSI scenario integration tests passed');
