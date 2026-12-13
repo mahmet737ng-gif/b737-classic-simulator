@@ -41,7 +41,7 @@
     const impact=pressureAt(pressureAltitude)*((1+.2*mach**2)**3.5-1);
     return standardSound*Math.sqrt(5*((1+impact/STD)**(2/7)-1))/.5144444444;
   }
-  const iasScale = [[60,0],[80,22],[100,52],[120,90],[140,120],[160,149],
+  const iasScale = [[45,-21],[60,0],[80,22],[100,52],[120,90],[140,120],[160,149],
     [180,167],[200,186],[250,229],[300,256],[350,282],[400,313]];
   const vsiScale = [[0,0],[500,31],[1000,61],[2000,103],[4000,151],[6000,180]];
   function interpolate(value, scale) {
@@ -253,7 +253,8 @@
           mach.textContent=s.airDataOff||air.mach<.4?'':Math.min(.99,air.mach).toFixed(2).slice(1);
           setVisible(manual,s.cursorManual);
           // A low IAS is a valid numeric reading. Ground/zero must not blank the drum.
-          ias.set(Math.max(0,Math.min(s.ias,999.999)),!s.airDataOff&&Number.isFinite(s.ias));
+          const displayedIas=s.ias<=0?0:Math.max(45,Math.min(s.ias,999.999));
+          ias.set(displayedIas,!s.airDataOff&&Number.isFinite(s.ias));
           setVisible(sprite['ias-needle'],!s.airDataOff);
           rotate('ias-needle',interpolate(s.ias,iasScale));
           rotate('set-knob',(s.cursor-145)*3,100,630);
