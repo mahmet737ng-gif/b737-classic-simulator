@@ -363,13 +363,20 @@
   const le=win.B737Final10ApproachPresetV1?.getLiveFlapOwnerState?.()??
    win.B737LEDevicesUnifiedLink?.getState?.();
   const projection=le?.projection;
-  if(!projection||!Number.isFinite(projection.tePosition))return false;
-  const flapLever=le.lever,flapActual=projection.tePosition;
   // Gear state is read from the ATA32 owner, never inferred from the selector.
   const gearState=win.B737LandingGearUnifiedV1?.getState?.();
   const gearValues=gearState?.gear?Object.values(gearState.gear):[];
   const gearPosition=gearValues.length===3&&gearValues.every(x=>x==='UP')?'UP':
    gearValues.length===3&&gearValues.every(x=>x==='DOWN')?'DOWN':'TRANSIT';
+  if(!projection||!Number.isFinite(projection.tePosition)){
+   if(state.gearPosition!==gearPosition){
+    state=Core.command(state,{type:'AERO_CONFIG',flapLever:state.flapLever,
+     flapActual:state.flapActual,slatsFull:state.slatsFull,massKg:state.massKg,gearPosition});
+    return true;
+   }
+   return false;
+  }
+  const flapLever=le.lever,flapActual=projection.tePosition;
   // OWNER FINAL LE bridge exposes the approved stage and disagreement list,
   // not its locked per-slat position objects. Credit FULL only on agreement.
   const slatsFull=projection.leStage==='FULL'&&
