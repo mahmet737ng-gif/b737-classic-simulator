@@ -27,7 +27,7 @@ assert.ok(highAltitude.aero.stallTasKt>down.aero.stallTasKt,'lower density raise
 assert.ok(Math.abs(highAltitude.aero.stallIasKt-down.aero.stallIasKt)<5,'indicated stall speed stays close to the same EAS at altitude');
 const fl370=M.evaluate({massKg:54000,iasKt:180,altitudeFt:37000,flapActual:0,gear:'UP',engines});
 assert.ok(fl370.tasKt>325&&fl370.tasKt<330,'180 KCAS at FL370 converts to approximately 327 KTAS');
-assert.ok(fl370.mach>.63&&fl370.mach<.68,'Mach follows the compressible pitot-static conversion');
+assert.ok(fl370.mach>.56&&fl370.mach<.58,'Mach follows the compressible pitot-static conversion');
 const oei410=M.evaluate({massKg:54000,iasKt:180,altitudeFt:41000,flapActual:0,gear:'UP',
  engines:[{running:true,n1Percent:98},{running:false,n1Percent:0}]});
 assert.equal(oei410.propulsion.enginesRunning,1);
