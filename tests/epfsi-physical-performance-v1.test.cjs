@@ -46,10 +46,17 @@ assert.ok(groundOei.performance.accelerationKtSec<ground.performance.acceleratio
 const groundHeavy=M.evaluateGround({...base,massKg:58286,iasKt:73,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:0});
 assert.ok(groundHeavy.performance.accelerationKtSec<ground.performance.accelerationKtSec,'heavier mass reduces ground acceleration');
 assert.equal(groundHeavy.massKg,M.PROFILE.maxTaxiMassKg);
+assert.equal(groundHeavy.massLimits.withinTaxi,true);
 assert.equal(groundHeavy.massLimits.withinTakeoff,false);
 assert.equal(groundHeavy.massLimits.withinLanding,false,'AFM landing mass limit is lower than maximum taxi mass');
 assert.equal(groundHeavy.massLimits.withinZeroFuel,false);
 const groundFlaps=M.evaluateGround({...base,iasKt:73,altitudeFt:0,flapActual:30,gear:'DOWN',pitchDeg:0});
 assert.ok(groundFlaps.aero.dragN>ground.aero.dragN,'flap extension increases takeoff-run drag');
 assert.ok(groundFlaps.aero.liftN>ground.aero.liftN,'flap extension increases takeoff-run lift');
+const rotationKt=Math.max(145,ground.aero.stallIasKt*1.10);
+const lowPitch=M.evaluateGround({...base,iasKt:rotationKt,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:7.5});
+const rotationPitch=M.evaluateGround({...base,iasKt:rotationKt,altitudeFt:0,flapActual:5,gear:'DOWN',pitchDeg:8});
+assert.ok(lowPitch.aero.liftN<lowPitch.aero.weightN,'rotation below the lift-support threshold must remain on the wheels');
+assert.ok(rotationPitch.aero.liftN>=rotationPitch.aero.weightN,'at the inferred VR and rotation pitch the wing can support weight');
+
 console.log('EP-FSI physical performance tests passed');
