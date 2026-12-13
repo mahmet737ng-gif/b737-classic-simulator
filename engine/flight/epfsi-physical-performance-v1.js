@@ -12,12 +12,15 @@
  const G=9.80665,KT=.514444,FTPM=196.850394,FT_PER_M=3.280839895;
  const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,wingAreaM2:91.04,referenceMassKg:54000});
  const FLAPS=Object.freeze([0,1,2,5,10,15,25,30,40]);
+ // Maximum-lift schedule inherited from the existing low-speed training
+ // envelope; these are instructor assumptions, not AFM aerodynamic data.
+ const FLAP_CLMAX=Object.freeze([1.62,1.82,1.91,2.05,2.24,2.42,2.62,2.76,2.88]);
  // Inferred incremental zero-lift drag coefficients; smooth interpolation.
  const FLAP_CD0=Object.freeze([0,.001,.0015,.003,.007,.012,.021,.027,.035]);
  const ASSUMPTIONS=Object.freeze({
   cleanCd0:.0215,inducedK:.045,gearDeltaCd0:.006,
   thrustDensityExponent:.82,ramMachFactor:.24,n1Exponent:2.7,
-  engineIdleN1:22,engineMaxN1:98,flapCd0:FLAP_CD0,
+  engineIdleN1:22,engineMaxN1:98,flapCd0:FLAP_CD0,flapClMax:FLAP_CLMAX,
   note:'Engineering inference only; replace with EP-FSI AFM/flight-test coefficients when verified.'
  });
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -40,6 +43,14 @@
   }
   return FLAP_CD0.at(-1);
  }
+ function interpolateFlapClMax(flap){
+  const f=clamp(finite(flap,0),0,40);
+  for(let i=1;i<FLAPS.length;i++)if(f<=FLAPS[i]){
+   const q=(f-FLAPS[i-1])/(FLAPS[i]-FLAPS[i-1]);
+   return FLAP_CLMAX[i-1]+q*(FLAP_CLMAX[i]-FLAP_CLMAX[i-1]);
+  }
+  return FLAP_CLMAX.at(-1);
+ }
  function n1Fraction(n1){
   const x=clamp((n1-ASSUMPTIONS.engineIdleN1)/(ASSUMPTIONS.engineMaxN1-ASSUMPTIONS.engineIdleN1),0,1);
   return Math.pow(x,ASSUMPTIONS.n1Exponent);
@@ -55,7 +66,7 @@
   const v=tas*KT, mach=v/Math.sqrt(1.4*287.05287*atm.tempK);
   const q=.5*atm.rho*v*v, weight=mass*G;
   const bank=clamp(finite(input.bankDeg,0),-65,65),load=1/Math.cos(bank*Math.PI/180);
-  const clMax=finite(input.clMax,2.1);
+  const clMax=finite(input.clMax,interpolateFlapClMax(flap));
   const cl=weight*load/Math.max(1,q*PROFILE.wingAreaM2);
   const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+(gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:gear==='TRANSIT'?ASSUMPTIONS.gearDeltaCd0*.5:0);
   const cd=cd0+ASSUMPTIONS.inducedK*cl*cl;
@@ -96,5 +107,5 @@
    quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'
   };
  }
- return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,interpolateFlapCd0,n1Fraction,evaluate});
+ return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,interpolateFlapCd0,interpolateFlapClMax,n1Fraction,evaluate});
 });
