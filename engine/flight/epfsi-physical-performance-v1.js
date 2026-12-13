@@ -70,9 +70,9 @@
   const x=clamp((n1-ASSUMPTIONS.engineIdleN1)/(ASSUMPTIONS.engineMaxN1-ASSUMPTIONS.engineIdleN1),0,1);
   return Math.pow(x,ASSUMPTIONS.n1Exponent);
  }
- function massValue(input){
+ function massValue(input,maxKg=PROFILE.maxTakeoffMassKg){
   const mass=finite(input?.massKg,PROFILE.referenceMassKg);
-  if(mass<30000||mass>PROFILE.maxTakeoffMassKg)throw RangeError('EPFSI_MASS_OUTSIDE_AFМ_TAKEOFF_LIMIT');
+  if(mass<30000||mass>maxKg)throw RangeError('EPFSI_MASS_OUTSIDE_AFМ_LIMIT');
   return mass;
  }
  function massLimits(mass){return Object.freeze({maxTaxiKg:PROFILE.maxTaxiMassKg,
@@ -81,7 +81,7 @@
   withinLanding:mass<=PROFILE.maxLandingMassKg,withinZeroFuel:mass<=PROFILE.maxZeroFuelMassKg});}
  function evaluateGround(input){
   if(!input||!Array.isArray(input.engines)||input.engines.length!==2)throw Error('TWO_ENGINE_OBSERVATIONS_REQUIRED');
-  const mass=massValue(input);
+  const mass=massValue(input,PROFILE.maxTaxiMassKg);
   const ias=clamp(finite(input.iasKt,0),0,450),alt=finite(input.altitudeFt,0);
   const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'DOWN').toUpperCase();
   const oat=Number.isFinite(input.oatC)?input.oatC:null;
