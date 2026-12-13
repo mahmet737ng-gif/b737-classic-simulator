@@ -36,6 +36,16 @@
   const sigma=rho/1.225;
   return {pressurePa:p,tempK:t,rho,sigma,isaTempK:isaT,isaDeviationC:t-isaT};
  }
+ function airData(iasKt,altitudeFt=0,oatC=null){
+  const ias=clamp(finite(iasKt,0),0,450),alt=finite(altitudeFt,0);
+  const atm=atmosphere(alt,Number.isFinite(oatC)?oatC:null);
+  const casMach=ias*KT/A0;
+  const impactPa=P0*(Math.pow(1+.2*casMach*casMach,3.5)-1);
+  const mach=Math.sqrt(Math.max(0,5*(Math.pow(impactPa/atm.pressurePa+1,2/7)-1)));
+  const tasMps=mach*Math.sqrt(1.4*R*atm.tempK),tasKt=tasMps/KT;
+  const dynamicPressurePa=.5*atm.rho*tasMps*tasMps;
+  return {iasCasKt:ias,mach,tasMps,tasKt,dynamicPressurePa,atmosphere:atm};
+ }
  function interpolateFlapCd0(flap){
   const f=clamp(finite(flap,0),0,40);
   for(let i=1;i<FLAPS.length;i++)if(f<=FLAPS[i]){
@@ -62,14 +72,10 @@
   const ias=clamp(finite(input.iasKt,180),45,450),alt=finite(input.altitudeFt,0);
   const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'UP').toUpperCase();
   const oat=Number.isFinite(input.oatC)?input.oatC:null;
-  const atm=atmosphere(alt,oat);
-  // Interpret cockpit IAS as CAS and solve subsonic pitot-static conversion
-  // for local Mach/TAS. This avoids EAS-only underestimation at altitude.
-  const casMps=ias*KT,casMach=casMps/A0;
-  const impactPa=P0*(Math.pow(1+.2*casMach*casMach,3.5)-1);
-  const mach=Math.sqrt(5*(Math.pow(impactPa/atm.pressurePa+1,2/7)-1));
-  const v=mach*Math.sqrt(1.4*R*atm.tempK),tas=v/KT;
-  const q=.5*atm.rho*v*v, weight=mass*G;
+  // The air-data conversion is independent of engine availability.
+  const air=airData(ias,alt,oat),atm=air.atmosphere;
+  const {mach,tasKt:tas,tasMps:v,dynamicPressurePa:q}=air;
+  const weight=mass*G;
   const bank=clamp(finite(input.bankDeg,0),-65,65),load=1/Math.cos(bank*Math.PI/180);
   const clMax=finite(input.clMax,interpolateFlapClMax(flap));
   const cl=weight*load/Math.max(1,q*PROFILE.wingAreaM2);
@@ -112,5 +118,5 @@
    quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'
   };
  }
- return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,interpolateFlapCd0,interpolateFlapClMax,n1Fraction,evaluate});
+ return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,airData,interpolateFlapCd0,interpolateFlapClMax,n1Fraction,evaluate});
 });
