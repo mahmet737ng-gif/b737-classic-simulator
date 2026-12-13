@@ -158,8 +158,6 @@
   // fixed sink rate is injected by this engine model.
   const verticalAccelerationMps2=(liftN*cosBank-weight)/mass;
   const stallCondition=requiredCl>clMax+1e-6;
-  const stallMarginKt=ias-(Math.sqrt(2*weight*load/(atm.rho*PROFILE.wingAreaM2*clMax))/KT*
-   Math.sqrt(atm.sigma));
   const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+(gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:gear==='TRANSIT'?ASSUMPTIONS.gearDeltaCd0*.5:0);
   const cd=cd0+ASSUMPTIONS.inducedK*cl*cl;
   const dragN=q*PROFILE.wingAreaM2*cd;
@@ -186,6 +184,7 @@
   const stallImpactPa=atm.pressurePa*(Math.pow(1+.2*stallMach*stallMach,3.5)-1);
   const stallCasMach=Math.sqrt(5*(Math.pow(stallImpactPa/101325+1,2/7)-1));
   const stallIasKt=stallCasMach*Math.sqrt(1.4*287.05287*288.15)/KT;
+  const stallMarginKt=ias-stallIasKt;
   const stallKt=stallIasKt;
   const actualRocFpm=finite(input.commandedVsFpm,0);
   const achievableVsFpm=actualRocFpm>0?Math.min(actualRocFpm,maxRocFpm):actualRocFpm;
