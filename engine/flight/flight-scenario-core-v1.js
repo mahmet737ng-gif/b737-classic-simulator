@@ -284,7 +284,7 @@
     bankDeg:s.bankDeg,clMax:preliminaryAero?.clMax,engines:propulsion.engines,
     commandedVsFpm:s.vsFpm}):null;
    if(performance){
-    s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt*1.943844,45,450);
+    s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt,45,450);
     s.flightPerformance=performance;
     s.propulsion={source:'EPFSI_PHYSICAL_THRUST_DRAG_MODEL',
      thrustN:performance.propulsion.thrustN,dragN:performance.aero.dragN,
