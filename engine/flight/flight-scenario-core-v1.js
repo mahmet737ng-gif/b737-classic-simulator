@@ -118,7 +118,7 @@
    gsKt:initialAirData?.tasKt??speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
-   massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
+   massKg:config.massKg===undefined?null:finite(config.massKg,30000,58059,'EPFSI_MAX_TAKEOFF_MASS_KG'),
    oatC,
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
@@ -171,7 +171,7 @@
     next.flapActual=finite(action.flapActual,0,40,'ACTUAL_TE_FLAP');
     next.slatsFull=action.slatsFull;
     if(action.massKg!==undefined)
-     next.massKg=action.massKg===null?null:finite(action.massKg,30000,75000,'MASS_KG');
+     next.massKg=action.massKg===null?null:finite(action.massKg,30000,58059,'EPFSI_MAX_TAKEOFF_MASS_KG');
     if(action.gearPosition!==undefined){const gear=String(action.gearPosition).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;}
     // Refresh the actual-flap instructor low-speed envelope immediately,
     // including a paused 10 NM FINAL preset. Never infer TE travel from
