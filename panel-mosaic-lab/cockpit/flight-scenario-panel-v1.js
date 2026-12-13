@@ -22,7 +22,7 @@
   </div>
   <div class="flight-heading">INITIAL STATE / MANUAL TARGET</div>
   <div class="flight-grid flight-numbers">
-   <label>Altitude MSL (ft)<input id="flightAlt" type="number" min="0" max="65000" step="100" value="6263"></label>
+   <label>Altitude MSL (ft)<input id="flightAlt" type="number" min="0" max="37000" step="100" value="6263"></label>
    <label>Heading MAG (°)<input id="flightHeading" type="number" min="0" max="359" step="1" value="309"></label>
    <label>Indicated speed (kt)<input id="flightSpeed" type="number" min="0" max="450" step="1" value="220"></label>
    <label>OAT (°C)<input id="flightOAT" type="number" min="-80" max="60" step="1" placeholder="ISA if blank"></label>
