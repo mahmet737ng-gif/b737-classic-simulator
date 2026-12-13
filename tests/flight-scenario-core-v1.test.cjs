@@ -175,6 +175,20 @@ test('AFM FL370 operating altitude limit blocks further climb regardless of exce
  assert.equal(next.operatingAltitudeLimitActive,true);
 });
 
+test('AFM FL370 operating limit blocks positive vertical speed even with two engines',()=>{
+ const observed={valid:true,engines:[{running:true,n1Percent:98},{running:true,n1Percent:98}]};
+ const initial=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:37000,speedKt:180,vsFpm:1500});
+ assert.equal(initial.maxOperatingAltitudeFt,37000);
+ assert.equal(initial.operatingAltitudeLimitActive,true);
+ const commandState={...initial,vsFpm:1500,
+  target:{...initial.target,verticalMode:'VS',vsFpm:1500}};
+ const next=Core.step(commandState,.1,observed);
+ assert.equal(next.altitudeFt,37000);
+ assert.equal(next.vsFpm,0);
+ assert.equal(next.operatingAltitudeLimitActive,true);
+});
+
 test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
