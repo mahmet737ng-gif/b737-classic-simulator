@@ -295,9 +295,11 @@
      quality:performance.quality};
    }else{
     // No valid engine telemetry means no invented thrust or speed response.
+    s.flightPerformance=null;
     s.propulsion={source:'NO_VALID_ENGINE_TELEMETRY_IAS_HELD'};
    }
   }else{
+   s.flightPerformance=null;
    s.propulsion={source:'NO_VALID_ENGINE_TELEMETRY_IAS_HELD'};
   }
   // Trainer aerodynamic drag responds to actual TE flap travel, not just lever
