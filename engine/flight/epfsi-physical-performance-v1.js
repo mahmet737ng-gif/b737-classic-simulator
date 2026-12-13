@@ -15,7 +15,7 @@
  // Inferred incremental zero-lift drag coefficients; smooth interpolation.
  const FLAP_CD0=Object.freeze([0,.001,.0015,.003,.007,.012,.021,.027,.035]);
  const ASSUMPTIONS=Object.freeze({
-  cleanCd0:.0215,inducedK:.045,gearDeltaCd0:.018,
+  cleanCd0:.0215,inducedK:.045,gearDeltaCd0:.006,
   thrustDensityExponent:.82,ramMachFactor:.24,n1Exponent:2.7,
   engineIdleN1:22,engineMaxN1:98,flapCd0:FLAP_CD0,
   note:'Engineering inference only; replace with EP-FSI AFM/flight-test coefficients when verified.'
