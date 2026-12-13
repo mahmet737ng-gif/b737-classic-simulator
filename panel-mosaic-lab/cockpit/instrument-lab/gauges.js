@@ -253,7 +253,7 @@
           mach.textContent=s.airDataOff||air.mach<.4?'':Math.min(.99,air.mach).toFixed(2).slice(1);
           setVisible(manual,s.cursorManual);
           // A low IAS is a valid numeric reading. Ground/zero must not blank the drum.
-          const displayedIas=s.ias<=0?0:Math.max(45,Math.min(s.ias,999.999));
+          const displayedIas=Math.max(45,Math.min(s.ias,999.999));
           ias.set(displayedIas,!s.airDataOff&&Number.isFinite(s.ias));
           setVisible(sprite['ias-needle'],!s.airDataOff);
           rotate('ias-needle',interpolate(s.ias,iasScale));
