@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const M=require('../engine/flight/epfsi-physical-performance-v1.js');
 const engines=[{running:true,n1Percent:92},{running:true,n1Percent:92}];
 const base={massKg:54000,iasKt:180,altitudeFt:10000,flapActual:5,gear:'DOWN',engines};
+assert.ok(M.interpolateFlapClMax(30)>M.interpolateFlapClMax(0),'flaps increase the training maximum-lift coefficient');
 const down=M.evaluate(base);
 const up=M.evaluate({...base,gear:'UP'});
 assert.ok(up.aero.dragN<down.aero.dragN,'gear retraction reduces drag');
