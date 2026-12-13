@@ -36,7 +36,7 @@ test('ground IAS below photo pointer scale is identified and not misrepresented'
  const state=Flight.newScenario({airport:'OIMM',preset:'RUNWAY_READY'});
  const view=Gauges.sample(state);
  assert.equal(view.indicatedSpeedKt,0);
- assert.equal(view.airspeedPointerKt,60);
+ assert.equal(view.airspeedPointerKt,45);
  assert.equal(view.airspeedBelowScale,true);
  assert.equal(view.verticalSpeedFpm,0);
 });
@@ -49,13 +49,14 @@ test('climbing and descending sample moves altimeter and IVSI in both pilot chan
  const state=Flight.newScenario({airport:'OISS',preset:'MANUAL',airborne:true,
   altitudeFt:9000,speedKt:205,vsFpm:0});
  const before=Gauges.sample(state);
+ const runningEngines={valid:true,engines:[{running:true,n1Percent:92},{running:true,n1Percent:92}]};
  let up=Flight.command(state,{type:'VS',value:1200});
- for(let i=0;i<75;i++)up=Flight.step(up,.2);
+ for(let i=0;i<75;i++)up=Flight.step(up,.2,runningEngines);
  const afterUp=Gauges.sample(up);
  assert.ok(afterUp.altitudeFt>before.altitudeFt);
  assert.ok(afterUp.ivsiNeedleDeg>before.ivsiNeedleDeg);
  let down=Flight.command(up,{type:'VS',value:-1800});
- for(let i=0;i<100;i++)down=Flight.step(down,.2);
+ for(let i=0;i<100;i++)down=Flight.step(down,.2,runningEngines);
  const afterDown=Gauges.sample(down);
  assert.ok(afterDown.ivsiNeedleDeg<before.ivsiNeedleDeg);
  assert.ok(afterDown.indicatedSpeedKt>=0);
