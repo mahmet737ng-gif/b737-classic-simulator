@@ -41,3 +41,5 @@ Takeoff ground acceleration now uses the same EP-FSI engine thrust and atmospher
 
 ## AFM serial-specific weight limits
 The uploaded Boeing 737-300 AFM R32, Section 1, physical PDF page 18, lists serial 29340 through 29342 in the same weight row: maximum taxi 58,286 kg, takeoff 58,059 kg, landing 51,709 kg and zero-fuel 47,627 kg. These limits now constrain EP-FSI scenario mass entry and the physical model; an over-limit value is rejected rather than silently treated as a valid weight. The AFM states that CG may impose lower limits, which require the applicable Weight and Balance Manual and are not calculated here. 
+
+Ground/airborne mass gate: the AFM maximum taxi mass of 58,286 kg is accepted for ground configuration and ground-roll physics; the 58,059 kg maximum takeoff mass is enforced before entering TAKEOFF_ROLL and for airborne performance. Thus a taxi-load scenario above max takeoff may be represented on the ground, but takeoff is blocked until mass is reduced. Landing and zero-fuel limits remain separately reported by `massLimits`; CG restrictions require the exact applicable WBM.
