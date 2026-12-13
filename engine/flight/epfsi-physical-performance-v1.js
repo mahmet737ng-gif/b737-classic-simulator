@@ -1,0 +1,91 @@
+/* EP-FSI 737-300 physical performance surrogate.
+ * Anchored to EP-FSI/ASN29340/CFM56-3B-1 20K thrust rating.
+ * Aerodynamic/engine lapse coefficients are explicitly inferred training
+ * assumptions pending complete EP-FSI AFM tables; never an operational source.
+ */
+(function(root,factory){
+ 'use strict';const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ if(root)root.B737EPFSIPhysicalPerformanceV1=api;
+})(typeof globalThis!=='undefined'?globalThis:null,function(){
+ 'use strict';
+ const G=9.80665,KT=.514444,FTPM=196.850394,FT_PER_M=3.280839895;
+ const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,wingAreaM2:91.04,referenceMassKg:54000});
+ const FLAPS=Object.freeze([0,1,2,5,10,15,25,30,40]);
+ // Inferred incremental zero-lift drag coefficients; smooth interpolation.
+ const FLAP_CD0=Object.freeze([0,.001,.0015,.003,.007,.012,.021,.027,.035]);
+ const ASSUMPTIONS=Object.freeze({
+  cleanCd0:.0215,inducedK:.045,gearDeltaCd0:.018,
+  thrustDensityExponent:.82,ramMachFactor:.24,n1Exponent:2.7,
+  engineIdleN1:22,engineMaxN1:98,flapCd0:FLAP_CD0,
+  note:'Engineering inference only; replace with EP-FSI AFM/flight-test coefficients when verified.'
+ });
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const finite=(x,d)=>Number.isFinite(x)?x:d;
+ function atmosphere(altFt,oatC){
+  const h=clamp(altFt, -1000,60000)*.3048;
+  const isaT= h<=11000?288.15-.0065*h:216.65;
+  const p=h<=11000?101325*Math.pow(isaT/288.15,5.2558797):
+   22632.06*Math.exp(-G*(h-11000)/(287.05287*216.65));
+  const t=Number.isFinite(oatC)?oatC+273.15:isaT;
+  const rho=p/(287.05287*t);
+  const sigma=rho/1.225;
+  return {pressurePa:p,tempK:t,rho,sigma,isaTempK:isaT,isaDeviationC:t-isaT};
+ }
+ function interpolateFlapCd0(flap){
+  const f=clamp(finite(flap,0),0,40);
+  for(let i=1;i<FLAPS.length;i++)if(f<=FLAPS[i]){
+   const q=(f-FLAPS[i-1])/(FLAPS[i]-FLAPS[i-1]);
+   return FLAP_CD0[i-1]+q*(FLAP_CD0[i]-FLAP_CD0[i-1]);
+  }
+  return FLAP_CD0.at(-1);
+ }
+ function n1Fraction(n1){
+  const x=clamp((n1-ASSUMPTIONS.engineIdleN1)/(ASSUMPTIONS.engineMaxN1-ASSUMPTIONS.engineIdleN1),0,1);
+  return Math.pow(x,ASSUMPTIONS.n1Exponent);
+ }
+ function evaluate(input){
+  if(!input||!Array.isArray(input.engines)||input.engines.length!==2)throw Error('TWO_ENGINE_OBSERVATIONS_REQUIRED');
+  const mass=clamp(finite(input.massKg,PROFILE.referenceMassKg),30000,75000);
+  const ias=clamp(finite(input.iasKt,180),45,450),alt=finite(input.altitudeFt,0);
+  const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'UP').toUpperCase();
+  const oat=Number.isFinite(input.oatC)?input.oatC:null;
+  const atm=atmosphere(alt,oat);
+  const tas=ias/Math.sqrt(Math.max(.08,atm.sigma));
+  const v=tas*KT, mach=v/Math.sqrt(1.4*287.05287*atm.tempK);
+  const q=.5*atm.rho*v*v, weight=mass*G;
+  const bank=clamp(finite(input.bankDeg,0),-65,65),load=1/Math.cos(bank*Math.PI/180);
+  const clMax=finite(input.clMax,2.1);
+  const cl=weight*load/Math.max(1,q*PROFILE.wingAreaM2);
+  const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+(gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:0);
+  const cd=cd0+ASSUMPTIONS.inducedK*cl*cl;
+  const dragN=q*PROFILE.wingAreaM2*cd;
+  const running=input.engines.filter(e=>e&&e.running===true);
+  const thrustN=running.reduce((sum,e)=>{
+   const n1=clamp(finite(e.n1Percent,ASSUMPTIONS.engineIdleN1),0,105);
+   const ram=clamp(1-ASSUMPTIONS.ramMachFactor*mach,.55,1.05);
+   const lapse=Math.pow(Math.max(.03,atm.sigma),ASSUMPTIONS.thrustDensityExponent)*ram;
+   return sum+PROFILE.ratingLbf*4.448221615*n1Fraction(n1)*lapse;
+  },0);
+  const flightPath=clamp(finite(input.flightPathAngleDeg,0),-15,15)*Math.PI/180;
+  const alongGravity=weight*Math.sin(flightPath);
+  const excess=thrustN-dragN-alongGravity;
+  const accelMps2=excess/mass;
+  const excessPowerW=(thrustN-dragN)*v;
+  const maxRocMps=Math.max(0,excessPowerW/weight);
+  const maxRocFpm=maxRocMps*FTPM;
+  const stallKt=Math.sqrt(2*weight*load/(atm.rho*PROFILE.wingAreaM2*clMax))/KT;
+  const actualRocFpm=finite(input.commandedVsFpm,0);
+  const achievableVsFpm=actualRocFpm>0?Math.min(actualRocFpm,maxRocFpm):actualRocFpm;
+  return {
+   schema:'B737_EPFSI_PHYSICAL_PERFORMANCE_V1',source:'ENGINEERING_INFERENCE_NOT_AFМ',
+   profile:PROFILE,assumptions:ASSUMPTIONS,altitudeFt:alt,massKg:mass,iasKt:ias,tasKt:tas,mach,
+   atmosphere:atm,configuration:{flapActual:flap,gear,bankDeg:bank,loadFactor:load},
+   aero:{dynamicPressurePa:q,cl,clMax,cd0,cd,dragN,stallKt},
+   propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
+   performance:{excessPowerW,excessThrustN:thrustN-dragN,maxRocFpm,achievableVsFpm,accelerationKtSec:accelMps2/KT},
+   quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'
+  };
+ }
+ return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,interpolateFlapCd0,n1Fraction,evaluate});
+});
