@@ -60,6 +60,16 @@ test('mechanical altimeter IVSI and ASI remain driven without AC or DC electrica
  assert.equal(r.speeds.firstOfficer.airspeedKts,200);
  assert.equal(r.api.getState().active,true);
 });
+test('switching scenarios keeps the original manual gauge baseline for final restore',()=>{
+ const r=rig(),old=frame(12450);r.emit('b737:flight-scenario-state',old);
+ const next=frame(6150);r.emit('b737:flight-scenario-state',next);
+ assert.equal(r.api.getState().sample.altitudeFt,6150);
+ r.emit('b737:flight-scenario-stopped',{});
+ assert.equal(r.angles.captain.altimeter,15);
+ assert.equal(r.angles.firstOfficer.altimeter,12);
+ assert.equal(r.speeds.captain.airspeedKts,120);
+ assert.equal(r.speeds.firstOfficer.airspeedKts,121);
+});
 test('source stop restores previous manual needles and invalidates standby source',()=>{
  const r=rig();r.emit('b737:flight-scenario-state',frame(12000));
  r.emit('b737:flight-scenario-stopped',{});
