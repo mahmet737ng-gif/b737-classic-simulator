@@ -27,6 +27,10 @@ test('actual airspeed SVG creates three physically clipped rolling columns',()=>
  const columns=nodes.filter(n=>n.attrs['data-rolling-column']!==undefined);
  assert.equal(w.length,1);assert.equal(columns.length,3);
  assert.equal(nodes.filter(n=>n.tag==='clipPath').length,3);
+ g.render({...p.api.defaults,ias:0,altitude:5000},false);
+ assert.equal(columns.map(n=>n.children[1].textContent).join(''),'045',
+  'below-scale ground IAS is shown at the 45-kt mechanical minimum');
+ g.render({...p.api.defaults,ias:190.5,altitude:5000},false);
  g.render({...p.api.defaults,ias:190.5,altitude:5000},false);
  const units=columns.find(n=>n.attrs['data-rolling-column']==='2');
  const motion=Number(units.attrs.transform.match(/translate\(0 ([^)]+)\)/)?.[1]);
