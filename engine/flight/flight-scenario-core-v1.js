@@ -174,10 +174,11 @@
     next.flapLever=action.flapLever;
     next.flapActual=finite(action.flapActual,0,40,'ACTUAL_TE_FLAP');
     next.slatsFull=action.slatsFull;
-    if(action.massKg!==undefined)
+    if(action.massKg!==undefined){
      const selected=action.massKg===null?null:finite(action.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
      if(next.airborne&&selected!==null&&selected>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE');
      next.massKg=selected;
+    }
     if(action.gearPosition!==undefined){const gear=String(action.gearPosition).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;}
     // Refresh the actual-flap instructor low-speed envelope immediately,
     // including a paused 10 NM FINAL preset. Never infer TE travel from
