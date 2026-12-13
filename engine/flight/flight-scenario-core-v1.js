@@ -100,6 +100,8 @@
   const speedInput=config.speedKt!==undefined?finite(config.speedKt,0,450,'IAS_KT'):isFinal?(finalNm===5?155:142):ground?0:220;
   const speed=ground?0:speedInput;
   if(!ground&&speed<80)throw RangeError('AIRBORNE_IAS_BELOW_TRAINING_MINIMUM');
+  const oatC=config.oatC===undefined?null:finite(config.oatC,-80,60,'OAT_C');
+  const initialAirData=Physical?.airData?.(speed,alt,oatC);
   const heading=manual&&config.headingDeg!==undefined?wrap(finite(config.headingDeg,0,360,'HEADING_DEG')):hdg;
   const bank=manual&&config.bankDeg!==undefined?finite(config.bankDeg,-30,30,'BANK_DEG'):0;
   const vsInput=config.vsFpm!==undefined?finite(config.vsFpm,-5000,5000,'VS_FPM'):kind==='FINAL_10'?0:isFinal?-speed*FT_PER_NM/60*Math.tan(glideDeg*RAD):0;
@@ -112,12 +114,12 @@
    preset:kind,phase:ground?'GROUND_READY':isFinal?'FINAL_APPROACH':'AIRBORNE',
    airborne:!ground,groundRoll:false,lat:latitude,lon:longitude,
    altitudeFt:alt,radioAltitudeFt:Math.max(0,alt-runwayElevationFt),
-   elevationFt:runwayElevationFt,iasKt:speed,tasKt:speed,
+   elevationFt:runwayElevationFt,iasKt:speed,tasKt:initialAirData?.tasKt??speed,mach:initialAirData?.mach??null,
    gsKt:speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
    massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
-   oatC:config.oatC===undefined?null:finite(config.oatC,-80,60,'OAT_C'),
+   oatC,
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
    rotationSpeedKt:145,rotationRateDegSec:2.5,rotationTargetDeg:10,
@@ -306,9 +308,11 @@
    s.iasKt=Math.max(0,s.iasKt-drag);
    if(s.propulsion)s.propulsion.flapDragKtSec=preliminary.flapDragKtSec;
   }
-  // TAS is density-corrected from the shared physical performance model.
-  if(s.flightPerformance?.tasKt)s.tasKt=s.flightPerformance.tasKt;
-  else s.tasKt=s.iasKt;
+  // Pitot-static air data remains available independently of engine thrust.
+  // CAS/IAS drives TAS and Mach even when the ECU feed is absent or invalid.
+  const liveAirData=Physical?.airData?.(s.iasKt,s.altitudeFt,s.oatC);
+  if(liveAirData){s.tasKt=liveAirData.tasKt;s.mach=liveAirData.mach;}
+  else{s.tasKt=s.iasKt;s.mach=null;}
   // One instructor-only Auto Slat response: request from the SAME
   // weight/flap/bank/shaker envelope, then rate-limit lift credit so neither
   // the IAS tape nor the airplane physics teleports when the request trips.
