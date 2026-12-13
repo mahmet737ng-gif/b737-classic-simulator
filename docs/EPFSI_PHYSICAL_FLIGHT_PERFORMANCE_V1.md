@@ -35,3 +35,6 @@ When the caller does not supply a live `clMax` from the low-speed envelope, the 
 
 ## IAS-to-TAS conversion
 The model interprets the cockpit IAS input as CAS and solves the subsonic compressible pitot-static relation using local static pressure and temperature to derive Mach and TAS. Dynamic pressure and ram-thrust lapse use this solved Mach/TAS. This remains an ideal pitot/CAS approximation; instrument and position errors are not modeled, and no supersonic pitot branch is claimed.
+
+## Ground roll model
+Takeoff ground acceleration now uses the same EP-FSI engine thrust and atmosphere lapse as the airborne model, with inferred flap/gear parasite drag, pitch/flap-dependent lift, wheel normal load and a rolling-resistance coefficient of 0.02. The lift-vs-pitch relation and tyre coefficient are training assumptions; runway slope, runway contamination, brake drag, detailed tire dynamics and a certified takeoff performance chart are not modeled. No valid ECU observation produces no positive acceleration. 
