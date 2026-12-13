@@ -31,7 +31,7 @@ test('actual airspeed SVG creates three physically clipped rolling columns',()=>
  const units=columns.find(n=>n.attrs['data-rolling-column']==='2');
  const motion=Number(units.attrs.transform.match(/translate\(0 ([^)]+)\)/)?.[1]);
  assert.ok(Number.isFinite(motion)&&motion>0,'increasing IAS rolls the next numeral down into the window');
- assert.deepEqual(units.children.map(x=>x.textContent),['9','0','1']);
+ assert.deepEqual(units.children.map(x=>x.textContent),['1','0','9']);
 });
 test('three-digit IAS hundreds drum changes only at the actual 200-knot carry',()=>{
  const below=Wheel.frames(199.999,3),at=Wheel.frames(200,3);
