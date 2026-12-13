@@ -495,8 +495,9 @@
    const oldAlt=s.altitudeFt;
    const calculatedAltitude=captureStep?captureStep.altitudeFt:s.altitudeFt+s.vsFpm/60*dt;
    const operatingCeiling=Physical?.PROFILE?.maxOperatingAltitudeFt;
-   s.altitudeFt=Math.max(s.elevationFt,Number.isFinite(operatingCeiling)?
-    Math.min(operatingCeiling,calculatedAltitude):calculatedAltitude);
+   const boundedAltitude=Number.isFinite(operatingCeiling)&&oldAlt<=operatingCeiling?
+    Math.min(operatingCeiling,calculatedAltitude):calculatedAltitude;
+   s.altitudeFt=Math.max(s.elevationFt,boundedAltitude);
    s.maxOperatingAltitudeFt=Number.isFinite(operatingCeiling)?operatingCeiling:null;
    s.operatingAltitudeLimitActive=Number.isFinite(operatingCeiling)&&s.altitudeFt>=operatingCeiling-.01;
    if(s.operatingAltitudeLimitActive&&s.vsFpm>0){
