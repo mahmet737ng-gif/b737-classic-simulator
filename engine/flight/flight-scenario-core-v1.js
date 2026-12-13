@@ -282,6 +282,7 @@
     altitudeFt:s.altitudeFt,oatC:s.oatC,flapActual:s.flapActual,gear:s.gearPosition,
     pitchDeg:s.pitchDeg,engines:groundEngines});
    const accelerationKtSec=groundPerformance.performance.accelerationKtSec;
+   s.rotationSpeedKt=Math.max(145,groundPerformance.aero.stallIasKt*1.10);
    s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
    s.groundPerformance=groundPerformance;
    s.propulsion={source:observed?'EPFSI_PHYSICAL_GROUND_ROLL_MODEL':
@@ -365,7 +366,11 @@
     s.flightControl={source:'MANUAL_PILOT_PITCH_INPUT',
      desiredPitchDeg:target.pitchDeg,commandedPitchDeg:s.pitchDeg};
    }
-   if(s.iasKt>=s.rotationSpeedKt&&s.pitchDeg>=8){
+   const wingSupportsWeight=!Physical||
+    (Number.isFinite(s.groundPerformance?.aero?.liftN)&&
+     Number.isFinite(s.groundPerformance?.aero?.weightN)&&
+     s.groundPerformance.aero.liftN>=s.groundPerformance.aero.weightN);
+   if(s.iasKt>=s.rotationSpeedKt&&s.pitchDeg>=8&&wingSupportsWeight){
     s.airborne=true;s.groundRoll=false;s.phase='INITIAL_CLIMB';
     if(s.takeoffAutoMode===true){s.target.verticalMode='PITCH';s.target.pitchDeg=15;}
     s.target.vsFpm=Math.min(1500,maxClimbFpm);
