@@ -33,9 +33,9 @@ test('same flight data drives captain and FO analog altimeter IVSI and ASI',()=>
  assert.equal(r.calls.standby.at(-1).altitudeFt,12450);
 });
 test('1000-ft altitude hand transition advances smoothly, not one reverse revolution',()=>{
- const r=rig();r.emit('b737:flight-scenario-state',frame(10999));
+ const r=rig(),initial=frame(10999);r.emit('b737:flight-scenario-state',initial);
  const old=r.angles.captain.altimeter;
- r.emit('b737:flight-scenario-state',{...frame(11001),revision:2});
+ r.emit('b737:flight-scenario-state',{...initial,altitudeFt:11001,revision:initial.revision+1});
  assert.ok(r.angles.captain.altimeter>old);
  assert.ok(r.angles.captain.altimeter-old<2);
 });
