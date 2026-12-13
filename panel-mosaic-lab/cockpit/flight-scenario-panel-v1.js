@@ -431,7 +431,9 @@
   }else lastTick=now;
  }
  function mountSetupTabs(){
-  const select=by('flightPreset'),grid=select?.closest?.('.flight-grid')??select?.parentElement??select?.parentNode;
+  const select=by('flightPreset');
+  const grid=(typeof select?.closest==='function'?select.closest('.flight-grid'):null)??
+   select?.parentElement??select?.parentNode;
   if(!grid||by('flightSetupTabs'))return;
   const root=doc.createElement('div');root.id='flightSetupTabs';
   grid.before(root);
