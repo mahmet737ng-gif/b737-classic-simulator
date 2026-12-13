@@ -38,7 +38,7 @@
    altitudeFt,standbyAltitudeFt:altitudeFt,indicatedSpeedKt:iasKt,verticalSpeedFpm:vsFpm,
    altimeterNeedleDeg:altimeterAngle(altitudeFt),standbyNeedleDeg:altimeterAngle(altitudeFt),
    ivsiNeedleDeg:ivsiAngle(vsFpm),
-   airspeedPointerKt:clamp(iasKt,60,400),airspeedBelowScale:iasKt<60,
+   airspeedPointerKt:clamp(iasKt,45,400),airspeedBelowScale:iasKt<45,
    note:'SIM MSL WITH STANDARD BARO ASSUMPTION; PHOTO NEEDLES UNCALIBRATED'});
  }
  return Object.freeze({VERSION,altimeterAngle,ivsiAngle,sample,VSI_TICKS});
