@@ -264,22 +264,29 @@
     hold.turning=false;
    s.oeiHeadingHold=hold;
   }else delete s.oeiHeadingHold;
-  if(groundRoll&&observed){
-   // At idle N1 there is no takeoff acceleration. Real observed engine
-   // spool drives a bounded training surrogate with rolling/drag losses.
-   const normalizedThrust=propulsion.engines.reduce((sum,e)=>
-    sum+(e.running?Math.pow(clamp((e.n1Percent-22)/78,0,1),1.25):0),0)/2;
-   const resistanceKtSec=.12+.000025*s.iasKt*s.iasKt;
-   const accelerationKtSec=4.1*normalizedThrust-resistanceKtSec;
+  if(groundRoll&&Physical){
+   // Ground roll shares the EP-FSI thrust/lapse model. With unavailable ECU
+   // data, zero thrust is used only for the conservative coast-down branch.
+   const groundEngines=observed?propulsion.engines:[
+    {running:false,n1Percent:0},{running:false,n1Percent:0}];
+   const groundPerformance=Physical.evaluateGround({massKg:s.massKg,iasKt:s.iasKt,
+    altitudeFt:s.altitudeFt,oatC:s.oatC,flapActual:s.flapActual,gear:s.gearPosition,
+    pitchDeg:s.pitchDeg,engines:groundEngines});
+   const accelerationKtSec=groundPerformance.performance.accelerationKtSec;
    s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
-   s.propulsion={source:'ISN18_OBSERVED_N1_GROUND_TRAINING_PLANT',
-    normalizedThrust,resistanceKtSec,accelerationKtSec};
+   s.groundPerformance=groundPerformance;
+   s.propulsion={source:observed?'EPFSI_PHYSICAL_GROUND_ROLL_MODEL':
+    'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
+    thrustN:groundPerformance.propulsion.thrustN,
+    dragN:groundPerformance.aero.dragN,
+    liftN:groundPerformance.aero.liftN,
+    rollingResistanceN:groundPerformance.ground.rollingResistanceN,
+    accelerationKtSec};
   }else if(groundRoll){
-   // An absent/invalid ECU observation cannot authorize synthetic thrust.
+   // Isolated fixture without the physical model: no synthetic acceleration.
    const accelerationKtSec=-(.12+.000025*s.iasKt*s.iasKt);
    s.iasKt=Math.max(0,s.iasKt+accelerationKtSec*dt);
-   s.propulsion={source:'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
-    accelerationKtSec};
+   s.propulsion={source:'NO_PHYSICAL_GROUND_MODEL_NO_SYNTHETIC_THRUST',accelerationKtSec};
   }else if(s.airborne&&!landingRoll&&Physical){
    const preliminaryAero=assessAero();
    const performance=observed?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,
