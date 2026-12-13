@@ -300,7 +300,7 @@
   // Trainer aerodynamic drag responds to actual TE flap travel, not just lever
   // selection. This is NOT a calibrated performance/engine model.
   const preliminary=assessAero();
-  if(preliminary&&s.airborne){
+  if(preliminary&&s.airborne&&s.propulsion?.source!=='EPFSI_PHYSICAL_THRUST_DRAG_MODEL'){
    const drag=preliminary.flapDragKtSec*Math.pow(s.iasKt/180,2)*dt;
    s.iasKt=Math.max(0,s.iasKt-drag);
    if(s.propulsion)s.propulsion.flapDragKtSec=preliminary.flapDragKtSec;
