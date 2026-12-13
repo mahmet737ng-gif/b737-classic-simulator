@@ -176,7 +176,8 @@
     next.slatsFull=action.slatsFull;
     if(action.massKg!==undefined){
      const selected=action.massKg===null?null:finite(action.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
-     if(next.airborne&&selected!==null&&selected>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE');
+     if((next.airborne||next.phase==='TAKEOFF_ROLL')&&selected!==null&&selected>58059)
+      throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE_OR_ROLL');
      next.massKg=selected;
     }
     if(action.gearPosition!==undefined){const gear=String(action.gearPosition).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;}
