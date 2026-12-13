@@ -13,6 +13,7 @@
  const R=287.05287,P0=101325,T0=288.15,A0=Math.sqrt(1.4*R*T0);
  const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,
   wingAreaM2:91.04,referenceMassKg:54000,maxTaxiMassKg:58286,maxTakeoffMassKg:58059,
+  maxOperatingAltitudeFt:37000,
   maxLandingMassKg:51709,maxZeroFuelMassKg:47627,maxOperatingAltitudeFt:37000});
  const FLAPS=Object.freeze([0,1,2,5,10,15,25,30,40]);
  // Maximum-lift schedule inherited from the existing low-speed training
