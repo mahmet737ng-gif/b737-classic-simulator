@@ -57,7 +57,7 @@
   const bank=clamp(finite(input.bankDeg,0),-65,65),load=1/Math.cos(bank*Math.PI/180);
   const clMax=finite(input.clMax,2.1);
   const cl=weight*load/Math.max(1,q*PROFILE.wingAreaM2);
-  const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+(gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:0);
+  const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+(gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:gear==='TRANSIT'?ASSUMPTIONS.gearDeltaCd0*.5:0);
   const cd=cd0+ASSUMPTIONS.inducedK*cl*cl;
   const dragN=q*PROFILE.wingAreaM2*cd;
   const running=input.engines.filter(e=>e&&e.running===true);
