@@ -54,7 +54,7 @@
  function schedule(frame){
   if(Number.isFinite(frame.scenarioGeneration)&&frame.scenarioGeneration!==lastScenarioGeneration){
    lastScenarioGeneration=frame.scenarioGeneration;
-   accumulatedAltitudeAngle=null;previous=null;active=false;last=null;
+   accumulatedAltitudeAngle=null;active=false;last=null;
   }
   latest=frame;
   if(queued)return;
