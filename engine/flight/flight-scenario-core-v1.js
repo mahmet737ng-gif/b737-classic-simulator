@@ -359,7 +359,7 @@
    maxClimbFpm=currentPerf?.performance.maxRocFpm??0;
    s.maxClimbFpm=Number.isFinite(maxClimbFpm)?maxClimbFpm:null;
    if(currentPerf){s.flightPerformance=currentPerf;}
-   if(singleEngine&&Number.isFinite(maxClimbFpm)&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
+   if(singleEngine&&Number.isFinite(maxClimbFpm)&&maxClimbFpm>0&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
       plan.targetAltitudeFt>s.altitudeFt&&AltCapture){
     const remainingRate=120*(plan.targetAltitudeFt-plan.entryAltitudeFt)/plan.durationSec*
      (1-plan.elapsedSec/plan.durationSec);
@@ -372,8 +372,13 @@
       decelerationFpmPerSec:120*gap/(durationSec*durationSec)};
     }
    }
+   // Do not advance an upward ALT ACQ profile while the observed plant has
+   // no positive excess-power ROC. Otherwise its precomputed altitude curve
+   // would climb even after the vertical-rate command is limited to zero.
+   const blockedUpwardCapture=Number.isFinite(maxClimbFpm)&&maxClimbFpm<=0&&
+    s.altitudeCapture?.phase==='ACQUIRE'&&s.altitudeCapture.targetAltitudeFt>s.altitudeFt;
    const captureStep=target.verticalMode==='ALT_ACQ'&&
-    s.altitudeCapture?.phase==='ACQUIRE'?
+    s.altitudeCapture?.phase==='ACQUIRE'&&!blockedUpwardCapture?
     AltCapture?.advance(s.altitudeCapture,dt):null;
    if(captureStep)s.altitudeCapture=captureStep;
    let wantVS=captureStep?captureStep.vsFpm:target.vsFpm;
