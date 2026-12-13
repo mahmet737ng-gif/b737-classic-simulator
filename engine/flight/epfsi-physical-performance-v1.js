@@ -11,7 +11,9 @@
  'use strict';
  const G=9.80665,KT=.514444,FTPM=196.850394,FT_PER_M=3.280839895;
  const R=287.05287,P0=101325,T0=288.15,A0=Math.sqrt(1.4*R*T0);
- const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,wingAreaM2:91.04,referenceMassKg:54000});
+ const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,
+  wingAreaM2:91.04,referenceMassKg:54000,maxTaxiMassKg:58286,maxTakeoffMassKg:58059,
+  maxLandingMassKg:51709,maxZeroFuelMassKg:47627});
  const FLAPS=Object.freeze([0,1,2,5,10,15,25,30,40]);
  // Maximum-lift schedule inherited from the existing low-speed training
  // envelope; these are instructor assumptions, not AFM aerodynamic data.
@@ -68,9 +70,18 @@
   const x=clamp((n1-ASSUMPTIONS.engineIdleN1)/(ASSUMPTIONS.engineMaxN1-ASSUMPTIONS.engineIdleN1),0,1);
   return Math.pow(x,ASSUMPTIONS.n1Exponent);
  }
+ function massValue(input){
+  const mass=finite(input?.massKg,PROFILE.referenceMassKg);
+  if(mass<30000||mass>PROFILE.maxTakeoffMassKg)throw RangeError('EPFSI_MASS_OUTSIDE_AFМ_TAKEOFF_LIMIT');
+  return mass;
+ }
+ function massLimits(mass){return Object.freeze({maxTaxiKg:PROFILE.maxTaxiMassKg,
+  maxTakeoffKg:PROFILE.maxTakeoffMassKg,maxLandingKg:PROFILE.maxLandingMassKg,
+  maxZeroFuelKg:PROFILE.maxZeroFuelMassKg,withinTakeoff:mass<=PROFILE.maxTakeoffMassKg,
+  withinLanding:mass<=PROFILE.maxLandingMassKg,withinZeroFuel:mass<=PROFILE.maxZeroFuelMassKg});}
  function evaluateGround(input){
   if(!input||!Array.isArray(input.engines)||input.engines.length!==2)throw Error('TWO_ENGINE_OBSERVATIONS_REQUIRED');
-  const mass=clamp(finite(input.massKg,PROFILE.referenceMassKg),30000,75000);
+  const mass=massValue(input);
   const ias=clamp(finite(input.iasKt,0),0,450),alt=finite(input.altitudeFt,0);
   const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'DOWN').toUpperCase();
   const oat=Number.isFinite(input.oatC)?input.oatC:null;
@@ -100,7 +111,7 @@
   const netForceN=thrustN-dragN-rollingResistanceN;
   const accelerationMps2=netForceN/mass;
   return {schema:'B737_EPFSI_GROUND_PERFORMANCE_V1',source:'INFERRED_GROUND_ROLL',
-   massKg:mass,iasKt:ias,tasKt:air.tasKt,mach:air.mach,atmosphere:atm,
+   massKg:mass,massLimits:massLimits(mass),iasKt:ias,tasKt:air.tasKt,mach:air.mach,
    configuration:{flapActual:flap,gear,pitchDeg:pitch},
    aero:{dynamicPressurePa:air.dynamicPressurePa,cl,clMax,cd0,cd,dragN,liftN},
    propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
@@ -110,7 +121,7 @@
  }
  function evaluate(input){
   if(!input||!Array.isArray(input.engines)||input.engines.length!==2)throw Error('TWO_ENGINE_OBSERVATIONS_REQUIRED');
-  const mass=clamp(finite(input.massKg,PROFILE.referenceMassKg),30000,75000);
+  const mass=massValue(input);
   const ias=clamp(finite(input.iasKt,180),45,450),alt=finite(input.altitudeFt,0);
   const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'UP').toUpperCase();
   const oat=Number.isFinite(input.oatC)?input.oatC:null;
@@ -152,7 +163,7 @@
   const achievableVsFpm=actualRocFpm>0?Math.min(actualRocFpm,maxRocFpm):actualRocFpm;
   return {
    schema:'B737_EPFSI_PHYSICAL_PERFORMANCE_V1',source:'ENGINEERING_INFERENCE_NOT_AFМ',
-   profile:PROFILE,assumptions:ASSUMPTIONS,altitudeFt:alt,massKg:mass,iasKt:ias,tasKt:tas,mach,
+   profile:PROFILE,assumptions:ASSUMPTIONS,altitudeFt:alt,massKg:mass,massLimits:massLimits(mass),iasKt:ias,tasKt:tas,mach,
    atmosphere:atm,airdata:{iasCasKt:ias,mach,tasKt:tas},configuration:{flapActual:flap,gear,bankDeg:bank,loadFactor:load},
    aero:{dynamicPressurePa:q,cl,clMax,cd0,cd,dragN,stallKt,stallIasKt,stallEasKt,stallTasKt},
    propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
