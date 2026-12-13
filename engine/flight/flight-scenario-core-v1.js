@@ -351,7 +351,7 @@
   if(!s.airborne){
    s.bankDeg=0;s.vsFpm=0;s.altitudeFt=s.elevationFt;s.radioAltitudeFt=0;
   }else{
-   // Rebase upward capture if engine failure makes the profile unattainable.
+   // Rebase upward capture when the current physical plant cannot sustain its profile.
    const plan=s.altitudeCapture;
    const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,oatC:s.oatC,
     flapActual:s.flapActual,gear:s.gearPosition,bankDeg:s.bankDeg,clMax:assessAero()?.clMax,
@@ -359,7 +359,7 @@
    maxClimbFpm=currentPerf?.performance.maxRocFpm??0;
    s.maxClimbFpm=Number.isFinite(maxClimbFpm)?maxClimbFpm:null;
    if(currentPerf){s.flightPerformance=currentPerf;}
-   if(singleEngine&&Number.isFinite(maxClimbFpm)&&maxClimbFpm>0&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
+   if(Number.isFinite(maxClimbFpm)&&maxClimbFpm>0&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
       plan.targetAltitudeFt>s.altitudeFt&&AltCapture){
     const remainingRate=120*(plan.targetAltitudeFt-plan.entryAltitudeFt)/plan.durationSec*
      (1-plan.elapsedSec/plan.durationSec);
