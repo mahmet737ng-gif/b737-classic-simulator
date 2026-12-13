@@ -76,12 +76,18 @@
    (1-Math.exp(-dt/RATES.rollCommandTauSec));
   const bankDeg=move(frame.bankDeg,bankDemand,RATES.rollDegSec,dt);
   const pitchDeg=move(frame.pitchDeg,pitchDemand,directPitch?2.2:RATES.pitchDegSec,dt);
-  // Loss of lift below the instructor-estimated stall envelope adds sink.
-  // This is NOT a certified stall/alpha protection law.
-  const sinkDemand=finite(frame.aeroEnvelope?.sinkDemandFpm)?
+  // Prefer the physical model's lift-deficit acceleration when valid
+  // engine/aerodynamic telemetry is available. The earlier linear sink proxy
+  // remains only as an isolated-fixture fallback.
+  const physicalVerticalAccel=finite(frame.flightPerformance?.aero?.verticalAccelerationMps2)?
+   clamp(frame.flightPerformance.aero.verticalAccelerationMps2,-9.80665,0):null;
+  const sinkDemand=physicalVerticalAccel===null&&finite(frame.aeroEnvelope?.sinkDemandFpm)?
    clamp(frame.aeroEnvelope.sinkDemandFpm,0,1200):0;
   const commandedPhysicalVs=vsForPitch(pitchDeg,frame.tasKt)-sinkDemand;
-  const vsFpm=move(frame.vsFpm,commandedPhysicalVs,RATES.vsFpmSec,dt);
+  const liftDeficitDeltaFpm=physicalVerticalAccel===null?0:
+   physicalVerticalAccel*196.850394*dt;
+  const vsFpm=clamp(move(frame.vsFpm,commandedPhysicalVs,RATES.vsFpmSec,dt)+
+   liftDeficitDeltaFpm,-5000,5000);
   return {...desired,bankDeg,pitchDeg,vsFpm,
    commandedPitchDeg:pitchDemand,commandedBankDeg:bankDemand,
    actualVsFromPitchFpm:commandedPhysicalVs};

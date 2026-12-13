@@ -13,14 +13,14 @@
  });
  // Visual positions transcribed from the photographed scale. This is not an AFM speed limit.
  const ticks=Object.freeze([
-  [60,0],[80,28],[100,58],[120,90],[140,123],[160,151],
+  [45,-21],[60,0],[80,28],[100,58],[120,90],[140,123],[160,151],
   [180,171],[200,185],[250,231],[300,260],[350,286],[400,310]
  ].map(([kts,bearing])=>Object.freeze({kts,bearing})));
  const firstOfficerTicks=Object.freeze([
-  [60,20],[80,30],[100,50],[120,70],[140,92],[160,116],
+  [45,12.5],[60,20],[80,30],[100,50],[120,70],[140,92],[160,116],
   [180,154],[200,180],[250,220],[300,250],[350,281],[400,311]
  ].map(([kts,bearing])=>Object.freeze({kts,bearing})));
- function speed(value){const n=Number(value);if(!Number.isFinite(n))throw Error('Airspeed must be finite');return Math.max(60,Math.min(400,n));}
+ function speed(value){const n=Number(value);if(!Number.isFinite(n))throw Error('Airspeed must be finite');return Math.max(45,Math.min(400,n));}
  function interpolate(value,scale){const n=speed(value);for(let i=1;i<scale.length;i++)if(n<=scale[i].kts){const a=scale[i-1],b=scale[i];return a.bearing+(n-a.kts)*(b.bearing-a.bearing)/(b.kts-a.kts);}return scale.at(-1).bearing;}
  function bearing(value,station='captain'){return interpolate(value,station==='firstOfficer'?firstOfficerTicks:ticks);}
  function vmoBearing(value,station='captain'){return bearing(value,station)-360;}

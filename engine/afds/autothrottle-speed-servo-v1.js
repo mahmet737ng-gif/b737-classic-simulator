@@ -52,7 +52,7 @@
   if(!running.length)return deactivated('NO_RUNNING_ENGINES');
   const fresh=previous.active===true&&previous.engineCount===running.length;
   let integral=fresh?previous.integral:0;
-  const kp=.75,ki=.006;
+  const kp=.8,ki=.006;
   const feedforward=holdN1(out.iasKt,flight.vsFpm??0);
   // Anti-windup: integrate only where the N1 range permits correction,
   // or when the error would move the demand back into the permitted range.

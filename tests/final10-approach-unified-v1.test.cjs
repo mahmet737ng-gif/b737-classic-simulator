@@ -23,7 +23,8 @@ test('Final 10 starts 10 NM from runway, one dot below ILS, level at 142 kt for 
   const ils=Geo.byIdent(p.ils),radio=Geo.evaluate(s,ils);
   assert.ok(Math.abs(Core.distanceNm(s,s.threshold)-10)<.001,p.airport);
   assert.equal(s.iasKt,142);
-  assert.equal(s.gsKt,142);
+  assert.ok(Math.abs(s.gsKt-s.tasKt)<.001,'with zero wind, GS must equal TAS rather than IAS');
+  assert.ok(s.gsKt>142,'TAS/GS rises above 142 KIAS at the scenario pressure altitude');
   assert.equal(s.vsFpm,0);
   assert.equal(s.target.verticalMode,'ALTITUDE');
   assert.equal(s.target.lateralMode,'HEADING');

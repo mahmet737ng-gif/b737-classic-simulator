@@ -1,5 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const Motion=require('../engine/instruments/flight-display-motion-v1.js');
 const Flight=require('../engine/flight/flight-scenario-core-v1.js');
 const sample=()=>Flight.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
@@ -33,7 +34,65 @@ test('changing to a new scenario origin resets smoothing rather than drifting fr
   altitudeFt:12000,iasKt:230},.035);
  assert.equal(q.altitudeFt,12000);assert.equal(q.iasKt,230);
 });
+test('same-airport new scenario generation snaps photo instruments to initial IAS and altitude',()=>{
+ const first=sample(),p=Motion.stepFrame(null,first,0);
+ const next={...first,scenarioGeneration:first.scenarioGeneration+1,revision:1,elapsedSec:0,
+  altitudeFt:12000,iasKt:145};
+ const q=Motion.stepFrame(p,next,.033);
+ assert.equal(q.altitudeFt,12000);assert.equal(q.iasKt,145);
+});
 test('source invalidity cannot be filled with synthetic airspeed',()=>{
  assert.equal(Motion.stepFrame(null,{schema:'INVALID',iasKt:200},.05),null);
  assert.equal(Motion.stepValue(200,null,.05),200);
+});
+
+test('same-airport generation reset snaps immediately when display delta is zero',()=>{
+ const first=sample(),prior=Motion.stepFrame(null,first,0);
+ const next={...first,scenarioGeneration:first.scenarioGeneration+1,revision:1,
+  elapsedSec:0,altitudeFt:14000,iasKt:155};
+ const presented=Motion.stepFrame(prior,next,0);
+ assert.equal(presented.altitudeFt,14000);assert.equal(presented.iasKt,155);
+});
+
+
+test('paused same-airport scenario load publishes a fresh presentation frame',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,
+  '../panel-mosaic-lab/cockpit/flight-display-motion-unified-v1.js'),'utf8');
+ const listeners={},queue=[],events=[];
+ let raw=null,paused=true;
+ class TestCustomEvent{constructor(type,options){this.type=type;this.detail=options?.detail;}}
+ const win={
+  document:{hidden:false},
+  B737FlightDisplayMotionV1:Motion,
+  B737UnifiedFlightScenarioV1:{
+   getDiagnostics:()=>({active:raw!==null,paused}),
+   getState:()=>raw
+  },
+  addEventListener:(name,fn)=>{listeners[name]=fn;},
+  requestAnimationFrame:fn=>queue.push(fn),
+  dispatchEvent:event=>events.push(event),
+  console
+ };
+ vm.runInNewContext(source,{window:win,CustomEvent:TestCustomEvent,console});
+ const publish=state=>{
+  raw=state;
+  listeners['b737:flight-scenario-state']();
+  assert.equal(queue.length,1,'scenario event schedules one presentation tick');
+  queue.shift()(100);
+ };
+ const first=sample();
+ publish(first);
+ let frames=events.filter(e=>e.type==='b737:flight-presentation-frame');
+ assert.equal(frames.length,1);
+ assert.equal(frames[0].detail.frame.altitudeFt,5000);
+ assert.equal(frames[0].detail.frame.iasKt,200);
+ const next=Flight.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:14000,speedKt:155,vsFpm:0,headingDeg:359});
+ publish(next);
+ frames=events.filter(e=>e.type==='b737:flight-presentation-frame');
+ assert.equal(frames.length,2,'paused handover publishes the new generation immediately');
+ assert.equal(frames[1].detail.frame.scenarioGeneration,next.scenarioGeneration);
+ assert.equal(frames[1].detail.frame.altitudeFt,14000);
+ assert.equal(frames[1].detail.frame.iasKt,155);
+ assert.equal(queue.length,0,'paused scenario does not start a continuous animation loop');
 });

@@ -15,6 +15,7 @@ function frame(config={}){
   altitudeFt:5000,speedKt:220,headingDeg:85,vsFpm:0,...config});
 }
 const near=(a,b,eps=.0001)=>assert.ok(Math.abs(a-b)<eps,a+' != '+b);
+const runningEngines={valid:true,engines:[{running:true,n1Percent:92},{running:true,n1Percent:92}]};
 test('AFDS FD command pitch and roll equal actual flight-control-law demands',()=>{
  const f=frame(),m=mcp(),res=FCC.evaluate(FCC.createState(),m,f,{magneticVariationDeg:5});
  near(res.pitchCommandDeg,Law.pitchForVs(2000,f.tasKt));
@@ -28,7 +29,7 @@ test('pitch/bank/VS rates are limited in physical flight plant, no instant setpo
   const r=FCC.evaluate(fcc,m,s,{magneticVariationDeg:5});fcc=r.state;
   const previous=s;
   for(const action of r.actions)s=Flight.command(s,action);
-  s=Flight.step(s,.1);
+  s=Flight.step(s,.1,runningEngines);
   assert.ok(Math.abs(s.pitchDeg-previous.pitchDeg)<=Law.RATES.pitchDegSec*.1+1e-8);
   assert.ok(Math.abs(s.bankDeg-previous.bankDeg)<=Law.RATES.rollDegSec*.1+1e-8);
   assert.ok(Math.abs(s.vsFpm-previous.vsFpm)<=Law.RATES.vsFpmSec*.1+1e-8);
@@ -106,11 +107,11 @@ test('VS select response has command lag and cannot immediately teleport into co
  assert.equal(first.actions.find(x=>x.type==='VS').value,demand);
  const prev=s;
  s=Flight.command(s,{type:'VS',value:demand});
- s=Flight.step(s,.2);
+ s=Flight.step(s,.2,runningEngines);
  assert.ok(Math.abs(s.pitchDeg-prev.pitchDeg)<.2,'Pitch must start gradually, not jump');
  assert.ok(Math.abs(s.vsFpm-prev.vsFpm)<100,'V/S needle must not jump to MCP target');
  assert.ok(s.flightControl.commandedPitchDeg<first.pitchCommandDeg,'Pitch demand itself is filtered');
- for(let k=0;k<40;k++)s=Flight.step(s,.1);
+ for(let k=0;k<40;k++)s=Flight.step(s,.1,runningEngines);
  assert.ok(s.vsFpm<demand,'A/P has not instantly reached V/S target in four seconds');
  assert.ok(s.vsFpm>0,'Aircraft starts responding to the command');
 });

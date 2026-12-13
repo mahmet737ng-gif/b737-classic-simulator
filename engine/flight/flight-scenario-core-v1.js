@@ -17,11 +17,13 @@
  const Envelope=(typeof globalThis==='object'?globalThis.B737ClassicLowSpeedEnvelopeV1:null)||
   (typeof module==='object'&&typeof require==='function'?
    require('./classic-low-speed-envelope-v1.js'):null);
+ const Physical=(typeof globalThis==='object'?globalThis.B737EPFSIPhysicalPerformanceV1:null)||
+  (typeof module==='object'&&typeof require==='function'?require('./epfsi-physical-performance-v1.js'):null);
  const AltCapture=(typeof globalThis==='object'?globalThis.B737AltitudeCaptureTrainingV1:null)||
   (typeof module==='object'&&typeof require==='function'?
    require('./altitude-capture-training-v1.js'):null);
  // User-defined training ceiling, not an AFM performance guarantee.
- const OEI_MAX_CLIMB_FPM=400,OEI_HEADING_TOLERANCE_DEG=2.5;
+ const OEI_HEADING_TOLERANCE_DEG=2.5; let scenarioGeneration=0;
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
  const wrap=h=>(h%360+360)%360;
  const angle=(a,b)=>((wrap(b)-wrap(a)+540)%360)-180;
@@ -95,9 +97,16 @@
   const altitudeInput=manual&&config.altitudeFt!==undefined?finite(config.altitudeFt,-1000,65000,'ALTITUDE_FT'):defaultAlt;
   const alt=ground?runwayElevationFt:altitudeInput;
   if(alt<runwayElevationFt-.01)throw RangeError('ALTITUDE_BELOW_AIRPORT_SURFACE');
+  const maxOperatingAltitude=Physical?.PROFILE?.maxOperatingAltitudeFt;
+  if(!ground&&Number.isFinite(maxOperatingAltitude)&&alt>maxOperatingAltitude+.01)
+   throw RangeError('EPFSI_ABOVE_MAX_OPERATING_ALTITUDE');
+  const selectedMassKg=config.massKg===undefined?null:finite(config.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
+  if(!ground&&selectedMassKg!==null&&selectedMassKg>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE');
   const speedInput=config.speedKt!==undefined?finite(config.speedKt,0,450,'IAS_KT'):isFinal?(finalNm===5?155:142):ground?0:220;
   const speed=ground?0:speedInput;
   if(!ground&&speed<80)throw RangeError('AIRBORNE_IAS_BELOW_TRAINING_MINIMUM');
+  const oatC=config.oatC===undefined?null:finite(config.oatC,-80,60,'OAT_C');
+  const initialAirData=Physical?.airData?.(speed,alt,oatC);
   const heading=manual&&config.headingDeg!==undefined?wrap(finite(config.headingDeg,0,360,'HEADING_DEG')):hdg;
   const bank=manual&&config.bankDeg!==undefined?finite(config.bankDeg,-30,30,'BANK_DEG'):0;
   const vsInput=config.vsFpm!==undefined?finite(config.vsFpm,-5000,5000,'VS_FPM'):kind==='FINAL_10'?0:isFinal?-speed*FT_PER_NM/60*Math.tan(glideDeg*RAD):0;
@@ -105,16 +114,19 @@
   const guidance={lateralMode:manual&&bank!==0?'BANK':'HEADING',verticalMode:kind==='FINAL_10'?'ALTITUDE':isFinal?'GLIDEPATH':'VS',
    headingDeg:heading,bankCommandDeg:bank,bankLimitDeg:25,altitudeFt:ground?runwayElevationFt+3000:alt,
    vsFpm:ground?1500:vs,speedKt:ground?150:speed};
-  return {schema:'B737_FLIGHT_SCENARIO_STATE_V1',revision:1,
+  return {schema:'B737_FLIGHT_SCENARIO_STATE_V1',revision:1,scenarioGeneration:++scenarioGeneration,
    icao,airportName:airport.name,runway,runwayHeadingTrueDeg:hdg,threshold:anchor,
    preset:kind,phase:ground?'GROUND_READY':isFinal?'FINAL_APPROACH':'AIRBORNE',
    airborne:!ground,groundRoll:false,lat:latitude,lon:longitude,
    altitudeFt:alt,radioAltitudeFt:Math.max(0,alt-runwayElevationFt),
-   elevationFt:runwayElevationFt,iasKt:speed,tasKt:speed,
-   gsKt:speed,trueHeadingDeg:heading,trueTrackDeg:heading,
+   elevationFt:runwayElevationFt,iasKt:speed,tasKt:initialAirData?.tasKt??speed,mach:initialAirData?.mach??null,
+   gsKt:initialAirData?.tasKt??speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
-   glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,autoSlatTrainingFraction:0,
-   massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
+   glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
+   massKg:selectedMassKg,
+   maxOperatingAltitudeFt:Physical?.PROFILE?.maxOperatingAltitudeFt??null,
+   operatingAltitudeLimitActive:Number.isFinite(Physical?.PROFILE?.maxOperatingAltitudeFt)&&alt>=Physical.PROFILE.maxOperatingAltitudeFt,
+   oatC,
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
    rotationSpeedKt:145,rotationRateDegSec:2.5,rotationTargetDeg:10,
@@ -165,8 +177,13 @@
     next.flapLever=action.flapLever;
     next.flapActual=finite(action.flapActual,0,40,'ACTUAL_TE_FLAP');
     next.slatsFull=action.slatsFull;
-    if(action.massKg!==undefined)
-     next.massKg=action.massKg===null?null:finite(action.massKg,30000,75000,'MASS_KG');
+    if(action.massKg!==undefined){
+     const selected=action.massKg===null?null:finite(action.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
+     if((next.airborne||next.phase==='TAKEOFF_ROLL')&&selected!==null&&selected>58059)
+      throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE_OR_ROLL');
+     next.massKg=selected;
+    }
+    if(action.gearPosition!==undefined){const gear=String(action.gearPosition).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;}
     // Refresh the actual-flap instructor low-speed envelope immediately,
     // including a paused 10 NM FINAL preset. Never infer TE travel from
     // flap lever selection or overwrite certified ADC/FCC speed limits.
@@ -180,6 +197,7 @@
      takeoffTrainingProfile:next.preset==='RUNWAY_READY'
     });
     break;
+   case 'GEAR_CONFIG':{const gear=String(action.position).toUpperCase();if(!['UP','DOWN','TRANSIT'].includes(gear))throw RangeError('GEAR_POSITION');next.gearPosition=gear;break;}
    case 'MANUAL_HOLD':
     // Autopilot disconnect: preserve last observed bank and vertical motion.
     // Do not let obsolete HDG SEL / ALT targets keep steering the aircraft.
@@ -194,6 +212,7 @@
    case 'WIND':next.windFromDeg=wrap(finite(action.direction,0,360,'WIND_DIR'));next.windKt=finite(action.speed,0,150,'WIND_KT');break;
    case 'TAKEOFF_ROLL':
     if(state.phase!=='GROUND_READY')throw Error('NOT_GROUND_READY');
+    if(state.massKg!==null&&state.massKg>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT');
     next.phase='TAKEOFF_ROLL';next.groundRoll=true;break;
    case 'STOP':
     if(state.airborne)throw Error('CANNOT_STOP_AIRBORNE');
@@ -215,6 +234,8 @@
    autoSlatPreviouslyRequested:state.autoSlatRequest,
    takeoffTrainingProfile:s.preset==='RUNWAY_READY'})??null;
   if(s.phase==='GROUND_READY'){
+   delete s.groundPerformance;delete s.flightPerformance;
+   s.mach=0;
    s.altitudeCapture=null;
    s.airborne=false;s.iasKt=0;s.tasKt=0;s.gsKt=0;s.vsFpm=0;s.pitchDeg=0;s.bankDeg=0;
    s.autoSlatTrainingFraction=0;
@@ -222,6 +243,8 @@
    s.radioAltitudeFt=Math.max(0,s.altitudeFt-s.elevationFt);return s;
   }
   const groundRoll=s.phase==='TAKEOFF_ROLL',landingRoll=s.phase==='LANDING_ROLL';
+  if(!groundRoll)delete s.groundPerformance;
+  if(!s.airborne)delete s.flightPerformance;
   const commandedSpeed=landingRoll?0:groundRoll?165:target.speedKt;
   const rate=groundRoll?2.4:landingRoll?1.8:s.iasKt<commandedSpeed?1.2:1;
   // Shared ISN-18 ECU N1 is the sole observed propulsion input. Do not
@@ -235,8 +258,8 @@
   const singleEngine=observed?propulsion.engines.filter(e=>e.running).length===1:
    state.singleEngine===true;
   s.singleEngine=singleEngine;
-  const maxClimbFpm=singleEngine?OEI_MAX_CLIMB_FPM:5000;
-  s.maxClimbFpm=maxClimbFpm;
+  let maxClimbFpm=Infinity;
+  s.maxClimbFpm=null;
   // Instructor engine-out heading stabilization. Retain the heading at
   // failure (runway heading on ground), not track or a stale MCP selection.
   if(singleEngine){
@@ -257,45 +280,66 @@
     hold.turning=false;
    s.oeiHeadingHold=hold;
   }else delete s.oeiHeadingHold;
-  if(groundRoll&&observed){
-   // At idle N1 there is no takeoff acceleration. Real observed engine
-   // spool drives a bounded training surrogate with rolling/drag losses.
-   const normalizedThrust=propulsion.engines.reduce((sum,e)=>
-    sum+(e.running?Math.pow(clamp((e.n1Percent-22)/78,0,1),1.25):0),0)/2;
-   const resistanceKtSec=.12+.000025*s.iasKt*s.iasKt;
-   const accelerationKtSec=4.1*normalizedThrust-resistanceKtSec;
+  if(groundRoll&&Physical){
+   // Ground roll shares the EP-FSI thrust/lapse model. With unavailable ECU
+   // data, zero thrust is used only for the conservative coast-down branch.
+   const groundEngines=observed?propulsion.engines:[
+    {running:false,n1Percent:0},{running:false,n1Percent:0}];
+   const groundPerformance=Physical.evaluateGround({massKg:s.massKg,iasKt:s.iasKt,
+    altitudeFt:s.altitudeFt,oatC:s.oatC,flapActual:s.flapActual,gear:s.gearPosition,
+    pitchDeg:s.pitchDeg,engines:groundEngines});
+   const accelerationKtSec=groundPerformance.performance.accelerationKtSec;
+   s.rotationSpeedKt=Math.max(145,groundPerformance.aero.stallIasKt*1.10);
    s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
-   s.propulsion={source:'ISN18_OBSERVED_N1_GROUND_TRAINING_PLANT',
-    normalizedThrust,resistanceKtSec,accelerationKtSec};
+   s.groundPerformance=groundPerformance;
+   s.propulsion={source:observed?'EPFSI_PHYSICAL_GROUND_ROLL_MODEL':
+    'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
+    thrustN:groundPerformance.propulsion.thrustN,
+    dragN:groundPerformance.aero.dragN,
+    liftN:groundPerformance.aero.liftN,
+    rollingResistanceN:groundPerformance.ground.rollingResistanceN,
+    accelerationKtSec};
   }else if(groundRoll){
-   // An absent/invalid ECU observation cannot authorize synthetic thrust.
+   // Isolated fixture without the physical model: no synthetic acceleration.
    const accelerationKtSec=-(.12+.000025*s.iasKt*s.iasKt);
    s.iasKt=Math.max(0,s.iasKt+accelerationKtSec*dt);
-   s.propulsion={source:'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
-    accelerationKtSec};
-  }else if(observed&&s.airborne&&!landingRoll){
-   const n1Equivalent=32+propulsion.engines.reduce((sum,e)=>
-    sum+(e.running?clamp(e.n1Percent-32,0,65):0),0)/2;
-   const requiredN1=clamp(42+.105*s.iasKt+.0002*s.iasKt*s.iasKt+
-    3*s.vsFpm/1000,32,92);
-   const accelerationKtSec=clamp((n1Equivalent-requiredN1)*.065,-2,1.8);
-   s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
-   s.propulsion={source:'ISN18_OBSERVED_N1_TRAINING_PLANT',
-    n1Equivalent,requiredN1,accelerationKtSec};
+   s.propulsion={source:'NO_PHYSICAL_GROUND_MODEL_NO_SYNTHETIC_THRUST',accelerationKtSec};
+  }else if(s.airborne&&!landingRoll&&Physical){
+   const preliminaryAero=assessAero();
+   const performance=observed?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,
+    altitudeFt:s.altitudeFt,oatC:s.oatC,flapActual:s.flapActual,gear:s.gearPosition,
+    bankDeg:s.bankDeg,clMax:preliminaryAero?.clMax,engines:propulsion.engines,
+    commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
+   if(performance){
+    s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt,0,450);
+    s.flightPerformance=performance;
+    s.propulsion={source:'ISN18_OBSERVED_N1_TRAINING_PLANT',
+     physicsModel:'EPFSI_PHYSICAL_THRUST_DRAG_MODEL',
+     thrustN:performance.propulsion.thrustN,dragN:performance.aero.dragN,
+     accelerationKtSec:performance.performance.accelerationKtSec,
+     quality:performance.quality};
+   }else{
+    // No valid engine telemetry means no invented thrust or speed response.
+    s.flightPerformance=null;
+    s.propulsion={source:'NO_VALID_ENGINE_TELEMETRY_IAS_HELD'};
+   }
   }else{
-   s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
-   s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};
+   s.flightPerformance=null;
+   s.propulsion={source:'NO_VALID_ENGINE_TELEMETRY_IAS_HELD'};
   }
   // Trainer aerodynamic drag responds to actual TE flap travel, not just lever
   // selection. This is NOT a calibrated performance/engine model.
   const preliminary=assessAero();
-  if(preliminary&&s.airborne){
+  if(preliminary&&s.airborne&&s.propulsion?.physicsModel!=='EPFSI_PHYSICAL_THRUST_DRAG_MODEL'){
    const drag=preliminary.flapDragKtSec*Math.pow(s.iasKt/180,2)*dt;
    s.iasKt=Math.max(0,s.iasKt-drag);
    if(s.propulsion)s.propulsion.flapDragKtSec=preliminary.flapDragKtSec;
   }
-  // Simplified TAS=IAS approximation; density/weight/thrust modeling is deferred.
-  s.tasKt=s.iasKt;
+  // Pitot-static air data remains available independently of engine thrust.
+  // CAS/IAS drives TAS and Mach even when the ECU feed is absent or invalid.
+  const liveAirData=Physical?.airData?.(s.iasKt,s.altitudeFt,s.oatC);
+  if(liveAirData){s.tasKt=liveAirData.tasKt;s.mach=liveAirData.mach;}
+  else{s.tasKt=s.iasKt;s.mach=null;}
   // One instructor-only Auto Slat response: request from the SAME
   // weight/flap/bank/shaker envelope, then rate-limit lift credit so neither
   // the IAS tape nor the airplane physics teleports when the request trips.
@@ -329,7 +373,11 @@
     s.flightControl={source:'MANUAL_PILOT_PITCH_INPUT',
      desiredPitchDeg:target.pitchDeg,commandedPitchDeg:s.pitchDeg};
    }
-   if(s.iasKt>=s.rotationSpeedKt&&s.pitchDeg>=8){
+   const wingSupportsWeight=!Physical||
+    (Number.isFinite(s.groundPerformance?.aero?.liftN)&&
+     Number.isFinite(s.groundPerformance?.aero?.weightN)&&
+     s.groundPerformance.aero.liftN>=s.groundPerformance.aero.weightN);
+   if(s.iasKt>=s.rotationSpeedKt&&s.pitchDeg>=8&&wingSupportsWeight){
     s.airborne=true;s.groundRoll=false;s.phase='INITIAL_CLIMB';
     if(s.takeoffAutoMode===true){s.target.verticalMode='PITCH';s.target.pitchDeg=15;}
     s.target.vsFpm=Math.min(1500,maxClimbFpm);
@@ -338,9 +386,15 @@
   if(!s.airborne){
    s.bankDeg=0;s.vsFpm=0;s.altitudeFt=s.elevationFt;s.radioAltitudeFt=0;
   }else{
-   // Rebase upward capture if engine failure makes the profile unattainable.
+   // Rebase upward capture when the current physical plant cannot sustain its profile.
    const plan=s.altitudeCapture;
-   if(singleEngine&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
+   const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,oatC:s.oatC,
+    flapActual:s.flapActual,gear:s.gearPosition,bankDeg:s.bankDeg,clMax:assessAero()?.clMax,
+    engines:propulsion.engines,commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
+   maxClimbFpm=currentPerf?.performance.maxRocFpm??0;
+   s.maxClimbFpm=Number.isFinite(maxClimbFpm)?maxClimbFpm:null;
+   if(currentPerf){s.flightPerformance=currentPerf;}
+   if(Number.isFinite(maxClimbFpm)&&maxClimbFpm>0&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
       plan.targetAltitudeFt>s.altitudeFt&&AltCapture){
     const remainingRate=120*(plan.targetAltitudeFt-plan.entryAltitudeFt)/plan.durationSec*
      (1-plan.elapsedSec/plan.durationSec);
@@ -353,8 +407,16 @@
       decelerationFpmPerSec:120*gap/(durationSec*durationSec)};
     }
    }
+   // Do not advance an upward ALT ACQ profile while the observed plant has
+   // no positive excess-power ROC. Otherwise its precomputed altitude curve
+   // would climb even after the vertical-rate command is limited to zero.
+   const maxOperatingAltitudeFt=Physical?.PROFILE?.maxOperatingAltitudeFt;
+   const altitudeLimitBlocksClimb=Number.isFinite(maxOperatingAltitudeFt)&&
+    s.altitudeFt>=maxOperatingAltitudeFt-.01&&s.altitudeCapture?.targetAltitudeFt>maxOperatingAltitudeFt;
+   const blockedUpwardCapture=(Number.isFinite(maxClimbFpm)&&maxClimbFpm<=0||altitudeLimitBlocksClimb)&&
+    s.altitudeCapture?.phase==='ACQUIRE'&&s.altitudeCapture.targetAltitudeFt>s.altitudeFt;
    const captureStep=target.verticalMode==='ALT_ACQ'&&
-    s.altitudeCapture?.phase==='ACQUIRE'?
+    s.altitudeCapture?.phase==='ACQUIRE'&&!blockedUpwardCapture?
     AltCapture?.advance(s.altitudeCapture,dt):null;
    if(captureStep)s.altitudeCapture=captureStep;
    let wantVS=captureStep?captureStep.vsFpm:target.vsFpm;
@@ -368,6 +430,8 @@
      clamp((height-s.altitudeFt)*.8,-900,900),-2200,600);
    }
    wantVS=Math.min(wantVS,maxClimbFpm);
+   const maxOperatingAltitude=Physical?.PROFILE?.maxOperatingAltitudeFt;
+   if(Number.isFinite(maxOperatingAltitude)&&s.altitudeFt>=maxOperatingAltitude-.01&&wantVS>0)wantVS=0;
    const headingHold=singleEngine&&s.oeiHeadingHold&&!s.oeiHeadingHold.turning?s.oeiHeadingHold:null;
    const lateralTarget=headingHold?{...target,lateralMode:'HEADING',headingDeg:headingHold.referenceDeg}:target;
    const commanded={...lateralTarget,verticalMode:target.verticalMode==='PITCH'?'PITCH':'VS',vsFpm:wantVS};
@@ -411,7 +475,7 @@
    }
    // Limit actual climb after every vertical controller (including TOGA/manual)
    // and before altitude/RA integration. Descent and MCP selection stay intact.
-   if(singleEngine){
+   if(Number.isFinite(maxClimbFpm)&&s.vsFpm>0){
     s.vsFpm=Math.min(s.vsFpm,maxClimbFpm);
     if(s.flightControl&&Number.isFinite(s.flightControl.desiredVsFpm))
      s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,maxClimbFpm);
@@ -434,8 +498,18 @@
    s.trueHeadingDeg=headingHold?wrap(headingHold.referenceDeg+clamp(
     angle(headingHold.referenceDeg,nextHeading),-OEI_HEADING_TOLERANCE_DEG,OEI_HEADING_TOLERANCE_DEG)):nextHeading;
    const oldAlt=s.altitudeFt;
-   s.altitudeFt=Math.max(s.elevationFt,captureStep?
-    captureStep.altitudeFt:s.altitudeFt+s.vsFpm/60*dt);
+   const calculatedAltitude=captureStep?captureStep.altitudeFt:s.altitudeFt+s.vsFpm/60*dt;
+   const operatingCeiling=Physical?.PROFILE?.maxOperatingAltitudeFt;
+   const boundedAltitude=Number.isFinite(operatingCeiling)&&oldAlt<=operatingCeiling?
+    Math.min(operatingCeiling,calculatedAltitude):calculatedAltitude;
+   s.altitudeFt=Math.max(s.elevationFt,boundedAltitude);
+   s.maxOperatingAltitudeFt=Number.isFinite(operatingCeiling)?operatingCeiling:null;
+   s.operatingAltitudeLimitActive=Number.isFinite(operatingCeiling)&&s.altitudeFt>=operatingCeiling-.01;
+   if(s.operatingAltitudeLimitActive&&s.vsFpm>0){
+    s.vsFpm=0;
+    if(s.flightControl&&Number.isFinite(s.flightControl.desiredVsFpm)&&s.flightControl.desiredVsFpm>0)
+     s.flightControl.desiredVsFpm=0;
+   }
    if(captureStep?.phase==='HELD'){
     s.altitudeFt=captureStep.targetAltitudeFt;s.vsFpm=0;
     s.target.verticalMode='ALTITUDE';
@@ -470,5 +544,5 @@
   return s;
  }
  return Object.freeze({VERSION:'FLIGHT-SCENARIO-CORE-0001',
-  OEI_MAX_CLIMB_FPM,OEI_HEADING_TOLERANCE_DEG,AIRPORTS,PRESETS,newScenario,command,step,move,distanceNm,bearing,runwayAnchor,wrap,angle});
+  OEI_HEADING_TOLERANCE_DEG,AIRPORTS,PRESETS,newScenario,command,step,move,distanceNm,bearing,runwayAnchor,wrap,angle});
 });

@@ -33,11 +33,42 @@ test('same flight data drives captain and FO analog altimeter IVSI and ASI',()=>
  assert.equal(r.calls.standby.at(-1).altitudeFt,12450);
 });
 test('1000-ft altitude hand transition advances smoothly, not one reverse revolution',()=>{
- const r=rig();r.emit('b737:flight-scenario-state',frame(10999));
+ const r=rig(),initial=frame(10999);r.emit('b737:flight-scenario-state',initial);
  const old=r.angles.captain.altimeter;
- r.emit('b737:flight-scenario-state',{...frame(11001),revision:2});
+ r.emit('b737:flight-scenario-state',{...initial,altitudeFt:11001,revision:initial.revision+1});
  assert.ok(r.angles.captain.altimeter>old);
  assert.ok(r.angles.captain.altimeter-old<2);
+});
+test('new scenario generation resets both cockpit channels to new IAS and altitude',()=>{
+ const r=rig(),old=frame(12450);r.emit('b737:flight-scenario-state',old);
+ const next=frame(6150);
+ r.emit('b737:flight-scenario-state',next);
+ assert.equal(r.angles.captain.altimeter,54);
+ assert.equal(r.angles.firstOfficer.altimeter,54);
+ assert.equal(r.speeds.captain.airspeedKts,200);
+ assert.equal(r.speeds.firstOfficer.airspeedKts,200);
+ assert.equal(r.api.getState().sample.altitudeFt,6150);
+});
+test('mechanical altimeter IVSI and ASI remain driven without AC or DC electrical power',()=>{
+ const r=rig(),sample={...frame(18450),acBusPowered:false,dcBusPowered:false,
+  electricalPowerAvailable:false,adcPowered:false};
+ r.emit('b737:flight-scenario-state',sample);
+ assert.equal(r.angles.captain.altimeter,162);
+ assert.equal(r.angles.firstOfficer.altimeter,162);
+ assert.ok(r.angles.captain.verticalSpeed> -90);
+ assert.equal(r.speeds.captain.airspeedKts,200);
+ assert.equal(r.speeds.firstOfficer.airspeedKts,200);
+ assert.equal(r.api.getState().active,true);
+});
+test('switching scenarios keeps the original manual gauge baseline for final restore',()=>{
+ const r=rig(),old=frame(12450);r.emit('b737:flight-scenario-state',old);
+ const next=frame(6150);r.emit('b737:flight-scenario-state',next);
+ assert.equal(r.api.getState().sample.altitudeFt,6150);
+ r.emit('b737:flight-scenario-stopped',{});
+ assert.equal(r.angles.captain.altimeter,15);
+ assert.equal(r.angles.firstOfficer.altimeter,12);
+ assert.equal(r.speeds.captain.airspeedKts,120);
+ assert.equal(r.speeds.firstOfficer.airspeedKts,121);
 });
 test('source stop restores previous manual needles and invalidates standby source',()=>{
  const r=rig();r.emit('b737:flight-scenario-state',frame(12000));

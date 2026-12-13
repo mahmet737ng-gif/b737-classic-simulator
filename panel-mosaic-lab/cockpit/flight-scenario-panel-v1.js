@@ -22,9 +22,11 @@
   </div>
   <div class="flight-heading">INITIAL STATE / MANUAL TARGET</div>
   <div class="flight-grid flight-numbers">
-   <label>Altitude MSL (ft)<input id="flightAlt" type="number" min="0" max="65000" step="100" value="6263"></label>
+   <label>Altitude MSL (ft)<input id="flightAlt" type="number" min="0" max="37000" step="100" value="6263"></label>
    <label>Heading MAG (°)<input id="flightHeading" type="number" min="0" max="359" step="1" value="309"></label>
    <label>Indicated speed (kt)<input id="flightSpeed" type="number" min="0" max="450" step="1" value="220"></label>
+   <label>OAT (°C)<input id="flightOAT" type="number" min="-80" max="60" step="1" placeholder="ISA if blank"></label>
+   <label>Aircraft mass (kg)<input id="flightMass" type="number" min="30000" max="58286" step="100" value="54000" title="EP-FSI AFM: 58,286 kg max taxi; 58,059 kg max takeoff"></label>
    <label>Latitude (°)<input id="flightLat" type="number" min="-90" max="90" step="0.000001" value="36.2348333"></label>
    <label>Longitude (°)<input id="flightLon" type="number" min="-180" max="180" step="0.000001" value="59.643"></label>
   </div>
@@ -123,7 +125,7 @@
   if(!state)return;
   const adc=producer('ADC');
   const sample={pressureAltitudeFt:state.altitudeFt,casKt:state.iasKt,iasKt:state.iasKt,
-   tasKt:state.tasKt,mach:Math.min(.95,state.tasKt/660),
+   tasKt:state.tasKt,mach:Number.isFinite(state.mach)?state.mach:state.tasKt/660,
    source:'FLIGHT_SCENARIO_V1_TRAINING'};
   for(const topic of ['airdata.adc1','airdata.adc2'])
    try{adc?.publish(topic,sample);}catch(e){producerErrors.ADC=String(e);}
@@ -241,6 +243,8 @@
    const preset=selectedPreset();
    const config={airport:by('flightAirport').value,runway:by('flightRunway').value,preset,
     airborne:!['RUNWAY_READY','COLD_DARK'].includes(preset)};
+   if(by('flightOAT').value.trim()!=='')config.oatC=v('OAT');
+   if(by('flightMass').value.trim()!=='')config.massKg=v('Mass');
    if(preset==='MANUAL'){
     config.altitudeFt=v('Alt');config.headingDeg=trueHeading(v('Heading'),airportPoint(Core.AIRPORTS[config.airport]));
     config.speedKt=v('Speed');
@@ -254,6 +258,11 @@
    state=next;
    win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_INITIAL_POSITION'});
    active=true;pause=preset==='FINAL_10';previouslyCoupled=false;lastTick=performance.now();lastPublish=0;
+   // Explicit load boundary: display bridges clear their previous interpolation
+   // state before the first sample from this new scenario generation.
+   win.dispatchEvent(new CustomEvent('b737:flight-scenario-loaded',{detail:{
+    schema:'B737_FLIGHT_SCENARIO_LOADED_V1',scenarioGeneration:state.scenarioGeneration,
+    icao:state.icao,runway:state.runway,preset:state.preset}}));
    syncInitialEngineContext();
    if(preset!=='MANUAL'){
     by('flightAlt').value=Math.round(state.altitudeFt);
@@ -363,7 +372,19 @@
   const le=win.B737Final10ApproachPresetV1?.getLiveFlapOwnerState?.()??
    win.B737LEDevicesUnifiedLink?.getState?.();
   const projection=le?.projection;
-  if(!projection||!Number.isFinite(projection.tePosition))return false;
+  // Gear state is read from the ATA32 owner, never inferred from the selector.
+  const gearState=win.B737LandingGearUnifiedV1?.getState?.();
+  const gearValues=gearState?.gear?Object.values(gearState.gear):[];
+  const gearPosition=gearValues.length===3&&gearValues.every(x=>x==='UP')?'UP':
+   gearValues.length===3&&gearValues.every(x=>x==='DOWN')?'DOWN':'TRANSIT';
+  if(!projection||!Number.isFinite(projection.tePosition)){
+   if(state.gearPosition!==gearPosition){
+    state=Core.command(state,{type:'AERO_CONFIG',flapLever:state.flapLever,
+     flapActual:state.flapActual,slatsFull:state.slatsFull,massKg:state.massKg,gearPosition});
+    return true;
+   }
+   return false;
+  }
   const flapLever=le.lever,flapActual=projection.tePosition;
   // OWNER FINAL LE bridge exposes the approved stage and disagreement list,
   // not its locked per-slat position objects. Credit FULL only on agreement.
@@ -374,10 +395,11 @@
     flapActual<0||flapActual>40)return false;
   const ctx=win.B737UnifiedAvionicsNetworkV1?.getSignal?.('flightcontext.state');
   const observed=ctx?.quality==='VALID'?ctx.value?.massKg:null;
-  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=75000?observed:null;
+  const massLimit=state.phase==='GROUND_READY'?58286:58059;
+  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=massLimit?observed:state.massKg;
   if(state.flapLever===flapLever&&Math.abs(state.flapActual-flapActual)<1e-5&&
-    state.slatsFull===slatsFull&&state.massKg===massKg)return false;
-  state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg});
+    state.slatsFull===slatsFull&&state.massKg===massKg&&state.gearPosition===gearPosition)return false;
+  state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg,gearPosition});
   return true;
  }
  function tick(){
@@ -415,7 +437,9 @@
   }else lastTick=now;
  }
  function mountSetupTabs(){
-  const select=by('flightPreset'),grid=select.closest('.flight-grid');
+  const select=by('flightPreset');
+  const grid=(typeof select?.closest==='function'?select.closest('.flight-grid'):null)??
+   select?.parentElement??select?.parentNode;
   if(!grid||by('flightSetupTabs'))return;
   const root=doc.createElement('div');root.id='flightSetupTabs';
   grid.before(root);

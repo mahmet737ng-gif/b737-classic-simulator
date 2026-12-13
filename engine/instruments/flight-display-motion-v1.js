@@ -26,8 +26,9 @@
  function wrap360(a){return ((a%360)+360)%360;}
  function stepFrame(prev,raw,dt){
   if(!raw||raw.schema!=='B737_FLIGHT_SCENARIO_STATE_V1')return null;
-  if(!prev||prev.icao!==raw.icao||raw.elapsedSec+1e-6<(prev.elapsedSec??0)||
-     dt>1||raw.revision<prev.revision)
+  if(!prev||prev.icao!==raw.icao||
+     (Number.isFinite(raw.scenarioGeneration)&&raw.scenarioGeneration!==prev.scenarioGeneration)||
+     raw.elapsedSec+1e-6<(prev.elapsedSec??0)||dt>1||raw.revision<prev.revision)
    return {...raw,presentationSource:VERSION};
   const next={...raw,presentationSource:VERSION};
   for(const [field,config]of Object.entries(settings)){

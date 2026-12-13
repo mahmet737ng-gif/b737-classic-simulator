@@ -19,8 +19,19 @@
   scheduled=false;
   const raw=readRaw();
   if(!raw){reset();return;}
+  if(frame&&Number.isFinite(raw.scenarioGeneration)&&
+     raw.scenarioGeneration!==frame.scenarioGeneration){
+   frame=null;active=false;lastTime=null;lastPaint=0;
+  }
   if(win.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.paused===true){
-   if(!frame)frame=Model.stepFrame(null,raw,0);
+   if(!frame){
+    frame=Model.stepFrame(null,raw,0);
+    // A paused scenario still needs one presentation event so photo drums
+    // and other presentation subscribers replace the previous scenario.
+    win.dispatchEvent(new CustomEvent('b737:flight-presentation-frame',{
+     detail:{schema:'B737_FLIGHT_PRESENTATION_FRAME_V1',source:VERSION,
+      originalRevision:raw.revision,frame}}));
+   }
    lastTime=null;
    return; // pause needs no continuous RAF/repainting
   }
