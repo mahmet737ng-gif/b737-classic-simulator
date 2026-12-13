@@ -33,7 +33,7 @@ test('changing to a new scenario origin resets smoothing rather than drifting fr
   altitudeFt:12000,iasKt:230},.035);
  assert.equal(q.altitudeFt,12000);assert.equal(q.iasKt,230);
 });
-test('source invalidity cannot be filled with synthetic airspeed',()=>{
+test('same-airport new scenario generation snaps photo instruments to initial IAS and altitude',()=>{\n const first=sample(),p=Motion.stepFrame(null,first,0);\n const next={...first,scenarioGeneration:first.scenarioGeneration+1,revision:1,elapsedSec:0,\n  altitudeFt:12000,iasKt:145};\n const q=Motion.stepFrame(p,next,.033);\n assert.equal(q.altitudeFt,12000);assert.equal(q.iasKt,145);\n});\ntest('source invalidity cannot be filled with synthetic airspeed',()=>{
  assert.equal(Motion.stepFrame(null,{schema:'INVALID',iasKt:200},.05),null);
  assert.equal(Motion.stepValue(200,null,.05),200);
 });
