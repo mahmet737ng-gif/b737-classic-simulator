@@ -97,6 +97,9 @@
   const altitudeInput=manual&&config.altitudeFt!==undefined?finite(config.altitudeFt,-1000,65000,'ALTITUDE_FT'):defaultAlt;
   const alt=ground?runwayElevationFt:altitudeInput;
   if(alt<runwayElevationFt-.01)throw RangeError('ALTITUDE_BELOW_AIRPORT_SURFACE');
+  const maxOperatingAltitude=Physical?.PROFILE?.maxOperatingAltitudeFt;
+  if(!ground&&Number.isFinite(maxOperatingAltitude)&&alt>maxOperatingAltitude+.01)
+   throw RangeError('EPFSI_ABOVE_MAX_OPERATING_ALTITUDE');
   const selectedMassKg=config.massKg===undefined?null:finite(config.massKg,30000,58286,'EPFSI_MAX_TAXI_MASS_KG');
   if(!ground&&selectedMassKg!==null&&selectedMassKg>58059)throw RangeError('EPFSI_ABOVE_MAX_TAKEOFF_WEIGHT_AIRBORNE');
   const speedInput=config.speedKt!==undefined?finite(config.speedKt,0,450,'IAS_KT'):isFinal?(finalNm===5?155:142):ground?0:220;
