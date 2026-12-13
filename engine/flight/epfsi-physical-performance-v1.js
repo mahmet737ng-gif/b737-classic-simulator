@@ -22,6 +22,8 @@
   cleanCd0:.0215,inducedK:.045,gearDeltaCd0:.006,
   thrustDensityExponent:.82,ramMachFactor:.24,n1Exponent:2.7,
   engineIdleN1:22,engineMaxN1:98,flapCd0:FLAP_CD0,flapClMax:FLAP_CLMAX,
+  groundRollingResistanceCoefficient:.02,groundLiftOffsetCl:.18,groundLiftPerPitchDeg:.09,
+  groundLiftPerFlapDeg:.015,groundMaxLiftFraction:.95,
   note:'Engineering inference only; replace with EP-FSI AFM/flight-test coefficients when verified.'
  });
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -65,6 +67,46 @@
  function n1Fraction(n1){
   const x=clamp((n1-ASSUMPTIONS.engineIdleN1)/(ASSUMPTIONS.engineMaxN1-ASSUMPTIONS.engineIdleN1),0,1);
   return Math.pow(x,ASSUMPTIONS.n1Exponent);
+ }
+ function evaluateGround(input){
+  if(!input||!Array.isArray(input.engines)||input.engines.length!==2)throw Error('TWO_ENGINE_OBSERVATIONS_REQUIRED');
+  const mass=clamp(finite(input.massKg,PROFILE.referenceMassKg),30000,75000);
+  const ias=clamp(finite(input.iasKt,0),0,450),alt=finite(input.altitudeFt,0);
+  const flap=clamp(finite(input.flapActual,0),0,40),gear=String(input.gear||'DOWN').toUpperCase();
+  const oat=Number.isFinite(input.oatC)?input.oatC:null;
+  const air=airData(ias,alt,oat),atm=air.atmosphere;
+  const qS=air.dynamicPressurePa*PROFILE.wingAreaM2,weight=mass*G;
+  const pitch=clamp(finite(input.pitchDeg,0),-5,15);
+  const clMax=interpolateFlapClMax(flap);
+  // Ground-run lift is an inferred pitch/flap response, capped below weight
+  // so the tyre normal force remains non-negative until the liftoff transition.
+  const cl=clamp(ASSUMPTIONS.groundLiftOffsetCl+
+   Math.max(0,pitch)*ASSUMPTIONS.groundLiftPerPitchDeg+
+   flap*ASSUMPTIONS.groundLiftPerFlapDeg,0,clMax);
+  const liftN=Math.min(weight*ASSUMPTIONS.groundMaxLiftFraction,qS*cl);
+  const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+
+   (gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:gear==='TRANSIT'?ASSUMPTIONS.gearDeltaCd0*.5:0);
+  const cd=cd0+ASSUMPTIONS.inducedK*cl*cl;
+  const dragN=qS*cd;
+  const normalLoadN=Math.max(0,weight-liftN);
+  const rollingResistanceN=normalLoadN*ASSUMPTIONS.groundRollingResistanceCoefficient;
+  const running=input.engines.filter(e=>e&&e.running===true);
+  const thrustN=running.reduce((sum,e)=>{
+   const n1=clamp(finite(e.n1Percent,ASSUMPTIONS.engineIdleN1),0,105);
+   const ram=clamp(1-ASSUMPTIONS.ramMachFactor*air.mach,.55,1.05);
+   const lapse=Math.pow(Math.max(.03,atm.sigma),ASSUMPTIONS.thrustDensityExponent)*ram;
+   return sum+PROFILE.ratingLbf*4.448221615*n1Fraction(n1)*lapse;
+  },0);
+  const netForceN=thrustN-dragN-rollingResistanceN;
+  const accelerationMps2=netForceN/mass;
+  return {schema:'B737_EPFSI_GROUND_PERFORMANCE_V1',source:'INFERRED_GROUND_ROLL',
+   massKg:mass,iasKt:ias,tasKt:air.tasKt,mach:air.mach,atmosphere:atm,
+   configuration:{flapActual:flap,gear,pitchDeg:pitch},
+   aero:{dynamicPressurePa:air.dynamicPressurePa,cl,clMax,cd0,cd,dragN,liftN},
+   propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
+   ground:{normalLoadN,rollingResistanceN,rollingResistanceCoefficient:ASSUMPTIONS.groundRollingResistanceCoefficient},
+   performance:{netForceN,accelerationMps2,accelerationKtSec:accelerationMps2/KT},
+   quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'};
  }
  function evaluate(input){
   if(!input||!Array.isArray(input.engines)||input.engines.length!==2)throw Error('TWO_ENGINE_OBSERVATIONS_REQUIRED');
@@ -118,5 +160,5 @@
    quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'
   };
  }
- return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,airData,interpolateFlapCd0,interpolateFlapClMax,n1Fraction,evaluate});
+ return Object.freeze({PROFILE,ASSUMPTIONS,atmosphere,airData,interpolateFlapCd0,interpolateFlapClMax,n1Fraction,evaluateGround,evaluate});
 });
