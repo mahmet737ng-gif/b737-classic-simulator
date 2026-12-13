@@ -1,0 +1,828 @@
+<!doctype html><html lang="en" dir="ltr"><head><style id="unified-header-first-paint-v2">
+/* Critical pre-paint suppression; existing event handlers remain intact. */
+body > header.unified-minimal-header .header-settings > #unifiedEfisHeader,
+body > header.unified-minimal-header .header-settings > #groundPowerHeader,
+body > header.unified-minimal-header .header-settings > #instrumentPhotoLabOpen,
+body > header.unified-minimal-header .header-settings > #busConsumerTestLabOpen,
+body > header.unified-minimal-header .header-settings > #unifiedNavDataHeader,
+body > header.unified-minimal-header .header-settings > #navDataHeader {
+  display:none !important;
+}
+</style><script id="shared-flight-scenario-catalog">window.B737UnifiedScenarioCatalogV1=Object.freeze({"engine":[["ENGINE_FAILURE_V1","ENGINE FAILURE AT V1",[["FLAME_OUT","FLAME OUT"],["FIRE","FIRE"],["SEVERE_DAMAGE","SEVERE DAMAGE"],["SEPARATION","SEPARATION"]]],["ENGINE_FAILURE_FINAL","ENGINE FAILURE ON FINAL",[["FLAME_OUT","FLAME OUT"],["FIRE","FIRE"],["SEVERE_DAMAGE","SEVERE DAMAGE"],["SEPARATION","SEPARATION"]]],["ENGINE_FAILURE_CRUISE","ENGINE FAILURE IN CRUISE",[["FLAME_OUT","FLAME OUT"],["FIRE","FIRE"],["SEVERE_DAMAGE","SEVERE DAMAGE"],["SEPARATION","SEPARATION"]]],["ABNORMAL_ENGINE_START","ABNORMAL ENGINE START",[["HOT_START","HOT START"],["HUNG_START","HUNG START"],["WET_START","WET START"],["OIL_PRESSURE","OIL PRESSURE"]]],["ENGINE_FIRE_GROUND","ENGINE FIRE ON GROUND",[["PERSISTING","PERSISTING"],["CONTROLLABLE","CONTROLLABLE"]]]],"rapid":["RAPID_DECOMPRESSION","RAPID DECOMPRESSION",[["CONTROLLABLE","CONTROLLABLE"],["UNCONTROLLABLE","UNCONTROLLABLE"]]],"supported":["ENGINE_FAILURE_V1","ENGINE_FAILURE_FINAL","ENGINE_FIRE_GROUND","RAPID_DECOMPRESSION"]});</script><script id="unified-gateway-entry-v1">(function(location){
+  'use strict';
+  // Keep the existing authenticated entry for the public cockpit URL.
+  if(location.hostname!=='mahmet737ng-gif.github.io')return;
+  if(!/^\/b737-classic-simulator\/panel-mosaic-lab\/cockpit\/(?:index\.html)?$/.test(location.pathname))return;
+  const source=new URLSearchParams(location.search), options=new URLSearchParams();
+  for(const key of ['bootTrace','welcomeTest'])if(source.get(key)==='1')options.set(key,'1');
+  location.replace('https://ata24-review-gateway-production.up.railway.app/panel-mosaic-lab/unified/'+(options.size?'?'+options:''));
+})(window.location);</script><script id="unified-boot-trace-entry">(function(){
+ if(new URLSearchParams(location.search).get('bootTrace')!=='1')return;
+ const seed={started:performance.now(),errors:[],calls:[]};
+ function forward(method,args){
+  if(window.B737BootTrace!==early)window.B737BootTrace[method](...args);
+  else if(seed.calls.length<2500)seed.calls.push([method,args]);
+ }
+ const early={
+  phase:(name,start,end=performance.now())=>forward('phase',[name,start,end]),
+  zoom:(kind,start,scale,geometryEnd,input)=>forward('zoom',[kind,start,scale,geometryEnd,input,performance.now()]),
+  texture:(...args)=>forward('texture',args)
+ };
+ window.B737BootTrace=early;
+ seed.onError=event=>{if(seed.errors.length<100)seed.errors.push(event);};
+ window.B737BootTraceSeed=seed;
+ window.addEventListener('error',seed.onError,true);
+ const script=document.createElement('script');script.src='./boot-trace.js?v=TRACE-0005';
+ document.head.append(script);
+})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./flight-scenario-panel-v1.css?v=WEB-a69502263893661f"><meta name="theme-color" content="#0c1721"><meta name="application-name" content="Unified"><meta name="apple-mobile-web-app-title" content="Unified"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./unified.webmanifest" crossorigin="use-credentials"><link rel="icon" type="image/webp" sizes="512x512" href="./brand/unified-icon-512.webp"><link rel="apple-touch-icon" sizes="180x180" href="./brand/unified-apple-touch.png"><title>Unified — B737 Classic Simulator</title><script>performance.setResourceTimingBufferSize(3000)</script><script src="../../cb-panel-lab/catalog.js?v=WEB-ac9b31752d68502a" defer></script><script src="../../engine/cb/desktop-bundle-ead9dd67de883c75.js?v=WEB-ead9dd67de883c75" defer></script><script>
+/* Start the immutable layout download while the 150 ordered deferred modules
+   are still being fetched; the cockpit application owns its validation/mount. */
+const gatewayBoot=window.B737GatewayBoot;
+if(gatewayBoot?.previews){
+ let selected;
+ try{selected=JSON.parse(localStorage.getItem('b737classic.aircraft-profile.v1'));}catch{}
+ const profile400=selected?.aircraftFamily==='B737-400';
+ const images=[
+  profile400&&gatewayBoot.previews.aircon400,
+  selected?.pressurization!=='CPCS'&&gatewayBoot.previews.dcpcs,
+  profile400?gatewayBoot.previews.oh21_400:gatewayBoot.previews.oh21_300500,
+  gatewayBoot.art?.oh10?.url,gatewayBoot.art?.oh12?.url,
+  ...(gatewayBoot.previews.cockpitControls||[])
+ ];
+ for(const href of images){
+  if(!href)continue;
+  const link=document.createElement('link');
+  link.rel='preload';link.as='image';link.href=href;
+  if(!href.includes('oh21-'))link.fetchPriority='high';
+  document.head.append(link);
+ }
+}
+if(gatewayBoot?.lamps){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),4000);
+ window.B737BootLampSources=fetch('./performance/boot-lamp-sources.json',{signal:controller.signal})
+  .then(response=>response.ok?response.json():null)
+  .catch(()=>null)
+  .finally(()=>clearTimeout(timeout));
+}
+window.B737UnifiedAssemblyPrefetch=gatewayBoot?.assembly
+ ? Promise.resolve({data:gatewayBoot.assembly})
+ : fetch('./assembly.json',{cache:'no-store'})
+  .then(async response=>response.ok?{data:await response.json()}:{error:'Assembly unavailable'})
+  .catch(error=>({error:String(error)}));
+</script>
+<!-- Start the shared ECU downloads before its ordered loader runs. -->
+<link rel="preload" as="script" href="../../engine/systems/pneumatics-v6.js?cb=CB-UNIFIED-0001&amp;v=AIRCON-FCOM-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-engine-apu-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-start-sequence-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-engine-start-dynamics-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-apu-start-chain-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-start-indications-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-fuel-shutoff-indicator-v1.js?cb=CB-UNIFIED-0001&amp;v=ATA24-CD-SOV-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-unified-control-router-v1.js?cb=CB-UNIFIED-0001&amp;v=ENGINE-START-ACK-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-thrust-performance-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/systems/classic-fuel-system-v1.js?cb=CB-UNIFIED-0001&amp;v=ATA28-FAILURES-FUEL-0002">
+<link rel="preload" as="script" href="../../engine/integration/isn-09-12-runtime-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-apu-load-dynamics-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-13-18-ecu-testbench-v1.js?cb=CB-UNIFIED-0001&amp;v=APU-OIL4-0001-ENG-OIL-DYNAMIC-0002">
+<link rel="preload" as="script" href="../../engine/runtime/unified-live-gateway-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/runtime/owner18-electrical-input-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<link rel="preload" as="script" href="../../engine/runtime/unified-authority-diagnostics-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
+<script src="./performance/manifest.js?v=WEB-aec145a9bf162a42" defer></script><script src="./performance/lossless/manifest.js?v=WEB-df508e3f53aa9012" defer></script><script src="./performance/lossless-integrator.js?v=WEB-a72ec641689a30e9" defer></script><script src="./performance-loader.js?v=WEB-da021db21575dc4a" defer></script><script src="../desktop-shell/desktop-bundle-6b08d0cd89e5e470.js?v=WEB-6b08d0cd89e5e470" defer></script><link rel="stylesheet" href="./style.css?v=WEB-8bfa8b10b9f8f48d"><link rel="stylesheet" href="./engine-indication-live-v2.css?v=WEB-5ba8bd194f893a22"><link rel="stylesheet" href="./guard-owner18-v1.css?v=OWNER18-004"><link rel="stylesheet" href="./unified-css-safe-01-v1.css?v=WEB-d1448c7277dd806c"><link rel="stylesheet" href="./mcp-owner-photo-components-v1.css?v=MCP-PHOTO-0002"><link rel="stylesheet" href="./mcp-front-actual-photo-v3.css?v=WEB-9364149b78e1760e"><link rel="stylesheet" href="./mcp-owner13-v1.css?v=AT-PADDLE-20261027-R2"><link rel="stylesheet" href="./unified-css-safe-02-v1.css?v=WEB-8f83ee23f728843c"><script src="../../engine/afds/desktop-bundle-824bd1661d8cf653.js?v=WEB-824bd1661d8cf653" defer></script><script src="./mcp-visual-v3.js?v=WEB-e8264f99e434ad17" defer></script><script src="./mcp-hardware-v1.js?v=WEB-6a7d9922b4fdfd8c" defer></script><script src="./mcp-owner13-v1.js?v=MCP-HIT-0001-DUAL-HEADING-BOOT-0002" defer></script><script src="./mcp-knob-retina-v1.js?v=WEB-66c5760b993c8363" defer></script><script src="./desktop-bundle-1bcaefe30722e6d5.js?v=CREW-MCP-CORE-20261128-02-MCP-RESET-POWER-0001-FMC-GUIDANCE-01-FMC-GUIDANCE-02-FMC-FCC-COUPLING-05-AFDS-ANN-LIVE-01-VNAV-SPD-20" defer></script><script src="./desktop-bundle-68d4f5acf351d53f.js?v=WEB-68d4f5acf351d53f" defer></script><script src="./desktop-bundle-25fa9f115da165b4.js?v=UNIFIED-SCENARIOS-20261125" defer></script><script src="./desktop-bundle-656e682a7ed7a058.js?v=UNIFIED-SCENARIOS-20261125" defer></script><script src="./airspeed-pointers-model.js?v=ASP-0002" defer></script><script src="./airspeed-pointers-unified.js?v=ASP-0002" defer></script><script src="./desktop-bundle-8b08647124142f06.js?v=WEB-8b08647124142f06" defer></script><link rel="stylesheet" href="./irs-isdu-frontend-v1.css?v=IRS-UI-0001"><link rel="stylesheet" href="./irs-isdu-onpanel-v2.css?v=IRS-UI-0004"><link rel="stylesheet" href="./irs-isdu-cues-v1.css?v=IRS-CUES-0003"><link rel="stylesheet" href="./irs-sys-dspl-v1.css?v=IRS-SYS-0001"><link rel="stylesheet" href="./irs-sys-dspl-lr-markings-v1.css?v=IRS-LR-0001"><link rel="stylesheet" href="./irs-dspl-sel-upper-v1.css?v=IRS-AMBER-0001"><link rel="stylesheet" href="./irs-upper-face-v2.css?v=IRS-AMBER-0001"><link rel="stylesheet" href="./irs-amber-display-v1.css?v=IRS-AMBER-0001"><link rel="stylesheet" href="./irs-upper-dspl-v1.css?v=IRS-UPPER-0004"><link rel="stylesheet" href="./irs-13seg-display-v2.css?v=IRS-FILAMENT-0002"><link rel="stylesheet" href="./irs-trainer-unified-v1.css?v=IRS-LIVE-0002-MSU-PHOTO"><link rel="stylesheet" href="./irs-panel-registration-v1.css?v=IRS-PANEL-0002"><link rel="stylesheet" href="./irs-rotary-detent-indices-v1.css?v=IRS-INDEX-0002"><link rel="stylesheet" href="./unified-css-safe-03-v1.css?v=WEB-c536d063e4cadf61"><link rel="stylesheet" href="./conventional-physical-controls-v1.css?v=CONV-CONTROLS-0003-AXLE"><link rel="stylesheet" href="./eis-autobrake-physical-v1.css?v=WEB-7a1ba24b46b705cb"><link rel="stylesheet" href="./conventional-engine-needles-v1.css?v=CONV-FULL-NEEDLES-0002-ABOVE-DIGITS">
+<style id="unified-visual-first-style">
+#loading[data-phase="visual"]{background:#152b37dd;border-color:#476a7b;color:#d7e5eb}
+.cdu-station[data-visual-shell="preview"]:not(.ready)::after{display:none}
+#region-overhead[data-visual-shell="preview-overhead"] .visual-overhead-preview,
+#region-overhead[data-visual-shell="overhead-hydrating"] .visual-overhead-preview{display:block}
+</style>
+<style id="unified-minimal-ui-v2">
+/* MINIMAL-0002 — outer interface only. Protected cockpit artwork, positions, behavior and pixels are untouched. */
+:root { --minimal-header-height: 48px; }
+html,body { height: 100% !important; height: 100dvh !important; overflow: hidden !important; }
+body { display:flex !important; flex-direction:column !important; margin:0 !important; }
+body > header.unified-minimal-header {
+  width:100% !important; height:var(--minimal-header-height) !important;
+  min-height:var(--minimal-header-height) !important; flex:0 0 var(--minimal-header-height) !important;
+  padding:4px 8px !important; margin:0 !important; display:flex !important;
+  align-items:center !important; justify-content:center !important;
+  flex-wrap:nowrap !important; background:#10202b !important;
+  border-bottom:1px solid #334c5b !important; position:relative; z-index:21;
+}
+body > header.unified-minimal-header .header-settings {
+  display:flex !important; width:100% !important; min-width:0 !important;
+  justify-content:center !important; align-items:center !important;
+  gap:6px !important; flex-wrap:nowrap !important; direction:rtl !important;
+}
+body > header.unified-minimal-header .header-settings #aircraftProfileHeader {display:none !important}
+body > header.unified-minimal-header .header-settings button {
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  width:auto !important; flex:0 1 auto !important; min-width:0 !important;
+  min-height:36px !important; padding:5px 10px !important; margin:0 !important;
+  border-radius:7px !important; font:600 12px/1.2 system-ui,Tahoma,sans-serif !important;
+  text-align:center !important; white-space:normal !important; color:#e6f0f6 !important;
+  background:#1c3746 !important; border:1px solid #4d7285 !important; touch-action:manipulation;
+}
+/* Instructor command: always visible, even if the AC bus is powered or a
+   cached module erroneously applies [hidden]. The ECU controls readiness. */
+body > header.unified-minimal-header #liveBatteryRecharge {
+  display:inline-flex !important; visibility:visible !important;
+  flex:0 0 auto !important;
+  border-color:#668c7f !important; background:#193a37 !important;
+  color:#def5e4 !important; white-space:nowrap !important;
+}
+body > header.unified-minimal-header #liveBatteryRecharge:disabled {
+  opacity:.6; cursor:not-allowed;
+}
+body > header.unified-minimal-header #liveBatteryRecharge[data-recharge="error"] {
+  border-color:#d28b78 !important; color:#ffd6c8 !important;
+}
+body > header.unified-minimal-header #visualLampTest {
+  background:#233e37 !important; border-color:#739482 !important;
+}
+body > header.unified-minimal-header #visualLampTest[aria-pressed="true"] {
+  background:#775322 !important; border-color:#d9b268 !important; color:#fff0ce !important;
+}
+body > header.unified-minimal-header #inspectorToggle {display:flex !important}
+body > main { display:flex !important; flex:1 1 0 !important; height:0 !important;
+  min-height:0 !important; padding:0 !important; margin:0 !important;
+  gap:0 !important; grid-template-columns:none !important; direction:ltr !important;
+}
+body > main > .workbench { display:flex !important; flex:1 1 auto !important; width:100% !important;
+  height:100% !important; min-width:0 !important; min-height:0 !important;
+  overflow:hidden !important; border:0 !important; border-radius:0 !important;
+}
+body > main > .workbench > .toolbar,
+body > main > .workbench > .view-caption { display:none !important; }
+body > main > .workbench > #isnStartIndications { display:none !important; }
+body > main > .workbench > .viewport {
+  display:block; flex:1 1 auto !important; height:100% !important;
+  min-height:0 !important; max-height:100% !important; width:100% !important;
+  border-radius:0 !important; margin:0 !important;
+}
+/* Inspector is a floating drawer reached only via the first button. */
+body > main > aside#inspector {
+  display:none !important; position:fixed !important; right:8px !important;
+  left:auto !important; top:calc(var(--minimal-header-height) + 5px) !important;
+  bottom:8px !important; width:min(360px,calc(100vw - 16px)) !important;
+  max-height:calc(100dvh - var(--minimal-header-height) - 13px) !important;
+  overflow-y:auto !important; z-index:40 !important; box-shadow:0 8px 36px #000c !important;
+}
+body.side-open > main > aside#inspector {display:block !important}
+@media(max-width:430px) {
+  body > header.unified-minimal-header .header-settings {gap:4px !important}
+  body > header.unified-minimal-header .header-settings button {
+    padding:4px 6px !important; font-size:11px !important; line-height:1.15 !important;
+  }
+  body > header.unified-minimal-header #visualLampTest {max-width:145px}
+}
+@media(max-width:345px) {
+  :root {--minimal-header-height:54px}
+  body > header.unified-minimal-header .header-settings button {padding:4px 5px !important; font-size:10px !important}
+}
+
+/* Header controls stay visible together on narrow phone screens.
+   Battery metering and recharge live inside the Controls drawer. */
+body > header.unified-minimal-header .header-settings{
+ max-width:970px!important;gap:6px!important
+}
+body > header.unified-minimal-header .header-settings>button{
+ white-space:nowrap!important;flex:1 1 0!important
+}
+#unifiedControlCenter{direction:ltr;text-align:left;border:1px solid #52748a;border-radius:9px;
+ padding:12px;background:#101f2c;display:grid;gap:12px}
+#unifiedControlCenter h2{margin:0;font-size:17px}
+#unifiedControlCenter h3{margin:0 0 8px;font-size:13px}
+#unifiedControlCenter .battery-controls-slot{border:1px solid #52715f;
+ border-radius:8px;padding:10px;background:#132c2b}
+#batteryMeterControlSlot #liveBatteryReadout{position:static!important;inset:auto!important;
+ left:auto!important;top:auto!important;z-index:auto!important;
+ pointer-events:auto!important;max-width:100%!important;width:100%!important;margin:0 0 8px!important}
+#batteryRechargeControlSlot #liveBatteryRecharge{display:inline-flex!important;visibility:visible!important;
+ background:#193a37!important;border-color:#668c7f!important;color:#def5e4!important}
+#batteryRechargeControlSlot #liveBatteryRecharge:disabled{opacity:.55}
+#unifiedControlCenter .control-center-actions{display:grid;gap:7px}
+#unifiedControlCenter .unified-lab-shortcuts{display:grid;gap:7px}
+#unifiedControlCenter .control-center-actions button{width:100%;text-align:center}
+@media(max-width:640px){
+ body > header.unified-minimal-header .header-settings{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px!important}
+ body > header.unified-minimal-header .header-settings>button,
+ body > header.unified-minimal-header .header-settings>a{
+   width:100%!important;min-width:0!important;white-space:normal!important;
+   overflow-wrap:anywhere;font-size:clamp(8px,2.4vw,11px)!important;padding:4px 2px!important;
+ }
+}
+</style><link rel="stylesheet" href="./unified-css-safe-04-v1.css?v=WEB-f8f517397a3cc167">
+<script src="./smiths-fuel-quantity-v1.js?v=WEB-37a2a4a71d571b56" defer></script>
+<link rel="stylesheet" href="./unified-workspace-v1.css?v=WEB-32ec7e6cc0aafe02">
+<link rel="stylesheet" href="./unified-welcome-v1.css?v=WEB-c30b8e99495b0e72">
+<link rel="stylesheet" href="./crew-room-v1.css?v=WEB-235d02db647c1316">
+<script>
+(function(){
+ const test=new URLSearchParams(location.search).get('welcomeTest')==='1';
+ const live=location.hostname==='ata24-review-gateway-production.up.railway.app'&&
+  /^\/panel-mosaic-lab\/(?:unified|cockpit)\/(?:index\.html)?$/.test(location.pathname);
+ if(test||live)document.documentElement.dataset.unifiedWelcome='active';
+})();
+</script>
+
+<style id="owner-flt-phase-clean-v1">
+/* UI-only suppression: original controls stay mounted for the systems owners. */
+#flightScenarioDialog #flightTargets,
+#flightScenarioDialog #flightTakeoff,
+#flightScenarioDialog #flightPause,
+#flightScenarioDialog #flightStop,
+#flightScenarioDialog [data-training-manual-fd],
+#flightScenarioDialog #instructorScenarioAdditions,
+#flightScenarioDialog .flight-at-mode,
+#flightScenarioDialog [data-owner-flt-suppressed],
+#flightScenarioDialog #flightScenarioStatus:not([data-error="true"]){display:none!important}
+#flightScenarioDialog:not([data-owner-flt-tab="scenarios"]) #advancedScenarioBlock,
+#flightScenarioDialog:not([data-owner-flt-tab="scenarios"]) #instructorScenarioPresets{display:none!important}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"] > :not(.flight-head):not(.flight-sub):not(#flightSetupTabs):not(#advancedScenarioBlock):not(#instructorScenarioPresets):not(#flightScenarioStatus):not(#unifiedProcedureTrainerV2):not(#unifiedCockpitScenarios){display:none!important}
+#flightScenarioDialog:not([data-owner-flt-tab="scenarios"]) #unifiedProcedureTrainerV2{display:none!important}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"] > #unifiedProcedureTrainerV2{display:block!important;margin:10px 0;padding:14px;border:1px solid #4b7897;border-radius:9px;background:#102332;color:#eaf5ff;box-sizing:border-box;min-width:0}
+#unifiedProcedureTrainerV2 > summary{cursor:pointer;font:700 14px system-ui;letter-spacing:.04em;color:#b7e1ff;padding:8px 0}
+#unifiedProcedureTrainerV2 > label{margin:8px 0;display:grid!important;gap:5px;min-width:0}
+#unifiedProcedureTrainerV2 input,#unifiedProcedureTrainerV2 select,#unifiedProcedureTrainerV2 textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;background:#122532;color:#edf7ff;border:1px solid #66849a;border-radius:5px;padding:8px;font:13px system-ui}
+#unifiedProcedureTrainerV2 .adv-action{margin:3px;padding:8px 10px;border:1px solid #6388a7;border-radius:5px;background:#1b3b52;color:#eaf5ff;cursor:pointer}
+#unifiedProcedureTrainerV2 > p,#unifiedProcedureTrainerV2 > pre{overflow-wrap:anywhere;font-size:12px}
+#unifiedProcedureTrainerV2:not([open]) > :not(summary){display:none!important}
+#procedureTrainerDialog:not([open]){display:none!important}
+#procedureTrainerDialog[open]{display:block!important;position:fixed!important;inset:0!important;margin:auto!important;width:min(760px,94vw)!important;max-width:94vw!important;max-height:90dvh!important;overflow:auto!important;box-sizing:border-box!important;background:#102332!important;color:#eaf5ff!important;border:1px solid #5984a7!important;border-radius:12px;padding:16px!important;z-index:9999}
+#procedureTrainerDialog::backdrop{background:rgba(0,0,0,.72)}
+#procedureTrainerDialog .pt-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #52748a;padding-bottom:10px}
+#procedureTrainerDialog .pt-head small{display:block;color:#aac2d3;font:11px system-ui;margin-top:4px}
+#procedureTrainerDialog .pt-head button,[data-procedure-open]{cursor:pointer;background:#1b3b52;color:#edf7ff;border:1px solid #6388a7;border-radius:6px;padding:8px 12px;font:600 12px system-ui}
+#procedureTrainerDialog #unifiedProcedureTrainerV2{display:block!important;padding:4px 0;border:0;background:none}
+#procedureTrainerDialog #unifiedProcedureTrainerV2 > summary{display:none!important}
+#procedureTrainerDialog #unifiedProcedureTrainerV2 .pt-field{display:grid!important;visibility:visible!important;opacity:1!important;position:static!important;gap:6px;margin:0;min-width:0;height:auto!important;max-height:none!important;overflow:visible!important}
+#procedureTrainerDialog .pt-field-title{display:block!important;color:#b9d2e4;font:600 11px system-ui;letter-spacing:.03em}
+#procedureTrainerDialog .pt-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;align-items:start}
+#procedureTrainerDialog .pt-wide{grid-column:1/-1}
+#procedureTrainerDialog .pt-field input,#procedureTrainerDialog .pt-field select,#procedureTrainerDialog .pt-field textarea{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;min-height:36px!important;height:auto!important;max-height:none!important;width:100%!important;max-width:100%!important;pointer-events:auto!important;transform:none!important;clip:auto!important;clip-path:none!important}
+#procedureTrainerDialog .pt-actions{display:flex!important;flex-wrap:wrap;gap:6px;margin:12px 0}
+#procedureTrainerDialog .pt-status{display:block!important;background:#0a1824;border:1px solid #36536a;border-radius:6px;padding:10px;font:600 12px system-ui}
+#procedureTrainerDialog .pt-brief{color:#a5bbce;font:12px/1.5 system-ui}
+@media(max-width:520px){#procedureTrainerDialog .pt-fields{grid-template-columns:minmax(0,1fr)}}
+#procedureTrainerDialog #unifiedProcedureTrainerV2 > p,#procedureTrainerDialog #unifiedProcedureTrainerV2 > pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){body > header.unified-minimal-header .header-settings{grid-template-columns:repeat(8,minmax(0,1fr))!important}}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"] #flightSetupTabs > :not(.flight-actions){display:none!important}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"] #advancedScenarioBlock{display:grid!important}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"] #advancedScenarioBlock .adv-label{display:flex!important}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"] #advancedScenarioBlock .adv-label select{display:block!important}
+#flightScenarioDialog #advancedPressurizationOptions[hidden]{display:none!important}
+
+#flightScenarioDialog:not([data-owner-flt-tab="scenarios"]) #unifiedCockpitScenarios{display:none!important}
+#flightScenarioDialog[data-owner-flt-tab="scenarios"]:not([data-show-legacy-scenarios="true"]) #advancedScenarioBlock,#flightScenarioDialog[data-owner-flt-tab="scenarios"]:not([data-show-legacy-scenarios="true"]) #instructorScenarioPresets{display:none!important}
+#unifiedCockpitScenarios{margin:12px 0;display:grid;gap:12px}
+#unifiedCockpitScenarios .phase-card{border:1px solid #365564;border-radius:9px;background:#142731;padding:12px;min-width:0}
+#unifiedCockpitScenarios .phase-card h3{margin:0 0 10px;font:700 13px system-ui;color:#dcebf5}
+#unifiedCockpitScenarios .phase-choice{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid #365564;border-radius:6px;margin:5px 0;cursor:pointer}
+#unifiedCockpitScenarios .phase-choice:has(input:checked){background:#17413f;border-color:#65e0d3}
+#unifiedCockpitScenarios .phase-choice input{width:auto;min-width:0;accent-color:#65e0d3}
+#unifiedCockpitScenarios fieldset[hidden]{display:none!important}
+#unifiedCockpitScenarios fieldset{margin:0 0 8px 18px;border:1px solid #365564;border-radius:6px;min-width:0}
+#unifiedCockpitScenarios .phase-action{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#unifiedCockpitScenarios .phase-status{font:12px/1.5 system-ui;color:#c4d9e5;min-height:1.5em}
+#unifiedCockpitScenarios .phase-status[data-error="true"]{color:#ff9e91}
+#unifiedCockpitScenarios select{width:100%;min-width:0}
+html[data-crew-role="captain"] #unifiedLiveFailurePanel,html[data-crew-role="firstOfficer"] #unifiedLiveFailurePanel,html[data-crew-role="observer"] #unifiedLiveFailurePanel{display:none!important}
+#cockpitGroundStateLabel[hidden]{display:none!important}
+</style><style id="master-state-capture-css">#masterStateCaptureDialog:not([open]){display:none!important}#masterStateCaptureDialog[open]{display:block!important;position:fixed!important;inset:0!important;margin:auto!important;width:min(680px,94vw)!important;max-height:88dvh!important;overflow:auto!important;padding:20px!important;background:#102332!important;color:#eaf5ff!important;border:1px solid #5984a7!important;border-radius:12px!important;font:14px/1.5 system-ui!important;box-sizing:border-box!important}#masterStateCaptureDialog::backdrop{background:#000b}#masterStateCaptureDialog .msc-head{display:flex!important;align-items:center;justify-content:space-between;border-bottom:1px solid #3b586e;padding-bottom:10px}#masterStateCaptureDialog small,#masterStateCaptureDialog span{display:block!important;color:#adc6d7;font:600 11px system-ui;letter-spacing:.04em;margin:4px 0}#masterStateCaptureDialog .msc-fields{display:grid!important;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}#masterStateCaptureDialog input,#masterStateCaptureDialog select,#masterStateCaptureDialog textarea{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;transform:none!important;clip-path:none!important;width:100%!important;height:auto!important;min-height:38px!important;box-sizing:border-box!important;border:1px solid #47687e!important;border-radius:6px!important;padding:8px!important;background:#142b3c!important;color:#eaf5ff!important;font:14px system-ui!important}#masterStateCaptureDialog button{display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer;background:#21465e;color:#eef8ff;border:1px solid #729db8;border-radius:6px;padding:10px;font:600 12px system-ui}#masterStateCaptureDialog button:disabled{opacity:.4;cursor:not-allowed}#masterStateCaptureDialog .msc-actions{display:flex!important;gap:8px;flex-wrap:wrap;margin:15px 0}#masterStateCaptureDialog #mscRead{background:#a3d4ee;color:#102332}#masterStateCaptureDialog details{display:block!important;padding:5px;border-bottom:1px solid #31495c}#masterStateCaptureDialog summary{display:list-item!important;cursor:pointer;color:#a6cde2;font:12px system-ui}#masterStateCaptureDialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px monospace;max-height:220px;overflow:auto}@media(max-width:520px){#masterStateCaptureDialog .msc-fields{grid-template-columns:1fr}}</style></head><body>
+<section id="unifiedWelcome" data-stage="welcome" aria-labelledby="unifiedWelcomeTitle" hidden>
+ <div class="welcome-card">
+  <div class="welcome-intro" aria-hidden="true">
+   <div class="welcome-intro-airspace">
+    <div class="welcome-intro-depth"><div class="welcome-intro-jet"></div></div>
+   </div>
+   <div class="welcome-intro-orbit"></div>
+   <svg class="welcome-intro-flight" viewBox="0 0 620 620" focusable="false">
+    <defs>
+     <linearGradient id="unifiedIntroContrail" gradientUnits="userSpaceOnUse" x1="312" x2="481" y1="493" y2="427">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#fff"/>
+     </linearGradient>
+    </defs>
+    <path id="unifiedIntroFlightPath" d="M 312 493 C 321 469 329 451 354 446 C 393 435 431 430 481 427"
+      pathLength="1" fill="none" stroke="url(#unifiedIntroContrail)" stroke-width="4.4" stroke-linecap="round"
+      stroke-dasharray="1 1" stroke-dashoffset="1">
+     <animate attributeName="stroke-dashoffset" from="1" to="0" begin=".84s" dur="1.85s"
+       calcMode="spline" keyTimes="0;1" keySplines=".33 0 .27 1" fill="freeze"/>
+    </path>
+    <g visibility="hidden">
+     <set attributeName="visibility" to="visible" begin=".84s" fill="freeze"/>
+     <animateMotion begin=".84s" dur="1.85s" rotate="auto" calcMode="spline"
+       keyPoints="0;1" keyTimes="0;1" keySplines=".33 0 .27 1" fill="freeze">
+      <mpath href="#unifiedIntroFlightPath"/>
+     </animateMotion>
+     <g>
+      <animateTransform attributeName="transform" type="scale" values=".14;.65;1;1"
+        keyTimes="0;.22;.48;1" begin=".84s" dur="1.85s" fill="freeze"/>
+      <image href="./brand/unified-intro-white.webp?v=WELCOME-0003" x="-4" y="-22" width="82" height="45" transform="rotate(3)"/>
+     </g>
+    </g>
+   </svg>
+   <div class="welcome-intro-wordmark"></div>
+  </div>
+  <div class="welcome-brand">
+   <img src="./brand/unified-icon-192.webp" width="58" height="58" alt="">
+   <h1 id="unifiedWelcomeTitle">B737CL QRH &amp; Procedure Trainer</h1>
+  </div>
+  <div id="unifiedWelcomeSetup" class="welcome-setup" hidden>
+   
+   <section id="unifiedWelcomeFlight" class="welcome-section">
+    <h2>Aircraft &amp; Location</h2>
+    <div id="unifiedWelcomeManual" hidden></div>
+   </section>
+  </div>
+  <div class="welcome-footer">
+   <div class="welcome-progress" hidden style="display:none">
+    <span class="welcome-spinner" aria-hidden="true"></span>
+    <span id="unifiedWelcomeStatus" role="status"> </span>
+   </div>
+   <button id="unifiedWelcomeRetry" type="button" hidden>RELOAD</button>
+   <button id="unifiedWelcomeStart" type="button" hidden>START</button>
+  </div>
+  <p id="unifiedWelcomeError" role="alert" hidden></p>
+ </div>
+</section>
+<script>
+ if(document.documentElement.dataset.unifiedWelcome==='active')document.getElementById('unifiedWelcome').hidden=false;
+</script>
+<header class="unified-minimal-header"><div class="header-settings">
+<button id="flightScenarioHeader" style="order:100" type="button" aria-haspopup="dialog" aria-controls="flightScenarioDialog">FLT PHASE</button>
+<button data-crew-open style="order:101" type="button">Private Room</button>
+<button id="procedureTrainerOpen" data-procedure-open style="order:99" type="button" aria-haspopup="dialog" aria-controls="procedureTrainerDialog">QRH TRAINER</button>
+<span id="aircraftProfileHeader" class="aircraft-profile-header" dir="ltr" hidden>737-300/500 · DCPCS · Non-EIS</span>
+<button id="inspectorToggle" type="button" aria-expanded="false" aria-controls="inspector">Controls</button>
+<button id="aircraftSettingsOpen" type="button" aria-haspopup="dialog" aria-controls="aircraftSettingsDialog">⚙ Settings</button>
+<button id="unifiedEfisHeader" type="button" aria-haspopup="dialog" aria-controls="unifiedEfisDialog" style="display:none!important">EFIS CONTROL</button>
+<button id="cbPanelOpen" type="button" aria-haspopup="dialog" aria-controls="cbPanelDialog">CB PNL</button>
+<a href="./instrument-lab/" target="_blank" rel="noopener" class="toolbar-button" id="instrumentPhotoLabOpen" style="display:none!important">INSTRUMENT LAB</a>
+<a id="busConsumerTestLabOpen" href="../../bus-consumer-test-lab/v3.html" target="_blank" rel="noopener" title="Open 24 functional bus nodes and 340 consumers (versioned lab)" style="display:none!important;;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;min-height:36px!important;max-width:128px!important;padding:5px 9px!important;border:1px solid #559dca!important;border-radius:7px!important;background:#193d54!important;color:#b5e1ff!important;text-decoration:none!important;font:600 11px/1.2 system-ui,Tahoma,sans-serif!important;white-space:normal!important;text-align:center!important;touch-action:manipulation">BUS TEST LAB</a>
+<button id="groundPowerHeader" type="button" aria-expanded="false" aria-controls="groundPowerPopover" aria-haspopup="dialog" title="External AC cable and GRD PWR ON/OFF per FCOM" style="display:none!important">GROUND POWER</button>
+<button id="failuresHeaderOpen" type="button" aria-expanded="false" aria-controls="failuresHeaderPopover" aria-haspopup="dialog" title="Instructor failures: Electrical, Fuel and Fire">FAILURES</button>
+</div></header>
+<dialog id="crewRoomDialog" aria-labelledby="crewRoomTitle" dir="ltr">
+  <div class="crew-title">
+    <h2 id="crewRoomTitle">Unified Crew Room</h2>
+    <button type="button" data-crew-close aria-label="Close Crew Room">Close</button>
+    <a href="/panel-mosaic-lab/unified/" data-crew-back hidden>Back to Unified</a>
+  </div>
+  <p data-crew-user></p>
+  <form data-crew-link-entry autocomplete="off">
+    <label for="crewInvitationUrl">Private Room Link</label>
+    <div class="crew-link-entry">
+      <input id="crewInvitationUrl" name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="512" required>
+      <button type="submit">Open Invitation</button>
+    </div>
+  </form>
+  <form data-crew-login autocomplete="on">
+    <div class="crew-credentials" data-crew-credentials>
+      <label>Username<input name="username" autocomplete="username" required minlength="3" maxlength="40"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+    </div>
+    <label data-crew-join hidden>Guest Role
+      <select name="role" required>
+        <option value="">Select a role</option>
+        <option value="captain">Captain</option>
+        <option value="firstOfficer">First Officer</option>
+        <option value="instructor">Instructor</option>
+        <option value="observer">Observer</option>
+      </select>
+    </label>
+    <div class="crew-actions"><button type="submit" data-crew-confirm>Sign In</button></div>
+  </form>
+  <label data-crew-host hidden>Your Role
+    <select data-crew-host-role>
+        <option value="">Select a role</option>
+        <option value="captain">Captain</option>
+        <option value="firstOfficer">First Officer</option>
+        <option value="instructor">Instructor</option>
+        <option value="observer">Observer</option>
+    </select>
+  </label>
+  <section data-crew-invitations hidden aria-labelledby="crewInviteTitle">
+    <h3 id="crewInviteTitle">Invite to Private Room</h3>
+    <section class="crew-invite-share" data-crew-link hidden aria-label="Private room invitation">
+      <canvas data-crew-qr role="img" aria-label="Private room invitation QR code" hidden></canvas>
+      <div>
+        <p>Scan to join this room</p>
+        <label>Invitation Link<input readonly></label>
+        <button type="button" data-crew-copy>Copy Link</button>
+      </div>
+    </section>
+  </section>
+  <section data-crew-roster hidden aria-labelledby="crewRosterTitle">
+    <h3 id="crewRosterTitle">Participants</h3>
+    <dl>
+      <div class="crew-row"><dt data-crew-seat="captain">Captain</dt><dd data-crew-count="captain">0 / 1</dd></div>
+      <div class="crew-row"><dt data-crew-seat="firstOfficer">First Officer</dt><dd data-crew-count="firstOfficer">0 / 1</dd></div>
+      <div class="crew-row"><dt data-crew-seat="instructor">Instructor</dt><dd data-crew-count="instructor">0 / 1</dd></div>
+      <div class="crew-row"><dt data-crew-seat="observer">Observer</dt><dd data-crew-count="observer">0</dd></div>
+    </dl>
+    <ul data-crew-online hidden></ul>
+    <p data-crew-seat-status></p>
+    <p data-crew-flight-duties></p>
+    <label data-crew-duties hidden>Pilot Flying
+      <select data-crew-flying><option value="captain">Captain</option><option value="firstOfficer">First Officer</option></select>
+    </label>
+    <div class="crew-actions">
+      <button type="button" data-crew-enter hidden>Enter Shared Cockpit</button>
+      <button type="button" data-crew-leave hidden>Leave Room</button>
+    </div>
+  </section>
+  <form data-crew-accounts hidden>
+    <label>Guest Username<input name="username" autocomplete="off" required minlength="3" maxlength="40"></label>
+    <label>Guest Password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+    <div class="crew-actions"><button type="submit">Create Guest Account</button></div>
+  </form>
+  <button type="button" data-crew-logout hidden>Sign Out</button>
+  <p role="status"></p>
+</dialog>
+<dialog id="procedureTrainerDialog" aria-labelledby="procedureTrainerTitle" dir="ltr"><div class="pt-head"><div><strong id="procedureTrainerTitle">QRH PROCEDURE TRAINER</strong><small> SESSION LAB · BUILD 08 · 429 VARIANTS</small></div><div style="display:flex;gap:6px;align-items:center"><button type="button" id="masterStateCaptureOpen">STATE CAPTURE</button><button type="button" data-procedure-close aria-label="Close trainer">×</button></div></div><div id="procedureTrainerMount"><p id="procedureTrainerLoading" role="status">Initializing procedure trainer… If this message persists, reload the simulator.</p></div></dialog><dialog id="masterStateCaptureDialog" dir="ltr" aria-labelledby="mscTitle"><div class="msc-head"><div><strong id="mscTitle">MASTER STATE CAPTURE</strong><small>REFERENCE LAB · 02</small></div><button type="button" id="mscClose" aria-label="Close">×</button></div><p>Set the actual Unified cockpit first. Then capture its current owner states. This tool does not move any switch.</p><div class="msc-fields"><div><span>MASTER AIRCRAFT STATE</span><select id="mscState" aria-label="Master aircraft state"></select></div><div><span>AIRCRAFT / REGISTER (optional)</span><input id="mscAircraft" aria-label="Aircraft register" placeholder="EP-FSI / 737-300"></div></div><div><span>NOTES / EXCEPTIONS</span><textarea id="mscNotes" rows="2" aria-label="Notes" placeholder="Aircraft-specific settings, SOP exceptions…"></textarea></div><div class="msc-actions"><button type="button" id="mscRead">CAPTURE CURRENT COCKPIT</button><button type="button" id="mscSave" disabled>EXPORT JSON</button></div><div id="mscResult" role="status"></div></dialog>
+<dialog id="flightScenarioDialog" aria-labelledby="flightScenarioTitle" dir="ltr">
+  <div class="flight-head"><strong id="flightScenarioTitle">FLIGHT SCENARIO ENGINE</strong><button id="flightScenarioClose" type="button" aria-label="Close flight scenarios">×</button></div>
+  <p class="flight-sub">B737 Classic · Instructor training model · MSL altitude / MAGNETIC heading using live WMM2025 variation; TRUE retained inside flight physics. Training only.</p>
+  <div class="flight-grid">
+   <label id="flightAircraftVariantLabel">Aircraft registration<select id="flightAircraftVariant"><option value="737-300">EP-FSI · 737-300</option><option value="737-300W">EP-FSV · 737-300W</option><option value="737-500">EP-FSA · 737-500</option><option value="737-500W">EP-FSG · 737-500W</option><option value="737-400">EP-AOA · 737-400</option></select></label><label>Engine rating<select id="flightEngineRating"></select></label><label>Airport<select id="flightAirport"><option value="OIMM">MASHHAD · OIMM</option><option value="OIII">TEHRAN MEHRABAD · OIII</option><option value="OISS">SHIRAZ · OISS</option><option value="OIFM">ESFAHAN · OIFM</option></select></label>
+   <label>Runway<select id="flightRunway"></select></label>
+   <label>Start location<select id="flightPreset"><option value="RUNWAY_READY">ON RUNWAY</option><option value="FINAL_5">5 NM FINAL</option><option value="FINAL_10">10 NM FINAL</option><option value="MANUAL">MANUAL INITIAL STATE</option></select></label>
+  </div>
+  <div class="flight-heading">INITIAL STATE / MANUAL TARGET</div>
+  <div class="flight-grid flight-numbers">
+   <label>Altitude MSL (ft)<input id="flightAlt" type="number" min="0" max="65000" step="1" value="6263"></label>
+   <label>Heading MAG (°)<input id="flightHeading" type="number" min="0" max="359" step="1" value="309"></label>
+   <label>Indicated speed (kt)<input id="flightSpeed" type="number" min="0" max="450" step="1" value="220"></label>
+   <label>Latitude (°)<input id="flightLat" type="number" min="-90" max="90" step="any" value="36.2348333"></label>
+   <label>Longitude (°)<input id="flightLon" type="number" min="-180" max="180" step="any" value="59.643"></label>
+  </div>
+  <div class="flight-actions">
+   <button type="button" id="flightLoad" class="flight-primary">LOAD SCENARIO</button>
+   <button type="button" id="flightTargets">APPLY FLIGHT TARGETS</button>
+   <button type="button" id="flightTakeoff">PRESS TOGA</button>
+   <button type="button" id="flightPause">PAUSE</button>
+   <button type="button" id="flightStop">STOP FEED</button>
+  </div>
+  <div class="flight-actions" data-training-manual-fd="TRAINER-MANUAL-PITCH-0001">
+   <label>MANUAL PITCH (°)<input id="flightManualPitch" type="number" min="-10" max="15" step="0.5" value="0" aria-label="Manual aircraft pitch command degrees"></label>
+   <button type="button" id="flightManualPitchApply">APPLY MANUAL PITCH</button>
+  </div>
+  <p id="flightScenarioStatus" class="flight-status" role="status">Select airport, runway and scenario; then press LOAD SCENARIO. Current Unified avionics remain unchanged until activated.</p>
+ </dialog>
+<script src="./flight-scenario-shell-v1.js?v=WEB-5b6d2e548e7b78c9"></script>
+<!-- BAT RECHARGE: synchronous Controls-drawer prepaint survives deferred bundle errors. -->
+<script id="battery-recharge-prepaint-v4">
+(function(){
+ 'use strict';
+ function ensureRechargePrepaint(){
+ const slot=document.getElementById('batteryRechargeControlSlot');
+ if(!slot)return;
+ let button=document.getElementById('liveBatteryRecharge');
+ if(!button){
+  button=document.createElement('button');
+  button.type='button';
+  button.id='liveBatteryRecharge';
+  button.textContent='BAT RECHARGE';
+  button.disabled=true;
+  button.setAttribute('aria-label','Recharge training battery to 100 percent');
+ }
+ if(button.parentElement!==slot)slot.append(button);
+ button.hidden=false;
+ button.style.setProperty('display','inline-flex','important');
+ button.style.setProperty('visibility','visible','important');
+ button.dataset.build='BAT-CONTROLS-0001';
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureRechargePrepaint,{once:true});
+ else ensureRechargePrepaint();
+})();
+</script>
+<main><section class="workbench"><div class="toolbar"><div class="tools"><button id="zoomOut" aria-label="Zoom Out">−</button><output id="zoomValue">—</output><button id="zoomIn" aria-label="Zoom In">+</button><button id="fit">FIT</button><button id="native">1:1</button></div><div class="tools"><button id="unifiedLightsOpen" class="unified-lights-open" aria-label="Unified Lights Library">Lights Test · Synchronizing</button><span id="visualLampStatus" role="status"></span><button id="panMode" aria-pressed="false">Pan</button><button id="reference" aria-pressed="false">Reference</button><button id="galleryOpen">Source Photos</button></div></div>
+<div id="viewport" class="viewport" tabindex="0" role="region" aria-label="Overhead, Main Panel and Pedestal Mosaic"><div id="sizer"><div id="scene" class="scene"></div></div>
+<script src="./visual-first-shell-v1.js?v=FRONTEND-FIRST-0001" fetchpriority="high"></script>
+<script id="unified-early-overhead">
+(function(){
+ const scene=document.getElementById('scene');
+ let region,frame,readyEvent;
+ function rememberReady(event){
+  if(event.origin===location.origin&&event.source===frame?.contentWindow&&
+   event.data?.type==='b737:cockpit-overhead'&&event.data.kind==='ready')readyEvent=event;
+ }
+ window.addEventListener('message',rememberReady);
+ window.B737TakeOverheadReady=()=>{
+  window.removeEventListener('message',rememberReady);
+  const event=readyEvent;readyEvent=null;return event;
+ };
+ window.B737PrepareOverhead=layout=>{
+  if(region)return region;
+  region=scene.querySelector('#region-overhead[data-visual-shell="preview-overhead"]')||document.createElement('section');
+  const preview=region.querySelector('.visual-overhead-preview');
+  region.id='region-overhead';region.className='region';
+  region.dataset.visualShell=preview?'overhead-hydrating':'';
+  Object.assign(region.style,{left:layout.x+'px',top:layout.y+'px',width:layout.w+'px',height:layout.h+'px',visibility:preview?'':'hidden'});
+  frame=document.createElement('iframe');
+  frame.id='overheadFrame';frame.title='Interactive Overhead LGT-0003';
+  // Keep the approved static OH photo until the real interactive frame
+  // is loaded; never paint a dark empty iframe above the photo.
+  if(preview){
+   frame.style.visibility='hidden';
+   frame.addEventListener('load',()=>{
+    if(!frame?.hasAttribute('src'))return;
+    frame.style.visibility='';
+    preview.remove();
+    region.dataset.visualShell='overhead-hydrated';
+   });
+  }
+  const url=window.B737UnifiedLightOverheadTest?'./overhead-real-f-in-unified-v10.html?v=PERF-0010':
+   window.B737OverheadStaticTest?'./overhead-static-controls-stage.html?v=AB-CONTROLS-0001':
+   window.B737OverheadCompositeTest?'./overhead-composite-stage.html?v=PERF-0004-COMPOSITE-TEST':layout.embeddedUrl;
+  const finalUrl=url+'&photoInput=PHOTO-INPUT-0001&ledev=LEDEV-0006&lelogic=LEDEV-STAGED-V1&aspObs=ASP-OBS-CENTER-0005-FACE&pmc=PMC-GLASS-0004';
+  // Overhead frame network/ECU requests wait until the visible main cockpit
+  // photo has painted (or the 4-second photo fallback has elapsed).
+  const visual=window.B737VisualFirstShellV1?.ready;
+  if(visual&&!window.B737UnifiedLightOverheadTest&&!window.B737OverheadStaticTest&&!window.B737OverheadCompositeTest)
+   visual.then(()=>{if(frame?.isConnected)frame.src=finalUrl;});
+  else frame.src=finalUrl;
+  region.append(frame);scene.append(region);
+  return region;
+ };
+ window.B737UnifiedAssemblyPrefetch?.then(result=>{
+  const layout=result.data?.regions?.find(entry=>entry.id==='overhead');
+  if(layout?.embeddedUrl)window.B737PrepareOverhead(layout);
+ });
+})();
+</script>
+<p id="loading" class="loading" role="status">Connecting Panels…</p></div><div class="view-caption"><span id="viewLabel">Main Panel</span><span>Drag to pan · Ctrl + wheel or pinch to zoom</span></div></section>
+<aside id="inspector" class="inspector"><section><h1>Unified Cockpit</h1><p class="muted">Interactive overhead, main panel, and pedestal share this cockpit. Header buttons switch views.</p><div class="metrics"><div><b>3</b><small>Shared Areas</small></div><div><b>7</b><small>Connected Photos</small></div></div><p id="assetStatus" role="status">Photos: Loading</p><p id="overheadStatus" role="status">Overhead: Connecting</p></section>
+<section id="unifiedControlCenter" class="unified-control-center" aria-label="Unified cockpit controls">
+<h2>Controls · Power &amp; Test Labs</h2>
+<div id="batteryControlsSlot" class="battery-controls-slot">
+ <h3>BATTERY · Voltage / Ammeter / Charger</h3>
+ <div id="batteryMeterControlSlot" class="battery-meter-control-slot"></div>
+ <div id="batteryRechargeControlSlot">
+ <button id="liveBatteryRecharge" type="button" disabled aria-label="Recharge training battery to 100 percent" title="Waiting for live battery ECU" data-recharge-control="instructor">BAT RECHARGE</button>
+ </div>
+</div>
+<div class="control-center-actions">
+ <h3>Test &amp; Utilities</h3>
+ <button id="visualLampTest" type="button" aria-pressed="false">Illuminate All Lights</button>
+ <button id="apuLabButtonV1" type="button" aria-label="Open independent APU test lab">APU TEST LAB</button>
+ <button id="unifiedEfisOpen" type="button">EFIS CONTROL PANEL</button>
+ <div id="unifiedLabShortcuts" class="unified-lab-shortcuts"></div>
+</div>
+</section>
+<section class="aircraft-profile-summary" aria-labelledby="aircraftProfileSummaryTitle"><h2 id="aircraftProfileSummaryTitle">Active Aircraft Configuration</h2><dl><dt>Aircraft Family</dt><dd id="activeAircraftFamily" dir="ltr">—</dd><dt>Pressurization System</dt><dd id="activePressurization" dir="ltr">—</dd><dt>Engine Instruments</dt><dd id="activeEngineInstruments" dir="ltr">—</dd></dl><button id="openSelectedPressurizationPanel" type="button">Open Selected Pressurization Panel</button><a class="isn-pack-link" href="../../isn-electrical-pack-lab/">Electrical Buses, Pumps and Alerts Test</a><p id="activeProfileStatus" class="muted" role="status">Loading Settings…</p><div id="pressurePhysicsDiagnostics" class="pressure-physics-diagnostics" aria-live="polite"></div></section>
+<section><h2 id="selectionTitle">Main Instrument Panel</h2><p id="selectionDescription">Five source photos assembled at their original aspect ratios.</p><p id="selectionSize" class="muted"></p><a id="originalLink" hidden target="_blank" rel="noopener">Open Source Photo</a><p class="assembly-note">CKP-0012 / ISN-03: Throttle Quadrant registration follows the reference. Source artwork is unchanged; Fire Protection, Radio/Nav, and interactive Engine Start controls remain independent.</p></section>
+<section class="cdu-tools"><h2>Captain and First Officer CDUs</h2><p id="cduStatus" role="status">Loading CDUs…</p><button data-focus="cdu-captain">Show Captain CDU</button><button data-focus="cdu-first-officer">Show First Officer CDU</button><button data-focus="cdu-both">Show Both CDUs</button><div class="cdu-actions"><button id="resetCduCaptain" type="button" disabled>Reset Captain CDU</button><button id="resetCduFirstOfficer" type="button" disabled>Reset First Officer CDU</button></div><button id="resetSharedFmc" type="button">Clear FMC Data</button></section><section class="overhead-tools"><h2>Overhead Test</h2><button id="lampTest">Illuminate Lights for Test</button><p id="lampStatus" role="status">—</p><label for="lampSelect">Select Lamp</label><select id="lampSelect" dir="ltr" disabled></select><output id="lampValue" dir="ltr">—</output><label class="check"><input id="lampFault" type="checkbox" disabled>Inject Failure / Sensor State</label><button id="resetScenario" disabled>Clear Overhead Failures</button><button id="resetControls" disabled>Reset Overhead Controls</button><a href="../interactive-overhead/?standalone=1&amp;v=LGT-0003">Independent overhead view with complete test inputs</a></section>
+<section><details><summary>Loading Status</summary><p id="performanceStats" role="status">Measuring…</p></details></section></aside></main>
+<dialog id="unifiedEfisDialog" aria-label="EFIS control panel">
+ <div class="dialog-head"><h2>EFIS Control Panel</h2><button id="unifiedEfisClose" type="button" aria-label="Close EFIS controls">×</button></div>
+ <fieldset class="unified-efis-presets">
+  <legend>IRS / EFIS training presets</legend>
+  <div class="unified-efis-selectors">
+   <button type="button" data-efis-preset="FULL_ALIGN" aria-pressed="true">FULL ALIGN</button>
+   <button type="button" data-efis-preset="COLD_DARK" aria-pressed="false">COLD &amp; DARK</button>
+   <button type="button" data-efis-preset="LIVE" aria-pressed="false">AIRCRAFT</button>
+  </div>
+  <output id="unifiedEfisPresetStatus" aria-live="polite">FULL ALIGN · initializing IRS L/R…</output>
+ </fieldset>
+ <div class="unified-efis-selectors" dir="ltr">
+  <label>Seat <select id="unifiedEfisSeat"><option value="CAPT">Captain</option><option value="FO">First Officer</option></select></label>
+  <label><input id="unifiedEfisDemo" type="checkbox"> Instructor display inputs</label>
+ </div>
+ <div class="unified-efis-selectors">
+  <button id="unifiedEfisPhysical" type="button">Open pedestal EFIS panel</button>
+  <button id="unifiedPlanPrev" type="button">PLAN previous waypoint</button>
+  <button id="unifiedPlanNext" type="button">PLAN next waypoint</button>
+ </div>
+ <details><summary>EFIS source diagnostics</summary>
+  <p>Source selectors are on overhead panel OH08.</p>
+  <output id="unifiedEfisSources"></output>
+  <div class="unified-efis-selectors">
+   <label><input type="checkbox" id="unifiedSg1Fail"> SG 1 power supply failure</label>
+   <label><input type="checkbox" id="unifiedSg2Fail"> SG 2 power supply failure</label>
+   <label><input type="checkbox" id="unifiedFmcFail"> FMC failure</label>
+  </div>
+ </details>
+</dialog>
+<dialog id="cbPanelDialog" aria-label="Circuit Breaker Panel"><div class="cb-dialog-top"><strong>CB PANEL</strong><button type="button" id="cbPanelClose" aria-label="Close CB Panel">×</button></div><iframe id="cbPanelFrame" title="B737 Classic interactive CB Panel" loading="lazy"></iframe></dialog>
+
+
+
+<dialog id="galleryDialog"><div class="dialog-head"><h2>Source Photos in Assembly</h2><button id="galleryClose" aria-label="Close Source Photos">×</button></div><div id="gallery" class="gallery"></div></dialog>
+<dialog id="unifiedLightsDialog" class="unified-lights-dialog" aria-labelledby="unifiedLightsTitle"><div class="dialog-head"><h2 id="unifiedLightsTitle">Unified · Interactive Lamp Test</h2><button id="unifiedLightsClose" aria-label="Close Lights Test">×</button></div><p class="unified-lights-note">Test each actual lamp image in OFF / ON and, when available, DIM BLUE / BRIGHT BLUE. Installed lamps update simultaneously in the main panel. Unregistered lamps remain in this test lab.</p><div class="unified-lights-controls"><input id="unifiedLightSearch" type="search" placeholder="Search lamps, e.g. SPEED BRAKE or STAB" aria-label="Search Lamp"><button id="unifiedLightSync">↻ Synchronize</button><button id="unifiedLightAllOn">All On</button><button id="unifiedLightAllOff">All Off</button><button id="unifiedLightReset">Restore System State</button></div><p id="unifiedLightStats" class="unified-lights-stats" role="status">Loading Lamps…</p><div id="unifiedLightGrid" class="unified-lights-grid"></div></dialog>
+<dialog id="aircraftSettingsDialog" class="aircraft-settings-dialog" aria-labelledby="aircraftSettingsTitle"><form id="aircraftSettingsForm"><div class="dialog-head"><div><h2 id="aircraftSettingsTitle">Settings · Aircraft Configuration</h2><p>Select an aircraft variant and registration. Both CDU IDENT pages and performance tables follow the selection. Settings persist after reload.</p></div><button id="aircraftSettingsClose" type="button" aria-label="Close settings">×</button></div><fieldset><legend>Aircraft Registration</legend><div class="profile-options"><label><input type="radio" name="aircraftModel" value="737-300"><span><b>EP-FSI</b><small>Boeing 737-300</small></span></label><label><input type="radio" name="aircraftModel" value="737-300W"><span><b>EP-FSV</b><small>Boeing 737-300W</small></span></label><label><input type="radio" name="aircraftModel" value="737-500"><span><b>EP-FSA</b><small>Boeing 737-500</small></span></label><label><input type="radio" name="aircraftModel" value="737-500W"><span><b>EP-FSG</b><small>Boeing 737-500W</small></span></label><label><input type="radio" name="aircraftModel" value="737-400"><span><b>EP-AOA</b><small>Boeing 737-400</small></span></label></div><div style="margin-top:12px;font-weight:600">Engine thrust rating</div><div class="profile-options" id="aircraftRatingOptions"><label><input type="radio" name="engineVariant" value="CFM56-3B1"><span><b>18.5K</b><small>CFM56-3</small></span></label><label><input type="radio" name="engineVariant" value="CFM56-3B3"><span><b>20K</b><small>CFM56-3</small></span></label><label><input type="radio" name="engineVariant" value="CFM56-3B2"><span><b>22K</b><small>CFM56-3</small></span></label><label><input type="radio" name="engineVariant" value="CFM56-3C1"><span><b>23.5K</b><small>CFM56-3</small></span></label></div></fieldset><fieldset><legend>Pressurization System</legend><div class="profile-options"><label><input type="radio" name="pressurization" value="CPCS"><span><b>CPCS</b><small>Analog controller · CPCS V5</small></span></label><label><input type="radio" name="pressurization" value="DCPCS"><span><b>DCPCS</b><small>Digital controller · DCPCS V4</small></span></label></div></fieldset><fieldset><legend>Engine Instruments</legend><div class="profile-options"><label><input type="radio" name="engineInstruments" value="EIS"><span><b>EIS</b><small>Electronic Engine Instruments</small></span></label><label><input type="radio" name="engineInstruments" value="CONVENTIONAL"><span><b>Non-EIS</b><small>Analog Engine Instruments</small></span></label></div></fieldset><fieldset><legend>Vertical speed indicator</legend><label>Instrument <select id="ivsiEquipment"><option value="analog">Analog IVSI</option><option value="traffic">IVSI + TCAS</option></select></label></fieldset><p id="aircraftSettingsError" class="profile-error" role="alert" hidden></p><div class="profile-actions"><button id="aircraftSettingsCancel" type="button">Cancel</button><button type="submit" class="profile-primary">Save and Apply</button></div></form></dialog>
+<dialog id="selectedPressurizationDialog" class="selected-pressure-dialog" aria-labelledby="selectedPressureTitle"><div class="dialog-head"><div><h2 id="selectedPressureTitle">Selected Pressurization Panel</h2><p>Independent training controller for the selected installation</p></div><button id="selectedPressureClose" type="button" aria-label="Close pressurization panel">×</button></div><iframe id="selectedPressureFrame" title="Selected cabin pressurization test lab" loading="lazy"></iframe></dialog>
+<script src="../../engine/performance/n1-tables-v07.js?v=PERF-N1-07" defer></script><script src="../../engine/performance/climb-tables-v05.js?v=PERF-N1-07" defer></script><script src="../../engine/performance/performance-engine-v07.js?v=PERF-N1-07-REG02-FLEET03-N1-PERF-14-SEL-TEMP-16-N1-AT-REF-17-LOWDELTA-18" defer></script><script src="../../engine/config/desktop-bundle-0934f674ee3ca2e3.js?v=PERF-VARIANTS-01-REG02-FLEET03-POSINIT-W04" defer></script><script src="./desktop-bundle-df37b59c14eedab3.js?v=PERF-VARIANTS-01-REG02-FLEET03" defer></script><script src="./aircraft-variant-sync-v1.js?v=PERF-VARIANTS-01-FLEET03" defer></script><script src="../../engine/fmc/desktop-bundle-5633b67f183051c5.js?v=PILOT-WPT-0002-FMC-GUIDANCE-02-FMC-GUIDANCE-03-HOLD-05-ORIGIN-RESET-07-RTE-INSERT-12-PLAN-REVIEW-13" defer></script><script src="./desktop-bundle-a7262b13b5fc72a5.js?v=WEB-a7262b13b5fc72a5-FMC-GUIDANCE-01-FMC-GUIDANCE-03-HOLD-05-ORIGIN-RESET-07" defer></script><script src="./guard-close-policy-v2.js?v=OWNER18-004" defer></script><script src="./guard-owner18-v1.js?v=OWNER18-004" defer></script><script src="./desktop-bundle-f1289c3f47af2175.js?v=FLAP-GROUND-PRESET-0001" defer></script><script src="./desktop-bundle-c1b91f69a0cfc771.js?v=WEB-c1b91f69a0cfc771" defer></script><script src="../lights-reference-v2/live-mount.js?v=WEB-cc87c90d3818613e" defer></script><script src="../lamp-socket-fit-v3/live-fit.js?v=WEB-fab8fbd5bc3664dd" defer></script><script src="./desktop-bundle-0cac7f156d00082d.js?v=WEB-0cac7f156d00082d" defer></script><script src="./lights.js?v=WEB-6e12a0d8ef432f73&amp%3Bcb=CB-UNIFIED-0001" defer></script><script src="./le-devices-live-link-v1.js?v=LEDEV-STAGED-V1" defer></script><script src="../lights-test/desktop-bundle-000fb2540bcc78fc.js?v=WEB-000fb2540bcc78fc" defer></script><script src="../../engine/systems/desktop-bundle-4bb33cfc18fe750e.js?v=WEB-4bb33cfc18fe750e" defer></script><link rel="stylesheet" href="./unified-css-safe-05-v1.css?v=WEB-b56603affaebd789"><script src="./desktop-bundle-02bd2b77b2f6ae57.js?v=WEB-02bd2b77b2f6ae57" defer></script><script src="./stage78-readonly-unified.js?v=WEB-532c53a75a4386b0" defer></script><script src="./isn-cockpit.js?v=UNIFIED-SCENARIOS-20261125&amp%3Bils=SHI-CH4-RETARD-0002&amp%3Bp8=ATA26-0003&amp%3Bstartup=0003&amp%3Btrace=0001&amp%3BtickPaint=0001&amp%3Bpresent=1&amp%3Bwelcome=1-FMC-GUIDANCE-02-FUEL-6000-10-LAB-FAST-RUN-19" defer></script><script src="./desktop-bundle-6256d726299b0a28.js?v=UNIFIED-SCENARIOS-20261125" defer></script><script src="../../audio/desktop-bundle-c60801bce01e92be.js?v=WEB-c60801bce01e92be" defer></script><script src="./irs-isdu-frontend-v1.js?v=IRS-UI-0001" defer></script><script src="./irs-isdu-onpanel-v2.js?v=IRS-UI-0004" defer></script><script src="./irs-isdu-cues-v1.js?v=IRS-CUES-0003" defer></script><script src="./irs-sys-dspl-v1.js?v=IRS-SYS-0001" defer></script><script src="./irs-sys-dspl-lr-markings-v1.js?v=IRS-LR-0001" defer></script><script src="./irs-dspl-sel-upper-v1.js?v=IRS-UPPER-PHOTO-0002" defer></script><script src="./irs-upper-face-v2.js?v=IRS-UPPER-PHOTO-0002" defer></script><script src="./irs-amber-display-v1.js?v=IRS-AMBER-0001" defer></script><script src="./irs-upper-dspl-v1.js?v=IRS-UPPER-0005" defer></script><script src="./irs-13seg-display-v2.js?v=IRS-FILAMENT-0002" defer></script><script src="../../engine/systems/irs-trainer-web-v1.js?v=IRS-LIVE-0001" defer></script><script src="./irs-trainer-unified-v1.js?v=IRS-LIVE-0002-MSU-PHOTO-DETENT-SYNC-02" defer></script><script src="./irs-panel-registration-v1.js?v=IRS-PANEL-0002" defer></script><script src="./irs-background-hash-clean-v1.js?v=IRS-HASH-CLEAN-0002" defer></script><script src="./irs-rotary-detent-indices-v1.js?v=IRS-INDEX-0002" defer></script><script src="./desktop-bundle-73f2ccb93460e616.js?v=WEB-73f2ccb93460e616" defer></script><script src="./desktop-bundle-07dbfd46ef5aa048.js?v=WEB-07dbfd46ef5aa048" defer></script><script src="./asp-vbr-selector-v1.js?v=WEB-bec3742657a37e3e" defer></script>
+
+<script src="../../engine/integration/desktop-bundle-f2bde8996357d2ca.js?v=WEB-f2bde8996357d2ca" defer></script><script src="./conventional-full-paint-v1.js?v=CONV-FULL-PAINT-0002-PRECOMPUTED-MASK" defer></script><script src="./desktop-bundle-c17d543da71fbafb.js?v=WEB-c17d543da71fbafb" defer></script><script src="./conventional-engine-needles-v1.js?v=CONV-N2-POWER-BLANK-0001" defer></script><script src="./desktop-bundle-c041ee2a9e2c5fda.js?v=WEB-c041ee2a9e2c5fda" defer></script><script src="./desktop-bundle-b1771f97f24a6ce0.js?v=WEB-b1771f97f24a6ce0" defer></script><script src="./fo-owner-panel-v1.js?v=FO-CONVENTIONAL-ONLY-0001" defer></script><script src="./conventional-lamp-registration-v1.js?v=CONV-LAMP-PIXEL-0003" defer></script><script src="./detent-hit-geometry-v1.js?v=WEB-accd22f649e81d2b" defer></script><script src="./conventional-physical-controls-v1.js?v=AUTO-BRAKE-LABEL-TAPS-0002&amp;hit=DETENT-TEXT-0001" defer></script><script src="./desktop-bundle-3aa8890257a17c94.js?v=WEB-3aa8890257a17c94-FMC-GUIDANCE-03-HOLD-01-HOLD-03-PERF-COUPLE-03-SEQUENCE-04-VNAV-SPD-20" defer></script><script src="../../engine/systems/desktop-bundle-18d585c6839bd074.js?v=WEB-18d585c6839bd074" defer></script><script src="../../engine/systems/desktop-bundle-7508f29d61a33f3c.js?v=WEB-7508f29d61a33f3c" defer></script>
+<!-- Classic exterior lights: additive switch/photo layer; no change to locked mosaics or guards. -->
+<script src="./desktop-bundle-1891e53d326736e6.js?v=WEB-1891e53d326736e6" defer></script><script src="./desktop-bundle-a87d427570c9ef04.js?v=WEB-a87d427570c9ef04-HYD-QTY-20261126" defer></script><style id="apu-lab-shell-v1">
+#apuLabButtonV1{background:#174969;color:#eff6ff;border:1px solid #4c859e;border-radius:5px;padding:8px 12px;cursor:pointer;font-weight:700}
+#apuLabDialogV1{padding:0;border:1px solid #43667d;border-radius:9px;background:#09121c;color:#ecf4ff;width:min(1510px,97vw);height:min(910px,96vh);max-width:none;max-height:none;box-shadow:0 12px 44px #000b;overflow:hidden}
+#apuLabDialogV1::backdrop{background:#050a12bf}
+#apuLabDialogV1 .apu-lab-dialog-top{height:38px;display:flex;align-items:center;justify-content:space-between;padding:4px 12px;background:#192a3a}
+#apuLabDialogV1 button{cursor:pointer;background:#2e455b;color:#fff;border:1px solid #668398;border-radius:5px;font-size:14px;padding:4px 14px}
+#apuLabFrameV1{border:0;width:100%;height:calc(100% - 38px);background:#09121c}
+</style>
+<dialog id="apuLabDialogV1" aria-label="APU protective failure test lab"><div class="apu-lab-dialog-top"><strong>737 CLASSIC · APU TEST LAB</strong><button id="apuLabCloseV1" type="button">CLOSE ×</button></div><iframe id="apuLabFrameV1" title="APU numeric fault test lab" loading="lazy"></iframe></dialog>
+<script id="apu-lab-shell-script-v1">
+(function(){'use strict';
+ const dialog=document.getElementById('apuLabDialogV1'),frame=document.getElementById('apuLabFrameV1');
+ function open(){if(!dialog.open)dialog.showModal();if(!frame.getAttribute('src')||frame.getAttribute('src')==='about:blank')frame.src=new URL('../apu-test-lab/index.html?v=APU-LAB-0001',location.href).href;return true;}
+ function close(){if(dialog.open)dialog.close();}
+ document.getElementById('apuLabButtonV1')?.addEventListener('click',open);
+ document.getElementById('apuLabCloseV1')?.addEventListener('click',close);
+ dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+ dialog.addEventListener('close',()=>{frame.src='about:blank';});
+ window.B737APULabShellV1=Object.freeze({open,close});
+})();
+</script><link rel="stylesheet" href="./unified-css-safe-06-v1.css?v=WEB-13d3bfe45de94b64">
+<script src="../../engine/instruments/desktop-bundle-75446c3ce3970339.js?v=V1-FAILURE-0001" defer></script>
+<script src="../../engine/instruments/conventional-indication-sync-v1.js?v=CONV-SYNC-0001" defer></script>
+<script src="./conventional-sync-runtime-v1.js?v=CONV-SYNC-RUNTIME-0002-TIP-PARITY" defer></script>
+<script src="./desktop-bundle-ade8c2cc4c5b8b45.js?v=V1-FAILURE-0001-EIS-FACE-20261126" defer></script>
+<link rel="stylesheet" href="./manual-n1-live-v1.css?v=WEB-7a6c3aa52a734701-EIS-FACE-20261126-N1-FOUR-CELL-01">
+<link rel="stylesheet" href="./fuel-used-physical-ch7-v1.css?v=WEB-d2457c2edaf78ae3">
+<script src="./desktop-bundle-1ae3c18134f3bb31.js?v=WEB-1ae3c18134f3bb31-PERF-VARIANTS-01-EIS-FACE-20261126-N1-FOUR-CELL-01-N1-AT-REF-17" defer></script>
+<link rel="stylesheet" href="./thrust-mode-annunciator-v1.css?v=WEB-c93f67d216d627ac-EIS-FACE-20261126-TMA-OPTICAL-02">
+<script src="./desktop-bundle-b64986c0c0babb42.js?v=WEB-b64986c0c0babb42-EIS-FACE-20261126-N1-AT-REF-17" defer></script><script src="./conventional-eadi-socket-v1.js?v=CONV-FO-EADI-SOCKET-0001" defer></script><script src="../../engine/efis/desktop-bundle-087e5841318998ab.js?v=ATA24-CD-FLAGS-0001-FMC-GUIDANCE-03" defer></script><script src="./desktop-bundle-5db4117e839416ef.js?v=WEB-5db4117e839416ef-FMC-GUIDANCE-03-AFDS-ANN-LIVE-01-ATA32-0006" defer></script><style>
+.unified-ehsi-glass{position:absolute;border-radius:7%;overflow:hidden;background:#000;z-index:2;pointer-events:none}
+.unified-ehsi-glass svg{display:block;width:100%;height:100%;pointer-events:none}
+#unifiedEfisDialog{width:min(900px,94vw);max-height:92vh;overflow:auto;color:#e2edf6;background:#101c28;border:1px solid #3c566e;padding:14px;direction:ltr}
+#unifiedEfisDialog::backdrop{background:#0009}
+ .unified-efis-presets{border:1px solid #3c566e;border-radius:8px;padding:4px 12px 10px;margin:10px 0}
+ .unified-efis-presets button[aria-pressed="true"]{background:#214f5c;border-color:#64bbc6}
+ .unified-efis-presets output{display:block;min-height:1.4em}
+.unified-efis-selectors{display:flex;flex-wrap:wrap;gap:18px;margin:10px 0;align-items:center}
+</style>
+<script src="../../efis-display-lab/desktop-bundle-d98e6f1d2a33c62b.js?v=PILOT-WPT-0002-PLAN-STEP-02-PLAN-REVIEW-13-SEQ-DISPLAY-06" defer></script>
+<script src="./desktop-bundle-e95cafe23edf160f.js?v=IRAN-NAVDATA-2611-V2-FMC-GUIDANCE-03-PLAN-STEP-02-HOLD-02-HOLD-05-HOLD-MAP-06-PLAN-REVIEW-13-TRAJECTORY-V2-SEQ-DISPLAY-06" defer></script>
+
+<link rel="stylesheet" href="./unified-css-safe-07-v1.css?v=WEB-4111604c75d64ef1"><script src="./efis-pedestal-raster-v1.js?v=WEB-9f86280b9f752c1e" defer></script>
+<script src="./pedestal-faceplates-library-v1.js?v=WEB-332e7a58ce55ee15&amp%3Bfit=2" defer></script>
+<script src="./pedestal-dual-vhf-knobs-v1.js?v=WEB-e2e4589f097e9cb3" defer></script>
+<script src="./desktop-bundle-e4da0a11b25f3c4b.js?v=V1-FAILURE-0001" defer></script><script src="../../engine/afds/desktop-bundle-041e2850eaa0172a.js?v=FLT-PHASE-WELCOME-PARITY-20261128-FMC-GUIDANCE-01-HOLD-03-ARP-FLIGHT-03-LAB-FAST-RUN-19-SEQUENCE-04-FMC-FCC-COUPLING-05-VNAV-SPD-20-ADC-YD-21" defer></script>
+<script src="../../engine/systems/desktop-bundle-1c26f618d23f066a.js?v=WEB-1c26f618d23f066a-FMC-GUIDANCE-02-N1-AT-REF-17-N1-AT-GATE-18" defer></script>
+<script src="../../engine/fmc/trajectory-performance-v2.js?v=TRAJECTORY-V2-20261127" defer></script><script src="../../engine/fmc/trajectory-predictor-v1.js?v=TRAJECTORY-V2-20261127-PROFILE-FIX-03-VNAV-SPD-20" defer></script><script src="../../engine/instruments/desktop-bundle-1bebb492be3f2ce6.js?v=WEB-1bebb492be3f2ce6-FMC-GUIDANCE-01-FMC-GUIDANCE-02-FMC-GUIDANCE-03-HOLD-01-HOLD-02-HOLD-03-HOLD-04-HOLD-05-PERF-AUDIT-02-PERF-COUPLE-03-PERF-COUPLE-04-N1-AT-REF-17-TRAJECTORY-V1-20261127-TRAJECTORY-V2-PROFILE-FIX-03-SEQUENCE-04-FMC-FCC-COUPLING-05-SEQ-DISPLAY-06-LEGS-REF-07-VNAV-SPD-20" defer></script><style>#instrumentPhotoLabOpen{display:inline-flex;align-items:center;min-height:32px;padding:0 8px;color:#b5e1ff;text-decoration:none;border:1px solid #559dca;border-radius:7px;font:600 11px system-ui,sans-serif}</style>
+<script src="../../engine/instruments/desktop-bundle-3c2a43159f0a9d87.js?v=ATA24-CD-FLAGS-0001-ADC-YD-21" defer></script>
+<script defer src="./tcas-photo/ivsi.js?v=ATA24-CD-FLAGS-0001"></script>
+<script src="./landing-gear-unified-v1.js?v=WEB-ee2bab060a1fbfb5-ATA32-0006-MECHANISM-01" defer></script>
+<script src="./desktop-bundle-c0721da98ea446b1.js?v=WEB-c0721da98ea446b1" defer></script><script src="./cold-dark-general-preset-v1.js?v=CD-HOTBAT-0003" defer></script><script src="./powered-general-presets-v1.js?v=UNIFIED-SCENARIOS-20261125" defer></script><script src="./engine-failure-v1-scenario.js?v=WEB-a7ad76eec146599d" defer></script><script src="./unified-welcome-v1.js?v=SHARED-SCENARIO-CATALOG-20261128-QRH08" async></script>
+<script src="./desktop-bundle-fa87fb95723b69b3.js?v=CREW-LIVE-FAILURE-20261128" defer></script>
+<script src="../../audio-lab/owner-ra-callouts-v1.js?v=RA-CALLS-0001" defer></script>
+<script src="./desktop-bundle-8141a7a984c68908.js?v=WEB-8141a7a984c68908" defer></script><script src="../../audio/owner-egpws-approved-samples-v1.js?v=EGPWS-CH15-0001" defer></script><script src="./desktop-bundle-80ca1e7d3efede04.js?v=WEB-80ca1e7d3efede04" defer></script><script src="../../engine/fmc/iran-navdata-client-v2.js?v=PILOT-WPT-0002-HOLD-05-PLAN-REVIEW-13" defer></script><script id="owner-flt-phase-tabs-v1">
+(function(doc){
+ 'use strict';
+ const dialog=doc.getElementById('flightScenarioDialog');
+ if(!dialog)return;
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim().toUpperCase();
+ const hide=node=>{if(node&&!node.hasAttribute('data-owner-flt-suppressed'))node.setAttribute('data-owner-flt-suppressed','');};
+ function cleanup(){
+  for(const summary of dialog.querySelectorAll('details > summary')){
+   const label=norm(summary.textContent);
+   if(/^APU CONTROL\b/.test(label)||/^EFIS\s*\/\s*IRS CONTROL\b/.test(label))hide(summary.parentElement);
+  }
+  for(const legend of dialog.querySelectorAll('fieldset > legend')){
+   if(/^TCAS\s*\/\s*TRANSPONDER\b/.test(norm(legend.textContent)))hide(legend.parentElement);
+  }
+  for(const node of dialog.querySelectorAll('p,output,div.flight-status,div.flight-at-mode')){
+   const label=norm(node.textContent);
+   if(/^LVL CHG A\/T\b/.test(label)&&node.children.length===0)hide(node);
+  }
+  // Remove duplicate emergency controls from the fallback instructor UI too.
+  const fallback=dialog.querySelector('#instructorScenarioPresets');
+  if(fallback)for(const button of fallback.querySelectorAll('button')){
+   if(/^(INITIATE DESCENT|MANUAL VALVE CLOSE|MANUAL VALVE NEUTRAL)$/.test(norm(button.textContent)))hide(button);
+  }
+  const tabs=dialog.querySelector('#flightSetupTabs');
+  const nav=tabs?.querySelector('.flight-actions');
+  const location=nav?.querySelector('button[aria-controls="flightLocationGrid"]');
+  const general=nav?.querySelector('button[aria-controls="flightGeneralSetup"]');
+  if(!location||!general||doc.getElementById('ownerFlightScenariosTab'))return;
+  const scenario=doc.createElement('button');
+  scenario.type='button';scenario.id='ownerFlightScenariosTab';scenario.textContent='SCENARIOS';
+  scenario.setAttribute('aria-controls','unifiedProcedureTrainerV2 advancedScenarioBlock instructorScenarioPresets');scenario.setAttribute('aria-pressed','false');
+  nav.append(scenario);
+  function select(name){
+   dialog.dataset.ownerFltTab=name;
+   const isScenario=name==='scenarios';
+   scenario.classList.toggle('flight-primary',isScenario);scenario.setAttribute('aria-pressed',String(isScenario));
+   if(isScenario)for(const native of [location,general]){
+    native.classList.remove('flight-primary');native.setAttribute('aria-pressed','false');
+   }
+   dialog.scrollTop=0;
+  }
+  // Native listeners still own LOCATION and GENERAL state, including Welcome.
+  location.addEventListener('click',()=>select('location'));
+  general.addEventListener('click',()=>select('general'));
+  scenario.addEventListener('click',()=>select('scenarios'));
+  select(general.getAttribute('aria-pressed')==='true'?'general':'location');
+ }
+ cleanup();
+ const observer=new MutationObserver(records=>{
+  if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1)))cleanup();
+ });
+ observer.observe(dialog,{childList:true,subtree:true});
+})(document);
+</script><script id="unified-cockpit-scenarios-v1">
+(function(win,doc){
+'use strict';
+const by=id=>doc.getElementById(id),dialog=by('flightScenarioDialog'),catalog=win.B737UnifiedScenarioCatalogV1;
+if(!dialog||!catalog)return;
+const crew=()=>new URLSearchParams(win.location.search).has('crewRoom');
+const instructor=()=>!crew()||doc.documentElement.dataset.crewRole==='instructor';
+const stateOwner=()=>win.B737UnifiedFlightScenarioV1;
+const rows=[...catalog.engine,catalog.rapid];
+function el(tag,txt,parent){const n=doc.createElement(tag);if(txt!==null)n.textContent=txt;if(parent)parent.append(n);return n;}
+function button(txt,parent,fn){const b=el('button',txt,parent);b.type='button';b.addEventListener('click',fn);return b;}
+function choice(parent,name,value,label){const l=el('label',null,parent);l.className='phase-choice';const i=el('input',null,l);i.type='radio';i.name=name;i.value=value;el('span',label,l);return i;}
+function status(text,bad=false){const s=by('cockpitScenarioStatus');if(s){s.textContent=text;s.dataset.error=String(bad);}}
+function setLocationUI(){
+ const loc=by('flightPreset'),grid=by('flightLocationGrid');
+ if(!loc||!grid||doc.documentElement.dataset.unifiedWelcome==='active')return;
+ if(!by('cockpitGroundState')){
+  const l=el('label','Aircraft General State (AGS)',grid);l.id='cockpitGroundStateLabel';
+  const s=el('select',null,l);s.id='cockpitGroundState';
+  for(const [v,t] of [['COLD_DARK','COLD & DARK'],['READY_FOR_START','READY FOR START'],['READY_FOR_TAKEOFF','READY FOR TAKEOFF']]){const o=el('option',t,s);o.value=v;}
+  const native=()=>doc.querySelector('input[name="flightGeneralSetup"]:checked');
+  const active=stateOwner()?.getState?.()?.preset;
+  s.value=['COLD_DARK','READY_FOR_START','READY_FOR_TAKEOFF'].includes(active)?active:(native()?.value||'COLD_DARK');
+  if(native()&&native().value!==s.value){const r=doc.querySelector('input[name="flightGeneralSetup"][value="'+s.value+'"]');if(r)r.checked=true;}
+  s.addEventListener('change',()=>{const r=doc.querySelector('input[name="flightGeneralSetup"][value="'+s.value+'"]');if(r)r.checked=true;loc.dispatchEvent(new Event('change',{bubbles:true}));});
+  dialog.addEventListener('change',e=>{if(e.target.name==='flightGeneralSetup'&&e.target.checked)s.value=e.target.value;});
+  loc.addEventListener('change',()=>{l.hidden=loc.value!=='RUNWAY_READY';s.disabled=l.hidden;});
+ }
+ for(const o of [...loc.options]){if(o.value==='FINAL_5')o.remove();else if(o.value==='RUNWAY_READY')o.textContent='ON THRESHOLD';else if(o.value==='MANUAL')o.textContent='MANUAL';}
+ const l=by('cockpitGroundStateLabel');l.hidden=loc.value!=='RUNWAY_READY';by('cockpitGroundState').disabled=l.hidden;
+}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function ready(check){for(let i=0;i<160;i++){if(check())return;await delay(250);}throw Error('COCKPIT PREPARATION NOT CONFIRMED');}
+async function launch(id,type){
+ const f=stateOwner();if(!f?.loadScenario)throw Error('FLIGHT ENGINE NOT READY');
+ if(id==='NONE'){if(f.startFromSelection(null)!==true)throw Error('NORMAL FLIGHT NOT LOADED');return;}
+ if(!catalog.supported.includes(id))throw Error('THIS SCENARIO IS NOT YET IMPLEMENTED');
+ if(crew())throw Error('TIMED SCENARIOS REQUIRE STANDALONE; USE LIVE FAILURE IN THE INSTRUCTOR SEAT');
+ if(!type)throw Error('SELECT FAILURE TYPE');
+ const airport=by('flightAirport').value,runway=by('flightRunway').value;
+ const engine=win.B737EngineFailureV1Scenario, powered=win.B737PoweredGeneralPresetsV1;
+ if(id==='RAPID_DECOMPRESSION'){
+  const s=f.loadScenario({airport,runway,preset:'MANUAL',airborne:true,holdStart:true,altitudeFt:30000,headingDeg:90,speedKt:279,vsFpm:0});
+  if(!powered?.applyCruise||!win.B737UnifiedInstructorNonNormalV1?.armRapid)throw Error('PRESSURIZATION OWNER NOT READY');
+  powered.applyCruise(s);
+  await ready(()=>{const x=powered.getStatus();return x?.settled&&x?.coreReady;});
+  win.B737UnifiedInstructorNonNormalV1.armRapid(type);f.pause(false);return;
+ }
+ if(!engine)throw Error('ENGINE FAILURE OWNER NOT READY');
+ if(id==='ENGINE_FAILURE_FINAL'){
+  f.loadScenario({airport,runway,preset:'FINAL_10',airborne:true,holdStart:true});
+  await ready(()=>win.B737Final10ApproachPresetV1?.getStatus?.()?.complete===true);
+  engine.armFinal(type,f.getState());return;
+ }
+ f.loadScenario({airport,runway,preset:'READY_FOR_TAKEOFF',airborne:false,holdStart:true});
+ await ready(()=>{const x=powered?.getStatus?.();return x?.settled&&x?.coreReady;});
+ if(id==='ENGINE_FIRE_GROUND')engine.armGround(type,f.getState());else engine.arm(type,f.getState());
+ f.pause(false);
+}
+function mount(){
+ if(by('unifiedCockpitScenarios'))return;
+ const root=el('section',null,dialog);root.id='unifiedCockpitScenarios';
+ const a=el('section',null,root);a.className='phase-card';el('h3','Scenarios',a);
+ const normal=choice(a,'cockpitScenario','NONE','NORMAL FLIGHT');normal.checked=true;
+ for(const [group,items] of [['Engine Failure',catalog.engine],['Special Operations',[catalog.rapid]]]){
+  el('h3',group,a);for(const [id,title,types] of items){const r=choice(a,'cockpitScenario',id,title);const set=el('fieldset',null,a);set.id='cockpitType_'+id;set.hidden=true;set.disabled=true;r.setAttribute('aria-controls',set.id);r.setAttribute('aria-expanded','false');el('legend','Failure Type',set);
+    for(const [value,label] of types)choice(set,'cockpitType_'+id,value,label);
+    if(!catalog.supported.includes(id))el('small','Scenario not yet implemented in Welcome or FLT PHASE.',set);
+  }
+ }
+ const actions=el('div',null,a);actions.className='phase-action';
+ const apply=button('LOAD SCENARIO',actions,async()=>{if(apply.disabled)return;const id=selected(),type=selectedType(id);apply.disabled=true;status('PREPARING COCKPIT…');try{await launch(id,type);win.B737UnifiedScenarioSelectionV1={id,type};status('SCENARIO LOADED');dialog.close();}catch(e){status(String(e.message||e),true);}finally{sync();}});
+ apply.className='flight-primary';
+ const q=button('OPEN QRH PROCEDURE TRAINER',actions,()=>{});q.dataset.procedureOpen='';
+ const panel=el('section',null,root);panel.className='phase-card';panel.id='unifiedLiveFailurePanel';el('h3','Live Failure · Current Flight',panel);el('p','Inject a failure without loading or repositioning the aircraft.',panel);
+ const engineLabel=el('label','Engine',panel),eng=el('select',null,engineLabel);for(const [v,t] of [['engine1','ENGINE 1'],['engine2','ENGINE 2']]){const o=el('option',t,eng);o.value=v;}
+ const typeLabel=el('label','Failure type',panel),ty=el('select',null,typeLabel);for(const [v,t] of catalog.engine[0][2]){const o=el('option',t,ty);o.value=v;}
+ const row=el('div',null,panel);row.className='phase-action';
+ button('APPLY FAILURE NOW',row,()=>{try{if(!instructor())throw Error('INSTRUCTOR SEAT REQUIRED');if(crew()&&!win.B737CrewDiagnosticsV1?.report?.().online)throw Error('CREW ROOM NOT CONNECTED');const o=win.B737ISNCockpitV1;if(!o?.injectFlightEngineFailure)throw Error('ENGINE OWNER NOT READY');const result=o.injectFlightEngineFailure({engine:eng.value,type:ty.value});if(result?.accepted!==true)throw Error('FAILURE NOT ACKNOWLEDGED');if(crew())win.dispatchEvent(new CustomEvent('b737:crew-engine-failure',{detail:{engine:eng.value,type:ty.value}}));status('FAILURE APPLIED · '+eng.value.toUpperCase()+' · '+ty.value);dialog.close();}catch(e){status(String(e.message||e),true);}});
+ button('SYSTEM FAILURES',row,()=>{if(!instructor())return;dialog.close();by('failuresHeaderOpen')?.click();});
+ button('MORE SYSTEM SCENARIOS',row,()=>{dialog.dataset.showLegacyScenarios=String(dialog.dataset.showLegacyScenarios!=='true');});
+ const s=el('p','',root);s.id='cockpitScenarioStatus';s.className='phase-status';s.setAttribute('role','status');
+ function selected(){return root.querySelector('input[name="cockpitScenario"]:checked')?.value||'NONE';}
+ function selectedType(id){return by('cockpitType_'+id)?.querySelector('input:checked')?.value||null;}
+ function sync(){const id=selected();for(const [k] of rows){const f=by('cockpitType_'+k),on=id===k;f.hidden=!on;f.disabled=!on;root.querySelector('input[name="cockpitScenario"][value="'+k+'"]').setAttribute('aria-expanded',String(on));}
+  apply.disabled=id!=='NONE'&&(!selectedType(id)||!catalog.supported.includes(id)||crew());
+  if(id!=='NONE'&&crew())status('Timed scenarios are standalone only. Instructor: use Live Failure for the current flight.');
+  else if(id!=='NONE'&&!catalog.supported.includes(id))status('Scenario not yet implemented.');
+  else status('');
+  win.B737UnifiedScenarioSelectionV1={id,type:selectedType(id)};
+ }
+ root.addEventListener('change',sync);
+ // Welcome's selection is restored for display only, never auto-executed.
+ function restore(){const sel=win.B737UnifiedScenarioSelectionV1;if(sel){const r=[...root.querySelectorAll('input[name="cockpitScenario"]')].find(x=>x.value===sel.id);if(r)r.checked=true;const f=by('cockpitType_'+sel.id);if(f){const t=[...f.querySelectorAll('input')].find(x=>x.value===sel.type);if(t)t.checked=true;}}sync();}
+ by('ownerFlightScenariosTab')?.addEventListener('click',restore);
+ restore();
+}
+by('flightScenarioHeader')?.addEventListener('click',()=>{setLocationUI();mount();});
+by('flightScenarioDialog')?.addEventListener('close',()=>{dialog.dataset.showLegacyScenarios='false';});
+})(window,document);
+</script><script id="procedure-trainer-entry-v4">(function(d){d.addEventListener("click",function(e){const b=e.target.closest?.("[data-procedure-open],[data-procedure-close]");if(!b)return;const p=d.getElementById("procedureTrainerDialog");if(!p)return;e.preventDefault();if(b.hasAttribute("data-procedure-close")){p.close();return;}if(!p.open)p.showModal();});})(document);</script><script src="./clock-photo-unified-v6.js?v=CLOCK-PHOTO-0007-CREW" defer></script><script src="./procedure-trainer-v2.js?v=PROCEDURE-TRAINER-08" defer></script><script src="./master-state-capture-v1.js?v=STATE-CAPTURE-02" defer></script></body></html>

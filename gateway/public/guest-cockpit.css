@@ -1,0 +1,6 @@
+/* Railway gateway: show the full original Unified cockpit and every focus tab.
+   Only guest session styling is customized; original panel geometry is intact. */
+#viewport{overscroll-behavior:contain!important}
+
+#guestLogoutForm{display:inline-flex!important;margin:0 5px!important}
+#guestLogoutForm button{background:#3b2430!important;border-color:#7c5362!important;color:#ffe9ed!important;white-space:nowrap!important;min-height:32px}

@@ -1,0 +1,204 @@
+#unifiedWelcome[hidden],
+#unifiedWelcome [hidden] { display: none !important; }
+
+#unifiedWelcome {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  align-items: safe center;
+  justify-items: center;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 48px);
+  box-sizing: border-box;
+  color: #f3f7f9;
+  background: linear-gradient(110deg, #071016ed 15%, #07101691 100%), #071016 url("./performance/9d82db8f672d766f98d7-q96-768.webp") center 48% / cover;
+  font: 15px / 1.45 system-ui, sans-serif;
+}
+
+#unifiedWelcome .welcome-card {
+  width: min(100%, 840px);
+  min-width: 0;
+}
+#unifiedWelcome .welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#unifiedWelcome[data-stage="welcome"] .welcome-brand {
+  justify-content: center;
+  margin-top: clamp(12px, 2.4vh, 24px);
+  text-align: center;
+  animation: unified-intro-title .74s ease-out 1.9s both;
+}
+#unifiedWelcome[data-stage="welcome"] .welcome-brand img { display: none; }
+#unifiedWelcome[data-stage="welcome"] .welcome-brand h1 {
+  font-size: clamp(17px, 3.9vw, 28px);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+#unifiedWelcome .welcome-intro { display: none; }
+#unifiedWelcome[data-stage="welcome"] .welcome-intro {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 58vh, 485px);
+  width: min(100%, 58svh, 485px);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  background: url("./brand/unified-intro-frame.webp") center / contain no-repeat;
+  filter: drop-shadow(0 22px 38px #0009);
+}
+#unifiedWelcome .welcome-intro-airspace,
+#unifiedWelcome .welcome-intro-depth,
+#unifiedWelcome .welcome-intro-jet,
+#unifiedWelcome .welcome-intro-orbit,
+#unifiedWelcome .welcome-intro-wordmark,
+#unifiedWelcome .welcome-intro-flight {
+  position: absolute;
+  inset: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+#unifiedWelcome .welcome-intro-airspace {
+  /* Clip to the silver rim while the aircraft passes over both color panels. */
+  clip-path: inset(1.3% round 25%);
+}
+#unifiedWelcome .welcome-intro-depth {
+  animation: unified-intro-depth 1.45s cubic-bezier(.32,.12,.3,1) both;
+}
+#unifiedWelcome .welcome-intro-jet {
+  background-image: url("./brand/unified-intro-aircraft.webp?v=WELCOME-0005");
+  transform-origin: 25% 44%;
+  animation: unified-intro-arrive 2.64s cubic-bezier(.24,.63,.37,1) both;
+}
+#unifiedWelcome .welcome-intro-orbit {
+  background-image: url("./brand/unified-intro-orbit.webp");
+  animation: unified-intro-orbit .86s cubic-bezier(.3,0,.24,1) 1.48s both;
+}
+#unifiedWelcome .welcome-intro-flight {
+  width: 100%;
+  height: 100%;
+}
+#unifiedWelcome .welcome-intro-wordmark {
+  background-image: url("./brand/unified-intro-wordmark.webp");
+}
+@keyframes unified-intro-arrive {
+  /* Keep the first frame clear: the existing yellow aircraft enters from the right. */
+  from { opacity: 0; transform: translate(110%, -.8%) scale(1); }
+  18% { opacity: 1; }
+  59% { opacity: 1; transform: translate(-5.3%, -6%) scale(1.14); }
+  /* Hold the aircraft over the badge until the welcome screen closes. */
+  to { opacity: 1; transform: translate(-5.8%, -6.3%) scale(1.17); }
+}
+@keyframes unified-intro-depth {
+  from { clip-path: polygon(0 0, 100% 0, 100% 62.5%, 70% 65%, 42% 68.5%, 0 74.7%); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, 70% 100%, 42% 100%, 0 100%); }
+}
+@keyframes unified-intro-orbit {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  28% { opacity: 1; }
+  to { opacity: 1; clip-path: inset(0); }
+}
+@keyframes unified-intro-title {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#unifiedWelcome .welcome-brand img {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+}
+#unifiedWelcome h1 { margin: 0; font-size: clamp(20px, 4.4vw, 34px); }
+#unifiedWelcome h2 { margin: 0 0 14px; font-size: 17px; }
+#unifiedWelcome .welcome-setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 26px 0 18px;
+}
+#unifiedWelcome .welcome-section {
+  padding: 18px;
+  border: 1px solid #334952;
+  background: #101c24f5;
+  border-radius: 12px;
+}
+#unifiedWelcome fieldset {
+  border: 0;
+  margin: 0 0 14px;
+  padding: 0;
+}
+#unifiedWelcome legend,
+#unifiedWelcome label { font-size: 13px; color: #d5e3eb; }
+#unifiedWelcome .profile-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 5px;
+}
+#unifiedWelcome .profile-options label { display: flex; align-items: center; gap: 5px; }
+#unifiedWelcome .profile-options small { display: none; }
+#unifiedWelcome .flight-grid { display: grid; gap: 10px; }
+#unifiedWelcome .flight-numbers {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  margin-top: 12px;
+}
+#unifiedWelcome select,
+#unifiedWelcome input[type="number"] {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 4px;
+  padding: 4px 7px;
+  box-sizing: border-box;
+  border: 1px solid #507080;
+  border-radius: 6px;
+  background: #09141b;
+  color: inherit;
+  font: inherit;
+}
+#unifiedWelcome .welcome-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#unifiedWelcome[data-stage="welcome"] .welcome-footer {
+  justify-content: center;
+  margin-top: clamp(10px, 2vh, 20px);
+}
+#unifiedWelcome .welcome-progress { display: flex; align-items: center; gap: 10px; color: #c4dce6; }
+#unifiedWelcome .welcome-spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid #456572;
+  border-top-color: #b6edff;
+  animation: unified-welcome-spin .85s linear infinite;
+}
+#unifiedWelcome .welcome-progress[data-ready="true"] .welcome-spinner { display: none; }
+#unifiedWelcome button {
+  padding: 9px 15px;
+  color: #08161d;
+  border: 1px solid #dbf5ff;
+  background: #b4eaff;
+  border-radius: 7px;
+  font: 700 14px system-ui, sans-serif;
+}
+#unifiedWelcome button:disabled { opacity: .65; }
+#unifiedWelcomeError { color: #ffe0ad; margin: 12px 0 0; }
+@keyframes unified-welcome-spin { to { transform: rotate(1turn); } }
+@media (max-width: 680px) { #unifiedWelcome .welcome-setup { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) {
+  #unifiedWelcome[data-stage="welcome"] .welcome-intro {
+    background-image: url("./brand/unified-intro-still.webp?v=WELCOME-0005");
+  }
+  #unifiedWelcome .welcome-intro-airspace,
+  #unifiedWelcome .welcome-intro-orbit,
+  #unifiedWelcome .welcome-intro-wordmark,
+  #unifiedWelcome .welcome-intro-flight { display: none; }
+  #unifiedWelcome[data-stage="welcome"] .welcome-brand,
+  #unifiedWelcome .welcome-spinner { animation: none; }
+}
