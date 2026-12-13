@@ -284,7 +284,7 @@
     bankDeg:s.bankDeg,clMax:preliminaryAero?.clMax,engines:propulsion.engines,
     commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
    if(performance){
-    s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt,45,450);
+    s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt,0,450);
     s.flightPerformance=performance;
     s.propulsion={source:'EPFSI_PHYSICAL_THRUST_DRAG_MODEL',
      thrustN:performance.propulsion.thrustN,dragN:performance.aero.dragN,
@@ -355,7 +355,7 @@
    const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,
     flapActual:s.flapActual,gear:s.gearPosition,bankDeg:s.bankDeg,clMax:assessAero()?.clMax,
     engines:propulsion.engines,commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
-   maxClimbFpm=currentPerf?.performance.maxRocFpm??Infinity;
+   maxClimbFpm=currentPerf?.performance.maxRocFpm??0;
    s.maxClimbFpm=Number.isFinite(maxClimbFpm)?maxClimbFpm:null;
    if(currentPerf){s.flightPerformance=currentPerf;}
    if(singleEngine&&Number.isFinite(maxClimbFpm)&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
