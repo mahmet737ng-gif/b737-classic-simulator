@@ -32,3 +32,6 @@ This patch does not yet calibrate the inferred coefficients to the complete EP-F
 The aerodynamic model computes stall TAS from local density and load factor, then converts the same stall point to EAS and approximate CAS/IAS using compressible pitot impact pressure. `aero.stallKt` aliases `aero.stallIasKt`; altitude therefore raises stall TAS while indicated stall remains near the same equivalent-air-speed value. Instrument/position error and approved AFM corrections are not represented.
 
 When the caller does not supply a live `clMax` from the low-speed envelope, the physical model falls back to the same explicitly non-AFM training flap schedule (1.62 clean through 2.88 at Flaps 40). Live TE-flap position selects the interpolated coefficient; slat credit is retained only when supplied by the live envelope.
+
+## IAS-to-TAS conversion
+The model interprets the cockpit IAS input as CAS and solves the subsonic compressible pitot-static relation using local static pressure and temperature to derive Mach and TAS. Dynamic pressure and ram-thrust lapse use this solved Mach/TAS. This remains an ideal pitot/CAS approximation; instrument and position errors are not modeled, and no supersonic pitot branch is claimed.
