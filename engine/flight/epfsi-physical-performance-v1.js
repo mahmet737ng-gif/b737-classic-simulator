@@ -14,7 +14,7 @@
  const PROFILE=Object.freeze({registration:'EP-FSI',serial:29340,engine:'CFM56-3B-1',ratingLbf:20000,
   wingAreaM2:91.04,referenceMassKg:54000,maxTaxiMassKg:58286,maxTakeoffMassKg:58059,
   maxOperatingAltitudeFt:37000,
-  maxLandingMassKg:51709,maxZeroFuelMassKg:47627,maxOperatingAltitudeFt:37000});
+  maxLandingMassKg:51709,maxZeroFuelMassKg:47627});
  const FLAPS=Object.freeze([0,1,2,5,10,15,25,30,40]);
  // Maximum-lift schedule inherited from the existing low-speed training
  // envelope; these are instructor assumptions, not AFM aerodynamic data.
@@ -141,9 +141,25 @@
   const air=airData(ias,alt,oat),atm=air.atmosphere;
   const {mach,tasKt:tas,tasMps:v,dynamicPressurePa:q}=air;
   const weight=mass*G;
-  const bank=clamp(finite(input.bankDeg,0),-65,65),load=1/Math.cos(bank*Math.PI/180);
-  const clMax=finite(input.clMax,interpolateFlapClMax(flap));
-  const cl=weight*load/Math.max(1,q*PROFILE.wingAreaM2);
+  const bank=clamp(finite(input.bankDeg,0),-65,65),bankRad=bank*Math.PI/180;
+  const cosBank=Math.max(.4226182617,Math.cos(bankRad));
+  const load=1/cosBank;
+  const clMax=clamp(finite(input.clMax,interpolateFlapClMax(flap)),.5,4);
+  // Compute the lift actually available, not an impossible lift coefficient
+  // above CLmax. This is the physical distinction between a stall cue and
+  // the loss of vertical support after the wing reaches its lift limit.
+  const requiredLiftN=weight*load;
+  const requiredCl=requiredLiftN/Math.max(1,q*PROFILE.wingAreaM2);
+  const cl=Math.min(requiredCl,clMax);
+  const liftN=q*PROFILE.wingAreaM2*cl;
+  const liftDeficitN=Math.max(0,requiredLiftN-liftN);
+  // Vertical acceleration is the unresolved vertical component of lift
+  // against weight. Bank load is included through cos(bank); no arbitrary
+  // fixed sink rate is injected by this engine model.
+  const verticalAccelerationMps2=(liftN*cosBank-weight)/mass;
+  const stallCondition=requiredCl>clMax+1e-6;
+  const stallMarginKt=ias-(Math.sqrt(2*weight*load/(atm.rho*PROFILE.wingAreaM2*clMax))/KT*
+   Math.sqrt(atm.sigma));
   const cd0=ASSUMPTIONS.cleanCd0+interpolateFlapCd0(flap)+(gear==='DOWN'?ASSUMPTIONS.gearDeltaCd0:gear==='TRANSIT'?ASSUMPTIONS.gearDeltaCd0*.5:0);
   const cd=cd0+ASSUMPTIONS.inducedK*cl*cl;
   const dragN=q*PROFILE.wingAreaM2*cd;
@@ -159,7 +175,7 @@
   const excess=thrustN-dragN-alongGravity;
   const accelMps2=excess/mass;
   const excessPowerW=(thrustN-dragN)*v;
-  const maxRocMps=Math.max(0,excessPowerW/weight);
+  const maxRocMps=stallCondition?0:Math.max(0,excessPowerW/weight);
   const maxRocFpm=maxRocMps*FTPM;
   const stallTasMps=Math.sqrt(2*weight*load/(atm.rho*PROFILE.wingAreaM2*clMax));
   const stallTasKt=stallTasMps/KT;
@@ -177,9 +193,13 @@
    schema:'B737_EPFSI_PHYSICAL_PERFORMANCE_V1',source:'ENGINEERING_INFERENCE_NOT_AFМ',
    profile:PROFILE,assumptions:ASSUMPTIONS,altitudeFt:alt,massKg:mass,massLimits:massLimits(mass),iasKt:ias,tasKt:tas,mach,
    atmosphere:atm,airdata:{iasCasKt:ias,mach,tasKt:tas},configuration:{flapActual:flap,gear,bankDeg:bank,loadFactor:load},
-   aero:{dynamicPressurePa:q,cl,clMax,cd0,cd,dragN,stallKt,stallIasKt,stallEasKt,stallTasKt},
+   aero:{dynamicPressurePa:q,cl,clMax,clRequired:requiredCl,cd0,cd,dragN,
+    liftN,requiredLiftN,liftDeficitN,verticalAccelerationMps2,
+    stallCondition,stallMarginKt,stallKt,stallIasKt,stallEasKt,stallTasKt},
    propulsion:{enginesRunning:running.length,thrustN,thrustLbf:thrustN/4.448221615},
-   performance:{excessPowerW,excessThrustN:thrustN-dragN,maxRocFpm,achievableVsFpm,accelerationKtSec:accelMps2/KT},
+   performance:{excessPowerW,excessThrustN:thrustN-dragN,maxRocFpm,
+    achievableVsFpm:stallCondition?Math.min(0,actualRocFpm):achievableVsFpm,
+    accelerationKtSec:accelMps2/KT},
    quality:'INFERRED_TRAINING_MODEL_PENDING_EPFSI_AFМ_VALIDATION'
   };
  }
