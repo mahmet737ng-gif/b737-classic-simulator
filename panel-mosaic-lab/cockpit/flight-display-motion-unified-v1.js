@@ -19,6 +19,10 @@
   scheduled=false;
   const raw=readRaw();
   if(!raw){reset();return;}
+  if(frame&&Number.isFinite(raw.scenarioGeneration)&&
+     raw.scenarioGeneration!==frame.scenarioGeneration){
+   frame=null;active=false;lastTime=null;lastPaint=0;
+  }
   if(win.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.paused===true){
    if(!frame)frame=Model.stepFrame(null,raw,0);
    lastTime=null;
