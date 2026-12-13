@@ -7,11 +7,11 @@ function almost(actual,expected,tolerance=.02){assert.ok(Math.abs(actual-expecte
 test('pitot-static CAS to TAS and Mach remain available at FL370 without engine telemetry',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:37000,speedKt:180,headingDeg:290,vsFpm:0});
- assert.ok(s.tasKt>370&&s.tasKt<376,'180 KCAS at FL370 should be about 373 KTAS');
+ assert.ok(s.tasKt>325&&s.tasKt<330,'180 KCAS at FL370 should be about 327 KTAS');
  assert.ok(Math.abs(s.gsKt-s.tasKt)<.001,'with zero wind, initial groundspeed equals TAS');
  const next=Core.step(s,.1,null);
  assert.equal(next.iasKt,180,'IAS is held when the ECU feed is absent');
- assert.ok(next.tasKt>370&&next.tasKt<376,'air-data conversion does not depend on engine telemetry');
+ assert.ok(next.tasKt>325&&next.tasKt<330,'air-data conversion does not depend on engine telemetry');
  assert.ok(next.mach>.63&&next.mach<.68);
  assert.equal(next.maxClimbFpm,0,'no positive climb is fabricated without engine observations');
  assert.equal(next.flightPerformance,null,'stale engine performance is cleared on source loss');
