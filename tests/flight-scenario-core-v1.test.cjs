@@ -94,7 +94,8 @@ test('target altitude capture never overshoots commanded altitude',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:9000,speedKt:200,headingDeg:290});
  s=Core.command(s,{type:'ALTITUDE',value:10000});
- s=advance(s,130);almost(s.altitudeFt,10000,30);
+ const climb={valid:true,engines:[{running:true,n1Percent:92},{running:true,n1Percent:92}]};
+ s=advance(s,130,.1,climb);almost(s.altitudeFt,10000,30);
  assert.ok(s.vsFpm<=500);
 });
 test('final starts descending on glideslope and can touch down',()=>{
