@@ -115,7 +115,7 @@
    elevationFt:runwayElevationFt,iasKt:speed,tasKt:speed,
    gsKt:speed,trueHeadingDeg:heading,trueTrackDeg:heading,
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
-   glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||'UP'),autoSlatTrainingFraction:0,
+   glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
    massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
@@ -282,7 +282,7 @@
    const performance=observed?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,
     altitudeFt:s.altitudeFt,flapActual:s.flapActual,gear:s.gearPosition,
     bankDeg:s.bankDeg,clMax:preliminaryAero?.clMax,engines:propulsion.engines,
-    commandedVsFpm:s.vsFpm}):null;
+    commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
    if(performance){
     s.iasKt=clamp(s.iasKt+performance.performance.accelerationKtSec*dt,45,450);
     s.flightPerformance=performance;
@@ -354,7 +354,7 @@
    const plan=s.altitudeCapture;
    const currentPerf=observed&&Physical?Physical.evaluate({massKg:s.massKg,iasKt:s.iasKt,altitudeFt:s.altitudeFt,
     flapActual:s.flapActual,gear:s.gearPosition,bankDeg:s.bankDeg,clMax:assessAero()?.clMax,
-    engines:propulsion.engines,commandedVsFpm:s.vsFpm}):null;
+    engines:propulsion.engines,commandedVsFpm:s.vsFpm,flightPathAngleDeg:Math.atan2(s.vsFpm/196.850394,Math.max(1,s.tasKt*.514444))*180/Math.PI}):null;
    maxClimbFpm=currentPerf?.performance.maxRocFpm??Infinity;
    s.maxClimbFpm=Number.isFinite(maxClimbFpm)?maxClimbFpm:null;
    if(currentPerf){s.flightPerformance=currentPerf;}
