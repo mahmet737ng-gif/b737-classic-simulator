@@ -121,6 +121,8 @@
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,gearPosition:ground?'DOWN':(config.gear||(isFinal?'DOWN':'UP')),autoSlatTrainingFraction:0,
    massKg:selectedMassKg,
+   maxOperatingAltitudeFt:Physical?.PROFILE?.maxOperatingAltitudeFt??null,
+   operatingAltitudeLimitActive:Number.isFinite(Physical?.PROFILE?.maxOperatingAltitudeFt)&&alt>=Physical.PROFILE.maxOperatingAltitudeFt,
    oatC,
    // Instructor automation is independent of the aircraft's physical A/P.
    takeoffAutoMode:kind==='RUNWAY_READY',
@@ -403,7 +405,10 @@
    // Do not advance an upward ALT ACQ profile while the observed plant has
    // no positive excess-power ROC. Otherwise its precomputed altitude curve
    // would climb even after the vertical-rate command is limited to zero.
-   const blockedUpwardCapture=Number.isFinite(maxClimbFpm)&&maxClimbFpm<=0&&
+   const maxOperatingAltitudeFt=Physical?.PROFILE?.maxOperatingAltitudeFt;
+   const altitudeLimitBlocksClimb=Number.isFinite(maxOperatingAltitudeFt)&&
+    s.altitudeFt>=maxOperatingAltitudeFt-.01&&s.altitudeCapture?.targetAltitudeFt>maxOperatingAltitudeFt;
+   const blockedUpwardCapture=(Number.isFinite(maxClimbFpm)&&maxClimbFpm<=0||altitudeLimitBlocksClimb)&&
     s.altitudeCapture?.phase==='ACQUIRE'&&s.altitudeCapture.targetAltitudeFt>s.altitudeFt;
    const captureStep=target.verticalMode==='ALT_ACQ'&&
     s.altitudeCapture?.phase==='ACQUIRE'&&!blockedUpwardCapture?
@@ -420,6 +425,8 @@
      clamp((height-s.altitudeFt)*.8,-900,900),-2200,600);
    }
    wantVS=Math.min(wantVS,maxClimbFpm);
+   const maxOperatingAltitude=Physical?.PROFILE?.maxOperatingAltitudeFt;
+   if(Number.isFinite(maxOperatingAltitude)&&s.altitudeFt>=maxOperatingAltitude-.01&&wantVS>0)wantVS=0;
    const headingHold=singleEngine&&s.oeiHeadingHold&&!s.oeiHeadingHold.turning?s.oeiHeadingHold:null;
    const lateralTarget=headingHold?{...target,lateralMode:'HEADING',headingDeg:headingHold.referenceDeg}:target;
    const commanded={...lateralTarget,verticalMode:target.verticalMode==='PITCH'?'PITCH':'VS',vsFpm:wantVS};
@@ -486,8 +493,17 @@
    s.trueHeadingDeg=headingHold?wrap(headingHold.referenceDeg+clamp(
     angle(headingHold.referenceDeg,nextHeading),-OEI_HEADING_TOLERANCE_DEG,OEI_HEADING_TOLERANCE_DEG)):nextHeading;
    const oldAlt=s.altitudeFt;
-   s.altitudeFt=Math.max(s.elevationFt,captureStep?
-    captureStep.altitudeFt:s.altitudeFt+s.vsFpm/60*dt);
+   const calculatedAltitude=captureStep?captureStep.altitudeFt:s.altitudeFt+s.vsFpm/60*dt;
+   const operatingCeiling=Physical?.PROFILE?.maxOperatingAltitudeFt;
+   s.altitudeFt=Math.max(s.elevationFt,Number.isFinite(operatingCeiling)?
+    Math.min(operatingCeiling,calculatedAltitude):calculatedAltitude);
+   s.maxOperatingAltitudeFt=Number.isFinite(operatingCeiling)?operatingCeiling:null;
+   s.operatingAltitudeLimitActive=Number.isFinite(operatingCeiling)&&s.altitudeFt>=operatingCeiling-.01;
+   if(s.operatingAltitudeLimitActive&&s.vsFpm>0){
+    s.vsFpm=0;
+    if(s.flightControl&&Number.isFinite(s.flightControl.desiredVsFpm)&&s.flightControl.desiredVsFpm>0)
+     s.flightControl.desiredVsFpm=0;
+   }
    if(captureStep?.phase==='HELD'){
     s.altitudeFt=captureStep.targetAltitudeFt;s.vsFpm=0;
     s.target.verticalMode='ALTITUDE';
