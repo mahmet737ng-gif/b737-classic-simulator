@@ -18,6 +18,7 @@
     "test:mrg-needle": "node --test tests/mrg-electrical-needle-audit-v1.test.cjs",
     "test:mrg-bus": "node --test tests/mrg-classic-340-bus-source-audit-v1.test.cjs",
     "test:acdc-photo": "node acdc-metering-lab/test.cjs",
-    "test:ata24-classic": "node --test tests/classic-ata24-electrical-correction.test.cjs"
+    "test:ata24-classic": "node --test tests/classic-ata24-electrical-correction.test.cjs",
+    "test:flight-performance": "node tests/epfsi-physical-performance-v1.test.cjs"
   }
 }
