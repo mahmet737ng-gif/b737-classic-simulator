@@ -16,4 +16,11 @@ assert.ok(oei.propulsion.thrustN<down.propulsion.thrustN,'engine failure reduces
 const high=M.evaluate({...base,altitudeFt:30000});
 assert.ok(high.propulsion.thrustN<down.propulsion.thrustN,'thrust lapses with altitude');
 assert.ok(Number.isFinite(high.performance.maxRocFpm));
+const heavy=M.evaluate({...base,massKg:70000});
+assert.ok(heavy.aero.stallKt>down.aero.stallKt,'higher aircraft mass raises stall speed');
+assert.ok(heavy.performance.maxRocFpm<down.performance.maxRocFpm,'higher aircraft mass reduces available climb performance');
+const banked=M.evaluate({...base,bankDeg:45});
+assert.ok(banked.aero.stallKt>down.aero.stallKt,'bank load factor raises stall speed');
+const highAltitude=M.evaluate({...base,altitudeFt:30000});
+assert.ok(highAltitude.aero.stallKt>down.aero.stallKt,'lower density raises IAS stall speed');
 console.log('EP-FSI physical performance tests passed');
