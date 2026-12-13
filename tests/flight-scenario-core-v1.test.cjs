@@ -147,6 +147,21 @@ test('takeoff rotation speed is weight/flap dependent and liftoff waits for wing
  assert.equal(supported.airborne,true,'liftoff becomes available after lift reaches aircraft weight');
 });
 
+test('EP-FSI maximum operating altitude prevents climb above 37,000 ft but permits descent',()=>{
+ let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
+  altitudeFt:36999,speedKt:180,headingDeg:290,vsFpm:2000});
+ const takeoffRating={valid:true,engines:[
+  {running:true,n1Percent:98},{running:true,n1Percent:98}]};
+ s=advance(s,5,.1,takeoffRating);
+ assert.equal(s.maxOperatingAltitudeFt,37000);
+ assert.equal(s.altitudeFt,37000,'the aircraft cannot climb through the AFM operating ceiling');
+ assert.equal(s.operatingAltitudeLimitActive,true);
+ assert.equal(s.vsFpm,0,'positive vertical motion is stopped at the limit');
+ s=Core.command(s,{type:'VS',value:-1000});
+ s=advance(s,5,.1,takeoffRating);
+ assert.ok(s.altitudeFt<37000,'the altitude limit does not block a commanded descent');
+});
+
 test('OEI ALT ACQ does not advance an upward capture profile without positive excess power at FL410',()=>{
  let s=Core.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:41000,speedKt:180,headingDeg:290,vsFpm:1500});
