@@ -1,0 +1,25 @@
+# EP-FSI physical flight-performance model
+
+## Scope
+Training-only model for EP-FSI, serial 29340, CFM56-3B-1 rated 20,000 lbf. It connects observed engine-running/N1 telemetry, pressure-altitude/OAT atmosphere, IAS-to-TAS density correction, weight, bank/load factor, actual trailing-edge flap position and actual landing-gear state to thrust, drag, longitudinal acceleration, available excess power, achievable positive rate of climb and inferred stall speed.
+
+## Grounded source data
+- Existing EP-FSI performance module identifies registration EP-FSI, serial 29340, CFM56-3B-1, 20K rating and AFM R32 Section 4.2 Page 6; it explicitly states that complete approved N1 curve lookups are not present.
+- Publicly accessible 737-300 AFM material gives the configuration sequence for OEI takeoff climb: first segment gear down, second segment gear up, then flap retraction and final/enroute climb clean. It is a different engine variant and is used only as qualitative configuration corroboration, not EP-FSI numeric data.
+- Public 737-300/CFM56-3B1 indicative performance reports ceiling FL370 and climb rates reducing with altitude; these are broad plausibility checks, not EP-FSI AFM tables.
+
+## Inferred parameters (not AFM values)
+Clean parasite drag coefficient, induced drag factor, incremental gear/flap drag, thrust lapse with density/Mach, N1-to-thrust exponent, and CLmax schedule are explicit engineering assumptions in engine/flight/epfsi-physical-performance-v1.js. They are deliberately visible and replaceable. They must be calibrated against the complete EP-FSI AFM charts or flight-test data before being treated as aircraft performance.
+
+## Runtime behavior
+- A valid pair of engine observations is required for engine-driven acceleration.
+- One failed engine contributes zero thrust; no fixed 400 FPM OEI ceiling is used.
+- Positive commanded climb is limited by computed excess-power ROC.
+- If engine telemetry is absent, IAS is held and positive climb capability is set to zero rather than synthesizing engine thrust.
+- Descent commands remain available; flight-path angle contributes gravity to the along-path energy equation.
+- Actual gear sensor state and actual TE flap actuator travel are fed into drag.
+- Scenario generation increments on every load so analog flight gauges reset to the new scenario sample instead of preserving the previous altitude/needle history.
+- IAS pointer scale now supports a 45 kt lower display limit.
+
+## Known remaining validation
+This patch does not yet calibrate the inferred coefficients to the complete EP-FSI AFM, nor does it implement a separately verified mechanical IAS drum/odometer. The 45 kt pointer lower bound is implemented; exact rolling-digit mechanics remain a follow-up item. Full cockpit electrical/mechanical independence requires checking each instrument's owner path, although the scenario-driven altimeter/VSI bridge itself is not gated by electrical bus state.
