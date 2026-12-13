@@ -40,12 +40,13 @@ test('same-airport new scenario generation snaps photo instruments to initial IA
   altitudeFt:12000,iasKt:145};
  const q=Motion.stepFrame(p,next,.033);
  assert.equal(q.altitudeFt,12000);assert.equal(q.iasKt,145);
-});\ntest('source invalidity cannot be filled with synthetic airspeed',()=>{
+});
+test('source invalidity cannot be filled with synthetic airspeed',()=>{
  assert.equal(Motion.stepFrame(null,{schema:'INVALID',iasKt:200},.05),null);
  assert.equal(Motion.stepValue(200,null,.05),200);
 });
 
-test('a same-airport paused scenario handover snaps to the new source frame',()=>{
+test('same-airport generation reset snaps immediately when display delta is zero',()=>{
  const first=sample(),prior=Motion.stepFrame(null,first,0);
  const next={...first,scenarioGeneration:first.scenarioGeneration+1,revision:1,
   elapsedSec:0,altitudeFt:14000,iasKt:155};
