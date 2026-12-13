@@ -222,6 +222,8 @@
    autoSlatPreviouslyRequested:state.autoSlatRequest,
    takeoffTrainingProfile:s.preset==='RUNWAY_READY'})??null;
   if(s.phase==='GROUND_READY'){
+   delete s.groundPerformance;delete s.flightPerformance;
+   s.mach=0;
    s.altitudeCapture=null;
    s.airborne=false;s.iasKt=0;s.tasKt=0;s.gsKt=0;s.vsFpm=0;s.pitchDeg=0;s.bankDeg=0;
    s.autoSlatTrainingFraction=0;
