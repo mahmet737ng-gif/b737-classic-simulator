@@ -125,7 +125,7 @@
   if(!state)return;
   const adc=producer('ADC');
   const sample={pressureAltitudeFt:state.altitudeFt,casKt:state.iasKt,iasKt:state.iasKt,
-   tasKt:state.tasKt,mach:Math.min(.95,state.tasKt/660),
+   tasKt:state.tasKt,mach:Number.isFinite(state.mach)?state.mach:state.tasKt/660,
    source:'FLIGHT_SCENARIO_V1_TRAINING'};
   for(const topic of ['airdata.adc1','airdata.adc2'])
    try{adc?.publish(topic,sample);}catch(e){producerErrors.ADC=String(e);}
