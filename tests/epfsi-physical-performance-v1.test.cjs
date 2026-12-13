@@ -6,6 +6,7 @@ const base={massKg:54000,iasKt:180,altitudeFt:10000,flapActual:5,gear:'DOWN',eng
 assert.ok(M.interpolateFlapClMax(30)>M.interpolateFlapClMax(0),'flaps increase the training maximum-lift coefficient');
 assert.equal(M.PROFILE.maxTaxiMassKg,58286);
 assert.equal(M.PROFILE.maxTakeoffMassKg,58059);
+assert.equal(M.PROFILE.maxOperatingAltitudeFt,37000,'AFM Section 1 maximum operating altitude');
 assert.equal(M.PROFILE.maxLandingMassKg,51709);
 assert.equal(M.PROFILE.maxZeroFuelMassKg,47627);
 assert.equal(M.PROFILE.maxOperatingAltitudeFt,37000);
