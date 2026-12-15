@@ -9,7 +9,7 @@
  const signalOptions={config,debug:0,...(win.B737PrivateRoomTestSignal||{})};
  const peerId=id=>'unified737-'+id;
  let peer=null,host=false,role=null,roomId=null,secret=null,invitation=null,authority=null,control=null,telemetry=null,feed=null,localClient=null,active=false,ended=false,opened=false,started=false,serial=0,backlog=[],waiting=new Map(),members=new Map(),reservations=new Map(),lastRoster=null,lastFlight=0,generation=0,creating=false,joining=false,qrModel=null;
- let metrics={controlSent:0,flightSent:0,flightDropped:0},transport=null;
+ let metrics={controlSent:0,flightSent:0,flightDropped:0},transport=null;const trace=[];let attemptAt=0;function mark(phase){trace.push({phase,ms:Math.round(performance.now()-attemptAt)});if(trace.length>80)trace.shift();}function phase(text){mark(text);status(text);}
  const dialog=doc.createElement('dialog');
  dialog.id='peerRoomDialog';dialog.style.cssText='width:min(560px,94vw);max-height:92vh;overflow:auto;background:#14202d;color:#e9f5ff;border:1px solid #5e7e99;border-radius:12px;padding:20px;box-sizing:border-box;font:16px system-ui';
  dialog.innerHTML='<h2 style="margin:0 0 16px">Private Room</h2><div data-p="choose"><label for="peerRoleV4">Select your role</label><select id="peerRoleV4" data-p="role" style="display:block;width:100%;padding:12px;margin:8px 0 14px;font:inherit"><option value="">Select your role</option><option value="captain">Captain</option><option value="firstOfficer">First Officer</option><option value="instructor">Instructor</option><option value="observer">Observer</option></select><button data-p="primary" style="width:100%;padding:13px;font:600 16px system-ui">Create Session</button></div><div data-p="invite" hidden><p>Scan to join · Valid until the host ends this session.</p><div data-p="qr" style="background:white;padding:8px;text-align:center;border-radius:8px"></div><p><button data-p="copy">Copy invitation link</button> <button data-p="expand">Full-screen QR</button></p></div><p data-p="roster" hidden></p><p role="status" data-p="status" aria-live="polite"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-p="close">Close</button><button data-p="end" hidden>End Session</button></div>';
@@ -19,7 +19,7 @@
  bar.innerHTML='<span data-peer-state></span> <button data-peer-room>Room</button> <button data-peer-start hidden>Start Session</button>';doc.body.append(bar);
  const large=doc.createElement('dialog');large.id='peerLargeQR';large.style.cssText='width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border:0;background:#fff;color:#000;text-align:center;padding:10px;box-sizing:border-box';
  large.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px"><strong>SCAN TO JOIN PRIVATE ROOM</strong><div data-qr-full></div><button data-close-full>Close QR</button></div>';doc.body.append(large);
- function open(){if(!dialog.open)dialog.showModal();}
+ function open(){if(!dialog.open)dialog.showModal();if(!active&&!ended&&(!invitation||invitation[2]==='m')&&!win.B737PrivateRoomTestSignal)void ensureMqtt().catch(()=>{});}
  function close(){if(large.open)large.close();if(dialog.open)dialog.close();}
  doc.addEventListener('click',e=>{if(e.target.closest?.('[data-crew-open]')){e.preventDefault();e.stopImmediatePropagation();open();}},true);
  bar.querySelector('[data-peer-room]').onclick=open;el('close').onclick=close;large.querySelector('[data-close-full]').onclick=()=>large.close();
@@ -94,13 +94,13 @@
    const pending=backlog;backlog=[];opened=true;
    for(const [name,value] of pending){if(name==='command'&&value.sequence<=data.shared.sequence)continue;if(name==='flight'&&(value.generation!==generation||value.flightSerial<=lastFlight))continue;if(name==='roster')continue;if(name==='snapshot'&&value.sequence<=data.shared.sequence)continue;if(name==='shared'&&value.sequence<=data.shared.sequence)continue;if(name==='scenario'&&value.active&&value.generation<=(data.scenario?.generation||0))continue;feed.dispatchEvent(new MessageEvent(name,{data:JSON.stringify(value)}));}
    feed.readyState=1;feed.dispatchEvent(new Event('open'));
-   if(lastRoster)renderRoster(lastRoster);if(!host)close();
+   if(lastRoster)renderRoster(lastRoster);mark('shared state received');if(!host){win.dispatchEvent(new Event('b737:crew-enter'));close();}
   }catch(e){shutdown(e.message);}},0);return feed;
  }
  function mount(){
   if(active)return;active=true;
   const url=new URL(win.location.href);url.searchParams.set('crewRoom',roomId);if(host)url.hash='';win.history.replaceState(win.history.state,'',url);
-  win.B737PeerRoomV2=Object.freeze({request,feed:createFeed,diagnostics:()=>({role,roomId,host,active,started,transport,connected:host?members.size:control?.open?1:0,control:host?'open':control?.open?'open':'closed',telemetry:host?[...members.values()].filter(m=>m.flight?.open).length:telemetry?.open?'open':'closed',waiting:waiting.size,...metrics})});
+  win.B737PeerRoomV2=Object.freeze({request,feed:createFeed,diagnostics:()=>({role,roomId,host,active,started,transport,client:localClient,joinTrace:trace.slice(),connected:host?members.size:control?.open?1:0,control:host?'open':control?.open?'open':'closed',telemetry:host?[...members.values()].filter(m=>m.flight?.open).length:telemetry?.open?'open':'closed',waiting:waiting.size,...metrics})});
   const script=doc.createElement('script');script.src=new URL('peer-cockpit-v4.js?v='+build,root).href;script.onerror=()=>shutdown('Cockpit adapter unavailable.');doc.head.append(script);
  }
  function acceptConnection(conn){
@@ -134,13 +134,13 @@
   p.on('error',e=>{if(!active){status('Unable to connect: '+(e.type||e.message));creating=joining=false;el('primary').disabled=false;try{p.destroy();}catch{}if(peer===p)peer=null;}else status('Connection service: '+(e.type||e.message));});
  }
  let mqttLoading;
- function loadRoomScript(file){return new Promise((resolve,reject)=>{const script=doc.createElement('script');script.src=new URL(file+'?v='+build,root).href;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('Could not load '+file));};doc.head.append(script);});}
+ function loadRoomScript(file){return new Promise((resolve,reject)=>{const script=doc.createElement('script');script.src=new URL(file+'?v='+build,root).href;const timer=setTimeout(()=>{script.remove();reject(Error('Loading '+file+' timed out'));},8000);script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Could not load '+file));};doc.head.append(script);});}
  async function ensureMqtt(){if(win.mqtt?.connect&&win.B737EncryptedRoomPeer)return;if(!mqttLoading)mqttLoading=(async()=>{if(!win.mqtt?.connect)await loadRoomScript('vendor/mqtt-5.10.4.min.js');if(!win.B737EncryptedRoomPeer)await loadRoomScript('peer-mqtt-signal-v4.js');})().catch(e=>{mqttLoading=null;throw e;});return mqttLoading;}
  async function openProvider(id,kind){if(kind==='mqtt')await ensureMqtt();return new Promise((resolve,reject)=>{let p;try{if(kind==='mqtt'){if(!win.B737EncryptedRoomPeer)throw Error('Alternate signaling library unavailable');p=new win.B737EncryptedRoomPeer(id,{roomId,secret,config:win.B737RoomMqttTestBrokers?{iceServers:[]}:config,urls:win.B737RoomMqttTestBrokers});}else{if(typeof win.Peer!=='function')throw Error('Signaling library unavailable');p=id?new win.Peer(id,{host:'0.peerjs.com',port:443,secure:true,...signalOptions}):new win.Peer({host:'0.peerjs.com',port:443,secure:true,...signalOptions});}}catch(e){reject(e);return;}let settled=false;const done=(error)=>{if(settled)return;settled=true;clearTimeout(timer);if(error){try{p.destroy();}catch{}reject(error);}else{transport=kind;peer=p;signalingEvents(p);resolve(p);}};const timer=setTimeout(()=>done(Error(kind==='mqtt'?'Alternate rendezvous did not respond':'PeerJS Cloud did not respond')),kind==='mqtt'?8500:12000);p.on('open',()=>done());p.on('error',e=>done(e instanceof Error?e:Error(String(e?.message||e))));});}
  async function readyPeer(id){if(!id)return openProvider(undefined,invitation?.[2]==='m'?'mqtt':'peerjs');if(win.B737PrivateRoomTestSignal&&!win.B737RoomMqttTestBrokers)return openProvider(id,'peerjs');try{status('Creating session · connecting to encrypted rendezvous…');return await openProvider(id,'mqtt');}catch(first){status('Trying backup signaling…');try{return await openProvider(id,'peerjs');}catch(second){throw Error('Both signaling routes unavailable ('+first.message+'; '+second.message+'). Check network access and retry.');}}}
  async function create(){
-  if(creating||active)return;const selected=el('role').value;if(!roles[selected]){status('Select your role.');return;}creating=true;el('primary').disabled=true;status('Creating session…');
-  try{host=true;role=selected;roomId=uid();secret=uid();const p=await readyPeer(peerId(roomId));authority=win.B737PeerAuthorityV4.createAuthority(roomId,emit,Date.now,{hostRole:role});p.on('connection',acceptConnection);mount();el('choose').hidden=true;el('end').hidden=false;showQR();status('Session created. Share this QR or invitation link.');}
+  if(creating||active)return;const selected=el('role').value;if(!roles[selected]){status('Select your role.');return;}creating=true;attemptAt=performance.now();trace.length=0;el('primary').disabled=true;phase('Creating session…');
+  try{host=true;role=selected;roomId=uid();secret=uid();const p=await readyPeer(peerId(roomId));localClient=uid();authority=win.B737PeerAuthorityV4.createAuthority(roomId,emit,Date.now,{hostRole:role,hostClient:localClient});authority.request(role,'cockpit',{roomId,client:localClient});p.on('connection',acceptConnection);mount();mark('host registered');el('choose').hidden=true;el('end').hidden=false;showQR();phase('Session created. Share this QR or invitation link.');}
   catch(e){status('Create Session failed: '+e.message);try{peer?.destroy();}catch{}peer=null;host=false;}finally{creating=false;el('primary').disabled=false;}
  }
  function guestMessage(msg){
@@ -149,7 +149,7 @@
   if(msg.kind==='accept'&&!active){
    if(msg.protocol!==protocol||msg.build!==build||msg.roomId!==roomId||msg.role!==role){shutdown('Invalid session handshake.');return;}
    try{if(msg.profile){win.localStorage.setItem('b737classic.aircraft-profile.v1',JSON.stringify(msg.profile));win.B737AircraftProfileStore?.set?.(msg.profile);}}catch(e){shutdown('Unable to apply host aircraft profile: '+e.message);return;}
-   joining=false;el('choose').hidden=true;el('end').hidden=false;el('end').textContent='Leave Session';mount();status('Connected. Synchronizing cockpit…');return;
+   joining=false;el('choose').hidden=true;el('end').hidden=false;el('end').textContent='Leave Session';mount();phase('Connected · synchronizing cockpit…');return;
   }
   if(!active)return;
   if(msg.kind==='response'){const p=waiting.get(msg.id);if(!p)return;waiting.delete(msg.id);clearTimeout(p.timer);if(msg.error)p.reject(Error(msg.error));else p.resolve(msg.body);}
@@ -158,13 +158,14 @@
  }
  async function join(){
   if(joining||active)return;const selected=el('role').value;if(!roles[selected]){status('Select your role.');return;}if(!invitation){status('Invalid invitation.');return;}
-  joining=true;el('primary').disabled=true;status('Joining session…');host=false;role=selected;[roomId,secret]=invitation;
-  try{const p=await readyPeer();p.on('connection',conn=>{if(conn.peer!==peerId(roomId)||conn.label!=='flight'){conn.close();return;}telemetry=conn;conn.on('data',msg=>{if(active&&msg?.kind==='event'&&msg.name==='flight')wire('flight',msg.value);});});control=p.connect(peerId(roomId),{label:'control',serialization:'json',reliable:true});
-   const timeout=setTimeout(()=>{if(!active&&joining){status('Host not reachable. Check connection and retry Join.');joining=false;el('primary').disabled=false;p.destroy();peer=null;}},35000);
-   control.on('open',()=>{try{send(control,{kind:'hello',protocol,build,secret,role});}catch(e){status(e.message);}});
+  joining=true;attemptAt=performance.now();trace.length=0;el('primary').disabled=true;phase('Connecting to invitation service…');host=false;role=selected;localClient=uid();[roomId,secret]=invitation;
+  try{const p=await readyPeer();phase('Finding host · negotiating secure connection…');p.on('connection',conn=>{if(conn.peer!==peerId(roomId)||conn.label!=='flight'){conn.close();return;}telemetry=conn;conn.on('data',msg=>{if(active&&msg?.kind==='event'&&msg.name==='flight')wire('flight',msg.value);});});control=p.connect(peerId(roomId),{label:'control',serialization:'json',reliable:true});
+   const timeout=setTimeout(()=>{if(!active&&joining){phase('Host not reachable. Direct network path may be blocked. Retry Join.');joining=false;el('primary').disabled=false;p.destroy();peer=null;}},35000);
+   control.on('progress',v=>{mark(v);if(joining&&!active){if(v==='received-answer')status('Host found · establishing data channel…');else if(v==='ice-checking')status('Checking network path to host…');}});
+   control.on('open',()=>{phase('Data channel open · requesting cockpit…');try{send(control,{kind:'hello',protocol,build,secret,role});}catch(e){status(e.message);}});
    control.on('data',msg=>{if(msg?.kind==='accept'||msg?.kind==='reject')clearTimeout(timeout);guestMessage(msg);});
    control.on('close',()=>{clearTimeout(timeout);if(active&&!ended)shutdown('Disconnected. The same invitation can be used to rejoin.');else if(joining){joining=false;el('primary').disabled=false;status('Connection closed. Retry Join.');try{p.destroy();}catch{}peer=null;}});
-   control.on('error',e=>{if(active)shutdown(e.message);else status('Join failed: '+e.message);});
+   control.on('error',e=>{if(active)shutdown(e.message);else{clearTimeout(timeout);joining=false;el('primary').disabled=false;phase('Join failed: '+(e.message||e.type||'network error'));try{p.destroy();}catch{}if(peer===p)peer=null;}});
   }catch(e){joining=false;el('primary').disabled=false;status('Join failed: '+e.message);try{peer?.destroy();}catch{}peer=null;}
  }
  bar.querySelector('[data-peer-start]').onclick=async()=>{try{await request('startSession',{roomId,client:localClient});close();}catch(e){status(e.message);open();}};
@@ -173,4 +174,5 @@
  win.addEventListener('pagehide',()=>{try{peer?.destroy();}catch{}});
  const h=new URL(win.location.href).hash;
  if(h.startsWith('#room=')){const parts=h.slice(6).split('.');if((parts.length===2||parts.length===3&&parts[2]==='m')&&valid(parts[0])&&valid(parts[1])){invitation=parts;el('primary').textContent='Join';status('Choose your role to join this session.');open();}else{status('Invalid invitation.');open();}}
+ win.B737PrivateRoomJoinDiagnostics=()=>({transport,active,joining,host,role,trace:trace.slice(),online:navigator.onLine});
 })(window,document);
