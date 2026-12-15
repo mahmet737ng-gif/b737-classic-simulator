@@ -1197,9 +1197,11 @@ function crewMayRead(url, role) {
     'panel-mosaic-lab/cockpit/cdu-stage.html','cdu-standalone-v6/index.html','cb-panel-lab/index.html'].includes(asset);
 }
 
+const p2pSignal=require('./p2p-signal.js').createSignalHandler();
 async function handle(req,res) {
   commonHeaders(req,res);
   const url=new URL(req.url,'http://localhost');
+  if(await p2pSignal(req,res,url))return;
   if (url.pathname==='/healthz') { res.writeHead(200,{'Content-Type':'text/plain'});res.end('ok');return; }
   if(crewReady && (url.pathname==='/api/crew' || url.pathname.startsWith('/api/crew/'))){
     if(await securityLocked()){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Private Room paused by owner'}));return;}
