@@ -19,7 +19,7 @@ function standalone(html,peerBuild='local-p2p-v3'){
  html=exact(html,"const live=location.hostname==='ata24-review-gateway-production.up.railway.app'&&\n  /^\\/panel-mosaic-lab\\/(?:unified|cockpit)\\/(?:index\\.html)?$/.test(location.pathname);","const live=true; // GitHub standalone entry");
  // The private database connector is not a public data source.
  html=html.replace(/<script\b[^>]*src="[^"]*iran-navdata-client-v2\.js[^"]*"[^>]*><\/script>/g,'');
- const notice='<script>window.B737StandaloneRelease=Object.freeze({commit:"'+RELEASE+'",peerBuild:"'+peerBuild+'",mode:"GITHUB_ONLY",privateRoom:"P2P_DIRECT_V3",privateNavdata:false});</script><script src="./peer-authority-v2.js?v='+peerBuild+'" defer></script><script src="./peer-room-v2.js?v='+peerBuild+'" defer></script>';
+ const notice='<script>window.B737StandaloneRelease=Object.freeze({commit:"'+RELEASE+'",peerBuild:"'+peerBuild+'",mode:"GITHUB_ONLY",privateRoom:"P2P_DIRECT_V3",privateNavdata:false});</script><script src="./vendor/qrcode-generator-2.0.4.js?v='+peerBuild+'" defer></script><script src="./peer-authority-v2.js?v='+peerBuild+'" defer></script><script src="./peer-room-v2.js?v='+peerBuild+'" defer></script>';
  html=exact(html,'</head>',notice+'</head>');
  if(html.includes('ata24-review-gateway-production.up.railway.app'))throw Error('Railway redirect survived');
  return html;
@@ -73,6 +73,8 @@ function publish(){
    const source=path.join(ROOT,'tools','peer-room',file);
    bytes.set(COCKPIT+file,fs.readFileSync(source));
   }
+  // Local MIT-licensed QR library already present in the source repository.
+  bytes.set(COCKPIT+'vendor/qrcode-generator-2.0.4.js',fs.readFileSync(path.join(ROOT,COCKPIT,'vendor','qrcode-generator-2.0.4.js')));
   // Add checksum-verified cockpit sounds to the actual pinned release.
   require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});

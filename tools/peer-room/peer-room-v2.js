@@ -1,7 +1,35 @@
 'use strict';
 (function(win,doc){
  const protocol='B737-P2P-3',build=win.B737StandaloneRelease?.peerBuild||'local-p2p-v3',uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
- const wrap=x=>btoa(unescape(encodeURIComponent(JSON.stringify(x)))),unwrap=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
+ // Compress SDP locally; no signaling server or external QR service.
+ const b64=bytes=>btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const pack=async value=>{
+  const plain=new TextEncoder().encode(JSON.stringify(value));
+  if(typeof CompressionStream==='function'){
+   try{const stream=new Blob([plain]).stream().pipeThrough(new CompressionStream('deflate'));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    if(bytes.length<plain.length)return 'U3Z.'+b64(bytes);
+   }catch{}
+  }
+  return 'U3N.'+b64(plain);
+ };
+ const unpack=async input=>{
+  const s=input.trim();if(s.length>150000)throw Error('Pairing code too large');
+  if(!/^U3[ZN]\.[A-Za-z0-9_-]+$/.test(s)){
+   return JSON.parse(decodeURIComponent(escape(atob(s))));
+  }
+  let bytes=un64(s.slice(4));
+  if(s.startsWith('U3Z.')){
+   if(typeof DecompressionStream!=='function')throw Error('Use an updated Chrome or Safari for compressed invitations');
+   const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+   const chunks=[];let total=0;
+   try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>120000)throw Error('Decoded invitation too large');chunks.push(value);}}
+   finally{await reader.cancel().catch(()=>{});}
+   bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+ };
  const config={iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]};
  // No TURN relay or third-party billing key is enabled. Never publish credentials.
  const MAX_PACKET=262144,CONTROL_LIMIT=524288,FLIGHT_LIMIT=65536,GRACE_MS=12000;
@@ -10,7 +38,7 @@
  const root=new URL('.',doc.baseURI);
  const dialog=doc.createElement('dialog');dialog.id='peerRoomDialog';
  dialog.style.cssText='width:min(570px,92vw);max-height:85vh;overflow:auto;background:#14202d;color:#e9f5ff;border:1px solid #5e7e99;border-radius:12px;padding:18px;box-sizing:border-box;font:14px system-ui';
- dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Your code<textarea data-p="output" rows="4" readonly style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
+ dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Pairing code <span data-p="length"></span><textarea data-p="output" rows="2" readonly style="box-sizing:border-box;width:100%;font:12px monospace"></textarea></label></p><div data-p="qrbox" hidden style="background:white;color:#111;text-align:center;padding:12px;border-radius:8px;margin:10px 0"><div data-p="qr" style="display:flex;justify-content:center;overflow:auto"></div><p data-p="qrhint" style="margin:8px 0 0">Scan with the other device camera.</p></div><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="showqr">SHOW QR</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
  const el=k=>dialog.querySelector('[data-p="'+k+'"]'),status=s=>{el('status').textContent=s;};
  doc.body.append(dialog);
  function open(){if(!dialog.open)dialog.showModal();}
@@ -157,17 +185,37 @@
   if(pc.iceGatheringState==='complete')return;
   await new Promise(resolve=>{const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();},check=()=>{if(pc.iceGatheringState==='complete')done();},timer=setTimeout(done,12000);pc.addEventListener('icegatheringstatechange',check);});
  }
- function code(type){el('output').value=wrap({protocol,build,roomId,type,sdp:pc.localDescription.sdp});}
- function parse(type){const v=unwrap(el('input').value);if(v.protocol!==protocol||v.build!==build||v.type!==type||! /^[a-f0-9]{32}$/.test(v.roomId)||typeof v.sdp!=='string'||v.sdp.length>100000)throw Error('Invalid '+type+' code or different release');return v;}
+ function privateURL(value){
+  const u=new URL(location.href);u.searchParams.delete('crewRoom');u.hash='peer='+encodeURIComponent(value);return u.href;
+ }
+ function showQR(){
+  const value=el('output').value;if(!value)return status('Create an offer or answer first.');
+  el('qrbox').hidden=false;el('qr').replaceChildren();el('qrhint').textContent='Scan with the other device camera. Share only with your crew.';
+  if(typeof win.qrcode!=='function'){el('qrhint').textContent='QR generator unavailable. Copy the private link instead.';return;}
+  try{
+   const qr=win.qrcode(0,'M');qr.addData(privateURL(value),'Byte');qr.make();
+   const size=qr.getModuleCount(),canvas=doc.createElement('canvas'),cell=4;
+   canvas.width=canvas.height=(size+8)*cell;canvas.style.cssText='max-width:100%;height:auto;image-rendering:pixelated';
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+   for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*cell,(y+4)*cell,cell,cell);
+   el('qr').append(canvas);
+  }catch{el('qrhint').textContent='Invitation exceeds QR capacity. Copy the private link instead.';}
+ }
+ async function code(type){
+  const value=await pack({protocol,build,roomId,type,sdp:pc.localDescription.sdp});
+  el('output').value=value;el('length').textContent='('+value.length+' characters)';showQR();
+ }
+ async function parse(type){let raw=el('input').value.trim();if(/^https?:\/\//i.test(raw)){const u=new URL(raw);if(!u.hash.startsWith('#peer='))throw Error('Invalid invitation link');raw=decodeURIComponent(u.hash.slice(6));}const v=await unpack(raw);if(v.protocol!==protocol||v.build!==build||v.type!==type||! /^[a-f0-9]{32}$/.test(v.roomId)||typeof v.sdp!=='string'||v.sdp.length>100000)throw Error('Invalid '+type+' code or different release');return v;}
  async function busy(fn){try{for(const k of ['host','join','answer'])el(k).disabled=true;await fn();}catch(e){status(e.message);}finally{for(const k of ['host','join','answer'])el(k).disabled=false;}}
- el('host').onclick=()=>busy(async()=>{make('captain',uid());status('Gathering ICE candidates…');await pc.setLocalDescription(await pc.createOffer());await gather();code('offer');status('Copy this OFFER and send it to First Officer.');});
- el('join').onclick=()=>busy(async()=>{const v=parse('offer');make('firstOfficer',v.roomId);status('Creating answer…');await pc.setRemoteDescription({type:'offer',sdp:v.sdp});await pc.setLocalDescription(await pc.createAnswer());await gather();code('answer');status('Copy this ANSWER and return it to Captain.');});
- el('answer').onclick=()=>busy(async()=>{const v=parse('answer');if(role!=='captain'||v.roomId!==roomId)throw Error('Answer does not match this room');await pc.setRemoteDescription({type:'answer',sdp:v.sdp});status('Connecting…');});
+ el('host').onclick=()=>busy(async()=>{make('captain',uid());status('Gathering ICE candidates…');await pc.setLocalDescription(await pc.createOffer());await gather();await code('offer');status('Scan the OFFER QR on your phone, or copy the link.');});
+ el('join').onclick=()=>busy(async()=>{const v=await parse('offer');make('firstOfficer',v.roomId);status('Creating answer…');await pc.setRemoteDescription({type:'offer',sdp:v.sdp});await pc.setLocalDescription(await pc.createAnswer());await gather();await code('answer');status('Send the ANSWER link or code back to Captain.');});
+ el('answer').onclick=()=>busy(async()=>{const v=await parse('answer');if(role!=='captain'||v.roomId!==roomId)throw Error('Answer does not match this room');await pc.setRemoteDescription({type:'answer',sdp:v.sdp});status('Connecting…');});
  el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('output').value);status('Code copied.');}catch{el('output').select();status('Select and copy the code manually.');}};
- el('link').onclick=async()=>{const value=el('output').value;if(!value)return status('Create an offer or answer first.');const u=new URL(location.href);u.searchParams.delete('crewRoom');u.hash='peer='+encodeURIComponent(value);try{await navigator.clipboard.writeText(u.href);status('Private link copied. Share only with the intended crew member.');}catch{el('output').select();status('Clipboard unavailable; copy and send the code manually.');}};
+ el('link').onclick=async()=>{const value=el('output').value;if(!value)return status('Create an offer or answer first.');try{await navigator.clipboard.writeText(privateURL(value));status('Private link copied. Share only with the intended crew member.');}catch{el('output').select();status('Clipboard unavailable; copy and send the code manually.');}};
  // Invitation data stays in the URL fragment (not a server query or log).
  const invitation=new URL(location.href).hash;
  if(invitation.startsWith('#peer=')){try{if(invitation.length>150000)throw Error('Invitation too large');el('input').value=decodeURIComponent(invitation.slice(6));open();status('Private pairing code received. Join as FO or apply answer as Captain.');}catch(e){status(e.message);}finally{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u);}}
+ el('showqr').onclick=showQR;
  el('close').onclick=()=>dialog.close();el('leave').onclick=()=>{fail('Room ended');const u=new URL(location.href);u.searchParams.delete('crewRoom');location.replace(u.href);};
  el('diag').onclick=async()=>{const d=win.B737CrewDiagnosticsV1?.report?.()||{};let pair=null;try{const stats=await pc?.getStats();stats?.forEach(s=>{if(s.type==='candidate-pair'&&s.state==='succeeded'&&(s.nominated||s.selected))pair=s;});if(pair&&Number.isFinite(pair.currentRoundTripTime))rtt=Math.round(pair.currentRoundTripTime*1000);}catch{}el('stats').textContent=JSON.stringify({...win.B737PeerRoomV2?.diagnostics(),rttMs:rtt,cockpit:d},null,2);};
 })(window,document);
