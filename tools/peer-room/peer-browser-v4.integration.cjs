@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
 const {chromium}=require(process.env.PEER_PLAYWRIGHT_PATH||'playwright');
 const mqttMode=!!process.env.UNIFIED_MQTT_BUNDLE;
 const publicMode=process.env.UNIFIED_PUBLIC_SIGNAL==='1';
-const adapter=`(async()=>{const p=window.B737PeerRoomV2,d=p.diagnostics(),id=crypto.randomUUID().replaceAll('-','');window.testPeer={events:[],ready:false,call:(action,data={})=>p.request(action,{roomId:d.roomId,client:id,...data})};await testPeer.call('cockpit');const f=p.feed();for(const n of ['roster','command','flight','scenario','shared'])f.addEventListener(n,e=>testPeer.events.push({name:n,data:JSON.parse(e.data)}));f.addEventListener('open',()=>testPeer.ready=true);})().catch(e=>window.testError=e.message);`;
+const adapter=`(async()=>{const p=window.B737PeerRoomV2,d=p.diagnostics(),id=d.client;window.testPeer={events:[],ready:false,call:(action,data={})=>p.request(action,{roomId:d.roomId,client:id,...data})};await testPeer.call('cockpit');const f=p.feed();for(const n of ['roster','command','flight','scenario','shared'])f.addEventListener(n,e=>testPeer.events.push({name:n,data:JSON.parse(e.data)}));f.addEventListener('open',()=>testPeer.ready=true);})().catch(e=>window.testError=e.message);`;
 const server=http.createServer((req,res)=>{const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1);res.setHeader('Cache-Control','no-store');
  if(file==='peer-cockpit-v4.js'){res.setHeader('Content-Type','application/javascript');return res.end(adapter);}
  if(file==='vendor/mqtt-5.10.4.min.js'){res.setHeader('Content-Type','application/javascript');return res.end(fs.readFileSync(process.env.UNIFIED_MQTT_BUNDLE));}
