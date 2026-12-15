@@ -233,7 +233,9 @@
         break;
       }
       case 'airspeed': {
-        const mach=text(504,682,41),ias=rollingReadout(504,893,49,3,'#b4f77a');
+        const mach=text(504,682,41,'#eae8d9'),ias=rollingReadout(504,893,49,3,'#eae8d9');
+        mach.setAttribute('font-weight','500');
+        ias.element.setAttribute('font-weight','500');
         const bugNames=['bug-1','bug-2','bug-3','bug-4'], oranges=['orange-1','orange-2'];
         [...bugNames,...oranges,'limit-needle','ias-needle','set-knob'].forEach(place);
         const manual=svg(movable,'text',{x:143,y:662,fill:'#ffcc79','font-size':16});
