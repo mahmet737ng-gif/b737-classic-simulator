@@ -15,11 +15,10 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_id: ${{ steps.pages_upload.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -279,32 +278,75 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload one Pages artifact
+        id: pages_upload
+        uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages
           path: 'web-dist'
-      - name: Verify exactly one Pages artifact is indexed before deployment
+          retention-days: 7
+  # A separate runner/job avoids the artifact service's same-job indexing race.
+  # Retry deployment only; never upload duplicate artifacts on transient failure.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
+    steps:
+      - name: Verify the exact uploaded Pages artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        shell: bash
         run: |
+          set -euo pipefail
           for attempt in $(seq 1 24); do
-            found="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and (.expired == false))] | length' || echo unavailable)"
-            if [ "$found" = "1" ]; then
-              echo "Exactly one github-pages artifact is visible to Actions REST API."
+            result="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and (.expired == false)) | .id] | join(",")' || echo unavailable)"
+            if [ "$result" = "$EXPECTED_ARTIFACT_ID" ] && [ -n "$EXPECTED_ARTIFACT_ID" ]; then
+              echo "Exact Pages artifact $result is visible; allow cross-service indexing."
+              sleep 30
               exit 0
             fi
-            if [ "$found" != "0" ] && [ "$found" != "unavailable" ]; then
-              echo "::error::Expected one github-pages artifact, got $found. Start a fresh workflow run rather than rerunning artifact upload."
+            if [ -n "$result" ] && [ "$result" != unavailable ]; then
+              echo "::error::Unexpected Pages artifact ID(s): $result; expected $EXPECTED_ARTIFACT_ID. Start a fresh run."
               exit 1
             fi
-            sleep 3
+            sleep 5
           done
-          echo "::error::Pages artifact is not yet visible to the deployment API."
+          echo "::error::The exact uploaded Pages artifact is not visible to Actions."
           exit 1
-      - id: deployment
+      - name: Deploy verified Pages artifact
+        id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
         with:
-          # Large owner-approved cockpit imagery can remain in syncing_files
-          # longer than the 10-minute default. Do not lose a verified build.
+          artifact_name: github-pages
+          timeout: 600000
+          error_count: 30
+          reporting_interval: 10000
+      - name: Allow transient Pages service errors to recover
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - name: Retry deployment without re-uploading
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
+          timeout: 600000
+          error_count: 30
+          reporting_interval: 10000
+      - name: Back off before final deployment attempt
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry.outcome == 'failure'
+        run: sleep 120
+      - name: Final deployment attempt (fails workflow if unsuccessful)
+        id: deployment_final
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
           timeout: 600000
           error_count: 30
           reporting_interval: 10000
