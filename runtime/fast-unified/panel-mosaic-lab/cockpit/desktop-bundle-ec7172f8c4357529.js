@@ -453,7 +453,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./hydraulic-brake-gauge-main-v1.js?v=BRAKE-FRONTAL-0001 */
+/* ./hydraulic-brake-gauge-main-v1.js?v=BRAKE-FRONTAL-0001&amp;fix=CDK-20261215-01 */
 try{
 /* B737 Classic frontal FO brake accumulator gauge.
  * FCOM gauge display 0..4 x1000 PSI; calibrated physical photo pivot
@@ -521,6 +521,7 @@ try{
    flag=E(canvas,'text',{x:c,y:z+4,'text-anchor':'middle','font-size':17,
     fill:'#ffbe6b',visibility:'hidden'},'--');
    tip=E(canvas,'title',{});
+   rotor.setAttribute('transform','rotate('+angle(0)+' '+CAL.cx+' '+CAL.cy+')');
    pressure=undefined;return true;
   }
   function source(){
@@ -534,7 +535,7 @@ try{
    if(n===pressure)return n;
    pressure=n;updates++;
    if(n===null){
-    rotor.setAttribute('visibility','hidden');flag.setAttribute('visibility','visible');
+    rotor.setAttribute('visibility','visible');flag.setAttribute('visibility','visible');
     tip.textContent='Brake pressure sensor invalid';
    }else{
     rotor.setAttribute('visibility','visible');flag.setAttribute('visibility','hidden');

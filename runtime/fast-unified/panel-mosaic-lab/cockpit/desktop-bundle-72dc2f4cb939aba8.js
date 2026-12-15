@@ -1,6 +1,6 @@
 (async()=>{
 ;
-/* ./engine-indication-live-v2.js?v=CH7-FUEL-USED-0001 */
+/* ./engine-indication-live-v2.js?v=CH7-FUEL-USED-0001&amp;fix=CDK-20261215-01 */
 try{
 /* Unified EIS / Conventional engine instrumentation — one live ECU and one
  * Electrical V7. Source-indexed DB, sensor failure, CB/bus loss, trainer tests.
@@ -57,7 +57,8 @@ try{
     const x=result.engines[id].indications[p],key=p+'_'+side;
     const valid=x.status==='VALID'||x.status==='SENSOR_FAILURE_TRANSIENT'||
        (x.pointer==='HOLD_LAST'&&numeric(x.value));
-    const uncertain=x.status==='POWER_EFFECT_UNVERIFIED'||x.status==='POWER_UNKNOWN';
+    const uncertain=mode!=='EIS'&&(x.status==='POWER_EFFECT_UNVERIFIED'||x.status==='POWER_UNKNOWN');
+    const eisBlank=mode==='EIS'&&(x.power!=='ON'||x.status==='UNIT_FAILED'||x.status==='POWER_LOSS');
     const visualValue=numeric(x.value)?x.value:null;
     // Fuel USED selects accumulated mass on the digital roller only; the
     // analogue fuel-flow pointer must continue to follow instantaneous flow.
@@ -73,8 +74,8 @@ try{
     if(DOT.has(p)&&!sharedSync){
      const attr=mode==='EIS'?'data-eis-readout':'data-conventional-readout';
      const node=$('#region-main ['+attr+'="'+key+'"]');
-     const shown=x.status==='UNIT_FAILED'||x.status==='POWER_LOSS'?'hidden':uncertain?'unchanged':'visible';
-     if(node){node.dataset.engineLiveStatus=x.status;if(shown!=='unchanged')node.style.visibility=shown;}
+     const shown=eisBlank||x.status==='UNIT_FAILED'||x.status==='POWER_LOSS'?'hidden':uncertain?'unchanged':'visible';
+     if(node){node.dataset.engineLiveStatus=x.status;if(shown!=='unchanged'){node.style.visibility=shown;node.style.display=shown==='hidden'?'none':'';}}
      // The shared renderer consumes raw sensor units. Conventional oil
      // quantity is converted from percent to gallons by its display spec.
      const raw=p==='oilQuantity'?x.inputValue:digitalValue;
@@ -94,7 +95,7 @@ try{
      const group=$(pointerId);
      if(group){
       group.dataset.engineLiveStatus=x.status;
-      if(!uncertain){group.style.visibility=valid?'visible':'hidden';}
+      if(!uncertain){group.style.visibility=valid&&!eisBlank?'visible':'hidden';}
      }
      if(p==='oilQuantity'){} // Oil quantity has only the separate numeric EIS field.
      if(p!=='oilQuantity'&&p!=='vibration'&&p!=='oilTemperature'&&p!=='oilPressure'&&p!=='n1'&&p!=='egt'&&p!=='n2'&&p!=='fuelFlow')continue;
