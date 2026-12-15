@@ -7,8 +7,7 @@
   const peer=win.B737PeerRoomV2;
   if(!peer)return;
   const byId = id => doc.getElementById(id);
-  const client = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-    n => n.toString(16).padStart(2, '0')).join('');
+  const client = peer.diagnostics().client;
   const labels = {captain: 'Captain · Left Seat', firstOfficer: 'First Officer · Right Seat',
     instructor: 'Instructor', observer: 'Observer · View Only'};
   const hooked = new WeakSet();
