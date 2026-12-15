@@ -60,7 +60,7 @@ function installColdDark({bytes}){
    const headerEnd=text.indexOf(' */\ntry{\n',index);
    if(headerEnd<0)throw Error('Cold-dark module header '+target);
    const start=headerEnd+' */\ntry{\n'.length;
-   const end=text.indexOf('\n\n}catch(error){queueMicrotask(()=>{throw error});}',start);
+   const end=text.indexOf('\n}catch(error){queueMicrotask(()=>{throw error});}',start);
    if(end<0)throw Error('Cold-dark module boundary '+target);
    let replacement=source;
    if(target.endsWith('/instrument-lab/unified.js')){
@@ -72,7 +72,7 @@ function installColdDark({bytes}){
     replacement=exact(replacement,'headingFlag:rdmiNoPower||','rdmiNoPower,headingFlag:rdmiNoPower||');
    }
    new vm.Script(replacement,{filename:target});
-   bytes.set(file,Buffer.from(text.slice(0,start)+replacement+text.slice(end)));
+   bytes.set(file,Buffer.from(text.slice(0,start)+replacement.trimEnd()+'\n'+text.slice(end)));
    changed.add(file);matches++;
   }
   if(matches===0)throw Error('Cold-dark source is not installed into pinned runtime: '+target);
