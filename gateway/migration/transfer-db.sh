@@ -24,7 +24,7 @@ case "$mode" in
   : "${AGE_IDENTITY_FILE:?Set the path to the offline backup identity}"
   sha256sum --check "$archive.sha256"
   # Inspect the archive before changing the destination. Never clear a database.
-  age -d -i "$AGE_IDENTITY_FILE" "$archive" | pg_restore --list >/dev/null
+  age -d -i "$AGE_IDENTITY_FILE" "$archive" | pg_restore --file=/dev/null
   count="$(PGSERVICE=unified-target psql -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_%' AND c.relkind IN ('r','p','S','v','m','f')")"
   [[ "$count" = 0 ]] || { echo "Target not empty; refusing to restore" >&2; exit 1; }
   age -d -i "$AGE_IDENTITY_FILE" "$archive" |
