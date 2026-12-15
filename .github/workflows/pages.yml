@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       artifact_id: ${{ steps.pages_upload.outputs.artifact_id }}
+      proof_sha: ${{ steps.release_proof.outputs.proof_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -275,6 +276,11 @@ jobs:
           du -sh web-dist
           node tools/prune-pages-artifact.cjs
           du -sh web-dist
+      - name: Stamp final runtime and entrypoint SHA-256 proof
+        id: release_proof
+        run: |
+          node tools/verify-unified-release.cjs stamp "$GITHUB_SHA"
+          echo "proof_sha=$(sha256sum web-dist/panel-mosaic-lab/cockpit/release-proof.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -350,3 +356,24 @@ jobs:
           timeout: 600000
           error_count: 30
           reporting_interval: 10000
+  verify-live:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the publicly served Unified release and all five patched runtime bundles
+        env:
+          EXPECTED_MANIFEST_SHA: ${{ needs.build.outputs.proof_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if node tools/verify-unified-release.cjs verify "https://mahmet737ng-gif.github.io/b737-classic-simulator/" "$GITHUB_SHA" "$EXPECTED_MANIFEST_SHA"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Pages deployed but the public runtime bytes could not be verified."
+          exit 1

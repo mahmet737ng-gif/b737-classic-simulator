@@ -1,0 +1,62 @@
+'use strict';
+// A Pages deployment reports success before every CDN edge necessarily serves
+// the new runtime. Verify the served bytes, not just the deployment API.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const ROOT=path.join(__dirname,'..','web-dist');
+const MANIFEST='panel-mosaic-lab/cockpit/release-proof.json';
+const ENTRY='panel-mosaic-lab/cockpit/index.html';
+const ALIAS='panel-mosaic-lab/unified/index.html';
+const bundles=[
+ 'panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js',
+ 'engine/afds/desktop-bundle-041e2850eaa0172a.js',
+ 'engine/instruments/desktop-bundle-1bebb492be3f2ce6.js',
+ 'engine/instruments/desktop-bundle-3c2a43159f0a9d87.js',
+ 'engine/systems/desktop-bundle-1c26f618d23f066a.js'
+];
+const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
+function stamp(sha,root=ROOT){
+ if(!/^[a-f0-9]{40}$/.test(sha||''))throw Error('Missing exact checkout commit SHA');
+ const read=p=>fs.readFileSync(path.join(root,p));
+ const html=read(ENTRY).toString('utf8');
+ const alias=read(ALIAS).toString('utf8');
+ if(!alias.includes('../cockpit/'))throw Error('Unified alias does not open the verified cockpit');
+ const assets=[ENTRY,ALIAS];
+ for(const p of bundles){
+  const basename=path.basename(p);
+  if(!html.includes(basename+'?flight=PERF-AFDS-INSTR-20261215'))throw Error('Missing current overlay reference: '+p);
+  assets.push(p);
+ }
+ const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
+ fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify(proof,null,2)+'\n');
+ console.log('Stamped '+sha+' and '+assets.length+' final deployed files');return proof;
+}
+async function verify(url,sha,expectedManifestHash,fetcher=globalThis.fetch){
+ if(!/^[a-f0-9]{40}$/.test(sha||'')||!/^\w{64}$/.test(expectedManifestHash||''))throw Error('Invalid expected release identity');
+ const base=new URL(url.endsWith('/')?url:url+'/');
+ if(base.protocol!=='https:')throw Error('HTTPS required');
+ async function read(p){
+  const u=new URL(p,base);u.searchParams.set('verify',sha);
+  const res=await fetcher(u,{cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
+  if(!res.ok)throw Error('HTTP '+res.status+' '+p);
+  return Buffer.from(await res.arrayBuffer());
+ }
+ const raw=await read(MANIFEST);
+ if(digest(raw)!==expectedManifestHash)throw Error('CDN is not serving the exact built release manifest');
+ const proof=JSON.parse(raw.toString('utf8'));
+ if(proof.schema!=='UNIFIED_RELEASE_PROOF_V1'||proof.mainCommit!==sha)throw Error('Wrong release commit');
+ const expected=[ENTRY,ALIAS,...bundles];
+ if(JSON.stringify(proof.assets?.map(a=>a.path))!==JSON.stringify(expected))throw Error('Invalid asset list');
+ for(const a of proof.assets){
+  if(digest(await read(a.path))!==a.sha256)throw Error('Published byte mismatch '+a.path);
+  console.log('Verified live '+a.path+' '+a.sha256);
+ }
+ console.log('LIVE_UNIFIED_VERIFIED '+sha);return true;
+}
+async function main(){
+ const [mode,...args]=process.argv.slice(2);
+ if(mode==='stamp')return stamp(args[0]);
+ if(mode==='verify')return verify(...args);
+ throw Error('Expected stamp or verify');
+}
+if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
+module.exports={stamp,verify,digest};
