@@ -6,7 +6,7 @@ const ROOT=path.join(__dirname,'..','web-dist');
 const MANIFEST='panel-mosaic-lab/cockpit/release-proof.json';
 const ENTRY='panel-mosaic-lab/cockpit/index.html';
 const ALIAS='panel-mosaic-lab/unified/index.html';
-const peers=['peer-authority-v2.js','peer-room-v2.js','peer-cockpit-v2.js','vendor/qrcode-generator-2.0.4.js'].map(x=>'panel-mosaic-lab/cockpit/'+x);
+const peers=['peer-authority-v4.js','peer-room-v4.js','peer-cockpit-v4.js','vendor/qrcode-generator-2.0.4.js','vendor/peerjs-1.5.5.min.js'].map(x=>'panel-mosaic-lab/cockpit/'+x);
 const bundles=[
  'panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js',
  'engine/afds/desktop-bundle-041e2850eaa0172a.js',
@@ -37,7 +37,7 @@ function stamp(sha,root=ROOT){
   if(!html.includes(basename+'?flight=PERF-AFDS-INSTR-20261215'))throw Error('Missing current overlay reference: '+p);
   assets.push(p);
  }
- if(!html.includes('peerBuild:"'+sha+'"')||!html.includes('P2P_DIRECT_V3'))throw Error('Incorrect P2P protocol release');
+ if(!html.includes('peerBuild:"'+sha+'"')||!html.includes('P2P_ROOM_V4'))throw Error('Incorrect P2P protocol release');
  if(!html.includes('name="unified-cold-dark-fix" content="CDK-20261215-02"'))throw Error('Missing cold-dark build marker');
  assets.push(...peers,...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
  const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
