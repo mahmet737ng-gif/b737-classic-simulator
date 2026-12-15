@@ -6,6 +6,8 @@ function install({bytes}){
  function edit(path,fn){const old=bytes.get(base+path);if(!old)throw Error('Missing boot resource '+path);bytes.set(base+path,Buffer.from(fn(old.toString('utf8'))));}
  function once(s,a,b){if(s.split(a).length!==2)throw Error('Boot marker changed: '+a.slice(0,90));return s.replace(a,b);}
  edit('unified-welcome-v1.js',s=>{
+  s=once(s,"const forwardPhotos = forwardPieces.map(piece => imagesReady(piece, '.atlas-photo'));","const forwardPhotos = forwardPieces.map(piece => imagesReady(piece, '.atlas-photo'));\n    stage.unifiedForwardPending=forwardPieces.filter((_,index)=>!forwardPhotos[index]).map(piece=>piece.dataset.key||'?').join(',');\n    if(!installedOverhead)stage.unifiedForwardPending+=(stage.unifiedForwardPending?',':'')+'profile-specific overhead';\n    if(forwardPieces.length<18)stage.unifiedForwardPending+=(stage.unifiedForwardPending?',':'')+'atlas pieces '+forwardPieces.length+'/18';");
+  s=once(s,"if (!forward) labels.push('Loading Forward Overhead…');","if (!forward) labels.push('Loading Forward Overhead'+(stage.unifiedForwardPending?': '+stage.unifiedForwardPending:'')+'…');");
   s=once(s,"const text = stalled?'Something went wrong.':'';","const text = labels.length?(labels[labelIndex] || labels[0])+(stalled?' · '+Math.round((now-lastProgressAt)/1000)+'s without progress':''):'';");
   s=once(s,"    prewarm();\n    const now = performance.now();","    const now = performance.now();");
   s=once(s,"    if (priorityReady) releaseSystems();","    if (priorityReady) releaseSystems();\n    if(gate?.canEnter===true&&setup&&!startRequested)prewarm();");
@@ -27,6 +29,9 @@ function install({bytes}){
   s=once(s,"    field.style.cssText='display:block;width:100%;height:60px';","    field.style.cssText='display:block;width:100%;height:60px;pointer-events:auto';");
   return s;
  });
+ // apply() may already disconnect and clear the shared observer. Do not
+ // attempt to disconnect it a second time from its callback.
+ edit('irs-background-hash-clean-v1.js',s=>once(s,"if(apply()){watch.disconnect();watch=null;}","if(apply()&&watch){watch.disconnect();watch=null;}"));
  edit('sw.js',s=>{
   s=once(s,"+'-5';","+'-7-pages-fast-cache';");
   s=once(s," if(!/\\.(?:js|css)$/.test(u.pathname)||u.searchParams.has('ts'))return false;\n const version=u.searchParams.get('v')||'';"," if(!/\\.(?:js|css)$/.test(u.pathname))return false;\n // A 16-digit ghRelease is the actual content digest produced by the Pages publisher.\n // Do not mistake its 12-digit fallback release identifier for a content hash.\n if(/^[a-f0-9]{16}$/.test(u.searchParams.get('ghRelease')||''))return true;\n if(u.searchParams.has('ts'))return false;\n const version=u.searchParams.get('v')||'';");
