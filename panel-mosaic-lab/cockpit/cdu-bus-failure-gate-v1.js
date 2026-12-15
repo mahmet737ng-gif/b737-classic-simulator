@@ -27,7 +27,9 @@
    injecting&&(scenario.offBusKeys.includes('electronic1@115VAC')||
     bus?.generator1===false);
   station.dataset.busInjectionPower=loss?'OFF':'UNINJECTED';
-  aperture.style.filter=loss?'brightness(0)':'';
+  // The embedded CDU receives feed state and blanks its own CRT.
+  // Do not black out the physical faceplate, keys, or bezel.
+  aperture.style.removeProperty('filter');
   aperture.style.pointerEvents=loss?'none':'';
   const status=win.document.getElementById('cduStatus');
   if(status){
