@@ -20,7 +20,9 @@
   const raw=readRaw();
   if(!raw){reset();return;}
   if(win.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.paused===true){
-   if(!frame)frame=Model.stepFrame(null,raw,0);
+   // A paused reload must publish its initial frame immediately, not the old scenario.
+   if(!frame){frame=Model.stepFrame(null,raw,0);active=true;paints++;
+    win.dispatchEvent(new CustomEvent('b737:flight-presentation-frame',{detail:{schema:'B737_FLIGHT_PRESENTATION_FRAME_V1',source:VERSION,originalRevision:raw.revision,frame}}));}
    lastTime=null;
    return; // pause needs no continuous RAF/repainting
   }

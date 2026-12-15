@@ -93,6 +93,7 @@
   if(event.detail?.schema==='B737_FLIGHT_SCENARIO_STATE_V1')schedule(event.detail);
  });
  win.addEventListener('b737:flight-scenario-stopped',stopped);
+ win.addEventListener('b737:flight-scenario-loaded',()=>{latest=null;last=null;active=false;accumulatedAltitudeAngle=null;});
  function mount(){
   // An active scenario can predate this deferred bundle; attach without
   // requiring a second LOAD press.

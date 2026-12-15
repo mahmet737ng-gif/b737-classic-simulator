@@ -175,6 +175,7 @@
   win.dispatchEvent(new CustomEvent('b737:fma-fcc-clear'));
  }
  win.addEventListener('b737:flight-scenario-stopped',releaseToga);
+ win.addEventListener('b737:flight-scenario-loaded',releaseToga);
  // Above 400ft RA selecting another pitch mode terminates TO/GA. Below
  // 400ft only turning BOTH FD OFF may terminate the protected phase.
  win.addEventListener('b737:mcp-button-request',e=>{

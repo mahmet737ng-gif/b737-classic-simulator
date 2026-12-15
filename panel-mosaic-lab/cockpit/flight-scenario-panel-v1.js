@@ -236,6 +236,11 @@
     altitudeFt:state.altitudeFt,source:'FLIGHT_SCENARIO_ENGINE'})?.active===true;
   }catch(error){console.warn('FLT PHASE initial ECU context',error);return false;}
  }
+ function resetScenarioPresentation(){
+  lastPropulsionAt=-Infinity;lastPropulsion=null;lastEngineContextAt=0;
+  lastPublish=0;lastUI=0;tickErrorCount=0;lastTickError=null;previouslyCoupled=false;
+  win.dispatchEvent(new CustomEvent('b737:flight-scenario-loaded',{detail:{version:VERSION,revision:state.revision,preset:state.preset}}));
+ }
  function load(beforeStart){
   try{
    const preset=selectedPreset();
@@ -252,6 +257,7 @@
    if(typeof beforeStart==='function')beforeStart();
    win.B737ColdDarkGeneralPresetV1?.stop();
    state=next;
+   resetScenarioPresentation();
    win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_INITIAL_POSITION'});
    active=true;pause=preset==='FINAL_10';previouslyCoupled=false;lastTick=performance.now();lastPublish=0;
    syncInitialEngineContext();
@@ -419,7 +425,7 @@
   }else lastTick=now;
  }
  function mountSetupTabs(){
-  const select=by('flightPreset'),grid=select.closest('.flight-grid');
+  const select=by('flightPreset'),grid=select?.closest?.('.flight-grid');
   if(!grid||by('flightSetupTabs'))return;
   const root=doc.createElement('div');root.id='flightSetupTabs';
   grid.before(root);
@@ -519,7 +525,7 @@
   timer=win.setInterval(tick,100);mounted=true;
  }
  const api=Object.freeze({version:VERSION,getState:snapshot,getSelectedPreset:selectedPreset,startFromSelection:load,
-  loadScenario:config=>{win.B737ColdDarkGeneralPresetV1?.stop();state=Core.newScenario(config,approachThresholds(config));
+  loadScenario:config=>{win.B737ColdDarkGeneralPresetV1?.stop();state=Core.newScenario(config,approachThresholds(config));resetScenarioPresentation();
    win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_INITIAL_POSITION'});
    active=true;pause=state.preset==='FINAL_10';previouslyCoupled=false;lastTick=performance.now();
    syncInitialEngineContext();

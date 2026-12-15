@@ -87,9 +87,53 @@ function patchToga(s){
  return s;
 }
 function extract(s,name){const re=new RegExp("^/\\* [^\\n]*?/"+name.replaceAll(".","\\.")+"\\?[^\\n]* \\*/\\ntry\\{\\n","m");const m=s.match(re);if(!m)throw Error("missing "+name);const start=m.index+m[0].length,end=s.indexOf("\n\n}catch(error){queueMicrotask(()=>{throw error});}",start);if(end<0)throw Error("end "+name);return {start,end,source:s.slice(start,end)};}
+
+// Instrument and scenario reset: preserve pinned owners and apply only checked edits.
+const powerBlock="      const supply=window.B737UnifiedBusConsumerLiveV1;\n      let derived;\n      const busPowered=(id,voltage='115VAC')=>{\n        const reported=supply?.getBus?.(id,voltage)?.powered;\n        if(typeof reported==='boolean')return reported;\n        if(!derived){const input=window.B737ISNCockpitV1?.getElectricalState?.();const evaluated=input&&window.B737ElectricalV7?.evaluate?.(input);derived=evaluated?window.B737ClassicBusConsumersV1?.defineBuses?.(evaluated,{electricalState:input})||{}:{};}\n        return derived[id+'@'+voltage]?.powered===true;\n      };\n      const devicePowered=(name,bus)=>busPowered(bus)&&supply?.getDevice?.(name)?.state!=='OFF';\n";
+const flagsBlock="        const isCapt=station==='captain',electronic=isCapt?'electronic1':'electronic2';\n        const altPowered=devicePowered(isCapt?'Altimeter Captain':'Altimeter FO',electronic);\n        const asiPowered=devicePowered(isCapt?'Mach ASI Captain':'MachASI FO',electronic);\n        const vsiPowered=devicePowered(isCapt?'VSI Captain':'VSI FO',electronic);\n        const peer=window.B737UnifiedEfisSources?.project(isCapt?'FO':'CAPT',snapshot);\n        const captainRdmiPower=devicePowered('RDMI Captain','electronic2')||(nav?.irs===1&&peer?.irs===1&&busPowered('standby'));\n        const rdmiNoPower=isCapt&&!captainRdmiPower;\n        const chosen1=settings[station].adf1?adf(1):bearing(1),chosen2=settings[station].adf2?adf(2):bearing(2);\n        const state={...base,...settings[station],\n          altFlag:!altPowered,airDataOff:!asiPowered,ivsiOff:!vsiPowered,\n          headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),\n          bearingFlag:rdmiNoPower||(!Number.isFinite(chosen1)&&!Number.isFinite(chosen2)),\n          adfInop:rdmiNoPower,\n";
+function panelReset(s){
+ s=once(s," function load(beforeStart){",` function resetScenarioPresentation(){
+  lastPropulsionAt=-Infinity;lastPropulsion=null;lastEngineContextAt=0;
+  lastPublish=0;lastUI=0;tickErrorCount=0;lastTickError=null;previouslyCoupled=false;
+  win.dispatchEvent(new CustomEvent('b737:flight-scenario-loaded',{detail:{version:VERSION,revision:state.revision,preset:state.preset}}));
+ }
+ function load(beforeStart){`);
+ s=once(s,"   state=next;","   state=next;\n   resetScenarioPresentation();");
+ // API load must validate before stopping previous owners.
+ if(s.includes("state=prepareScenario(config);"))s=once(s,"state=prepareScenario(config);","state=prepareScenario(config);resetScenarioPresentation();");
+ else s=once(s,"state=Core.newScenario(config,approachThresholds(config));","state=Core.newScenario(config,approachThresholds(config));resetScenarioPresentation();");
+ s=once(s,"const select=by('flightPreset'),grid=select.closest('.flight-grid');","const select=by('flightPreset'),grid=select?.closest?.('.flight-grid');");
+ return s;
+}
+function motionReset(s){
+ s=once(s,"   if(!frame)frame=Model.stepFrame(null,raw,0);",`   // A paused reload must publish its initial frame immediately, not the old scenario.
+   if(!frame){frame=Model.stepFrame(null,raw,0);active=true;paints++;
+    win.dispatchEvent(new CustomEvent('b737:flight-presentation-frame',{detail:{schema:'B737_FLIGHT_PRESENTATION_FRAME_V1',source:VERSION,originalRevision:raw.revision,frame}}));}`);
+ return s;
+}
+function needleReset(s){
+ s=once(s," win.addEventListener('b737:flight-scenario-stopped',stopped);"," win.addEventListener('b737:flight-scenario-stopped',stopped);\n win.addEventListener('b737:flight-scenario-loaded',()=>{latest=null;last=null;active=false;accumulatedAltitudeAngle=null;});");
+ return s;
+}
+function togaReset(s){return once(s," win.addEventListener('b737:flight-scenario-stopped',releaseToga);"," win.addEventListener('b737:flight-scenario-stopped',releaseToga);\n win.addEventListener('b737:flight-scenario-loaded',releaseToga);");}
+function powerFix(s){
+ // Main had lost the instrument power projection present in the released version.
+ if(!s.includes("const supply=window.B737UnifiedBusConsumerLiveV1;"))s=once(s,"      const base={",powerBlock+"      const base={");
+ if(!s.includes("altFlag:!altPowered"))s=once(s,"        const state={...base,...settings[station],\n",flagsBlock);
+ // An unavailable or failed ADC is not valid merely because the scenario is active.
+ s=once(s,"        const altitude=live?.altitudeFt??adc?.pressureAltitudeFt??0;","        const adcRecord=snapshot?.['airdata.adc'+(station==='captain'?1:2)];\n        const adcInvalid=!!adcRecord&&(adcRecord.quality!=='VALID'||adc?.powered===false||adc?.failed===true);\n        const altitude=adc?.pressureAltitudeFt??live?.altitudeFt??0;");
+ s=once(s,"altFlag:!altPowered,airDataOff:!asiPowered,ivsiOff:!vsiPowered,","altFlag:!altPowered||adcInvalid,airDataOff:!asiPowered||adcInvalid,ivsiOff:!vsiPowered||adcInvalid,");
+ s=once(s,"ias:live?.indicatedSpeedKt??adc?.casKt??speedsForStation?.airspeedKts??0,","ias:adc?.casKt??live?.indicatedSpeedKt??speedsForStation?.airspeedKts??0,");
+ if(!s.includes("'b737:bus-consumer-snapshot'"))s=once(s,"'b737:avionics-data'])","'b737:avionics-data','b737:bus-consumer-snapshot','b737:electrical-distribution-changed','b737:cb-state-change'])");
+ s=once(s,"'b737:flight-scenario-stopped',","'b737:flight-scenario-stopped','b737:flight-scenario-loaded',");
+ return s;
+}
+
 function install({bytes}){
  const patches=[['panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js','flight-scenario-core-v1.js',patchCore],['engine/afds/desktop-bundle-041e2850eaa0172a.js','flight-scenario-panel-v1.js',patchPanel],['engine/afds/desktop-bundle-041e2850eaa0172a.js','classic-toga-ch4-v1.js',patchToga]];
  for(const [file,name,patch] of patches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing pinned flight bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
- const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set(patches.map(p=>p[0]))){const basename=file.split('/').pop();const old=basename+'?';if(!h.includes(old))throw Error('Flight bundle not referenced '+basename);h=h.replaceAll(old,old+'flight=PERF-AFDS-20261215&amp;');}bytes.set(entry,Buffer.from(h));
+ const instrumentPatches=[["engine/afds/desktop-bundle-041e2850eaa0172a.js","flight-scenario-panel-v1.js",panelReset],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","flight-display-motion-unified-v1.js",motionReset],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","flight-instrument-dynamics-v1.js",needleReset],["engine/instruments/desktop-bundle-3c2a43159f0a9d87.js","unified.js",powerFix],["engine/systems/desktop-bundle-1c26f618d23f066a.js","toga-unified-ch4-v1.js",togaReset]];
+ for(const [file,name,patch] of instrumentPatches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing instrument bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
+ const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set([...patches,...instrumentPatches].map(p=>p[0]))){const basename=file.split('/').pop();const old=basename+'?';if(!h.includes(old))throw Error('Flight bundle not referenced '+basename);h=h.replaceAll(old,old+'flight=PERF-AFDS-INSTR-20261215&amp;');}bytes.set(entry,Buffer.from(h));
 }
 module.exports={install,patchCore,patchPanel,patchToga};

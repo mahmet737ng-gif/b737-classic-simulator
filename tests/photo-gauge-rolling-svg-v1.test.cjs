@@ -29,8 +29,8 @@ test('actual airspeed SVG creates three physically clipped rolling columns',()=>
  assert.equal(nodes.filter(n=>n.tag==='clipPath').length,3);
  g.render({...p.api.defaults,ias:190.5,altitude:5000},false);
  const units=columns.find(n=>n.attrs['data-rolling-column']==='2');
- assert.ok(units.attrs.transform.includes('translate(0 -'));
- assert.deepEqual(units.children.map(x=>x.textContent),['9','0','1']);
+ assert.ok(Number(units.attrs.transform.match(/translate\(0 ([^)]+)\)/)[1])>0,'increasing IAS rolls DOWN; approved Ch10 direction');
+ assert.deepEqual(units.children.map(x=>x.textContent),['1','0','9']);
 });
 test('actual ALT SVG switches from four to five rotating digit drums at 10,000ft',()=>{
  const p=photo(),g=p.api.createGauge(p.host,'altimeter');
