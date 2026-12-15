@@ -1,18 +1,22 @@
 'use strict';
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PEER_PLAYWRIGHT_PATH||'playwright');
+const mqttMode=!!process.env.UNIFIED_MQTT_BUNDLE;
+const publicMode=process.env.UNIFIED_PUBLIC_SIGNAL==='1';
 const adapter=`(async()=>{const p=window.B737PeerRoomV2,d=p.diagnostics(),id=crypto.randomUUID().replaceAll('-','');window.testPeer={events:[],ready:false,call:(action,data={})=>p.request(action,{roomId:d.roomId,client:id,...data})};await testPeer.call('cockpit');const f=p.feed();for(const n of ['roster','command','flight','scenario','shared'])f.addEventListener(n,e=>testPeer.events.push({name:n,data:JSON.parse(e.data)}));f.addEventListener('open',()=>testPeer.ready=true);})().catch(e=>window.testError=e.message);`;
 const server=http.createServer((req,res)=>{const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1);res.setHeader('Cache-Control','no-store');
  if(file==='peer-cockpit-v4.js'){res.setHeader('Content-Type','application/javascript');return res.end(adapter);}
+ if(file==='vendor/mqtt-5.10.4.min.js'){res.setHeader('Content-Type','application/javascript');return res.end(fs.readFileSync(process.env.UNIFIED_MQTT_BUNDLE));}
  if(file==='peerjs.js'){res.setHeader('Content-Type','application/javascript');return res.end(fs.readFileSync(process.env.UNIFIED_PEERJS_BUNDLE));}
  if(file==='qrcode.js'){res.setHeader('Content-Type','application/javascript');return res.end(fs.readFileSync(path.join(__dirname,'../../panel-mosaic-lab/cockpit/vendor/qrcode-generator-2.0.4.js')));}
- if(['peer-authority-v4.js','peer-room-v4.js'].includes(file)){res.setHeader('Content-Type','application/javascript');return res.end(fs.readFileSync(path.join(__dirname,file)));}
- res.setHeader('Content-Type','text/html');res.end('<!doctype html><button data-crew-open>Room</button><script>window.B737PrivateRoomTestSignal={host:"127.0.0.1",port:9000,path:"/unified-test",secure:false,config:{iceServers:[]}};window.B737AircraftProfileStore={get:()=>({family:"B737-400"}),set:p=>window.hostProfile=p};</script><script src="/qrcode.js" defer></script><script src="/peerjs.js" defer></script><script src="/peer-authority-v4.js" defer></script><script src="/peer-room-v4.js" defer></script>');});
+ if(['peer-authority-v4.js','peer-room-v4.js','peer-mqtt-signal-v4.js'].includes(file)){res.setHeader('Content-Type','application/javascript');return res.end(fs.readFileSync(path.join(__dirname,file)));}
+ res.setHeader('Content-Type','text/html');res.end('<!doctype html><button data-crew-open>Room</button><script>'+(publicMode?'':mqttMode?'window.B737RoomMqttTestBrokers=["ws://127.0.0.1:1/mqtt","ws://"+location.host+"/mqtt"];window.B737PrivateRoomTestSignal={host:"127.0.0.1",port:1,secure:false};':'window.B737PrivateRoomTestSignal={host:"127.0.0.1",port:9000,path:"/unified-test",secure:false,config:{iceServers:[]}};')+'window.B737AircraftProfileStore={get:()=>({family:"B737-400"}),set:p=>window.hostProfile=p};</script><script src="/qrcode.js" defer></script><script src="/peerjs.js" defer></script><script src="/peer-authority-v4.js" defer></script><script src="/peer-room-v4.js" defer></script>');});
+let broker,wss;if(mqttMode&&!publicMode){broker=require('aedes')();const ws=require('ws');wss=new ws.WebSocketServer({server,path:'/mqtt'});wss.on('connection',socket=>broker.handle(ws.createWebSocketStream(socket)));}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});try{
  const page=async()=>{const c=await browser.newContext();const p=await c.newPage();p.on('pageerror',e=>console.error('PAGE',e.message));return p;};
  const ready=p=>p.waitForFunction(()=>window.testPeer?.ready===true,null,{timeout:35000});
  const host=await page();await host.goto(base);await host.locator('[data-crew-open]').click();await host.locator('[data-p=role]').selectOption('captain');await host.locator('[data-p=primary]').click();await ready(host);
- const copy=host.locator('[data-p=copy]');await copy.waitFor({state:'visible'});const invite=await copy.getAttribute('data-invite');assert.match(invite,/#room=[a-f0-9]{32}\.[a-f0-9]{32}$/);
+ const copy=host.locator('[data-p=copy]');await copy.waitFor({state:'visible'});const invite=await copy.getAttribute('data-invite');assert.match(invite,/#room=[a-f0-9]{32}\.[a-f0-9]{32}(?:\.m)?$/);if(mqttMode&&!publicMode)assert.equal(await host.evaluate(()=>B737PeerRoomV2.diagnostics().transport),'mqtt');
  assert.ok(await host.locator('[data-p=qr] canvas').isVisible());assert.equal(await host.locator('textarea').count(),0);
  async function join(role){const p=await page();await p.goto(invite);await p.locator('[data-p=role]').selectOption(role);await p.locator('[data-p=primary]').click();await ready(p);await p.waitForFunction(()=>!document.querySelector('#peerRoomDialog').open);assert.equal(await p.evaluate(()=>window.hostProfile.family),'B737-400');return p;}
  const fo=await join('firstOfficer');await fo.locator('[data-peer-start]').click();await host.waitForFunction(()=>B737PeerRoomV2.diagnostics().started);
@@ -30,4 +34,4 @@ const server=http.createServer((req,res)=>{const file=new URL(req.url,'http://12
  await host.locator('[data-peer-room]').click();host.once('dialog',d=>d.accept());await host.locator('[data-p=end]').click();
  for(const p of [fo,inst,obs,obs2])await p.waitForFunction(()=>B737PeerRoomV2.diagnostics().active===false);
  console.log('PASS V4 local WebRTC: role-only QR join, start, 100 ordered controls, same invitation for instructor and observers, profile and late shared state, independent telemetry, close.');
- }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
+ }finally{await browser.close();wss?.close();broker?.close();server.close();}})().catch(e=>{console.error(e);wss?.close();broker?.close();server.close();process.exitCode=1;});
