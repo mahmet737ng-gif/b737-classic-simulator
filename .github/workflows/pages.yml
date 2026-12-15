@@ -15,6 +15,8 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  room-qa:
+    uses: ./.github/workflows/private-room-v4.yml
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -297,7 +299,7 @@ jobs:
   # A separate runner/job avoids the artifact service's same-job indexing race.
   # Retry deployment only; never upload duplicate artifacts on transient failure.
   deploy:
-    needs: build
+    needs: [build, room-qa]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
