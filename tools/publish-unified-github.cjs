@@ -129,7 +129,7 @@ function publish(){
   bundle=exact(bundle,lobby,'/* P2P lobby is mounted separately. */');
   bundle=exact(bundle,crew,'/* Native crew adapter starts after P2P pairing. */');
   bytes.set(bundleName,Buffer.from(bundle));
-  for(const file of ['peer-authority-v4.js','peer-room-v4.js','peer-cockpit-v4.js']){
+  for(const file of ['peer-authority-v4.js','peer-room-v4.js','peer-cockpit-v4.js','peer-mqtt-signal-v4.js']){
    const source=path.join(ROOT,'tools','peer-room',file);
    bytes.set(COCKPIT+file,fs.readFileSync(source));
   }
@@ -138,6 +138,9 @@ function publish(){
   const peerJsBundle=process.env.UNIFIED_PEERJS_BUNDLE;
   if(!peerJsBundle||!fs.existsSync(peerJsBundle))throw Error('Pinned PeerJS 1.5.5 bundle required for Room V4');
   bytes.set(COCKPIT+'vendor/peerjs-1.5.5.min.js',fs.readFileSync(peerJsBundle));
+  const mqttBundle=process.env.UNIFIED_MQTT_BUNDLE;
+  if(!mqttBundle||!fs.existsSync(mqttBundle))throw Error('Pinned MQTT 5.10.4 bundle required');
+  bytes.set(COCKPIT+'vendor/mqtt-5.10.4.min.js',fs.readFileSync(mqttBundle));
   // Add checksum-verified cockpit sounds to the actual pinned release.
   require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});

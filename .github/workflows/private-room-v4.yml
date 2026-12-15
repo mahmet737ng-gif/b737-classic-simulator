@@ -1,11 +1,12 @@
 name: Private Room V4 persistent invitations
 on:
   push:
-    branches: [private-room-v4-persistent-invites]
+    branches: [private-room-v4-persistent-invites, private-room-v4-resilient-signaling]
     paths: ['tools/peer-room/**', '.github/workflows/private-room-v4.yml']
   pull_request:
     paths: ['tools/peer-room/**', '.github/workflows/private-room-v4.yml']
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -19,11 +20,12 @@ jobs:
           node-version: '22'
       - run: |
           node --check tools/peer-room/peer-room-v4.js
+          node --check tools/peer-room/peer-mqtt-signal-v4.js
           node --check tools/peer-room/peer-cockpit-v4.js
           node --check tools/publish-unified-github.cjs
           node tools/peer-room/peer-authority-v4.test.cjs
       - run: |
-          npm install --prefix "$RUNNER_TEMP/room-v4" --no-save --ignore-scripts --no-audit --no-fund peerjs@1.5.5 peer@1.0.2 playwright@1.58.2
+          npm install --prefix "$RUNNER_TEMP/room-v4" --no-save --ignore-scripts --no-audit --no-fund peerjs@1.5.5 peer@1.0.2 playwright@1.58.2 mqtt@5.10.4 aedes@0.51.3 ws@8.18.0
           "$RUNNER_TEMP/room-v4/node_modules/.bin/playwright" install --with-deps chromium
       - name: Local WebRTC multi-user browser test
         run: |
@@ -32,3 +34,14 @@ jobs:
           trap 'kill "$broker" 2>/dev/null || true; cat "$RUNNER_TEMP/peer.log"' EXIT
           for n in $(seq 1 20); do curl -fsS http://127.0.0.1:9000/unified-test && break || sleep 1; done
           PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/room-v4/node_modules/playwright" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/peerjs/dist/peerjs.min.js" node tools/peer-room/peer-browser-v4.integration.cjs
+
+      - name: Alternate encrypted rendezvous with primary endpoint unavailable
+        run: |
+          NODE_PATH="$RUNNER_TEMP/room-v4/node_modules" PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/room-v4/node_modules/playwright" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/peerjs/dist/peerjs.min.js" UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/mqtt/dist/mqtt.min.js" node tools/peer-room/peer-browser-v4.integration.cjs
+
+      - name: Public signaling endpoint smoke (external availability)
+        if: github.ref_name == 'private-room-v4-resilient-signaling'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          UNIFIED_PUBLIC_SIGNAL=1 NODE_PATH="$RUNNER_TEMP/room-v4/node_modules" PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/room-v4/node_modules/playwright" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/peerjs/dist/peerjs.min.js" UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/mqtt/dist/mqtt.min.js" node tools/peer-room/peer-browser-v4.integration.cjs

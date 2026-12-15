@@ -6,7 +6,7 @@ const ROOT=path.join(__dirname,'..','web-dist');
 const MANIFEST='panel-mosaic-lab/cockpit/release-proof.json';
 const ENTRY='panel-mosaic-lab/cockpit/index.html';
 const ALIAS='panel-mosaic-lab/unified/index.html';
-const peers=['peer-authority-v4.js','peer-room-v4.js','peer-cockpit-v4.js','vendor/qrcode-generator-2.0.4.js','vendor/peerjs-1.5.5.min.js'].map(x=>'panel-mosaic-lab/cockpit/'+x);
+const peers=['peer-authority-v4.js','peer-room-v4.js','peer-cockpit-v4.js','vendor/qrcode-generator-2.0.4.js','vendor/peerjs-1.5.5.min.js','peer-mqtt-signal-v4.js','vendor/mqtt-5.10.4.min.js'].map(x=>'panel-mosaic-lab/cockpit/'+x);
 const bundles=[
  'panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js',
  'engine/afds/desktop-bundle-041e2850eaa0172a.js',

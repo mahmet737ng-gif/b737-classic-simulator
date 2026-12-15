@@ -1,0 +1,107 @@
+'use strict';
+// MQTT is ONLY a rendezvous transport. SDP is authenticated/encrypted with
+// the invitation secret; all cockpit traffic stays on native WebRTC channels.
+(function(win){
+ const defaults=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+ const enc=new TextEncoder(),dec=new TextDecoder(),uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ const b64=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(''));
+ const un64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+ const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+ const digest=x=>crypto.subtle.digest('SHA-256',enc.encode(x));
+ const validPeer=x=>typeof x==='string'&&/^(unified737-)?[a-f0-9]{32}$/.test(x);
+ const validId=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
+ class Events{
+  constructor(){this.handlers=new Map();}
+  on(name,fn){if(!this.handlers.has(name))this.handlers.set(name,[]);this.handlers.get(name).push(fn);return this;}
+  emit(name,...args){for(const f of this.handlers.get(name)||[])try{f(...args);}catch(e){console.error('Room transport event',name,e);}}
+ }
+ function gather(pc){
+  if(pc.iceGatheringState==='complete')return Promise.resolve();
+  return new Promise(resolve=>{let timer;const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();},check=()=>{if(pc.iceGatheringState==='complete')done();};timer=setTimeout(done,5500);pc.addEventListener('icegatheringstatechange',check);});
+ }
+ class Connection extends Events{
+  constructor(owner,remote,id,label,outgoing){
+   super();this.owner=owner;this.peer=remote;this.id=id;this.label=label;this.open=false;this.closed=false;this.outgoing=outgoing;this.offer=null;this.answer=null;this.answering=false;this.applying=false;
+   this.pc=new RTCPeerConnection(owner.config);
+   this.pc.onconnectionstatechange=()=>{if(this.pc.connectionState==='failed')this.fail(Error('Direct WebRTC link failed (network/NAT)'));else if(this.pc.connectionState==='closed')this.close();};
+   this.pc.ondatachannel=e=>{if(outgoing||this.dataChannel||e.channel.label!==label){e.channel.close();return;}this.attach(e.channel);};
+   if(outgoing)this.attach(this.pc.createDataChannel(label,label==='flight'?{ordered:false,maxRetransmits:0}:{ordered:true}));
+   this.timer=setTimeout(()=>{if(!this.open)this.fail(Error('WebRTC negotiation timed out'));},28000);
+  }
+  attach(ch){
+   this.dataChannel=ch;
+   ch.onopen=()=>{if(this.closed)return;this.open=true;clearTimeout(this.timer);clearInterval(this.retry);this.emit('open');};
+   ch.onmessage=e=>{if(this.closed||typeof e.data!=='string'||e.data.length>256000)return;try{this.emit('data',JSON.parse(e.data));}catch{}};
+   ch.onclose=()=>this.close();ch.onerror=()=>this.fail(Error('WebRTC data channel error'));
+  }
+  send(data){if(!this.open||this.closed)throw Error('Connection not open');this.dataChannel.send(JSON.stringify(data));}
+  async signal(kind,sdp){await this.owner.publish({from:this.owner.id,to:this.peer,id:this.id,label:this.label,kind,sdp,at:Date.now()});}
+  async negotiate(){
+   try{await this.pc.setLocalDescription(await this.pc.createOffer());await gather(this.pc);if(this.closed)return;this.offer=this.pc.localDescription.sdp;await this.signal('offer',this.offer);this.retry=setInterval(()=>{if(!this.closed&&!this.applying&&!this.pc.remoteDescription)void this.signal('offer',this.offer).catch(()=>{});},1800);}
+   catch(e){this.fail(e);}
+  }
+  async receive(msg){
+   if(this.closed)return;
+   if(msg.kind==='offer'&&!this.outgoing){
+    if(this.answer){await this.signal('answer',this.answer);return;}
+    if(this.answering)return;this.answering=true;
+    try{await this.pc.setRemoteDescription({type:'offer',sdp:msg.sdp});await this.pc.setLocalDescription(await this.pc.createAnswer());await gather(this.pc);if(this.closed)return;this.answer=this.pc.localDescription.sdp;await this.signal('answer',this.answer);}
+    catch(e){this.fail(e);}
+   }else if(msg.kind==='answer'&&this.outgoing&&!this.pc.remoteDescription&&!this.applying){
+    this.applying=true;try{await this.pc.setRemoteDescription({type:'answer',sdp:msg.sdp});clearInterval(this.retry);}catch(e){this.fail(e);}finally{this.applying=false;}
+   }
+  }
+  fail(e){if(this.closed)return;this.emit('error',e);this.close();}
+  close(){if(this.closed)return;this.closed=true;this.open=false;clearTimeout(this.timer);clearInterval(this.retry);try{this.dataChannel?.close();this.pc.close();}catch{}this.owner.connections.delete(this.id);this.emit('close');}
+ }
+ class EncryptedRoomPeer extends Events{
+  constructor(id,{roomId,secret,config,urls=defaults}){
+   super();this.id=id||uid();this.config=config;this.roomId=roomId;this.secret=secret;this.urls=urls;this.clients=[];this.online=new Set();this.connections=new Map();this.destroyed=false;this.disconnected=true;this.opened=false;this.endedIds=new Map();
+   void this.start().catch(e=>{if(!this.destroyed)this.emit('error',e);});
+  }
+  async start(){
+   if(!win.mqtt?.connect||!crypto.subtle)throw Error('Encrypted signaling is unavailable');
+   const [key,topic]=await Promise.all([digest('unified-sdp-key-v1:'+this.roomId+':'+this.secret),digest('unified-sdp-topic-v1:'+this.roomId+':'+this.secret)]);
+   this.key=await crypto.subtle.importKey('raw',key,{name:'AES-GCM'},false,['encrypt','decrypt']);this.topic='unified737/sdp/v1/'+hex(topic);
+   if(this.destroyed)return;
+   for(const url of this.urls){
+    let c;try{c=win.mqtt.connect(url,{clientId:'u'+uid().slice(0,20),protocolVersion:4,clean:true,keepalive:25,reconnectPeriod:2500,connectTimeout:7000,resubscribe:false,queueQoSZero:false});}catch{continue;}
+    this.clients.push(c);
+    c.on('connect',()=>{if(this.destroyed)return;c.subscribe(this.topic,{qos:0},(err,granted)=>{
+     if(err||!granted?.length||granted[0].qos===128||this.destroyed||!c.connected)return;
+     this.online.add(c);this.disconnected=false;if(!this.opened){this.opened=true;this.emit('open',this.id);}
+    });});
+    const offline=()=>{this.online.delete(c);if(!this.online.size&&!this.disconnected){this.disconnected=true;this.emit('disconnected');}};
+    c.on('close',offline);c.on('offline',offline);c.on('error',()=>{});
+    c.on('message',(topic,payload)=>{if(topic===this.topic&&payload.length<180000)void this.receive(payload.toString()).catch(()=>{});});
+   }
+   if(!this.clients.length)throw Error('No signaling endpoints available');
+  }
+  async publish(msg){
+   if(this.destroyed)throw Error('Session closed');
+   const iv=crypto.getRandomValues(new Uint8Array(12)),body=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(this.topic)},this.key,enc.encode(JSON.stringify(msg)));
+   const packet=JSON.stringify({v:1,i:b64(iv),c:b64(new Uint8Array(body))});
+   for(const client of this.online)if(client.connected)client.publish(this.topic,packet,{qos:0,retain:false});
+  }
+  async receive(raw){
+   if(this.destroyed||!this.key)return;
+   const packet=JSON.parse(raw);if(packet.v!==1||typeof packet.i!=='string'||typeof packet.c!=='string')return;
+   const iv=un64(packet.i);if(iv.length!==12)return;
+   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(this.topic)},this.key,un64(packet.c));
+   const m=JSON.parse(dec.decode(clear));
+   if(this.destroyed||m.to!==this.id||!validPeer(m.from)||m.from===this.id||!validId(m.id)||!['control','flight'].includes(m.label)||!['offer','answer'].includes(m.kind)||typeof m.sdp!=='string'||m.sdp.length>100000||!Number.isFinite(m.at)||Math.abs(Date.now()-m.at)>120000)return;
+   let conn=this.connections.get(m.id);
+   if(!conn){
+    if(m.kind!=='offer'||this.connections.size>=72||this.endedIds.has(m.id))return;
+    if(this.id.startsWith('unified737-')?m.label!=='control':m.label!=='flight'||m.from!=='unified737-'+this.roomId)return;
+    conn=new Connection(this,m.from,m.id,m.label,false);this.track(conn);this.emit('connection',conn);
+   }
+   if(conn.peer===m.from&&conn.label===m.label)await conn.receive(m);
+  }
+  track(conn){this.connections.set(conn.id,conn);conn.on('close',()=>{this.endedIds.set(conn.id,Date.now());if(this.endedIds.size>512)this.endedIds.delete(this.endedIds.keys().next().value);});}
+  connect(remote,opts){if(this.destroyed||!validPeer(remote))throw Error('Invalid destination');const c=new Connection(this,remote,uid(),opts.label,true);this.track(c);void c.negotiate();return c;}
+  reconnect(){/* MQTT clients automatically reconnect and resubscribe. */}
+  destroy(){if(this.destroyed)return;this.destroyed=true;for(const c of [...this.connections.values()])c.close();for(const c of this.clients)try{c.end(true);}catch{}this.online.clear();this.disconnected=true;}
+ }
+ win.B737EncryptedRoomPeer=EncryptedRoomPeer;
+})(window);
