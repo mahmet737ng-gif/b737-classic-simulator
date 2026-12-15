@@ -90,6 +90,6 @@ function extract(s,name){const re=new RegExp("^/\\* [^\\n]*?/"+name.replaceAll("
 function install({bytes}){
  const patches=[['panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js','flight-scenario-core-v1.js',patchCore],['engine/afds/desktop-bundle-041e2850eaa0172a.js','flight-scenario-panel-v1.js',patchPanel],['engine/afds/desktop-bundle-041e2850eaa0172a.js','classic-toga-ch4-v1.js',patchToga]];
  for(const [file,name,patch] of patches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing pinned flight bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
- const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set(patches.map(p=>p[0]))){const basename=file.split('/').pop();const re=new RegExp('('+basename.replaceAll('.','\\\\.')+'\\\\?[^\"]*)\"','g');if(!re.test(h))throw Error('Flight bundle not referenced '+basename);re.lastIndex=0;h=h.replace(re,'$1&amp;flight=PERF-AFDS-20261215\"');}bytes.set(entry,Buffer.from(h));
+ const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set(patches.map(p=>p[0]))){const basename=file.split('/').pop();const old=basename+'?';if(!h.includes(old))throw Error('Flight bundle not referenced '+basename);h=h.replaceAll(old,old+'flight=PERF-AFDS-20261215&amp;');}bytes.set(entry,Buffer.from(h));
 }
 module.exports={install,patchCore,patchPanel,patchToga};
