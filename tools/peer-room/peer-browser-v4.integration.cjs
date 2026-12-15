@@ -14,13 +14,14 @@ const server=http.createServer((req,res)=>{const file=new URL(req.url,'http://12
 let broker,wss;if(mqttMode&&!publicMode){broker=require('aedes')();const ws=require('ws');wss=new ws.WebSocketServer({server,path:'/mqtt'});wss.on('connection',socket=>broker.handle(ws.createWebSocketStream(socket)));}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});try{
  const page=async()=>{const c=await browser.newContext();const p=await c.newPage();p.on('pageerror',e=>console.error('PAGE',e.message));return p;};
- const ready=p=>p.waitForFunction(()=>window.testPeer?.ready===true,null,{timeout:35000});
+ const ready=p=>p.waitForFunction(()=>window.testPeer?.ready===true,null,{timeout:publicMode?60000:35000});
  const host=await page();await host.goto(base);await host.locator('[data-crew-open]').click();await host.locator('[data-p=role]').selectOption('captain');await host.locator('[data-p=primary]').click();await ready(host);
  const copy=host.locator('[data-p=copy]');await copy.waitFor({state:'visible'});const invite=await copy.getAttribute('data-invite');assert.match(invite,/#room=[a-f0-9]{32}\.[a-f0-9]{32}(?:\.m)?$/);if(mqttMode&&!publicMode)assert.equal(await host.evaluate(()=>B737PeerRoomV2.diagnostics().transport),'mqtt');
  assert.ok(await host.locator('[data-p=qr] canvas').isVisible());assert.equal(await host.locator('textarea').count(),0);
  async function join(role){const p=await page();await p.goto(invite);await p.locator('[data-p=role]').selectOption(role);await p.locator('[data-p=primary]').click();await ready(p);await p.waitForFunction(()=>!document.querySelector('#peerRoomDialog').open);assert.equal(await p.evaluate(()=>window.hostProfile.family),'B737-400');return p;}
  const fo=await join('firstOfficer');await fo.locator('[data-peer-start]').click();await host.waitForFunction(()=>B737PeerRoomV2.diagnostics().started);
  const call=(p,action,data)=>p.evaluate(({action,data})=>testPeer.call(action,data),{action,data});
+ if(publicMode){const r=await call(fo,'command',{commands:[{requestId:'public-smoke-0001',command:{type:'toggle',id:'test-switch',value:'ON'}}]});assert.equal(r.results[0].sequence,1);await host.waitForFunction(()=>testPeer.events.some(e=>e.name==='command'&&e.data.id==='test-switch'));console.log('PASS PUBLIC SIGNALING + WebRTC: '+await host.evaluate(()=>B737PeerRoomV2.diagnostics().transport));await host.locator('[data-peer-room]').click();host.once('dialog',d=>d.accept());await host.locator('[data-p=end]').click();await fo.waitForFunction(()=>B737PeerRoomV2.diagnostics().active===false);return;}
  for(let i=0;i<100;i++){const r=await call(i%2?fo:host,'command',{commands:[{requestId:'browser-'+String(i).padStart(8,'0'),command:{type:'toggle',id:'test-switch',value:i%2?'ON':'OFF'}}]});assert.equal(r.results[0].sequence,i+1);}
  for(const p of [host,fo])await p.waitForFunction(()=>testPeer.events.filter(e=>e.name==='command').length===100);
  const inst=await join('instructor'),obs=await join('observer'),obs2=await join('observer');
