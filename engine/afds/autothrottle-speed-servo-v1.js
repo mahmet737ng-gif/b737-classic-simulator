@@ -53,7 +53,17 @@
   const fresh=previous.active===true&&previous.engineCount===running.length;
   let integral=fresh?previous.integral:0;
   const kp=.75,ki=.006;
-  const feedforward=holdN1(out.iasKt,flight.vsFpm??0);
+  let feedforward=holdN1(out.iasKt,flight.vsFpm??0);
+  // Invert the live training energy model, not the obsolete speed polynomial.
+  const plant=flight.propulsion;
+  if(plant?.calibrated===false&&finite(plant.dragN,0,1e7)&&finite(plant.thrustN,1,1e7)&&
+     finite(plant.massKg,30000,75000)){
+   const n1=running.map(id=>engines[id].n1Percent);
+   const normalized=n1.reduce((sum,n)=>sum+Math.pow(clamp((n-22)/78,0,1),1.25),0);
+   const velocity=Math.max((flight.tasKt??flight.iasKt)*.514444,35);
+   const required=Math.max(0,plant.dragN+plant.massKg*9.80665*(flight.vsFpm??0)*.3048/60/velocity);
+   if(normalized>.01)feedforward=clamp(22+78*Math.pow(required/(plant.thrustN/normalized*running.length),.8),IDLE_N1,92);
+  }
   // Anti-windup: integrate only where the N1 range permits correction,
   // or when the error would move the demand back into the permitted range.
   const unsaturated=feedforward+kp*out.errorKt+ki*integral;

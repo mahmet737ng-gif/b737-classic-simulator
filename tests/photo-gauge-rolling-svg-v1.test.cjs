@@ -52,3 +52,13 @@ test('photo airspeed orange bug sprites disappear when MCP command is unavailabl
  g.render({...p.api.defaults,orangeBugs:[240,240]},false);
  assert.ok(oranges.every(n=>n.attrs.display==='inline'));
 });
+
+test('ADC loss blanks IAS and altitude drums; valid zero and recovery repaint',()=>{
+ const p=photo(),a=p.api.createGauge(p.host,'airspeed'),b=p.api.createGauge(p.host,'altimeter');
+ const group=(g,kind)=>p.tree(g.canvas).filter(n=>n.attrs['data-rolling-digits']===kind);
+ a.render({...p.api.defaults,ias:0,airDataOff:false});assert.equal(group(a,'airspeed')[0].attrs.display,'inline');
+ a.render({...p.api.defaults,ias:190,airDataOff:true});assert.equal(group(a,'airspeed')[0].attrs.display,'none');
+ b.render({...p.api.defaults,altitude:12340,altFlag:true});assert.ok(group(b,'altimeter').every(x=>x.attrs.display==='none'));
+ b.render({...p.api.defaults,altitude:12340,altFlag:false});assert.equal(group(b,'altimeter')[1].attrs.display,'inline');
+ a.render({...p.api.defaults,ias:0,airDataOff:false});assert.equal(group(a,'airspeed')[0].attrs.display,'inline');
+});

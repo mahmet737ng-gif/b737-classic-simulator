@@ -14,7 +14,8 @@ assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a','Manual N1 phy
 assert.ok(read('panel-mosaic-lab/cockpit/throttle-levers.js').includes('b737:toga-request'));
 assert.ok(read('panel-mosaic-lab/cockpit/fuel-used-physical-ch7-v1.js').includes('pointercancel'));
 assert.ok(read('panel-mosaic-lab/cockpit/smiths-fuel-quantity-v1.js').includes('Math.floor(Math.max(0, raw) / 20) * 20'));
-assert.ok(read('panel-mosaic-lab/cockpit/engine-indication-live-v2.js').includes('fuelResetDueAt=now+1000'));
+const fuelReset=read('panel-mosaic-lab/cockpit/engine-indication-live-v2.js');
+assert.ok(fuelReset.includes('fuelResetDueAt=now+1500')&&fuelReset.includes('fuelResetZeroUntil=now+4500'),'owner-approved 1.5s hold and 3s roll to zero');
 assert.ok(read('panel-mosaic-lab/cockpit/manual-n1-live-v1.js').includes('atInfluenced:false'));
 let m={power:true,controls:{atArm:true},modes:{vertical:'LVL_CHG',thrust:'RETARD'}};
 let fuelFmc=false,tick=null;const commands=[],visual=[];

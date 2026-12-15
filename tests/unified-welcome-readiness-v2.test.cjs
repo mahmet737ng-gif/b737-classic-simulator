@@ -58,7 +58,7 @@ test('compiled entry loads the gate and a new welcome cache key without mutating
  const index=read('index.html'),gate=index.indexOf('unified-welcome-readiness-v2.js'),
   welcome=index.indexOf('unified-welcome-v1.js');
  assert.ok(gate>0&&welcome>gate,'helper must be listed ahead of the welcome controller');
- assert.match(index,/unified-welcome-v1\.js\?v=WELCOME-GATE-0001/);
+ assert.match(index,/unified-welcome-v1\.js\?v=WELCOME-THREE-SECTIONS-0001/);
  assert.match(index,/id="unifiedWelcome"/);
  assert.match(index,/src="\.\/app\.js/);
 });

@@ -25,7 +25,7 @@ function fixture(vertical='LVL_CHG',altitudeFt=10182){
   addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);},
   dispatchEvent(e){for(const fn of listeners.get(e.type)||[])fn(e);},
   setInterval(fn,ms){if(ms===100)timer=fn;return 1;},
-  B737ISNCockpitV1:{getECUState:()=>({aircraft:{onGround:false}}),setFlightScenarioContext(){}},
+  B737ISNCockpitV1:{getECUState:()=>({aircraft:{onGround:false}}),getPropulsionSnapshot:()=>({engines:{engine1:{running:true,n1Percent:90},engine2:{running:true,n1Percent:90}}}),setFlightScenarioContext(){}},
   B737IRSTrainerUnified:{getState(){
    const fresh=frame&&now-frame.sourceTimestampMs<=3000;
    const unit={powered:true,mode:'NAV',phase:'NAV_READY',positionValid:true,position:{lat:35.6,lon:51.4},trueHeadingDeg:185,gsKt:180,trueTrackDeg:185};

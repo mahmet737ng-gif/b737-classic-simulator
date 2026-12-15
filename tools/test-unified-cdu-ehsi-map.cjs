@@ -55,7 +55,8 @@ const cockpit='panel-mosaic-lab/cockpit/';
    const svg=page.locator('#unifiedEhsi'+seat);
    const trace=svg.locator('[data-cdu-sg-reference] path');
    await trace.waitFor({state:'visible'});
-   assert.equal(await trace.getAttribute('stroke'),'#ffffff');
+   assert.equal(await trace.getAttribute('stroke'),'#00c8f2','MOD reference is cyan, not active magenta');
+   assert.equal(await trace.getAttribute('stroke-dasharray'),'7 5');
    assert.equal(await svg.locator('[data-source-ident]').first().textContent(),'TRNX');
    assert.equal(await svg.locator('[data-cdu-sg-status]').textContent(),'MOD REF');
   }

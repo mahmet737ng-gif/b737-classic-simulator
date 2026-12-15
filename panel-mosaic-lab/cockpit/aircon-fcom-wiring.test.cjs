@@ -22,7 +22,7 @@ assert.ok(stage.includes('pneumatics-v6.js?v=AIRCON-FCOM-0001'));
  // so test the loaded module rather than freezing an unrelated cache revision.
 assert.match(stage,/overhead-bridge\.js\?v=[A-Za-z0-9-]+/);
 assert.ok(unified.includes('aircon-fcom-unified-v1.js?v=AIRCON-OVHT-WALLCLOCK-0005'));
-assert.ok(unified.includes('sixpack-live-integration-v1.js?v=AIRCON-FCOM-0001'));
+assert.match(unified,/sixpack-live-integration-v1\.js\?v=[A-Za-z0-9-]+/);
 assert.ok(read('assembly.json').includes('aircon=OVHT-WALLCLOCK-0005'));
 assert.ok(e.includes('"id":"aircon-ovht-test"'),'Actual OH21 recessed OVHT pushbutton retained');
 assert.ok(e.includes('"id":"trip-reset"'),'Actual OH21 recessed TRIP RESET retained');

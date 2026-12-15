@@ -129,10 +129,21 @@ function powerFix(s){
  return s;
 }
 
+function servoFix(s){return once(s,"  const feedforward=holdN1(out.iasKt,flight.vsFpm??0);",`  let feedforward=holdN1(out.iasKt,flight.vsFpm??0);
+  // Invert the live training energy model, not the obsolete speed polynomial.
+  const plant=flight.propulsion;
+  if(plant?.calibrated===false&&finite(plant.dragN,0,1e7)&&finite(plant.thrustN,1,1e7)&&
+     finite(plant.massKg,30000,75000)){
+   const n1=running.map(id=>engines[id].n1Percent);
+   const normalized=n1.reduce((sum,n)=>sum+Math.pow(clamp((n-22)/78,0,1),1.25),0);
+   const velocity=Math.max((flight.tasKt??flight.iasKt)*.514444,35);
+   const required=Math.max(0,plant.dragN+plant.massKg*9.80665*(flight.vsFpm??0)*.3048/60/velocity);
+   if(normalized>.01)feedforward=clamp(22+78*Math.pow(required/(plant.thrustN/normalized*running.length),.8),IDLE_N1,92);
+  }`);}
 function install({bytes}){
  const patches=[['panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js','flight-scenario-core-v1.js',patchCore],['engine/afds/desktop-bundle-041e2850eaa0172a.js','flight-scenario-panel-v1.js',patchPanel],['engine/afds/desktop-bundle-041e2850eaa0172a.js','classic-toga-ch4-v1.js',patchToga]];
  for(const [file,name,patch] of patches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing pinned flight bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
- const instrumentPatches=[["engine/afds/desktop-bundle-041e2850eaa0172a.js","flight-scenario-panel-v1.js",panelReset],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","flight-display-motion-unified-v1.js",motionReset],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","flight-instrument-dynamics-v1.js",needleReset],["engine/instruments/desktop-bundle-3c2a43159f0a9d87.js","unified.js",powerFix],["engine/systems/desktop-bundle-1c26f618d23f066a.js","toga-unified-ch4-v1.js",togaReset]];
+ const instrumentPatches=[["engine/afds/desktop-bundle-041e2850eaa0172a.js","flight-scenario-panel-v1.js",panelReset],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","flight-display-motion-unified-v1.js",motionReset],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","autothrottle-speed-servo-v1.js",servoFix],["engine/instruments/desktop-bundle-1bebb492be3f2ce6.js","flight-instrument-dynamics-v1.js",needleReset],["engine/instruments/desktop-bundle-3c2a43159f0a9d87.js","unified.js",powerFix],["engine/systems/desktop-bundle-1c26f618d23f066a.js","toga-unified-ch4-v1.js",togaReset]];
  for(const [file,name,patch] of instrumentPatches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing instrument bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
  const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set([...patches,...instrumentPatches].map(p=>p[0]))){const basename=file.split('/').pop();const old=basename+'?';if(!h.includes(old))throw Error('Flight bundle not referenced '+basename);h=h.replaceAll(old,old+'flight=PERF-AFDS-INSTR-20261215&amp;');}bytes.set(entry,Buffer.from(h));
 }

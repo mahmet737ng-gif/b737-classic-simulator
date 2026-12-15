@@ -53,3 +53,11 @@ test('untrusted samples lacking proper schema do not drive indicators',()=>{
  const r=rig();r.emit('b737:flight-scenario-state',{schema:'OTHER',altitudeFt:10000,iasKt:200,vsFpm:0});
  assert.equal(r.calls.pointer.length,0);assert.equal(r.calls.airspeed.length,0);
 });
+
+test('scenario reload resets altitude hand unwrap and retains pre-scenario manual baseline',()=>{
+ const r=rig();r.emit('b737:flight-scenario-state',frame(10999));
+ r.emit('b737:flight-scenario-state',{...frame(11001),revision:2});
+ r.emit('b737:flight-scenario-loaded',{});r.emit('b737:flight-scenario-state',frame(10500));
+ assert.equal(r.angles.captain.altimeter,180);assert.equal(r.angles.firstOfficer.altimeter,180);
+ r.emit('b737:flight-scenario-stopped',{});assert.equal(r.angles.captain.altimeter,15);
+});

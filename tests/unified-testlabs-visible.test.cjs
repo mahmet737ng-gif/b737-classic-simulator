@@ -30,7 +30,8 @@ test('all registered standalone test lab destinations exist at the exact cockpit
  assert.ok(part,'Missing standalone test lab registry');
  const rows=[...part.matchAll(/\[(\d+),'([^']+)','([^']+)'\]/g)]
   .map(match=>({chapter:Number(match[1]),name:match[2],href:match[3]}));
- assert.equal(rows.length,37,'Review source and new links before changing the expected count');
+ assert.equal(rows.length,38,'Reviewed registry includes Scale Calibration Lab');
+ assert.ok(rows.some(r=>r.name==='Scale Calibration Lab'&&r.href==='./scale-calibration-lab/'));
  for(const row of rows){
   assert.ok(row.chapter>=1&&row.chapter<=15,row.name);
   if(row.href.startsWith('#')){
