@@ -30,7 +30,7 @@ async function seed(){
  try{
   const nav=Nav.create(pool);await nav.initialize();
   const pts=[{airway:'A1',sequence:1,ident:'AAA',lat:32,lon:51},{airway:'A1',sequence:2,ident:'BBB',lat:33,lon:51}];
-  const airports=Object.fromEntries(['OIII','OIFM','OIMM','OISS'].map(icao=>[icao,{icao,version:Nav.CYCLE,runways:Object.fromEntries(['11L','11R','29L','29R'].map(r=>[r,{lat:32,lon:51,alt:1000}])),procedures:[{kind:'SID',name:'TEST1A',runway:'29L',legs:[{Name:'AAA',Type:'Normal',Latitude:'32',Longitude:'51'}]}],approaches:[]}]));
+  const airports=Object.fromEntries(['OIII','OIFM','OIMM','OISS'].map(icao=>[icao,{icao,version:'AIRAC 2611',runways:Object.fromEntries(['11L','11R','29L','29R'].map(r=>[r,{lat:32,lon:51,alt:1000}])),procedures:[{kind:'SID',name:'TEST1A',runway:'29L',legs:[{Name:'AAA',Type:'Normal',Latitude:'32',Longitude:'51'}]}],approaches:[]}]));
   await nav.importData({schema:Nav.SCHEMA,cycle:Nav.CYCLE,training_only:true,procedures:{airports},enroute:{metadata:{cycle:Nav.CYCLE},fixes:pts,navaids:[pts[0]],airports:[{icao:'OIII',lat:32,lon:51}],airways:pts,airway_segments:[{airway:'A1',points:pts}],airway_edges:[{airway:'A1'}]}});
  }finally{await pool.end();}
 }

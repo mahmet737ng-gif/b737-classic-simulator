@@ -1,0 +1,27 @@
+# Gateway service only: provision and restore the PostgreSQL 18 database FIRST.
+# No live values or credentials belong here. Review the paid plan in Render
+# before applying. This file does not create resources by itself.
+services:
+  - type: web
+    name: unified-gateway
+    runtime: node
+    branch: main
+    rootDir: gateway
+    region: frankfurt
+    plan: 1c-2g
+    numInstances: 1
+    autoDeployTrigger: off
+    buildCommand: npm install --ignore-scripts --no-audit --no-fund && npm run check
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: CREW_ORIGIN
+        sync: false
+      - key: LAB_TAREGH_PASSWORD_SCRYPT
+        sync: false
