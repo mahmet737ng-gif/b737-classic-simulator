@@ -32,6 +32,7 @@ function extract(from,to){
  const packaged=new Map([['panel-mosaic-lab/cockpit/index.html',Buffer.from('compiled')]]);
  const commit='a'.repeat(40),releaseContext={
   fastRuntime:{sourceCommit:commit,bytes:packaged},require,setTimeout,clearTimeout,AbortController,
+  process:{env:Object.freeze({})},
   fetch:async url=>{releaseContext.urls.push(url);return {ok:false,status:403,body:{cancel:async()=>{}}};},
   urls:[]
  };
