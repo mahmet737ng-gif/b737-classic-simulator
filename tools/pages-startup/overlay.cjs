@@ -19,6 +19,7 @@ function install({bytes}){
  });
  // Recording remains active, but its diagnostic UI must never intercept
  // the real welcome START button in unattended Chromium verification.
+ edit('index.html',s=>once(s,'boot-trace.js?v=TRACE-0005','boot-trace.js?v=TRACE-0006')); 
  edit('boot-trace.js',s=>{
   s=once(s," function mount(){"," function mount(){\n  if(new URLSearchParams(location.search).get('bootTraceUI')==='0')return;");
   s=once(s,"border-radius:8px;font:13px system-ui;text-align:left';","border-radius:8px;font:13px system-ui;text-align:left;pointer-events:none';");
