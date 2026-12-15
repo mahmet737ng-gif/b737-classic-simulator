@@ -15,8 +15,8 @@
   for(const side of [1,2])piece.dataset['eisHyd'+side]=String(state?.['transfer'+side]!==true);
   if(!document.getElementById(ID)){
    const style=document.createElement('style');style.id=ID;
-   style.textContent='[data-eis-unpowered="true"] .isn-engine-gauges,[data-eis-unpowered="true"] [data-eis-readout]{visibility:hidden!important}'+
-    '[data-eis-hyd1="true"] [data-gauge="hydPressure_1"],[data-eis-hyd2="true"] [data-gauge="hydPressure_2"]{visibility:hidden!important}';
+   style.textContent='[data-eis-unpowered="true"] .isn-engine-gauges,[data-eis-unpowered="true"] [data-eis-readout]{display:none!important}'+
+    '[data-eis-hyd1="true"] [data-gauge="hydPressure_1"],[data-eis-hyd2="true"] [data-gauge="hydPressure_2"]{display:none!important}';
    document.head.append(style);
   }
   return true;
