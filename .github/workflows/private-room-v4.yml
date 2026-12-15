@@ -6,6 +6,7 @@ on:
   pull_request:
     paths: ['tools/peer-room/**', '.github/workflows/private-room-v4.yml']
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -37,3 +38,10 @@ jobs:
       - name: Alternate encrypted rendezvous with primary endpoint unavailable
         run: |
           NODE_PATH="$RUNNER_TEMP/room-v4/node_modules" PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/room-v4/node_modules/playwright" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/peerjs/dist/peerjs.min.js" UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/mqtt/dist/mqtt.min.js" node tools/peer-room/peer-browser-v4.integration.cjs
+
+      - name: Public signaling endpoint smoke (external availability)
+        if: github.ref_name == 'private-room-v4-resilient-signaling'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          UNIFIED_PUBLIC_SIGNAL=1 NODE_PATH="$RUNNER_TEMP/room-v4/node_modules" PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/room-v4/node_modules/playwright" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/peerjs/dist/peerjs.min.js" UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/mqtt/dist/mqtt.min.js" node tools/peer-room/peer-browser-v4.integration.cjs
