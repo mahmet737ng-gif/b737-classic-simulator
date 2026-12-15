@@ -53,7 +53,8 @@
     const x=result.engines[id].indications[p],key=p+'_'+side;
     const valid=x.status==='VALID'||x.status==='SENSOR_FAILURE_TRANSIENT'||
        (x.pointer==='HOLD_LAST'&&numeric(x.value));
-    const uncertain=x.status==='POWER_EFFECT_UNVERIFIED'||x.status==='POWER_UNKNOWN';
+    const uncertain=mode!=='EIS'&&(x.status==='POWER_EFFECT_UNVERIFIED'||x.status==='POWER_UNKNOWN');
+    const eisBlank=mode==='EIS'&&(x.power!=='ON'||x.status==='UNIT_FAILED'||x.status==='POWER_LOSS');
     const visualValue=numeric(x.value)?x.value:null;
     // Fuel USED selects accumulated mass on the digital roller only; the
     // analogue fuel-flow pointer must continue to follow instantaneous flow.
@@ -69,7 +70,7 @@
     if(DOT.has(p)&&!sharedSync){
      const attr=mode==='EIS'?'data-eis-readout':'data-conventional-readout';
      const node=$('#region-main ['+attr+'="'+key+'"]');
-     const shown=x.status==='UNIT_FAILED'||x.status==='POWER_LOSS'?'hidden':uncertain?'unchanged':'visible';
+     const shown=eisBlank||x.status==='UNIT_FAILED'||x.status==='POWER_LOSS'?'hidden':uncertain?'unchanged':'visible';
      if(node){node.dataset.engineLiveStatus=x.status;if(shown!=='unchanged')node.style.visibility=shown;}
      // The shared renderer consumes raw sensor units. Conventional oil
      // quantity is converted from percent to gallons by its display spec.
@@ -90,7 +91,7 @@
      const group=$(pointerId);
      if(group){
       group.dataset.engineLiveStatus=x.status;
-      if(!uncertain){group.style.visibility=valid?'visible':'hidden';}
+      if(!uncertain){group.style.visibility=valid&&!eisBlank?'visible':'hidden';}
      }
      if(p==='oilQuantity'){} // Oil quantity has only the separate numeric EIS field.
      if(p!=='oilQuantity'&&p!=='vibration'&&p!=='oilTemperature'&&p!=='oilPressure'&&p!=='n1'&&p!=='egt'&&p!=='n2'&&p!=='fuelFlow')continue;
