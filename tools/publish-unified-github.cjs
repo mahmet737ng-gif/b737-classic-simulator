@@ -12,14 +12,14 @@ function exact(source,from,to){
  if(source.split(from).length!==2)throw Error('GitHub release marker mismatch: '+from.slice(0,100));
  return source.replace(from,to);
 }
-function standalone(html,peerBuild='local-p2p-v3'){
+function standalone(html,peerBuild='local-p2p-v4'){
  const redirect=/<script id="unified-gateway-entry-v1">[\s\S]*?<\/script>/;
  if(!redirect.test(html))throw Error('Expected gateway redirect not found');
  html=html.replace(redirect,'<script>(function(){window.B737GitHubStandalone=true;const u=new URL(location.href);if(u.searchParams.has("crewRoom")){u.searchParams.delete("crewRoom");history.replaceState(history.state,"",u);}})();</script>');
  html=exact(html,"const live=location.hostname==='ata24-review-gateway-production.up.railway.app'&&\n  /^\\/panel-mosaic-lab\\/(?:unified|cockpit)\\/(?:index\\.html)?$/.test(location.pathname);","const live=true; // GitHub standalone entry");
  // The private database connector is not a public data source.
  html=html.replace(/<script\b[^>]*src="[^"]*iran-navdata-client-v2\.js[^"]*"[^>]*><\/script>/g,'');
- const notice='<script>window.B737StandaloneRelease=Object.freeze({commit:"'+RELEASE+'",peerBuild:"'+peerBuild+'",mode:"GITHUB_ONLY",privateRoom:"P2P_DIRECT_V3",privateNavdata:false});</script><script src="./vendor/qrcode-generator-2.0.4.js?v='+peerBuild+'" defer></script><script src="./peer-authority-v2.js?v='+peerBuild+'" defer></script><script src="./peer-room-v2.js?v='+peerBuild+'" defer></script>';
+ const notice='<script>window.B737StandaloneRelease=Object.freeze({commit:"'+RELEASE+'",peerBuild:"'+peerBuild+'",mode:"GITHUB_ONLY",privateRoom:"P2P_ROOM_V4",privateNavdata:false});</script><script src="./vendor/qrcode-generator-2.0.4.js?v='+peerBuild+'" defer></script><script src="./vendor/peerjs-1.5.5.min.js?v='+peerBuild+'" defer></script><script src="./peer-authority-v4.js?v='+peerBuild+'" defer></script><script src="./peer-room-v4.js?v='+peerBuild+'" defer></script>';
  html=exact(html,'</head>',notice+'</head>');
  if(html.includes('ata24-review-gateway-production.up.railway.app'))throw Error('Railway redirect survived');
  return html;
@@ -69,12 +69,15 @@ function publish(){
   bundle=exact(bundle,lobby,'/* P2P lobby is mounted separately. */');
   bundle=exact(bundle,crew,'/* Native crew adapter starts after P2P pairing. */');
   bytes.set(bundleName,Buffer.from(bundle));
-  for(const file of ['peer-authority-v2.js','peer-room-v2.js','peer-cockpit-v2.js']){
+  for(const file of ['peer-authority-v4.js','peer-room-v4.js','peer-cockpit-v4.js']){
    const source=path.join(ROOT,'tools','peer-room',file);
    bytes.set(COCKPIT+file,fs.readFileSync(source));
   }
   // Local MIT-licensed QR library already present in the source repository.
   bytes.set(COCKPIT+'vendor/qrcode-generator-2.0.4.js',fs.readFileSync(path.join(ROOT,COCKPIT,'vendor','qrcode-generator-2.0.4.js')));
+  const peerJsBundle=process.env.UNIFIED_PEERJS_BUNDLE;
+  if(!peerJsBundle||!fs.existsSync(peerJsBundle))throw Error('Pinned PeerJS 1.5.5 bundle required for Room V4');
+  bytes.set(COCKPIT+'vendor/peerjs-1.5.5.min.js',fs.readFileSync(peerJsBundle));
   // Add checksum-verified cockpit sounds to the actual pinned release.
   require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
@@ -106,7 +109,7 @@ function publish(){
   const alias=path.join(OUT,'panel-mosaic-lab','unified','index.html');
   fs.mkdirSync(path.dirname(alias),{recursive:true});
   fs.writeFileSync(alias,'<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../cockpit/"><title>Unified Standalone</title></head><body><a href="../cockpit/">Open Unified</a></body></html>');
-  fs.writeFileSync(path.join(OUT,COCKPIT,'github-release.json'),JSON.stringify({commit:RELEASE,sourceCommit:manifest.sourceCommit,mode:'GITHUB_ONLY',privateRoom:'P2P_DIRECT_V3',peerBuild,privateNavdata:false,verifiedFiles:bytes.size},null,2)+'\n');
+  fs.writeFileSync(path.join(OUT,COCKPIT,'github-release.json'),JSON.stringify({commit:RELEASE,sourceCommit:manifest.sourceCommit,mode:'GITHUB_ONLY',privateRoom:'P2P_ROOM_V4',peerBuild,privateNavdata:false,verifiedFiles:bytes.size},null,2)+'\n');
   // Validate all local resource URLs on the three primary documents.
   for(const relative of [entry,COCKPIT+'overhead-stage.html',COCKPIT+'cdu-stage.html']){
    const html=fs.readFileSync(path.join(OUT,relative),'utf8'),doc=new URL(PROJECT+relative,'https://static.invalid');
