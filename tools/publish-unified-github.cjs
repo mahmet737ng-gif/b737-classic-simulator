@@ -27,6 +27,66 @@ function standalone(html,peerBuild='local-p2p-v3'){
 function localPaths(html){
  return html.replace(/(\b(?:src|href)=["'])\/(?!\/)(?=(?:panel-mosaic-lab|cdu-standalone-v6|assets|engine|audio|audio-lab|cb-panel-lab|efis-display-lab|flight-controls-panel)\/)/g,'$1'+PROJECT);
 }
+
+// The pinned runtime is a verified baseline, not the current editable source.
+// Install the current cold-dark modules into their actual bundled owners before
+// content hashes and Pages release proof are generated. Never mount duplicate owners.
+function installColdDark({bytes}){
+ const targets=[
+  'engine/systems/cpcs-v5.js',
+  COCKPIT+'cdu-bus-failure-gate-v1.js',
+  COCKPIT+'instrument-lab/gauges.js',
+  COCKPIT+'instrument-lab/unified.js',
+  COCKPIT+'hydraulic-brake-gauge-main-v1.js',
+  COCKPIT+'eis-cold-dark-glass-v1.js',
+  COCKPIT+'engine-indication-live-v2.js'
+ ];
+ const changed=new Set(),installed=[];
+ for(const target of targets){
+  const suffix=target.startsWith(COCKPIT)?'./'+target.slice(COCKPIT.length):'../../'+target;
+  const source=fs.readFileSync(path.join(ROOT,target),'utf8').trimEnd();
+  new vm.Script(source,{filename:target});
+  let matches=0;
+  if(bytes.has(target)){
+   bytes.set(target,Buffer.from(source+'\n'));changed.add(target);matches++;
+  }
+  for(const [file,body] of bytes){
+   if(!/desktop-bundle-[a-f0-9]+\.js$/.test(file))continue;
+   let text=body.toString('utf8');
+   const marker='/* '+suffix+'?';
+   const index=text.indexOf(marker);
+   if(index<0)continue;
+   if(text.indexOf(marker,index+marker.length)>=0)throw Error('Duplicate cold-dark module '+target+' in '+file);
+   const headerEnd=text.indexOf(' */\ntry{\n',index);
+   if(headerEnd<0)throw Error('Cold-dark module header '+target);
+   const start=headerEnd+' */\ntry{\n'.length;
+   const end=text.indexOf('\n\n}catch(error){queueMicrotask(()=>{throw error});}',start);
+   if(end<0)throw Error('Cold-dark module boundary '+target);
+   let replacement=source;
+   if(target.endsWith('/instrument-lab/unified.js')){
+    // Keep the post-flight-overlay implementation, including reset and power
+    // projection changes; only add the missing RDMI logic to that owner.
+    replacement=text.slice(start,end);
+    replacement=exact(replacement,'const rdmiNoPower=isCapt&&!captainRdmiPower;',
+     "const rdmiNoPower=isCapt?!captainRdmiPower:!devicePowered('RDMI FO','electronic2');");
+    replacement=exact(replacement,'headingFlag:rdmiNoPower||','rdmiNoPower,headingFlag:rdmiNoPower||');
+   }
+   new vm.Script(replacement,{filename:target});
+   bytes.set(file,Buffer.from(text.slice(0,start)+replacement+text.slice(end)));
+   changed.add(file);matches++;
+  }
+  if(matches===0)throw Error('Cold-dark source is not installed into pinned runtime: '+target);
+  installed.push({source:target,owners:matches});
+ }
+ const files=[...changed].sort();
+ const entry=COCKPIT+'index.html';
+ let html=bytes.get(entry).toString('utf8');
+ html=exact(html,'</head>','<meta name="unified-cold-dark-fix" content="CDK-20261215-02"></head>');
+ bytes.set(entry,Buffer.from(html));
+ bytes.set(COCKPIT+'cold-dark-release.json',Buffer.from(JSON.stringify({version:'CDK-20261215-02',installed,files},null,2)+'\n'));
+ console.log('Cold-dark release owners: '+JSON.stringify(installed)+'; bundles: '+files.join(', '));
+}
+
 function publish(){
  if(!fs.existsSync(path.join(OUT,COCKPIT,'index.html')))throw Error('Build the existing Pages artifact before the release overlay');
  try{run(['cat-file','-e',RELEASE+'^{commit}']);}
@@ -80,6 +140,7 @@ function publish(){
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
   require('./pages-startup/overlay.cjs').install({bytes});
+  installColdDark({bytes});
   // Static resources are served within the repository's project URL, not /.
   // Only browser runtime files are overlaid; the existing public Pages tree
   // supplies original reference artwork and shared source dependencies.
