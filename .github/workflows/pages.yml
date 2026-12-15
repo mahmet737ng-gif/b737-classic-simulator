@@ -264,12 +264,14 @@ jobs:
       - name: Overlay pinned current Unified standalone release (GitHub only)
         run: |
           node --check tools/publish-unified-github.cjs
-          node --check tools/peer-room/peer-room-v2.js
-          node --check tools/peer-room/peer-cockpit-v2.js
+          node --check tools/peer-room/peer-room-v4.js
+          node --check tools/peer-room/peer-cockpit-v4.js
           node tools/peer-room/peer-authority.test.cjs
+          node tools/peer-room/peer-authority-v4.test.cjs
           node tools/nonpropulsion-audio/test-overlay.cjs
           node tools/nonpropulsion-audio/test-controls.cjs
-          node tools/publish-unified-github.cjs
+          npm install --prefix "$RUNNER_TEMP/unified-peerjs" --no-save --ignore-scripts --no-audit --no-fund peerjs@1.5.5
+          UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/peerjs/dist/peerjs.min.js" node tools/publish-unified-github.cjs
       - name: Remove unreferenced archive files from Pages artifact only
         run: |
           node --check tools/prune-pages-artifact.cjs
