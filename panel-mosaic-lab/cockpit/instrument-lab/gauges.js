@@ -99,11 +99,11 @@
        'data-rolling-count':digits,'aria-label':kind+' rolling number'});
       const tracks=[];
       for(let i=0;i<digits;i++){
-        const cx=baseX+(i-(digits-1)/2)*charWidth;
+        const cx=baseX+(i-(digits-1)/2)*charWidth+(kind==='airspeed'? (i===2?18:-12):0);
         const id='b737-wheel-'+(++nextClipId);
         const clipping=svg(svg(canvas,'defs',{}),'clipPath',{id});
-        svg(clipping,'rect',{x:cx-charWidth/2-2,y:baseline-size*.86,
-          width:charWidth+4,height:size*1.08});
+        svg(clipping,'rect',{x:cx-charWidth/2-2,y:baseline-size*.86-(kind==='airspeed'&&i===2?22:0),
+          width:charWidth+4,height:size*1.08+(kind==='airspeed'&&i===2?44:0)});
         const clipped=svg(all,'g',{'clip-path':'url(#'+id+')'});
         const moving=svg(clipped,'g',{'data-rolling-column':i});
         const glyphs=[];
@@ -233,7 +233,7 @@
         break;
       }
       case 'airspeed': {
-        const mach=text(504,682,41,'#eae8d9'),ias=rollingReadout(504,893,49,3,'#eae8d9');
+        const mach=text(504,682,41,'#eae8d9'),ias=rollingReadout(504,893,61.25,3,'#eae8d9');
         mach.setAttribute('font-weight','500');
         ias.element.setAttribute('font-weight','500');
         const bugNames=['bug-1','bug-2','bug-3','bug-4'], oranges=['orange-1','orange-2'];
