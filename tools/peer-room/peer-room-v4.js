@@ -52,7 +52,7 @@
  }
  function rosterAll(){if(!authority||!localClient)return;wire('roster',authority.get(role,localClient));for(const m of members.values())if(m.client){try{send(m.conn,{kind:'event',name:'roster',value:authority.get(m.role,m.client)});}catch{drop(m);}}}
  function drop(m){
-  if(m.dropped)return;m.dropped=true;members.delete(m.conn.peer);if(reservations.get(m.role)===m)reservations.delete(m.role);
+  if(m.dropped)return;m.dropped=true;if(members.get(m.conn.peer)===m)members.delete(m.conn.peer);if(reservations.get(m.role)===m)reservations.delete(m.role);
   if(m.client)authority.drop(m.client);try{m.flight?.close();m.conn.close();}catch{}
   if(['captain','firstOfficer'].includes(m.role)&&started){win.B737UnifiedFlightScenarioV1?.pause?.(true);status('Pilot disconnected. Session remains open; rejoin using the same QR.');}
   rosterAll();
@@ -92,9 +92,9 @@
    feed.dispatchEvent(new MessageEvent('shared',{data:JSON.stringify(data.shared)}));
    if(data.flight){lastFlight=data.flight.flightSerial;feed.dispatchEvent(new MessageEvent('flight',{data:JSON.stringify(data.flight)}));}
    const pending=backlog;backlog=[];opened=true;
-   for(const [name,value] of pending){if(name==='command'&&value.sequence<=data.shared.sequence)continue;if(name==='flight'&&(value.generation!==generation||value.flightSerial<=lastFlight))continue;if(name==='roster'||name==='shared'||name==='snapshot'||name==='scenario')continue;feed.dispatchEvent(new MessageEvent(name,{data:JSON.stringify(value)}));}
+   for(const [name,value] of pending){if(name==='command'&&value.sequence<=data.shared.sequence)continue;if(name==='flight'&&(value.generation!==generation||value.flightSerial<=lastFlight))continue;if(name==='roster')continue;if(name==='snapshot'&&value.sequence<=data.shared.sequence)continue;if(name==='shared'&&value.sequence<=data.shared.sequence)continue;if(name==='scenario'&&value.active&&value.generation<=(data.scenario?.generation||0))continue;feed.dispatchEvent(new MessageEvent(name,{data:JSON.stringify(value)}));}
    feed.readyState=1;feed.dispatchEvent(new Event('open'));
-   if(!host)close();
+   if(lastRoster)renderRoster(lastRoster);if(!host)close();
   }catch(e){shutdown(e.message);}},0);return feed;
  }
  function mount(){
