@@ -16,9 +16,17 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  let results=[];for(let i=0;i<100;i++){const result=await cmd(i%2?fp:cp,i,i%2?'ON':'OFF');results.push(result.results[0].sequence);}assert.deepEqual(results,Array.from({length:100},(_,i)=>i+1));
  for(const page of [cp,fp])await page.waitForFunction(()=>testPeer.events.filter(e=>e.name==='command').length===100);
  const state=await call(fp,'cockpit',{});assert.equal(state.shared.overhead.toggles.battery,'ON');
+ // Exercise real simultaneous traffic from both seats, including changes
+ // to the same switch. Captain's assigned sequence is the only order.
+ const burst=await Promise.all([cp,fp].map((page,seat)=>call(page,'command',{commands:Array.from({length:24},(_,n)=>({requestId:'burst-seat-'+seat+'-'+n,command:{type:'toggle',id:'battery',value:(seat+n)%2?'ON':'OFF'}}))})));
+ const seq=burst.flatMap(b=>b.results.map(x=>x.sequence)).sort((a,b)=>a-b);
+ assert.deepEqual(seq,Array.from({length:48},(_,n)=>101+n));
+ for(const page of [cp,fp])await page.waitForFunction(()=>testPeer.events.filter(e=>e.name==='command').length===148);
+ const views=await Promise.all([cp,fp].map(page=>page.evaluate(()=>testPeer.events.filter(e=>e.name==='command').map(e=>[e.data.sequence,e.data.value]))));
+ assert.deepEqual(views[0],views[1]);assert.equal((await call(fp,'cockpit',{})).shared.overhead.toggles.battery,views[0].at(-1)[1]);
  await cp.waitForFunction(()=>B737PeerRoomV2.diagnostics().telemetry==='open');
  for(let i=0;i<25;i++)await call(cp,'flight',{state:{altitudeFt:1000+i,iasKt:150},paused:false});
  await fp.waitForFunction(()=>testPeer.events.some(e=>e.name==='flight'&&e.data.state.altitudeFt>=1000));
  const d=await cp.evaluate(()=>B737PeerRoomV2.diagnostics());assert.ok(d.flightSent>0);assert.ok(d.controlSent>0);
- console.log('P2P_BROWSER_PASS: 100 alternating ordered switch commands, invite fragment, two independent Chromium contexts and separate flight data channel; local synthetic cockpit only. '+JSON.stringify(d));
+ console.log('P2P_BROWSER_PASS: 100 alternating plus 48 simultaneous ordered switch commands, invite fragment, two independent Chromium contexts and separate flight data channel; local synthetic cockpit only. '+JSON.stringify(d));
  }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

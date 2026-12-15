@@ -33,9 +33,14 @@
   if(name==='flight'){
    // Never put replaceable flight frames on the ordered control channel.
    // Losing one sample is preferable to delaying switches with stale data.
-   if(!interrupted&&telemetry?.readyState==='open'&&telemetry.bufferedAmount<FLIGHT_LIMIT)sendWire({kind:'event',name,value},telemetry);
-   else metrics.flightDropped++;
-  }else sendWire({kind:'event',name,value});
+   if(!interrupted&&telemetry?.readyState==='open'&&telemetry.bufferedAmount<FLIGHT_LIMIT){
+    try{sendWire({kind:'event',name,value},telemetry);}catch{metrics.flightDropped++;}
+   }else metrics.flightDropped++;
+  }else{
+   // A command must never silently disappear after the authority has
+   // accepted it. If the reliable transport cannot send, stop both seats.
+   try{sendWire({kind:'event',name,value});}catch(error){fail('Reliable channel send failed — flight paused; pair again');throw error;}
+  }
  }
  function fail(message){
   if(closed)return;closed=true;active=false;status(message);clearTimeout(disconnectTimer);clearInterval(statsTimer);
