@@ -142,6 +142,21 @@ function publish(){
   require('./pages-startup/overlay.cjs').install({bytes});
   installColdDark({bytes});
   bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||w.dataset.stage==='setup'){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<12000||link)return;link=document.createElement('a');link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
+  // Give static startup requests the same content identity whether issued
+  // by <link preload> or a later dynamic script element. Never alias APIs,
+  // navigation, HTML, room credentials or arbitrary query-driven resources.
+  const startupPaths=new Set([COCKPIT+'assembly.json',COCKPIT+'boot-trace.js']);
+  const startupHtml=bytes.get(entry).toString('utf8');
+  for(const match of startupHtml.matchAll(/<link\b[^>]*\brel="preload"[^>]*\bas="script"[^>]*\bhref="([^"]+)"/g)){
+   const u=new URL(match[1].replaceAll('&amp;','&'),'https://static.invalid'+PROJECT+entry);
+   if(u.origin==='https://static.invalid'&&u.pathname.startsWith(PROJECT))startupPaths.add(decodeURIComponent(u.pathname.slice(PROJECT.length)));
+  }
+  const startupHashes={};
+  for(const key of startupPaths){const data=bytes.get(key);if(data)startupHashes[PROJECT+key]=crypto.createHash('sha256').update(data).digest('hex');}
+  if(Object.keys(startupHashes).length<15)throw Error('Missing critical startup cache identities');
+  const swPath=COCKPIT+'sw.js';
+  const sw=bytes.get(swPath).toString('utf8');
+  bytes.set(swPath,Buffer.from(exact(sw,'const root=new URL', 'const STARTUP_HASHES='+JSON.stringify(startupHashes)+';\\nconst root=new URL').replace('};\\nconst root','};\nconst root')));
   // Static resources are served within the repository's project URL, not /.
   // Only browser runtime files are overlaid; the existing public Pages tree
   // supplies original reference artwork and shared source dependencies.
