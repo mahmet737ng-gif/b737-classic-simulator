@@ -1,0 +1,24 @@
+'use strict';
+// Actual Chromium/WebRTC integration, no Railway, no TURN, no simulator assets.
+const {chromium}=require(process.env.PEER_PLAYWRIGHT_PATH||'playwright');
+const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const adapter=`(async()=>{const p=window.B737PeerRoomV2,id='test-'+p.diagnostics().role+'-client';window.testPeer={events:[],ready:false,call:(action,data={})=>p.request(action,{roomId:p.diagnostics().roomId,client:id,...data})};await testPeer.call('cockpit');const f=p.feed();for(const n of ['roster','command','flight','scenario','shared'])f.addEventListener(n,e=>testPeer.events.push({name:n,data:JSON.parse(e.data)}));f.addEventListener('open',()=>testPeer.ready=true);})().catch(e=>window.testError=e.message);`;
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const file=u.pathname.slice(1);if(file==='peer-cockpit-v2.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end(adapter);}if(['peer-authority-v2.js','peer-room-v2.js'].includes(file)){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end(fs.readFileSync(path.join(__dirname,file)));}res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><button data-crew-open>Room</button><script src="/peer-authority-v2.js" defer></script><script src="/peer-room-v2.js" defer></script>');});
+(async()=>{let browser;try{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port+'/';
+ browser=await chromium.launch({headless:true,args:['--disable-features=WebRtcHideLocalIpsWithMdns']});const c=await browser.newContext(),f=await browser.newContext(),cp=await c.newPage(),fp=await f.newPage();
+ await cp.goto(base);await cp.locator('[data-crew-open]').click();await cp.locator('[data-p=host]').click();await cp.waitForFunction(()=>document.querySelector('[data-p=output]').value.length>0,null,{timeout:30000});const offer=await cp.locator('[data-p=output]').inputValue();
+ await fp.goto(base+'#peer='+encodeURIComponent(offer));await fp.locator('[data-p=join]').click();await fp.waitForFunction(()=>document.querySelector('[data-p=output]').value.length>0,null,{timeout:30000});const answer=await fp.locator('[data-p=output]').inputValue();
+ assert.equal(await fp.evaluate(()=>location.hash),'');await cp.locator('[data-p=input]').fill(answer);await cp.locator('[data-p=answer]').click();
+ for(const page of [cp,fp])await page.waitForFunction(()=>window.testPeer?.ready===true,null,{timeout:30000});
+ const call=(page,action,data)=>page.evaluate(({action,data})=>testPeer.call(action,data),{action,data});
+ const cmd=(page,n,value)=>call(page,'command',{commands:[{requestId:'test-command-'+n,command:{type:'toggle',id:'battery',value}}]});
+ let results=[];for(let i=0;i<100;i++){const result=await cmd(i%2?fp:cp,i,i%2?'ON':'OFF');results.push(result.results[0].sequence);}assert.deepEqual(results,Array.from({length:100},(_,i)=>i+1));
+ for(const page of [cp,fp])await page.waitForFunction(()=>testPeer.events.filter(e=>e.name==='command').length===100);
+ const state=await call(fp,'cockpit',{});assert.equal(state.shared.overhead.toggles.battery,'ON');
+ await cp.waitForFunction(()=>B737PeerRoomV2.diagnostics().telemetry==='open');
+ for(let i=0;i<25;i++)await call(cp,'flight',{state:{altitudeFt:1000+i,iasKt:150},paused:false});
+ await fp.waitForFunction(()=>testPeer.events.some(e=>e.name==='flight'&&e.data.state.altitudeFt>=1000));
+ const d=await cp.evaluate(()=>B737PeerRoomV2.diagnostics());assert.ok(d.flightSent>0);assert.ok(d.controlSent>0);
+ console.log('P2P_BROWSER_PASS: 100 alternating ordered switch commands, invite fragment, two independent Chromium contexts and separate flight data channel; local synthetic cockpit only. '+JSON.stringify(d));
+ }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

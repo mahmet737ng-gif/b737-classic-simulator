@@ -1,0 +1,25 @@
+name: Unified P2P direct browser transport
+on:
+  push:
+    paths:
+      - 'tools/peer-room/**'
+      - '.github/workflows/unified-p2p-direct.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/peer-room/peer-authority.test.cjs
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/peer-browser" --no-save playwright@1.51.1
+          "$RUNNER_TEMP/peer-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise actual WebRTC in separate browser contexts
+        run: PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/peer-browser/node_modules/playwright" node tools/peer-room/peer-browser.integration.cjs

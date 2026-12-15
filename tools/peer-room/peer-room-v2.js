@@ -1,13 +1,16 @@
 'use strict';
 (function(win,doc){
- const protocol='B737-P2P-2',build='159b868108df',uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ const protocol='B737-P2P-3',build=win.B737StandaloneRelease?.peerBuild||'local-p2p-v3',uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const wrap=x=>btoa(unescape(encodeURIComponent(JSON.stringify(x)))),unwrap=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
- const config={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+ const config={iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]};
+ // No TURN relay or third-party billing key is enabled. Never publish credentials.
+ const MAX_PACKET=262144,CONTROL_LIMIT=524288,FLIGHT_LIMIT=65536,GRACE_MS=12000;
+ let interrupted=false,disconnectTimer=null,statsTimer=null,metrics={controlSent:0,flightSent:0,flightDropped:0,interruptions:0,recoveries:0,bytesSent:0},selectedPair=null;
  let pc=null,control=null,telemetry=null,role=null,roomId=null,authority=null,feed=null,active=false,closed=false,serial=0,localClient=null,remoteClient=null,remoteHello=false,helloSent=false,localReady=false,remoteReady=false,feedOpened=false,flightSerial=0,generation=0,waiting=new Map(),backlog=[],rtt=null,started=false;
  const root=new URL('.',doc.baseURI);
  const dialog=doc.createElement('dialog');dialog.id='peerRoomDialog';
  dialog.style.cssText='width:min(570px,92vw);max-height:85vh;overflow:auto;background:#14202d;color:#e9f5ff;border:1px solid #5e7e99;border-radius:12px;padding:18px;box-sizing:border-box;font:14px system-ui';
- dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Trial</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Your code<textarea data-p="output" rows="4" readonly style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="copy">COPY CODE</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Experimental: Captain and FO only. No TURN relay; some networks cannot connect. After pairing, Captain loads a fresh FLT PHASE scenario. A disconnect pauses the session; reload both devices and pair again.</small>';
+ dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Your code<textarea data-p="output" rows="4" readonly style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
  const el=k=>dialog.querySelector('[data-p="'+k+'"]'),status=s=>{el('status').textContent=s;};
  doc.body.append(dialog);
  function open(){if(!dialog.open)dialog.showModal();}
@@ -21,28 +24,54 @@
  function sendWire(packet,channel=control){
   if(channel?.readyState!=='open')throw Error('P2P channel not open');
   const raw=JSON.stringify(packet);
-  if(raw.length>262144||channel.bufferedAmount>524288)throw Error('P2P buffer limit');
-  channel.send(raw);
+  if(raw.length>MAX_PACKET||channel.bufferedAmount>CONTROL_LIMIT)throw Error('P2P buffer limit');
+  channel.send(raw);metrics.bytesSent+=new TextEncoder().encode(raw).length;
+  if(channel===telemetry)metrics.flightSent++;else metrics.controlSent++;
  }
  function emit(name,value){
   wireEvent(name,value);
   if(name==='flight'){
-   if(telemetry?.readyState==='open'){if(telemetry.bufferedAmount<65536)sendWire({kind:'event',name,value},telemetry);}
-   else sendWire({kind:'event',name,value});
+   // Never put replaceable flight frames on the ordered control channel.
+   // Losing one sample is preferable to delaying switches with stale data.
+   if(!interrupted&&telemetry?.readyState==='open'&&telemetry.bufferedAmount<FLIGHT_LIMIT)sendWire({kind:'event',name,value},telemetry);
+   else metrics.flightDropped++;
   }else sendWire({kind:'event',name,value});
  }
  function fail(message){
-  if(closed)return;closed=true;active=false;status(message);
+  if(closed)return;closed=true;active=false;status(message);clearTimeout(disconnectTimer);clearInterval(statsTimer);
   for(const p of waiting.values()){clearTimeout(p.timer);p.reject(Error(message));}waiting.clear();
   try{pc?.close();}catch{}
   if(feed){feed.readyState=2;feed.dispatchEvent(new Event('error'));}
   win.B737UnifiedFlightScenarioV1?.pause?.(true);
  }
+ async function sampleStats(){
+  if(!pc||closed)return;
+  try{
+   const stats=await pc.getStats();let pair;
+   stats.forEach(s=>{if(s.type==='transport'&&s.selectedCandidatePairId)pair=stats.get(s.selectedCandidatePairId);});
+   if(!pair)stats.forEach(s=>{if(s.type==='candidate-pair'&&s.state==='succeeded'&&(s.nominated||s.selected))pair=s;});
+   if(pair){rtt=Number.isFinite(pair.currentRoundTripTime)?Math.round(pair.currentRoundTripTime*1000):null;selectedPair={local:stats.get(pair.localCandidateId)?.candidateType||null,remote:stats.get(pair.remoteCandidateId)?.candidateType||null,protocol:stats.get(pair.localCandidateId)?.protocol||null};}
+  }catch{}
+ }
+ function interruption(){
+  if(!active||closed||interrupted)return;
+  interrupted=true;metrics.interruptions++;status('Connection interrupted · flight paused · attempting recovery');
+  if(feed){feed.readyState=0;feed.dispatchEvent(new Event('suspend'));}
+  win.B737UnifiedFlightScenarioV1?.pause?.(true);
+  disconnectTimer=setTimeout(()=>fail('Network recovery expired — pair again'),GRACE_MS);
+ }
+ function recovered(){
+  if(!interrupted||closed||control?.readyState!=='open')return;
+  clearTimeout(disconnectTimer);interrupted=false;metrics.recoveries++;
+  status('Connection recovered · verify synchronization before resuming flight');
+  if(feed){feed.readyState=1;feed.dispatchEvent(new Event('resume'));}
+ }
  function activate(){
   if(started||!remoteHello||control?.readyState!=='open'||closed)return;
   started=true;active=true;
   if(role==='captain')authority=win.B737PeerAuthorityV2.createAuthority(roomId,emit);
-  win.B737PeerRoomV2=Object.freeze({request,feed:createFeed,diagnostics:()=>({role,roomId,connection:pc.connectionState,ice:pc.iceConnectionState,control:control.readyState,telemetry:telemetry?.readyState,rttMs:rtt,waiting:waiting.size})});
+  win.B737PeerRoomV2=Object.freeze({request,feed:createFeed,diagnostics:()=>({role,roomId,connection:pc.connectionState,ice:pc.iceConnectionState,control:control.readyState,telemetry:telemetry?.readyState,rttMs:rtt,selectedPair,waiting:waiting.size,interrupted,controlBufferedBytes:control?.bufferedAmount||0,flightBufferedBytes:telemetry?.bufferedAmount||0,...metrics})});
+  statsTimer=setInterval(sampleStats,1000);void sampleStats();
   const url=new URL(win.location.href);url.searchParams.set('crewRoom',roomId);history.replaceState(history.state,'',url);
   const script=doc.createElement('script');script.src=new URL('peer-cockpit-v2.js?v='+build,root).href;script.onerror=()=>fail('Native cockpit adapter could not load');doc.head.append(script);
   status('P2P transport connected · mounting native cockpit adapters…');
@@ -52,10 +81,10 @@
   helloSent=true;sendWire({kind:'hello',protocol,build,roomId,role});
  }
  function acceptMessage(event,fromTelemetry=false){
-  if(typeof event.data!=='string'||event.data.length>262144){fail('Invalid peer packet');return;}
+  if(typeof event.data!=='string'||event.data.length>MAX_PACKET){fail('Invalid peer packet');return;}
   let msg;try{msg=JSON.parse(event.data);}catch{return;}
   if(!msg||typeof msg!=='object')return;
-  if(fromTelemetry){if(role==='firstOfficer'&&active&&msg.kind==='event'&&msg.name==='flight')wireEvent('flight',msg.value);return;}
+  if(fromTelemetry){if(role==='firstOfficer'&&active&&!interrupted&&msg.kind==='event'&&msg.name==='flight')wireEvent('flight',msg.value);return;}
   if(msg.kind==='hello'){
    if(msg.protocol!==protocol||msg.build!==build||msg.roomId!==roomId||msg.role===(role)||!['captain','firstOfficer'].includes(msg.role)){fail('Peer release or role mismatch');return;}
    remoteHello=true;hello();activate();return;
@@ -76,12 +105,12 @@
   }else if(msg.kind==='event'&&role==='firstOfficer'&&['command','snapshot','shared','scenario','flight'].includes(msg.name))wireEvent(msg.name,msg.value);
  }
  function request(action,data){
-  if(!active||closed)return Promise.reject(Error('P2P disconnected'));
+  if(!active||closed||interrupted)return Promise.reject(Error('P2P disconnected or recovering'));
   localClient=data.client;
   if(role==='captain'){try{return Promise.resolve(authority.request(role,action,data));}catch(e){return Promise.reject(e);}}
   if(waiting.size>=128)return Promise.reject(Error('P2P request limit'));
   return new Promise((resolve,reject)=>{
-   const id=++serial,timer=setTimeout(()=>{waiting.delete(id);reject(Error('Peer response timed out'));fail('P2P command timeout — flight paused');},5000);
+   const id=++serial,timer=setTimeout(()=>{waiting.delete(id);reject(Error('Peer response timed out'));fail('P2P command timeout — flight paused');},15000);
    waiting.set(id,{resolve,reject,timer});try{sendWire({kind:'request',id,action,data});}catch(e){waiting.delete(id);clearTimeout(timer);reject(e);fail(e.message);}
   });
  }
@@ -93,7 +122,7 @@
    feed.dispatchEvent(new MessageEvent('roster',{data:JSON.stringify(data)}));
    if(data.scenario?.active)feed.dispatchEvent(new MessageEvent('scenario',{data:JSON.stringify(data.scenario)}));
    feed.dispatchEvent(new MessageEvent('shared',{data:JSON.stringify(data.shared)}));
-   if(data.flight)feed.dispatchEvent(new MessageEvent('flight',{data:JSON.stringify(data.flight)}));
+   if(data.flight){generation=data.flight.generation;flightSerial=Math.max(flightSerial,data.flight.flightSerial);feed.dispatchEvent(new MessageEvent('flight',{data:JSON.stringify(data.flight)}));}
    const events=backlog;backlog=[];
    for(const [name,value] of events)if(name!=='command'||value.sequence>data.shared.sequence)feed.dispatchEvent(new MessageEvent(name,{data:JSON.stringify(value)}));
    feed.dispatchEvent(new Event('open'));
@@ -116,7 +145,7 @@
   if(!win.RTCPeerConnection)throw Error('WebRTC unavailable in this browser');
   role=which;roomId=id;pc=new RTCPeerConnection(config);
   pc.addEventListener('datachannel',e=>attach(e.channel));
-  pc.addEventListener('connectionstatechange',()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)){if(pc.connectionState==='disconnected')setTimeout(()=>{if(pc.connectionState==='disconnected')fail('Network disconnected — flight paused');},2500);else fail('P2P connection failed. Try another network.');}});
+  pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='disconnected')interruption();else if(pc.connectionState==='connected')recovered();else if(['failed','closed'].includes(pc.connectionState))fail('P2P connection failed — pair again or try another network.');});
   if(which==='captain'){attach(pc.createDataChannel('control',{ordered:true}));attach(pc.createDataChannel('flight',{ordered:false,maxRetransmits:0}));}
  }
  async function gather(){
@@ -130,6 +159,10 @@
  el('join').onclick=()=>busy(async()=>{const v=parse('offer');make('firstOfficer',v.roomId);status('Creating answer…');await pc.setRemoteDescription({type:'offer',sdp:v.sdp});await pc.setLocalDescription(await pc.createAnswer());await gather();code('answer');status('Copy this ANSWER and return it to Captain.');});
  el('answer').onclick=()=>busy(async()=>{const v=parse('answer');if(role!=='captain'||v.roomId!==roomId)throw Error('Answer does not match this room');await pc.setRemoteDescription({type:'answer',sdp:v.sdp});status('Connecting…');});
  el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('output').value);status('Code copied.');}catch{el('output').select();status('Select and copy the code manually.');}};
+ el('link').onclick=async()=>{const value=el('output').value;if(!value)return status('Create an offer or answer first.');const u=new URL(location.href);u.searchParams.delete('crewRoom');u.hash='peer='+encodeURIComponent(value);try{await navigator.clipboard.writeText(u.href);status('Private link copied. Share only with the intended crew member.');}catch{el('output').select();status('Clipboard unavailable; copy and send the code manually.');}};
+ // Invitation data stays in the URL fragment (not a server query or log).
+ const invitation=new URL(location.href).hash;
+ if(invitation.startsWith('#peer=')){try{if(invitation.length>150000)throw Error('Invitation too large');el('input').value=decodeURIComponent(invitation.slice(6));open();status('Private pairing code received. Join as FO or apply answer as Captain.');}catch(e){status(e.message);}finally{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u);}}
  el('close').onclick=()=>dialog.close();el('leave').onclick=()=>{fail('Room ended');const u=new URL(location.href);u.searchParams.delete('crewRoom');location.replace(u.href);};
  el('diag').onclick=async()=>{const d=win.B737CrewDiagnosticsV1?.report?.()||{};let pair=null;try{const stats=await pc?.getStats();stats?.forEach(s=>{if(s.type==='candidate-pair'&&s.state==='succeeded'&&(s.nominated||s.selected))pair=s;});if(pair&&Number.isFinite(pair.currentRoundTripTime))rtt=Math.round(pair.currentRoundTripTime*1000);}catch{}el('stats').textContent=JSON.stringify({...win.B737PeerRoomV2?.diagnostics(),rttMs:rtt,cockpit:d},null,2);};
 })(window,document);

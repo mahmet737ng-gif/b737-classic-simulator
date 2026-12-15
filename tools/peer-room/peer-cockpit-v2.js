@@ -497,7 +497,7 @@
       .finally(()=>{reportingScenario=false;});
   }
   function receiveFlight() {
-    if (!latestFlight || !flight() || pendingScenario || (activeScenario&&scenarioGeneration<activeScenario.generation) || queue.some(entry =>
+    if (!online || !latestFlight || !flight() || pendingScenario || (activeScenario&&scenarioGeneration<activeScenario.generation) || queue.some(entry =>
       ['profile', 'loadFlight', 'flightTargets', 'pauseFlight', 'stopFlight'].includes(entry.type))) return;
     const update = latestFlight;
     latestFlight = null;
@@ -751,7 +751,7 @@
   });
   listen(win, 'b737:flight-scenario-state', state => {
     const time = performance.now();
-    if (!online || replay || pendingScenario || role !== controller || !state?.target || flightWrite || time - flightChangedAt < 33) return;
+    if (!online || replay || pendingScenario || role !== controller || !state?.target || flightWrite || time - flightChangedAt < 50) return;
     flightChangedAt = time;
     flightWrite = true;
     send('flight', {state, paused: flight().getDiagnostics().paused})
@@ -793,6 +793,14 @@
       feed.addEventListener('flight', event => {
         latestFlight = JSON.parse(event.data);
         receiveFlight();
+      });
+      feed.addEventListener('suspend', () => {
+        online=false;latestFlight=null;lastFlightPacket=null;flight()?.pause?.(true);refreshStatus('Network interrupted — flight paused; recovering…');
+      });
+      feed.addEventListener('resume', () => {
+        online=true;latestFlight=null;flight()?.pause?.(true);
+        if(flight()?.getState?.())command('pauseFlight','flight',true);
+        flushCommands();publishHostSnapshot();void auditShared();refreshStatus('Connection recovered — flight paused; check synchronization before START.');
       });
       feed.addEventListener('error', () => {
         online = false;flight()?.pause?.(true);refreshStatus('P2P disconnected — flight paused. Reload both devices to pair again.');

@@ -6,6 +6,7 @@ const ROOT=path.join(__dirname,'..','web-dist');
 const MANIFEST='panel-mosaic-lab/cockpit/release-proof.json';
 const ENTRY='panel-mosaic-lab/cockpit/index.html';
 const ALIAS='panel-mosaic-lab/unified/index.html';
+const peers=['peer-authority-v2.js','peer-room-v2.js','peer-cockpit-v2.js'].map(x=>'panel-mosaic-lab/cockpit/'+x);
 const bundles=[
  'panel-mosaic-lab/cockpit/desktop-bundle-e4da0a11b25f3c4b.js',
  'engine/afds/desktop-bundle-041e2850eaa0172a.js',
@@ -26,6 +27,8 @@ function stamp(sha,root=ROOT){
   if(!html.includes(basename+'?flight=PERF-AFDS-INSTR-20261215'))throw Error('Missing current overlay reference: '+p);
   assets.push(p);
  }
+ if(!html.includes('peerBuild:"'+sha+'"')||!html.includes('P2P_DIRECT_V3'))throw Error('Incorrect P2P protocol release');
+ assets.push(...peers);
  const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
  fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify(proof,null,2)+'\n');
  console.log('Stamped '+sha+' and '+assets.length+' final deployed files');return proof;
@@ -44,7 +47,7 @@ async function verify(url,sha,expectedManifestHash,fetcher=globalThis.fetch){
  if(digest(raw)!==expectedManifestHash)throw Error('CDN is not serving the exact built release manifest');
  const proof=JSON.parse(raw.toString('utf8'));
  if(proof.schema!=='UNIFIED_RELEASE_PROOF_V1'||proof.mainCommit!==sha)throw Error('Wrong release commit');
- const expected=[ENTRY,ALIAS,...bundles];
+ const expected=[ENTRY,ALIAS,...bundles,...peers];
  if(JSON.stringify(proof.assets?.map(a=>a.path))!==JSON.stringify(expected))throw Error('Invalid asset list');
  for(const a of proof.assets){
   if(digest(await read(a.path))!==a.sha256)throw Error('Published byte mismatch '+a.path);

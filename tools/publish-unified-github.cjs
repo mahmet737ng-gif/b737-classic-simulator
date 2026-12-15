@@ -12,14 +12,14 @@ function exact(source,from,to){
  if(source.split(from).length!==2)throw Error('GitHub release marker mismatch: '+from.slice(0,100));
  return source.replace(from,to);
 }
-function standalone(html){
+function standalone(html,peerBuild='local-p2p-v3'){
  const redirect=/<script id="unified-gateway-entry-v1">[\s\S]*?<\/script>/;
  if(!redirect.test(html))throw Error('Expected gateway redirect not found');
  html=html.replace(redirect,'<script>(function(){window.B737GitHubStandalone=true;const u=new URL(location.href);if(u.searchParams.has("crewRoom")){u.searchParams.delete("crewRoom");history.replaceState(history.state,"",u);}})();</script>');
  html=exact(html,"const live=location.hostname==='ata24-review-gateway-production.up.railway.app'&&\n  /^\\/panel-mosaic-lab\\/(?:unified|cockpit)\\/(?:index\\.html)?$/.test(location.pathname);","const live=true; // GitHub standalone entry");
  // The private database connector is not a public data source.
  html=html.replace(/<script\b[^>]*src="[^"]*iran-navdata-client-v2\.js[^"]*"[^>]*><\/script>/g,'');
- const notice='<script>window.B737StandaloneRelease=Object.freeze({commit:"'+RELEASE+'",mode:"GITHUB_ONLY",privateRoom:"P2P_TRIAL",privateNavdata:false});</script><script src="./peer-authority-v2.js?v=P2P-2" defer></script><script src="./peer-room-v2.js?v=P2P-2" defer></script>';
+ const notice='<script>window.B737StandaloneRelease=Object.freeze({commit:"'+RELEASE+'",peerBuild:"'+peerBuild+'",mode:"GITHUB_ONLY",privateRoom:"P2P_DIRECT_V3",privateNavdata:false});</script><script src="./peer-authority-v2.js?v='+peerBuild+'" defer></script><script src="./peer-room-v2.js?v='+peerBuild+'" defer></script>';
  html=exact(html,'</head>',notice+'</head>');
  if(html.includes('ata24-review-gateway-production.up.railway.app'))throw Error('Railway redirect survived');
  return html;
@@ -56,7 +56,9 @@ function publish(){
   vm.runInNewContext(server.slice(begin,end)+'\napplyColdDarkVisualFix(bytes,compressed,digests);',context,{timeout:10000});
   const entry=COCKPIT+'index.html';
   if(!bytes.has(entry)||!bytes.has(COCKPIT+'overhead-stage.html'))throw Error('Missing cockpit entry');
-  let h=standalone(bytes.get(entry).toString('utf8'));
+  const peerBuild=run(['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  if(!/^[a-f0-9]{40}$/.test(peerBuild))throw Error('Invalid P2P release commit');
+  let h=standalone(bytes.get(entry).toString('utf8'),peerBuild);
   const lamps=bytes.get(COCKPIT+'performance/boot-lamp-sources.json');
   if(lamps)h=exact(h,'</head>','<script>window.B737BootLampSources=Promise.resolve('+lamps.toString('utf8').replace(/</g,'\\u003c')+');</script></head>');
   bytes.set(entry,Buffer.from(h));
@@ -95,7 +97,7 @@ function publish(){
   const alias=path.join(OUT,'panel-mosaic-lab','unified','index.html');
   fs.mkdirSync(path.dirname(alias),{recursive:true});
   fs.writeFileSync(alias,'<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../cockpit/"><title>Unified Standalone</title></head><body><a href="../cockpit/">Open Unified</a></body></html>');
-  fs.writeFileSync(path.join(OUT,COCKPIT,'github-release.json'),JSON.stringify({commit:RELEASE,sourceCommit:manifest.sourceCommit,mode:'GITHUB_ONLY',privateRoom:'P2P_TRIAL',privateNavdata:false,verifiedFiles:bytes.size},null,2)+'\n');
+  fs.writeFileSync(path.join(OUT,COCKPIT,'github-release.json'),JSON.stringify({commit:RELEASE,sourceCommit:manifest.sourceCommit,mode:'GITHUB_ONLY',privateRoom:'P2P_DIRECT_V3',peerBuild,privateNavdata:false,verifiedFiles:bytes.size},null,2)+'\n');
   // Validate all local resource URLs on the three primary documents.
   for(const relative of [entry,COCKPIT+'overhead-stage.html',COCKPIT+'cdu-stage.html']){
    const html=fs.readFileSync(path.join(OUT,relative),'utf8'),doc=new URL(PROJECT+relative,'https://static.invalid');
