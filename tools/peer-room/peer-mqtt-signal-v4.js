@@ -21,8 +21,10 @@
  }
  class Connection extends Events{
   constructor(owner,remote,id,label,outgoing){
-   super();this.owner=owner;this.peer=remote;this.id=id;this.label=label;this.open=false;this.closed=false;this.outgoing=outgoing;this.offer=null;this.answer=null;this.answering=false;this.applying=false;
+   super();this.owner=owner;this.peer=remote;this.id=id;this.label=label;this.open=false;this.closed=false;this.outgoing=outgoing;this.offer=null;this.answer=null;this.answering=false;this.applying=false;this.localCandidates=[];this.remoteCandidates=new Map();this.candidateChain=Promise.resolve();this.lastPhase='ice-new';
    this.pc=new RTCPeerConnection(owner.config);
+   this.pc.onicecandidate=e=>{if(e.candidate&&!this.closed){const candidate=e.candidate.toJSON();if(this.localCandidates.length<64)this.localCandidates.push(candidate);if(this.pc.localDescription)void this.signal('candidate',null,[candidate]).catch(()=>{});}};
+   this.pc.oniceconnectionstatechange=()=>{this.lastPhase='ice-'+this.pc.iceConnectionState;this.emit('progress',this.lastPhase);};
    this.pc.onconnectionstatechange=()=>{if(this.pc.connectionState==='failed')this.fail(Error('Direct WebRTC link failed (network/NAT)'));else if(this.pc.connectionState==='closed')this.close();};
    this.pc.ondatachannel=e=>{if(outgoing||this.dataChannel||e.channel.label!==label){e.channel.close();return;}this.attach(e.channel);};
    if(outgoing)this.attach(this.pc.createDataChannel(label,label==='flight'?{ordered:false,maxRetransmits:0}:{ordered:true}));
@@ -35,20 +37,31 @@
    ch.onclose=()=>this.close();ch.onerror=()=>this.fail(Error('WebRTC data channel error'));
   }
   send(data){if(!this.open||this.closed)throw Error('Connection not open');this.dataChannel.send(JSON.stringify(data));}
-  async signal(kind,sdp){await this.owner.publish({from:this.owner.id,to:this.peer,id:this.id,label:this.label,kind,sdp,at:Date.now()});}
+  async signal(kind,sdp,candidates=this.localCandidates){await this.owner.publish({from:this.owner.id,to:this.peer,id:this.id,label:this.label,kind,sdp,candidates,at:Date.now()});}
+  progress(phase){this.lastPhase=phase;this.emit('progress',phase);}
+  async applyCandidates(list){
+   for(const c of list||[]){const key=JSON.stringify(c);if(!this.remoteCandidates.has(key)&&this.remoteCandidates.size<128)this.remoteCandidates.set(key,{candidate:c,applied:false});}
+   if(!this.pc.remoteDescription)return;
+   this.candidateChain=this.candidateChain.then(async()=>{for(const entry of this.remoteCandidates.values()){if(entry.applied||this.closed)continue;entry.applied=true;try{await this.pc.addIceCandidate(entry.candidate);}catch(e){this.emit('progress','ice-candidate-rejected');}}});await this.candidateChain;
+  }
   async negotiate(){
-   try{await this.pc.setLocalDescription(await this.pc.createOffer());await gather(this.pc);if(this.closed)return;this.offer=this.pc.localDescription.sdp;await this.signal('offer',this.offer);this.retry=setInterval(()=>{if(!this.closed&&!this.applying&&!this.pc.remoteDescription)void this.signal('offer',this.offer).catch(()=>{});},1800);}
-   catch(e){this.fail(e);}
+   try{this.progress('sending-offer');await this.pc.setLocalDescription(await this.pc.createOffer());if(this.closed)return;this.offer=this.pc.localDescription.sdp;await this.signal('offer',this.offer);
+    this.retry=setInterval(()=>{if(!this.closed&&!this.open)void this.signal('offer',this.offer).catch(()=>{});},1100);
+   }catch(e){this.fail(e);}
   }
   async receive(msg){
    if(this.closed)return;
+   if(msg.kind==='candidate'){await this.applyCandidates(msg.candidates);return;}
    if(msg.kind==='offer'&&!this.outgoing){
+    await this.applyCandidates(msg.candidates);
     if(this.answer){await this.signal('answer',this.answer);return;}
     if(this.answering)return;this.answering=true;
-    try{await this.pc.setRemoteDescription({type:'offer',sdp:msg.sdp});await this.pc.setLocalDescription(await this.pc.createAnswer());await gather(this.pc);if(this.closed)return;this.answer=this.pc.localDescription.sdp;await this.signal('answer',this.answer);}
+    try{this.progress('received-offer');await this.pc.setRemoteDescription({type:'offer',sdp:msg.sdp});await this.applyCandidates([]);await this.pc.setLocalDescription(await this.pc.createAnswer());if(this.closed)return;this.answer=this.pc.localDescription.sdp;await this.signal('answer',this.answer);this.progress('sent-answer');this.retry=setInterval(()=>{if(!this.closed&&!this.open)void this.signal('answer',this.answer).catch(()=>{});},1100);}
     catch(e){this.fail(e);}
-   }else if(msg.kind==='answer'&&this.outgoing&&!this.pc.remoteDescription&&!this.applying){
-    this.applying=true;try{await this.pc.setRemoteDescription({type:'answer',sdp:msg.sdp});clearInterval(this.retry);}catch(e){this.fail(e);}finally{this.applying=false;}
+   }else if(msg.kind==='answer'&&this.outgoing){
+    await this.applyCandidates(msg.candidates);
+    if(this.pc.remoteDescription||this.applying)return;
+    this.applying=true;try{this.progress('received-answer');await this.pc.setRemoteDescription({type:'answer',sdp:msg.sdp});await this.applyCandidates([]);}catch(e){this.fail(e);}finally{this.applying=false;}
    }
   }
   fail(e){if(this.closed)return;this.emit('error',e);this.close();}
@@ -89,7 +102,7 @@
    const iv=un64(packet.i);if(iv.length!==12)return;
    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(this.topic)},this.key,un64(packet.c));
    const m=JSON.parse(dec.decode(clear));
-   if(this.destroyed||m.to!==this.id||!validPeer(m.from)||m.from===this.id||!validId(m.id)||!['control','flight'].includes(m.label)||!['offer','answer'].includes(m.kind)||typeof m.sdp!=='string'||m.sdp.length>100000||!Number.isFinite(m.at)||Math.abs(Date.now()-m.at)>120000)return;
+   if(this.destroyed||m.to!==this.id||!validPeer(m.from)||m.from===this.id||!validId(m.id)||!['control','flight'].includes(m.label)||!['offer','answer','candidate'].includes(m.kind)||(m.kind!=='candidate'&&(typeof m.sdp!=='string'||m.sdp.length>100000))||!Array.isArray(m.candidates)||m.candidates.length>64||m.candidates.some(c=>!c||typeof c.candidate!=='string'||c.candidate.length>2048||!(c.sdpMid===null||typeof c.sdpMid==='string')||!(c.sdpMLineIndex===null||Number.isInteger(c.sdpMLineIndex))))return;
    let conn=this.connections.get(m.id);
    if(!conn){
     if(m.kind!=='offer'||this.connections.size>=72||this.endedIds.has(m.id))return;
