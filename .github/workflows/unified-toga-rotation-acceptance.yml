@@ -35,4 +35,4 @@ jobs:
       - name: Core rotation, N1, Manual, flight and stall regression
         run: |
           node engine/afds/classic-toga-ch4-v1.test.cjs
-          node --test tests/unified-takeoff-rotation-110-125-n1.test.cjs tests/flight-scenario-core-v1.test.cjs tests/classic-low-speed-envelope-v1.test.cjs tests/fcc-flight-guidance-v1.test.cjs
+          node --test tests/unified-takeoff-rotation-110-125-n1.test.cjs tests/flight-scenario-core-v1.test.cjs tests/classic-low-speed-envelope-v1.test.cjs tests/fcc-flight-guidance-v1.test.cjs tests/flight-performance-afds-20261215.test.cjs

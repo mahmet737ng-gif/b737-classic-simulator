@@ -344,15 +344,19 @@
   const owner=win.B737ISNCockpitV1;
   const fast=owner?.getPropulsionSnapshot?.();
   const chain=!fast?owner?.getStartState?.():null;
-  if(!fast&&!chain?.phase){lastPropulsion=null;return null;}
+  const gear=win.B737LandingGearUnifiedV1?.getState?.();
+  const positions=Object.values(gear?.progress??{}).filter(Number.isFinite);
+  const gearExtension=positions.length===3?positions.reduce((a,b)=>a+b,0)/3:undefined;
+  const parkingBrake=win.B737UnifiedParkingBrakeV1?.getState?.()?.engaged===true;
+  const config={gearExtension,parkingBrake};
+  if(!fast&&!chain?.phase){lastPropulsion={valid:false,...config};return lastPropulsion;}
   const ecu=!fast?owner.getECUState?.():null;
   const engines=[1,2].map(n=>{
    const id='engine'+n;
-   return {running:fast?.engines?.[id]?.running??(chain?.phase?.[id]==='RUNNING'),
+   return {running:fast?.engines?.[id]?.running??(typeof chain?.phase?.[id]==='string'?chain.phase[id]==='RUNNING':null),
     n1Percent:fast?.engines?.[id]?.n1Percent??ecu?.engines?.[id]?.n1Percent??null};
   });
-  lastPropulsion=engines.every(e=>Number.isFinite(e.n1Percent))?
-   {valid:true,engines,fuelImbalanceKg:owner.getFuelImbalanceKg?.()}:null;
+  lastPropulsion={valid:engines.every(e=>typeof e.running==='boolean'&&Number.isFinite(e.n1Percent)&&e.n1Percent>=0&&e.n1Percent<=120),engines,...config,fuelImbalanceKg:owner?.getFuelImbalanceKg?.()};
   return lastPropulsion;
  }
  // Consume the actual TE actuator projection; the cockpit lever is not
@@ -374,7 +378,7 @@
     flapActual<0||flapActual>40)return false;
   const ctx=win.B737UnifiedAvionicsNetworkV1?.getSignal?.('flightcontext.state');
   const observed=ctx?.quality==='VALID'?ctx.value?.massKg:null;
-  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=75000?observed:null;
+  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=75000?observed:state.massKg;
   if(state.flapLever===flapLever&&Math.abs(state.flapActual-flapActual)<1e-5&&
     state.slatsFull===slatsFull&&state.massKg===massKg)return false;
   state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg});

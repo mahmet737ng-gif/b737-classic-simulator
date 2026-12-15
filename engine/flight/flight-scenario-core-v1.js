@@ -232,10 +232,33 @@
     typeof e?.running==='boolean'&&Number.isFinite(e.n1Percent)&&
     e.n1Percent>=0&&e.n1Percent<=120);
   // Preserve valid engine availability through transient telemetry gaps.
+  // Live telemetry loss must not silently switch to target-speed acceleration.
+  const live=propulsion!==null||state.engineObservationSeen===true;
+  s.engineObservationSeen=live;
+  const age=observed?0:(state.engineObservationAgeSec??0)+dt;
+  s.engineObservationAgeSec=age;
+  const last=observed?propulsion.engines:state.lastObservedEngines;
+  if(observed)s.lastObservedEngines=propulsion.engines.map(e=>({...e}));
+  const effective=observed?propulsion.engines:(age<=1.5&&last?last:null);
+  const count=effective?effective.filter(e=>e.running).length:null;
+  const gear=Number.isFinite(propulsion?.gearExtension)?clamp(propulsion.gearExtension,0,1):(state.gearExtension??(s.airborne?0:1));
+  s.gearExtension=gear;
+  const mass=Number.isFinite(s.massKg)?s.massKg:54000;
+  const densityRatio=Math.max(.20,Math.pow(Math.max(.25,1-6.87535e-6*Math.max(0,s.altitudeFt)),4.2561));
+  const v=Math.max(s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio),35);
+  const q=.5*1.225*Math.pow(Math.max(s.iasKt*KT_TO_MPS,30),2);
+  const weight=mass*9.80665;
+  const cl=weight/(q*91.04*Math.max(.5,Math.cos(s.bankDeg*RAD)));
+  const drag=q*91.04*(.024+.036*cl*cl+.0015*s.flapActual+.012*gear)+(count===1?6500:0);
+  const rating=Number.isFinite(propulsion?.ratedThrustLbf)?clamp(propulsion.ratedThrustLbf,18000,24000):20000;
+  const normalized=effective?effective.reduce((sum,e)=>sum+(e.running?Math.pow(clamp((e.n1Percent-22)/78,0,1),1.25):0),0):0;
+  const thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1);
+  const excess=thrust-drag;
+  const availableClimbFpm=clamp(excess*v/weight*60/.3048,0,5000);
   const singleEngine=observed?propulsion.engines.filter(e=>e.running).length===1:
    state.singleEngine===true;
   s.singleEngine=singleEngine;
-  const maxClimbFpm=singleEngine?OEI_MAX_CLIMB_FPM:5000;
+  const maxClimbFpm=live?availableClimbFpm:(singleEngine?400:5000);
   s.maxClimbFpm=maxClimbFpm;
   // Instructor engine-out heading stabilization. Retain the heading at
   // failure (runway heading on ground), not track or a stale MCP selection.
@@ -257,45 +280,29 @@
     hold.turning=false;
    s.oeiHeadingHold=hold;
   }else delete s.oeiHeadingHold;
-  if(groundRoll&&observed){
-   // At idle N1 there is no takeoff acceleration. Real observed engine
-   // spool drives a bounded training surrogate with rolling/drag losses.
-   const normalizedThrust=propulsion.engines.reduce((sum,e)=>
-    sum+(e.running?Math.pow(clamp((e.n1Percent-22)/78,0,1),1.25):0),0)/2;
-   const resistanceKtSec=.12+.000025*s.iasKt*s.iasKt;
-   const accelerationKtSec=4.1*normalizedThrust-resistanceKtSec;
+  const brake=propulsion?.parkingBrake===true;
+  if(groundRoll){
+   const resistanceKtSec=.12+.000025*s.iasKt*s.iasKt+.003*s.flapActual;
+   const accelerationKtSec=brake?-Math.max(3,normalized*2.1):
+    (effective?4.1*normalized/2*(54000/mass)*Math.pow(densityRatio,.65):0)-resistanceKtSec;
    s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
-   s.propulsion={source:'ISN18_OBSERVED_N1_GROUND_TRAINING_PLANT',
-    normalizedThrust,resistanceKtSec,accelerationKtSec};
-  }else if(groundRoll){
-   // An absent/invalid ECU observation cannot authorize synthetic thrust.
-   const accelerationKtSec=-(.12+.000025*s.iasKt*s.iasKt);
-   s.iasKt=Math.max(0,s.iasKt+accelerationKtSec*dt);
-   s.propulsion={source:'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
-    accelerationKtSec};
-  }else if(observed&&s.airborne&&!landingRoll){
-   const n1Equivalent=32+propulsion.engines.reduce((sum,e)=>
-    sum+(e.running?clamp(e.n1Percent-32,0,65):0),0)/2;
-   const requiredN1=clamp(42+.105*s.iasKt+.0002*s.iasKt*s.iasKt+
-    3*s.vsFpm/1000,32,92);
-   const accelerationKtSec=clamp((n1Equivalent-requiredN1)*.065,-2,1.8);
-   s.iasKt=clamp(s.iasKt+accelerationKtSec*dt,0,450);
-   s.propulsion={source:'ISN18_OBSERVED_N1_TRAINING_PLANT',
-    n1Equivalent,requiredN1,accelerationKtSec};
+   s.propulsion={source:effective?'ISN18_OBSERVED_N1_GROUND_TRAINING_PLANT':'NO_ENGINE_OBSERVATION_NO_SYNTHETIC_THRUST',
+    normalizedThrust:normalized/2,resistanceKtSec,accelerationKtSec,parkingBrake:brake};
+  }else if(s.airborne&&!landingRoll&&live){
+   // Energy balance: climb uses excess power; descent releases potential energy.
+   const accelerationKtSec=clamp((excess/mass-9.80665*(s.vsFpm*.3048/60)/v)/KT_TO_MPS,-6,5);
+   s.iasKt=clamp(s.iasKt+accelerationKtSec*Math.sqrt(densityRatio)*dt,0,450);
+   s.propulsion={source:observed?'ISN18_OBSERVED_N1_TRAINING_PLANT':effective?'ISN18_SHORT_TELEMETRY_HOLD':'TELEMETRY_LOST_NO_SYNTHETIC_THRUST',
+    accelerationKtSec,n1Equivalent:count>0?effective.filter(e=>e.running).reduce((sum,e)=>sum+e.n1Percent,0)/count:0,
+    engineCount:count,thrustN:thrust,dragN:drag,excessThrustN:excess,availableClimbFpm,
+    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:false};
   }else{
    s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
    s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};
+   if(s.airborne){const aero=assessAero();s.iasKt=Math.max(0,s.iasKt-(aero?.flapDragKtSec??0)*Math.pow(s.iasKt/180,2)*dt);}
   }
-  // Trainer aerodynamic drag responds to actual TE flap travel, not just lever
-  // selection. This is NOT a calibrated performance/engine model.
-  const preliminary=assessAero();
-  if(preliminary&&s.airborne){
-   const drag=preliminary.flapDragKtSec*Math.pow(s.iasKt/180,2)*dt;
-   s.iasKt=Math.max(0,s.iasKt-drag);
-   if(s.propulsion)s.propulsion.flapDragKtSec=preliminary.flapDragKtSec;
-  }
-  // Simplified TAS=IAS approximation; density/weight/thrust modeling is deferred.
-  s.tasKt=s.iasKt;
+  if(s.propulsion){s.propulsion.engineCount=count;s.propulsion.n1Equivalent=count>0?effective.filter(e=>e.running).reduce((sum,e)=>sum+e.n1Percent,0)/count:0;}
+  s.tasKt=live&&s.airborne?s.iasKt/Math.sqrt(densityRatio):s.iasKt;
   // One instructor-only Auto Slat response: request from the SAME
   // weight/flap/bank/shaker envelope, then rate-limit lift credit so neither
   // the IAS tape nor the airplane physics teleports when the request trips.
@@ -315,7 +322,7 @@
   if(groundRoll){
    // VR=145 kt in this classroom scenario. No pre-rotation at 128 kt.
    // Liftoff is conditional on actual pitch, NOT merely IAS >= VR.
-   if(s.takeoffAutoMode===true&&s.iasKt>=s.rotationSpeedKt){
+   if(!brake&&s.takeoffAutoMode===true&&s.iasKt>=s.rotationSpeedKt){
     s.rotationStarted=true;
     s.pitchDeg=clamp(state.pitchDeg+s.rotationRateDegSec*dt,0,s.rotationTargetDeg);
     s.flightControl={source:'TRAINER_AUTO_ROTATION_NOT_AP',
@@ -329,7 +336,7 @@
     s.flightControl={source:'MANUAL_PILOT_PITCH_INPUT',
      desiredPitchDeg:target.pitchDeg,commandedPitchDeg:s.pitchDeg};
    }
-   if(s.iasKt>=s.rotationSpeedKt&&s.pitchDeg>=8){
+   if(!brake&&s.iasKt>=s.rotationSpeedKt&&s.pitchDeg>=8){
     s.airborne=true;s.groundRoll=false;s.phase='INITIAL_CLIMB';
     if(s.takeoffAutoMode===true){s.target.verticalMode='PITCH';s.target.pitchDeg=15;}
     s.target.vsFpm=Math.min(1500,maxClimbFpm);
@@ -340,7 +347,7 @@
   }else{
    // Rebase upward capture if engine failure makes the profile unattainable.
    const plan=s.altitudeCapture;
-   if(singleEngine&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
+   if(live&&maxClimbFpm>0&&target.verticalMode==='ALT_ACQ'&&plan?.phase==='ACQUIRE'&&
       plan.targetAltitudeFt>s.altitudeFt&&AltCapture){
     const remainingRate=120*(plan.targetAltitudeFt-plan.entryAltitudeFt)/plan.durationSec*
      (1-plan.elapsedSec/plan.durationSec);
@@ -354,7 +361,7 @@
     }
    }
    const captureStep=target.verticalMode==='ALT_ACQ'&&
-    s.altitudeCapture?.phase==='ACQUIRE'?
+    s.altitudeCapture?.phase==='ACQUIRE'&&(!live||s.altitudeCapture.targetAltitudeFt<=s.altitudeFt||maxClimbFpm>0)?
     AltCapture?.advance(s.altitudeCapture,dt):null;
    if(captureStep)s.altitudeCapture=captureStep;
    let wantVS=captureStep?captureStep.vsFpm:target.vsFpm;
@@ -411,7 +418,7 @@
    }
    // Limit actual climb after every vertical controller (including TOGA/manual)
    // and before altitude/RA integration. Descent and MCP selection stay intact.
-   if(singleEngine){
+   if(live||singleEngine){
     s.vsFpm=Math.min(s.vsFpm,maxClimbFpm);
     if(s.flightControl&&Number.isFinite(s.flightControl.desiredVsFpm))
      s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,maxClimbFpm);
@@ -434,9 +441,9 @@
    s.trueHeadingDeg=headingHold?wrap(headingHold.referenceDeg+clamp(
     angle(headingHold.referenceDeg,nextHeading),-OEI_HEADING_TOLERANCE_DEG,OEI_HEADING_TOLERANCE_DEG)):nextHeading;
    const oldAlt=s.altitudeFt;
-   s.altitudeFt=Math.max(s.elevationFt,captureStep?
+   s.altitudeFt=Math.max(s.elevationFt,captureStep&&(!live||captureStep.vsFpm<=maxClimbFpm)?
     captureStep.altitudeFt:s.altitudeFt+s.vsFpm/60*dt);
-   if(captureStep?.phase==='HELD'){
+   if(captureStep?.phase==='HELD'&&(!live||Math.abs(captureStep.targetAltitudeFt-s.altitudeFt)<1)){
     s.altitudeFt=captureStep.targetAltitudeFt;s.vsFpm=0;
     s.target.verticalMode='ALTITUDE';
     s.target.altitudeFt=captureStep.targetAltitudeFt;
@@ -463,6 +470,7 @@
   const speedNorth=Math.cos(heading*RAD)*s.tasKt+Math.cos(windTo*RAD)*s.windKt;
   s.gsKt=Math.max(0,Math.hypot(speedEast,speedNorth));
   s.trueTrackDeg=s.gsKt<.01?heading:wrap(Math.atan2(speedEast,speedNorth)/RAD);
+  if(!s.airborne&&s.iasKt===0){s.gsKt=0;s.trueTrackDeg=s.trueHeadingDeg;}
   if(s.gsKt>0&&s.phase!=='GROUND_READY'){
    const next=move(s.lat,s.lon,s.trueTrackDeg,s.gsKt*dt/3600);
    s.lat=next.lat;s.lon=next.lon;

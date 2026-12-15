@@ -86,6 +86,7 @@
    reason:phase==='TO'?'TAKEOFF_FD':'GO_AROUND_FD'};
  }
  function press(previous,ctx={}){
+  if(previous.phase==='TO'&&previous.presses>=1&&previous.atMode)return {...previous,reason:'TAKEOFF_ALREADY_ACTIVE'};
   if(previous.phase!=='GA'||previous.presses<1)return engage(previous,ctx);
   if(ctx.atArmed!==true||engineCount(ctx)<1)return {...previous,reason:'GA_AUTOTHROTTLE_NOT_AVAILABLE'};
   if(previous.gaFullReady!==true)return {...previous,reason:'WAIT_REDUCED_GA_N1'};
@@ -123,6 +124,7 @@
      reason:'ENGINE_FAILURE_DURING_TAKEOFF'};
    }
   }
+  if(ctx.atArmed===false||observedEngines===0){next.atMode='';next.thrustDemand='NONE';next.throttleFraction=0;}
   if(previous.phase==='TO'){
    // Fixed ground-roll cue, then a predictive IAS director after positive
    // climb is established. MCP V2 stays the speed reference for this mode.
