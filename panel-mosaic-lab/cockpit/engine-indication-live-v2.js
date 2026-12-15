@@ -71,7 +71,7 @@
      const attr=mode==='EIS'?'data-eis-readout':'data-conventional-readout';
      const node=$('#region-main ['+attr+'="'+key+'"]');
      const shown=eisBlank||x.status==='UNIT_FAILED'||x.status==='POWER_LOSS'?'hidden':uncertain?'unchanged':'visible';
-     if(node){node.dataset.engineLiveStatus=x.status;if(shown!=='unchanged')node.style.visibility=shown;}
+     if(node){node.dataset.engineLiveStatus=x.status;if(shown!=='unchanged'){node.style.visibility=shown;node.style.display=shown==='hidden'?'none':'';}}
      // The shared renderer consumes raw sensor units. Conventional oil
      // quantity is converted from percent to gallons by its display spec.
      const raw=p==='oilQuantity'?x.inputValue:digitalValue;
