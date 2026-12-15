@@ -76,7 +76,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./manual-n1-live-v1.js?v=N1-PHOTO-SOCKET-0001 */
+/* ./manual-n1-live-v1.js?v=N1-EIS-FOUR-CELL-0001 */
 try{
 /* B737 Classic EIS / Conventional manual N1 controls — FCOM SHI Ch7.10.3-4,
  * 7.10.14-15: pulling knob disables FMC BUG input but DOES NOT alter A/T.
@@ -88,11 +88,11 @@ try{
  const doc=win.document;
  const EST=win.EPFSI_ESTIMATED_N1_V19;
  const REG=win.B737EnginePhotoControlRegistrationV1;
- const VERSION='MANUAL_N1_RASTER_CH7_10_0003-SOURCE-HOLE-FIT',knobs={1:null,2:null};
+ const VERSION='MANUAL_N1_RASTER_CH7_10_0004-EIS-FOUR-CELL-BUG',knobs={1:null,2:null};
  const fitted={1:null,2:null};
  const state={1:{pulled:false,manualPct:90.0,fmcPct:null,fmcSource:null},
               2:{pulled:false,manualPct:90.0,fmcPct:null,fmcSource:null}};
- let mountNode=null,frame=null,status=null,marker=null,mode='EIS',events=0;
+ let mountNode=null,frame=null,status=null,marker=null,manualWindows={},mode='EIS',events=0;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const num=v=>typeof v==='number'&&Number.isFinite(v);
  const by=id=>doc.getElementById(id);
@@ -187,6 +187,9 @@ try{
    marker={};
    for(const n of [1,2]){
     marker[n]=el('div',frame,'manual-n1-reference-bug');
+    manualWindows[n]=el('output',frame,'manual-n1-window');
+    manualWindows[n].dataset.engine=String(n);
+    manualWindows[n].setAttribute('aria-label','Engine '+n+' manual N1 reference percent');
     marker[n].title='N1 reference bug · yellow, per FCOM Chapter 7.10';
    }
   }
@@ -195,6 +198,7 @@ try{
   const geo=win.B737EngineIndicationModeV1?.layout?.();
   const conventional=view==='CONVENTIONAL'&&geo?.w>0;
   mode=conventional?'CONVENTIONAL':'EIS';
+  frame.dataset.indication=mode;
   const rectangle=conventional?geo:{x:parseFloat(piece.style.left),y:parseFloat(piece.style.top),
    w:parseFloat(piece.style.width),h:parseFloat(piece.style.height)};
   if(!Object.values(rectangle).every(num))return false;
@@ -204,7 +208,7 @@ try{
   // in natural pixels of the SHA-verified, unmodified engine photograph.
   // Fitting the image into the dark aperture must not alter the switch owner.
   const coords=conventional?[[.318,.404],[.412,.404]]:null;
-  const dial=conventional?[[.293,.402],[.408,.402]]:[[.426,.425],[.587,.425]];
+  const dial=conventional?[[.293,.402],[.408,.402]]:[[536/1235,542/1274],[724/1235,542/1274]];
   for(const n of [1,2]){
    if(conventional){
     css(knobs[n],{left:(coords[n-1][0]*100)+'%',
@@ -225,21 +229,29 @@ try{
   if(!frame)return;
   for(const n of [1,2]){
    const rec=source(n),button=knobs[n],mark=marker[n];
+   const bus=win.B737ISNCockpitV1?.getState?.()?.state?.electrical?.bus;
+   const feeds=['generator1','generator2','transfer1','transfer2','dc1','dc2','acStandby','battery','switchedHotBattery','dcStandby'];
+   const dark=!!bus&&feeds.every(id=>bus[id]===false);
+   manualWindows[n].hidden=mode!=='EIS'||!rec.pulled||dark;
+   manualWindows[n].textContent=rec.pulled?rec.targetPct.toFixed(1):'';
    button.dataset.pulled=String(rec.pulled);
    button.setAttribute('aria-pressed',String(rec.pulled));
    button.title='ENGINE '+n+' N1 '+rec.source+' '+(num(rec.targetPct)?rec.targetPct.toFixed(1)+'%':'UNAVAILABLE')+
     ' · PULL TO SET does not affect A/T operation';
    const r=num(rec.targetPct)?clamp(rec.targetPct,0,120):null;
-   mark.hidden=r===null;
+   mark.hidden=r===null||dark;
    if(r!==null){
     // Calibrated training scale from existing N1 gauge model; angular
     // placement is a visual approximation pending photo-pixel alignment.
     const deg=45+(r/120)*270;
     const cx=Number(mark.dataset.faceX),cy=Number(mark.dataset.faceY);
-    const radius=mode==='CONVENTIONAL'?.038:.060;
+    // Owner reference places the EIS four-cell bug outside the printed arc.
+    // Approximate radial photo registration; conventional geometry unchanged.
+    const radius=mode==='CONVENTIONAL'?.038:75/1235;
+    const radiusY=mode==='CONVENTIONAL'?radius:75/1274;
     const a=deg*Math.PI/180;
     css(mark,{left:((cx+Math.sin(a)*radius)*100)+'%',
-     top:((cy-Math.cos(a)*radius)*100)+'%',transform:'rotate('+deg+'deg)'});
+     top:((cy-Math.cos(a)*radiusY)*100)+'%',transform:'rotate('+deg+'deg)'});
    }
   }
   const a=source(1),b=source(2);
@@ -259,7 +271,7 @@ try{
  }
  win.addEventListener('b737:fmc-n1-limit',verifiedFmc);
  for(const ev of ['b737:cockpit-mounted','b737:engine-indication-view',
-   'b737:flight-scenario-state','b737:toga-mode','b737:aircraft-profile-change']){
+   'b737:flight-scenario-state','b737:toga-mode','b737:aircraft-profile-change','b737:electrical-v7-state','b737:electrical-network']){
   win.addEventListener(ev,()=>{if(!frame)mount();else if(ev==='b737:engine-indication-view')mount();else paint();});
  }
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',mount,{once:true});

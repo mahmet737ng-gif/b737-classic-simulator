@@ -560,6 +560,7 @@ try{
    reason:phase==='TO'?'TAKEOFF_FD':'GO_AROUND_FD'};
  }
  function press(previous,ctx={}){
+  if(previous.phase==='TO'&&previous.presses>=1&&previous.atMode)return {...previous,reason:'TAKEOFF_ALREADY_ACTIVE'};
   if(previous.phase!=='GA'||previous.presses<1)return engage(previous,ctx);
   if(ctx.atArmed!==true||engineCount(ctx)<1)return {...previous,reason:'GA_AUTOTHROTTLE_NOT_AVAILABLE'};
   if(previous.gaFullReady!==true)return {...previous,reason:'WAIT_REDUCED_GA_N1'};
@@ -597,6 +598,7 @@ try{
      reason:'ENGINE_FAILURE_DURING_TAKEOFF'};
    }
   }
+  if(ctx.atArmed===false||observedEngines===0){next.atMode='';next.thrustDemand='NONE';next.throttleFraction=0;}
   if(previous.phase==='TO'){
    // Fixed ground-roll cue, then a predictive IAS director after positive
    // climb is established. MCP V2 stays the speed reference for this mode.
@@ -749,7 +751,7 @@ try{
     return ['L','R'].every(side=>irs.getState().units[side].mode==='OFF'&&!irs.getState().units[side].positionValid)&&src.getPreset()==='LIVE';
    });
    attempt('AUTOBRAKE',()=>{const a=win.B737AutobrakeUnified;if(!a)return false;if(a.getState().selector!=='OFF')a.setSelector('OFF');return a.getState().selector==='OFF';});
-   attempt('SPEEDBRAKE',()=>{const a=win.B737SpeedbrakeLever;if(!a?.mounted())return false;a.set('UP');return a.get()===a.stops.find(x=>x.key==='UP')?.t;});
+   attempt('SPEEDBRAKE',()=>{const a=win.B737SpeedbrakeLever;if(!a?.mounted())return false;a.set('DOWN');return a.get()===a.stops.find(x=>x.key==='DOWN')?.t;});
    attempt('FLAP_LEVER',()=>{const a=win.B737FlapVisualTest;if(!a)return false;if(a.position!==0)a.reset();return a.position===0;});
    attempt('FLAP_INDICATOR',()=>{const a=win.B737FlapNeedles;if(!a)return false;a.setCommon(0);const s=a.getState();return s.left===0&&s.right===0;});
    attempt('GEAR',()=>{const a=win.B737LandingGearUnifiedV1;if(!a)return false;let s=a.getState();if(s.lever!=='DN')a.select('DN');s=a.getState();return s.lever==='DN'&&['nose','left','right'].every(x=>s.gear[x]==='DOWN');});
@@ -780,7 +782,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./flight-scenario-panel-v1.js?v=CD-GENERAL-TEST-0001&amp;aero=ACTUAL-TE-0001&amp;alt=ACQ-0001&amp;ils=SHI-CH4-0004&amp;trainer=TOGA-145-FD-N1-110-125-0001 */
+/* ./flight-scenario-panel-v1.js?v=GENERAL-SETUP-TABS-0001&amp;aero=ACTUAL-TE-0001&amp;alt=ACQ-0001&amp;ils=SHI-CH4-0004&amp;trainer=TOGA-145-FD-N1-110-125-0001 */
 try{
 /* Unified Flight Scenario Lab v1. Optional instructor feed; no panel DOM overrides. */
 (function(win){
@@ -788,7 +790,8 @@ try{
  const Core=win.B737FlightScenarioCoreV1;
  if(!Core){console.error('B737FlightScenarioCoreV1 dependency missing');return;}
  const doc=win.document,by=id=>doc.getElementById(id);
- let mounted=false;
+ let mounted=false, setupTab='LOCATION';
+ const selectedPreset=()=>setupTab==='GENERAL'?'COLD_DARK':by('flightPreset').value;
  let state=null,active=false,pause=false,lastTick=0,lastPublish=0,lastUI=0,choiceArmed=false;
  let producers={},producerErrors={},timer=null,mcpFollow=true,previouslyCoupled=false;
  let lastPropulsionAt=0,lastPropulsion=null,lastEngineContextAt=0;
@@ -801,7 +804,7 @@ try{
   <div class="flight-grid">
    <label>Airport<select id="flightAirport"><option value="OIMM">MASHHAD · OIMM</option><option value="OIII">TEHRAN MEHRABAD · OIII</option><option value="OISS">SHIRAZ · OISS</option><option value="OIFM">ESFAHAN · OIFM</option></select></label>
    <label>Runway<select id="flightRunway"></select></label>
-   <label>Start location<select id="flightPreset"><option value="RUNWAY_READY">READY FOR TAKEOFF</option><option value="COLD_DARK">COLD &amp; DARK</option><option value="FINAL_5">5 NM FINAL</option><option value="FINAL_10">10 NM FINAL</option><option value="MANUAL">MANUAL INITIAL STATE</option></select></label>
+   <label>Start location<select id="flightPreset"><option value="RUNWAY_READY">ON RUNWAY</option><option value="FINAL_5">5 NM FINAL</option><option value="FINAL_10">10 NM FINAL</option><option value="MANUAL">MANUAL INITIAL STATE</option></select></label>
   </div>
   <div class="flight-heading">INITIAL STATE / MANUAL TARGET</div>
   <div class="flight-grid flight-numbers">
@@ -849,7 +852,7 @@ try{
   if(!choiceArmed)return;
   const a=Core.AIRPORTS[by('flightAirport').value];
   if(!a)return;
-  const manual=by('flightPreset').value==='MANUAL';
+  const manual=selectedPreset()==='MANUAL';
   const lat=manual?Number(by('flightLat').value):a.lat;
   const lon=manual?Number(by('flightLon').value):a.lon;
   if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
@@ -864,17 +867,17 @@ try{
    const opt=new Option('RWY '+id+' · '+magLabel(hdg,airportPoint(a)),id);rw.add(opt);
   }
   rw.value=Object.hasOwn(a.runways,previous)?previous:a.defaultRunway;
-  const manual=by('flightPreset').value==='MANUAL';
+  const manual=selectedPreset()==='MANUAL';
   if(!manual){
    by('flightLat').value=String(a.lat);by('flightLon').value=String(a.lon);
    const mag=magneticHeading(a.runways[rw.value],airportPoint(a));
     by('flightHeading').value=Number.isFinite(mag)?Math.round(mag)%360:'';
-   by('flightAlt').value=a.elevationFt+(['RUNWAY_READY','COLD_DARK'].includes(by('flightPreset').value)?0:3000);
+   by('flightAlt').value=a.elevationFt+(['RUNWAY_READY','COLD_DARK'].includes(selectedPreset())?0:3000);
   }
   publishSelectedReference();
  }
  function presetChanged(){
-  const kind=by('flightPreset').value;
+  const kind=selectedPreset();
   const a=Core.AIRPORTS[by('flightAirport').value];
   if(kind!=='MANUAL'){
    const mag=magneticHeading(a.runways[by('flightRunway').value],airportPoint(a));
@@ -1019,9 +1022,14 @@ try{
     altitudeFt:state.altitudeFt,source:'FLIGHT_SCENARIO_ENGINE'})?.active===true;
   }catch(error){console.warn('FLT PHASE initial ECU context',error);return false;}
  }
+ function resetScenarioPresentation(){
+  lastPropulsionAt=-Infinity;lastPropulsion=null;lastEngineContextAt=0;
+  lastPublish=0;lastUI=0;tickErrorCount=0;lastTickError=null;previouslyCoupled=false;
+  win.dispatchEvent(new CustomEvent('b737:flight-scenario-loaded',{detail:{version:VERSION,revision:state.revision,preset:state.preset}}));
+ }
  function load(beforeStart){
   try{
-   const preset=by('flightPreset').value;
+   const preset=selectedPreset();
    const config={airport:by('flightAirport').value,runway:by('flightRunway').value,preset,
     airborne:!['RUNWAY_READY','COLD_DARK'].includes(preset)};
    if(preset==='MANUAL'){
@@ -1035,6 +1043,7 @@ try{
    if(typeof beforeStart==='function')beforeStart();
    win.B737ColdDarkGeneralPresetV1?.stop();
    state=next;
+   resetScenarioPresentation();
    win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_INITIAL_POSITION'});
    active=true;pause=preset==='FINAL_10';previouslyCoupled=false;lastTick=performance.now();lastPublish=0;
    syncInitialEngineContext();
@@ -1127,15 +1136,19 @@ try{
   const owner=win.B737ISNCockpitV1;
   const fast=owner?.getPropulsionSnapshot?.();
   const chain=!fast?owner?.getStartState?.():null;
-  if(!fast&&!chain?.phase){lastPropulsion=null;return null;}
+  const gear=win.B737LandingGearUnifiedV1?.getState?.();
+  const positions=Object.values(gear?.progress??{}).filter(Number.isFinite);
+  const gearExtension=positions.length===3?positions.reduce((a,b)=>a+b,0)/3:undefined;
+  const parkingBrake=win.B737UnifiedParkingBrakeV1?.getState?.()?.engaged===true;
+  const config={gearExtension,parkingBrake};
+  if(!fast&&!chain?.phase){lastPropulsion={valid:false,...config};return lastPropulsion;}
   const ecu=!fast?owner.getECUState?.():null;
   const engines=[1,2].map(n=>{
    const id='engine'+n;
-   return {running:fast?.engines?.[id]?.running??(chain?.phase?.[id]==='RUNNING'),
+   return {running:fast?.engines?.[id]?.running??(typeof chain?.phase?.[id]==='string'?chain.phase[id]==='RUNNING':null),
     n1Percent:fast?.engines?.[id]?.n1Percent??ecu?.engines?.[id]?.n1Percent??null};
   });
-  lastPropulsion=engines.every(e=>Number.isFinite(e.n1Percent))?
-   {valid:true,engines,fuelImbalanceKg:owner.getFuelImbalanceKg?.()}:null;
+  lastPropulsion={valid:engines.every(e=>typeof e.running==='boolean'&&Number.isFinite(e.n1Percent)&&e.n1Percent>=0&&e.n1Percent<=120),engines,...config,fuelImbalanceKg:owner?.getFuelImbalanceKg?.()};
   return lastPropulsion;
  }
  // Consume the actual TE actuator projection; the cockpit lever is not
@@ -1157,7 +1170,7 @@ try{
     flapActual<0||flapActual>40)return false;
   const ctx=win.B737UnifiedAvionicsNetworkV1?.getSignal?.('flightcontext.state');
   const observed=ctx?.quality==='VALID'?ctx.value?.massKg:null;
-  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=75000?observed:null;
+  const massKg=Number.isFinite(observed)&&observed>=30000&&observed<=75000?observed:state.massKg;
   if(state.flapLever===flapLever&&Math.abs(state.flapActual-flapActual)<1e-5&&
     state.slatsFull===slatsFull&&state.massKg===massKg)return false;
   state=Core.command(state,{type:'AERO_CONFIG',flapLever,flapActual,slatsFull,massKg});
@@ -1197,6 +1210,39 @@ try{
    if(now-lastUI>=400){updateUI();lastUI=now;}
   }else lastTick=now;
  }
+ function mountSetupTabs(){
+  const select=by('flightPreset'),grid=select?.closest?.('.flight-grid');
+  if(!grid||by('flightSetupTabs'))return;
+  const root=doc.createElement('div');root.id='flightSetupTabs';
+  grid.before(root);
+  const nav=doc.createElement('div');nav.className='flight-actions';nav.setAttribute('role','group');nav.setAttribute('aria-label','Aircraft initial setup');
+  const location=doc.createElement('button'),general=doc.createElement('button');
+  for(const [button,label] of [[location,'FLIGHT LOCATION'],[general,'GENERAL SETUP']]){
+   button.type='button';button.textContent=label;nav.append(button);
+  }
+  const panel=doc.createElement('fieldset');panel.id='flightGeneralSetup';panel.style.cssText='border:1px solid #52748a;border-radius:8px;padding:12px;margin:8px 0;color:inherit;';
+  const legend=doc.createElement('legend');legend.textContent='Aircraft General Setup';panel.append(legend);
+  for(const [value,label,disabled] of [['COLD_DARK','COLD & DARK',false],['READY_FOR_START','READY FOR START',true],['READY_FOR_TAKEOFF','READY FOR TAKEOFF',true]]){
+   const row=doc.createElement('label');row.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 0;'+(disabled?'opacity:.45;':'');
+   const input=doc.createElement('input');input.type='radio';input.name='flightGeneralSetup';input.value=value;input.disabled=disabled;input.checked=!disabled;
+   const title=doc.createElement('span');title.textContent=label;row.append(input,title);
+   if(disabled){const note=doc.createElement('small');note.textContent='COMING SOON';note.style.marginLeft='auto';row.append(note);}
+   panel.append(row);
+  }
+  root.append(nav,grid,panel);
+  location.setAttribute('aria-controls','flightLocationGrid');grid.id='flightLocationGrid';general.setAttribute('aria-controls',panel.id);
+  function choose(tab,notify=true){
+   setupTab=tab;const isGeneral=tab==='GENERAL';
+   grid.hidden=isGeneral;grid.style.display=isGeneral?'none':'';
+   panel.hidden=!isGeneral;panel.style.display=isGeneral?'':'none';
+   for(const [button,active] of [[location,!isGeneral],[general,isGeneral]]){
+    button.setAttribute('aria-pressed',String(active));button.classList.toggle('flight-primary',active);
+   }
+   if(notify)select.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  location.addEventListener('click',()=>choose('LOCATION'));general.addEventListener('click',()=>choose('GENERAL'));
+  choose('LOCATION',false);
+ }
  function mount(){
   if(mounted)return;
   const header=doc.querySelector('.unified-minimal-header .header-settings');
@@ -1225,10 +1271,11 @@ try{
     airportSelect.add(new Option(airport.name.toUpperCase()+' · '+airport.icao,airport.icao));
    }
   }
+  mountSetupTabs();
   by('flightAirport').addEventListener('change',()=>{choiceArmed=true;airportChanged();presetChanged();});
   by('flightRunway').addEventListener('change',()=>{choiceArmed=true;presetChanged();});
   by('flightPreset').addEventListener('change',()=>{choiceArmed=true;presetChanged();});
-  for(const field of ['Lat','Lon'])by('flight'+field).addEventListener('change',()=>{if(by('flightPreset').value==='MANUAL'){choiceArmed=true;publishSelectedReference();}});
+  for(const field of ['Lat','Lon'])by('flight'+field).addEventListener('change',()=>{if(selectedPreset()==='MANUAL'){choiceArmed=true;publishSelectedReference();}});
   by('flightLoad').addEventListener('click',load);
   by('flightTargets').addEventListener('click',targets);
   by('flightTakeoff').addEventListener('click',()=>{
@@ -1263,8 +1310,8 @@ try{
   airportChanged();presetChanged();updateUI();
   timer=win.setInterval(tick,100);mounted=true;
  }
- const api=Object.freeze({version:VERSION,getState:snapshot,startFromSelection:load,
-  loadScenario:config=>{win.B737ColdDarkGeneralPresetV1?.stop();state=Core.newScenario(config,approachThresholds(config));
+ const api=Object.freeze({version:VERSION,getState:snapshot,getSelectedPreset:selectedPreset,startFromSelection:load,
+  loadScenario:config=>{win.B737ColdDarkGeneralPresetV1?.stop();state=Core.newScenario(config,approachThresholds(config));resetScenarioPresentation();
    win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_INITIAL_POSITION'});
    active=true;pause=state.preset==='FINAL_10';previouslyCoupled=false;lastTick=performance.now();
    syncInitialEngineContext();
@@ -1296,192 +1343,6 @@ try{
    tickErrorCount,lastTickError:lastTickError?{...lastTickError}:null,
    mcpFollow,producers:Object.keys(producers),producerErrors:{...producerErrors}})});
  win.B737UnifiedFlightScenarioV1=api;
- if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
-})(window);
-
-}catch(error){queueMicrotask(()=>{throw error});}
-;await 0;
-;
-/* ./instructor-advanced-failures-v1.js?v=ADV-FAILURES-20261122-01 */
-try{
-/* Unified instructor advanced fault and scenario controls · additive live bridge.
- * Training only. No DOM lamp overrides; all non-native fault changes are published
- * as typed events for authoritative system consumers. */
-(function(win){
- 'use strict';
- if(!win?.document)return;
- const doc=win.document;
- const KEY='b737.unified.advanced-failures.v1';
- const catalogue=[
-  {group:'NAVIGATION',items:[['irs.left','LEFT IRS FAILURE'],['irs.right','RIGHT IRS FAILURE'],['irs.both','BOTH IRS FAILURE'],['fmc.left','LEFT FMC FAILURE'],['fmc.right','RIGHT FMC FAILURE'],['fmc.both','BOTH FMC FAILURE']]},
-  {group:'FLIGHT INSTRUMENTS',items:['CPT','FO'].flatMap(seat=>['EADI','EHSI','ASI','ALTIMETER','VSI','RDMI','IVSI'].map(unit=>[seat.toLowerCase()+'.'+unit.toLowerCase(),seat+' '+unit+' FAILURE']))},
-  {group:'AIR SYSTEMS',items:[['air.autoFail','PRESSURIZATION AUTO FAIL'],['air.cargoDoor','CARGO DOOR PRESSURE LOSS']]},
-  {group:'ENGINES',items:[['engine.1.startValveOpen','ENG 1 START VALVE STUCK OPEN'],['engine.2.startValveOpen','ENG 2 START VALVE STUCK OPEN']]},
-  {group:'HYDRAULICS',items:[['hyd.a.loss','SYSTEM A LOSS'],['hyd.b.loss','SYSTEM B LOSS'],['hyd.standbyPump','STANDBY PUMP FAILURE'],['hyd.ptu','PTU FAILURE'],['hyd.lgtu','LANDING GEAR TRANSFER UNIT FAILURE']]}
- ];
- const all=new Set(catalogue.flatMap(g=>g.items.map(x=>x[0])));
- let failed=new Set(),selected='emergency-descent',cause='autoFail',severity='uncontrolled',messageNode=null;
- const meta={engine:{},hydraulics:{},pressurization:null};
- function message(text,error=false){if(messageNode){messageNode.textContent=text;messageNode.dataset.error=String(error);}}
- function emit(name,detail){win.dispatchEvent(new CustomEvent(name,{detail}));}
- function read(){try{const v=JSON.parse(win.sessionStorage.getItem(KEY)||'[]');return new Set(Array.isArray(v)?v.filter(id=>all.has(id)):[]);}catch{return new Set();}}
- failed=read();
- function publish(){
-  win.sessionStorage.setItem(KEY,JSON.stringify([...failed]));
-  emit('b737:advanced-failures-changed',{source:'UNIFIED_INSTRUCTOR',failures:[...failed],at:Date.now()});
-  refresh();
- }
- function set(id,active){
-  if(!all.has(id))throw Error('Unknown fault '+id);
-  if(active)failed.add(id);else failed.delete(id);
-  // Both fails dominate individual channel status, without deleting individual selections.
-  publish();
-  if(id.startsWith('hyd.')){
-   const h=win.B737HydraulicLabV1;
-   if(h?.inject){
-    const bridge={'hyd.a.loss':'A_RAPID_LEAK','hyd.b.loss':'B_RAPID_LEAK',
-     'hyd.standbyPump':'STBY_PUMP_FAIL','hyd.ptu':'PTU_FAIL','hyd.lgtu':'LGTU_FAIL'};
-    // Independent test-lab state remains isolated from Unified.
-    emit('b737:hydraulic-failure-request',{id,active,labId:bridge[id]});
-   }
-  }
- }
- function isFailed(id){return failed.has(id);}
- function channelFailed(sys,side){return isFailed(sys+'.both')||isFailed(sys+'.'+side);}
- function status(){return Object.freeze({navigation:{
-  irs:{left:!channelFailed('irs','left'),right:!channelFailed('irs','right')},
-  fmc:{left:!channelFailed('fmc','left'),right:!channelFailed('fmc','right')}},
-  instruments:Object.fromEntries(['cpt','fo'].map(seat=>[seat,Object.fromEntries(['eadi','ehsi','asi','altimeter','vsi','rdmi','ivsi'].map(unit=>[unit,!isFailed(seat+'.'+unit)]))])),
-  air:{autoFail:isFailed('air.autoFail'),cargoDoor:isFailed('air.cargoDoor')},
-  engines:{startValve1Stuck:isFailed('engine.1.startValveOpen'),startValve2Stuck:isFailed('engine.2.startValveOpen')},
-  hydraulics:{aFailed:isFailed('hyd.a.loss'),bFailed:isFailed('hyd.b.loss'),
-    standbyPumpFailed:isFailed('hyd.standbyPump'),ptuFailed:isFailed('hyd.ptu'),lgtuFailed:isFailed('hyd.lgtu')}});}
- function refresh(){
-  for(const el of doc.querySelectorAll('[data-advanced-failure]')){
-   const yes=failed.has(el.dataset.advancedFailure);el.checked=yes;
-  }
-  const count=doc.getElementById('advancedFailureCount');
-  if(count)count.textContent=failed.size+' ACTIVE';
- }
- function el(tag,parent,cls,txt){
-  const node=doc.createElement(tag);
-  if(cls)node.className=cls;if(txt!==undefined)node.textContent=txt;
-  parent?.append(node);return node;
- }
- function labelControl(parent,text,tag,values,id){
-  const l=el('label',parent,'adv-label');el('span',l,'',text);
-  const input=el(tag,l);input.id=id;
-  if(tag==='select')for(const [v,t] of values){const option=el('option',input,'',t);option.value=v;}
-  return input;
- }
- function installFailures(){
-  const panel=doc.getElementById('failuresHeaderPopover');
-  if(!panel||panel.querySelector('#advancedFailureBranch'))return !!panel;
-  for(const group of catalogue){
-   const section=el('details',panel,'failures-electrical');
-   if(group.group==='NAVIGATION')section.id='advancedFailureBranch';
-   const header=el('summary',section,'failures-section-title',group.group);
-   if(group.group==='NAVIGATION'){const n=el('span',header,'failures-branch-counter','0 ACTIVE');n.id='advancedFailureCount';}
-   const grid=el('div',section,'adv-failure-grid');
-   for(const [id,title] of group.items){
-    const label=el('label',grid,'adv-failure-label');
-    const input=el('input',label);input.type='checkbox';input.dataset.advancedFailure=id;
-    input.checked=failed.has(id);
-    input.onchange=()=>set(id,input.checked);
-    el('span',label,'',title);
-   }
-   if(group.group==='HYDRAULICS'){
-    const open=el('button',section,'adv-action','OPEN HYDRAULIC LIVE TEST LAB');
-    open.type='button';open.onclick=()=>win.B737HydraulicLabV1?.open?.();
-   }
-  }
-  messageNode=el('p',panel,'failures-feedback','Advanced failures are available for instructor selection; avionics/engine/aircraft effects require a connected consumer.');
-  messageNode.id='advancedFailureFeedback';
-  const clear=el('button',panel,'adv-action','CLEAR ADVANCED FAILURES');
-  clear.type='button';clear.onclick=()=>{failed.clear();publish();message('Advanced instructor failures cleared.');};
-  refresh();return true;
- }
- function flightPreset(altitude,speed){
-  const bridge=win.B737UnifiedFlightScenarioV1;
-  if(!bridge?.loadScenario)throw Error('FLT PHASE ENGINE NOT READY');
-  const airport=doc.getElementById('flightAirport')?.value||'OIMM';
-  const runway=doc.getElementById('flightRunway')?.value||'31';
-  return bridge.loadScenario({airport,runway,preset:'MANUAL',
-    airborne:true,altitudeFt:altitude,speedKt:speed,
-    headingDeg:Number(doc.getElementById('flightHeading')?.value)||0,
-    lat:Number(doc.getElementById('flightLat')?.value)||36.235,
-    lon:Number(doc.getElementById('flightLon')?.value)||59.643});
- }
- function busBothOff(){
-  const p=win.B737UnifiedBusFailureInjectionV1;
-  if(!p?.live?.get||!p?.payload||!p?.live?.write)throw Error('LIVE ELECTRICAL INJECTION NOT READY');
-  const old=p.live.get(),keys=new Set(old.active?old.offBusKeys:[]);
-  keys.add('transfer1@115VAC');keys.add('transfer2@115VAC');
-  p.live.write(p.payload(p.BUS_KEYS.filter(k=>keys.has(k))));
- }
- function launch(){
-  try{
-   if(selected==='both-bus-off-climb'){
-    const loaded=flightPreset(12000,260);
-    busBothOff();
-    emit('b737:instructor-scenario-loaded',{id:selected,phase:'CLIMB',altitudeFt:12000,targetAltitudeFt:30000,verticalRateFpm:1800,loaded});
-   }else if(selected==='emergency-descent'){
-    const loaded=flightPreset(31000,280);
-    set(cause==='cargoDoor'?'air.cargoDoor':'air.autoFail',true);
-    const state={id:selected,cause,severity,phase:'CRUISE',aircraftAltitudeFt:31000,
-      cabinAltitudeFt:5500,cabinDifferentialPsi:7.83,
-      initialCabinRateFpm:0,manualRecoveryAllowed:severity==='controlled',loaded};
-    meta.pressurization=state;
-    emit('b737:instructor-scenario-loaded',state);
-   }else if(selected==='hydraulic-a'||selected==='hydraulic-b'){
-    flightPreset(31000,280);
-    set(selected==='hydraulic-a'?'hyd.a.loss':'hyd.b.loss',true);
-    emit('b737:instructor-scenario-loaded',{id:selected,phase:'CRUISE'});
-   }else throw Error('UNKNOWN SCENARIO');
-   const node=doc.getElementById('advancedScenarioStatus');
-   if(node)node.textContent='SCENARIO REQUESTED · '+selected.toUpperCase()+
-    ' · Only connected native consumers will change actual cockpit indications.';
-  }catch(e){const node=doc.getElementById('advancedScenarioStatus');
-   if(node)node.textContent='SCENARIO LOAD FAILED: '+String(e.message||e);}
- }
- function installScenarios(){
-  const dialog=doc.getElementById('flightScenarioDialog');
-  if(!dialog||dialog.querySelector('#advancedScenarioBlock'))return !!dialog;
-  const block=el('section',null,'adv-scenario');block.id='advancedScenarioBlock';
-  el('strong',block,'','INSTRUCTOR NON-NORMAL SCENARIOS');
-  const opt=labelControl(block,'Scenario','select',[
-   ['emergency-descent','EMERGENCY DESCENT · PRESSURIZATION'],
-   ['both-bus-off-climb','BOTH BUS OFF · CLIMB 12,000 FT'],
-   ['hydraulic-a','LOSS OF HYDRAULIC SYSTEM A'],
-   ['hydraulic-b','LOSS OF HYDRAULIC SYSTEM B']], 'advScenarioSelect');
-  opt.onchange=()=>{selected=opt.value;setVisible();};
-  const choices=el('div',block,'adv-choices');choices.id='advancedPressurizationOptions';
-  const reason=labelControl(choices,'Cause','select',[['autoFail','AUTO FAIL'],['cargoDoor','CARGO DOOR']],'advCause');
-  const mode=labelControl(choices,'Severity','select',[['controlled','CONTROLLED'],['uncontrolled','UNCONTROLLED']],'advSeverity');
-  mode.value=severity;reason.onchange=()=>{cause=reason.value;};
-  mode.onchange=()=>{severity=mode.value;};
-  const launchButton=el('button',block,'adv-action','LOAD SELECTED NON-NORMAL SCENARIO');
-  launchButton.type='button';launchButton.onclick=launch;
-  const status=el('p',block,'flight-status','Load this scenario using its separate button. Pilot response and system follow-up are training-only.');
-  status.id='advancedScenarioStatus';
-  const original=doc.getElementById('flightScenarioStatus');dialog.insertBefore(block,original);
-  function setVisible(){choices.hidden=selected!=='emergency-descent';}
-  setVisible();return true;
- }
- function installStyle(){
-  if(doc.getElementById('advancedInstructorStyle'))return;
-  const s=el('style',doc.head);s.id='advancedInstructorStyle';
-  s.textContent='.adv-failure-grid{padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.adv-failure-label{display:flex;align-items:center;gap:8px;font:12px system-ui;color:#d8e5ee}.adv-failure-label input{accent-color:#d99c40}.adv-action{margin:9px;padding:9px 13px;background:#16324b;color:#f3f9ff;border:1px solid #5984a7;border-radius:6px;cursor:pointer}.adv-scenario{margin:12px 0;padding:12px;border:1px solid #5a7890;border-radius:7px;background:#102332;color:#eaf5ff;display:grid;gap:8px}.adv-label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.adv-label select{background:#10202c;color:#fff;padding:7px;border:1px solid #62839c;border-radius:5px}.adv-choices{display:flex;gap:20px;flex-wrap:wrap}.adv-choices[hidden]{display:none}';
- }
- let tries=0;
- function mount(){installStyle();const a=installFailures(),b=installScenarios();
-  if((!a||!b)&&++tries<40)win.setTimeout(mount,250);
- }
- const api=Object.freeze({version:'ADV-FAILURES-20261122-01',getStatus:status,
-  getFailures:()=>[...failed],setFailure:set,launchScenario:(id,options={})=>{
-   selected=id;cause=options.cause||cause;severity=options.severity||severity;launch();},
-  refresh,mount});
- win.B737UnifiedAdvancedInstructorV1=api;
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })(window);
 

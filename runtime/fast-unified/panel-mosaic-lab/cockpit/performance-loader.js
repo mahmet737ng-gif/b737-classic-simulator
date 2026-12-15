@@ -10,7 +10,7 @@
   const doc=win.document,rootURL=new URL('../../',doc.currentScript.src),manifest=win.B737PerformanceAssets;
   const entries=new Map(),pending=new Set(),inflight=new Map(),readyURLs=new Set(),seen=new Set();
   const MAX_CONCURRENT_TEXTURES=4,MAX_CONCURRENT_UPGRADES=1;
-  let startupScales=null,cockpitZoom=1,zoomPreview=false;
+  let startupScales=null,cockpitZoom=1,zoomPreview=false,touchCameraActive=false;
   let timer=0,idleTimer=0,lastMotionAt=0,activeDecodes=0,activeUpgrades=0,lastVisible=0,lastSharp=0;
   function sourceKey(src){
    const u=new URL(src,doc.baseURI);
@@ -123,6 +123,12 @@
   }
   function refresh(){
    timer=0;
+   // Camera paints must not compete with recursive geometry/texture scans.
+   // The top browser schedules a fresh pass for itself and its child frames on release.
+   if(touchCameraActive||win.top!==win&&win.top.B737ImageLoader?.touchCameraActive?.()){
+    if(win.top!==win)schedule(160); // child may finish after the parent has refreshed
+    return;
+   }
    const view=viewport(),moving=zoomPreview||win.top!==win&&win.top.B737ImageLoader?.zoomPreview?.()||Date.now()-lastMotionAt<310,geometryCache=new Map();
    const projection=frameProjection(),first=[],upgrades=[];
    const frameId=win!==win.top?win.frameElement?.id:'';
@@ -212,6 +218,14 @@
    if(idleTimer&&typeof win.clearTimeout==='function')win.clearTimeout(idleTimer);
    idleTimer=win.setTimeout(()=>{idleTimer=0;schedule();},340);
   }
+  function noteScroll(event){
+   // During native scrolling, reuse already-loaded textures rather than
+   // measuring every tile at 10Hz. Refresh once when input settles.
+   if(event.target.id!=='viewport'){noteMotion();return;}
+   lastMotionAt=Date.now();
+   if(idleTimer)win.clearTimeout(idleTimer);
+   idleTimer=win.setTimeout(()=>{idleTimer=0;schedule(0);},180);
+  }
   function assign(img,source){
    const key=sourceKey(source),asset=manifest?.images[key];
    img.dataset.perfSource=source;
@@ -246,7 +260,7 @@
    // Real texture image insertions still schedule the usual priority loader.
   }
   new win.MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)scan(node);}).observe(doc.documentElement,{childList:true,subtree:true});
-  doc.addEventListener('scroll',noteMotion,{capture:true,passive:true});
+  doc.addEventListener('scroll',noteScroll,{capture:true,passive:true});
   win.addEventListener('resize',noteMotion);
   win.addEventListener('b737:performance-view',noteMotion);
   win.addEventListener('b737:cockpit-mounted',()=>schedule());
@@ -258,6 +272,8 @@
     timer=0;schedule(0);
    },
    setCockpitZoom(zoom){cockpitZoom=zoom;},
+   setTouchCameraActive(active){touchCameraActive=!!active;if(!active)schedule(0);},
+   touchCameraActive:()=>touchCameraActive,
    setZoomPreview(active){zoomPreview=active;},zoomPreview:()=>zoomPreview,
    assign,assignPreview,refresh:schedule,
    clone(img){const node=img.cloneNode(false);node.removeAttribute('src');delete node.dataset.perfReady;delete node.dataset.perfExtent;return assign(node,img.dataset.perfSource);},

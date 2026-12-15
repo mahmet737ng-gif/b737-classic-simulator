@@ -275,7 +275,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./wheel-pan-model-v1.js?v=WHEEL-PAN-0001 */
+/* ./wheel-pan-model-v1.js?v=WHEEL-PAN-0001&amp;desktopCam=0002 */
 try{
 /* Unified cockpit wheel routing (display navigation only).
  * Distinguishes line/pixel/page wheel deltas. No effect on cockpit controls.
@@ -296,6 +296,11 @@ try{
   if(!Number.isFinite(x)||!Number.isFinite(y))return null;
   return {x,y};
  }
+ function zoomFactor(delta,mode){
+  if(!Number.isFinite(delta))return 1;
+  const pixels=delta*(mode===1?40:mode===2?120:1);
+  return Math.pow(1.12,-Math.max(-3,Math.min(3,pixels/120)));
+ }
  function pan(viewport,payload){
   const p=normalize(payload,{height:viewport?.clientHeight});
   if(!p||!viewport)return false;
@@ -311,16 +316,30 @@ try{
   const caf=cancelFrame||(typeof cancelAnimationFrame==='function'?cancelAnimationFrame:null);
   if(!viewport)throw Error('Wheel viewport required');
   if(!Number.isFinite(ease)||ease<=0||ease>1)throw Error('Invalid smoothing factor');
-  let goalX=0,goalY=0,ticket=null,running=false;
+  let goalX=0,goalY=0,ticket=null,running=false,sumX=0,sumY=0,carryX=0,carryY=0;
   function bound(value,extent,visible){
    return Math.max(0,Math.min(value,Number.isFinite(extent)&&Number.isFinite(visible)?Math.max(0,extent-visible):Infinity));
   }
   function cancel(){
    if(ticket!==null&&caf)caf(ticket);
-   ticket=null;running=false;
+   ticket=null;running=false;sumX=sumY=carryX=carryY=0;
   }
   function frame(){
    ticket=null;if(!running)return;
+   if(ease===1){
+    const x=viewport.scrollLeft,y=viewport.scrollTop;
+    const maxW=viewport.scrollWidth,viewW=viewport.clientWidth;
+    const maxH=viewport.scrollHeight,viewH=viewport.clientHeight;
+    const targetX=bound(x+sumX+carryX,maxW,viewW),targetY=bound(y+sumY+carryY,maxH,viewH);
+    const left=bound(Math.round(targetX),maxW,viewW),top=bound(Math.round(targetY),maxH,viewH);
+    carryX=targetX-left;carryY=targetY-top;
+    sumX=sumY=0;running=false;
+    if(left!==x||top!==y){
+     if(viewport.scrollTo)viewport.scrollTo(left,top);
+     else{viewport.scrollLeft=left;viewport.scrollTop=top;}
+    }
+    return;
+   }
    const dx=goalX-viewport.scrollLeft,dy=goalY-viewport.scrollTop;
    if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5){
     viewport.scrollLeft=goalX;viewport.scrollTop=goalY;running=false;return;
@@ -329,9 +348,14 @@ try{
    ticket=raf(frame);
   }
   function enqueue(payload){
-   const delta=normalize(payload,{height:viewport.clientHeight});
+   const delta=normalize(payload,{height:payload?.deltaMode===2?viewport.clientHeight:undefined});
    if(!delta)return false;
    if(!raf||!caf)return pan(viewport,payload);
+   if(ease===1){
+    sumX+=delta.x;sumY+=delta.y;running=true;
+    if(ticket===null)ticket=raf(frame);
+    return true;
+   }
    if(!running){goalX=viewport.scrollLeft;goalY=viewport.scrollTop;running=true;}
    goalX=bound(goalX+delta.x,viewport.scrollWidth,viewport.clientWidth);
    goalY=bound(goalY+delta.y,viewport.scrollHeight,viewport.clientHeight);
@@ -340,7 +364,7 @@ try{
   }
   return Object.freeze({pan:enqueue,cancel,active:()=>running});
  }
- return Object.freeze({normalize,pan,createController});
+ return Object.freeze({normalize,zoomFactor,pan,createController});
 });
 
 }catch(error){queueMicrotask(()=>{throw error});}
@@ -436,7 +460,7 @@ try{
   ...row,id:row.key+'_'+side,engine:'engine'+side,cx:row.x[side-1],cy:row.y,
   length:row.radius*.44,width:row.radius*.10,gap:row.radius*.06
  }))));
- const needle=Object.freeze({color:'#83a220',shape:'single-straight-line',linecap:'butt'});
+ const needle=Object.freeze({color:'#36e76f',shape:'single-straight-line',linecap:'butt'});
  function eisAngle(spec,value){
   if(!Number.isFinite(value))return null;
   const fraction=Math.max(0,Math.min(1,(value-spec.min)/(spec.max-spec.min)));

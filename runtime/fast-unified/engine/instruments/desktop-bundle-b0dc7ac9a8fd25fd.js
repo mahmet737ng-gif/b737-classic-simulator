@@ -360,7 +360,7 @@ try{
           setVisible(sprite['bearing-flag'],s.bearingFlag);
           setVisible(placard,s.adfInop);
           setVisible(sprite['double-needle'],!s.bearingFlag&&(!s.adf2||!s.adfInop)&&Number.isFinite(s.adf2?s.adfBearing2:s.bearing2));
-          setVisible(sprite['single-needle'],!s.bearingFlag&&(!s.adf1||!s.adfInop)&&Number.isFinite(s.adf1?s.adfBearing1:s.bearing1));
+          setVisible(sprite['single-needle'],(!s.adf1||!s.adfInop)&&Number.isFinite(s.adf1?s.adfBearing1:s.bearing1));
           [s.dme1,s.dme2].forEach((value,i)=>{
             const chars=Number.isFinite(value)?Math.round(value*10).toString().padStart(4,'0').slice(-4):'––––';
             dme[i].forEach((node,j)=>{node.textContent=chars[j];});
@@ -653,7 +653,9 @@ try{
         const adc=valid('airdata.adc'+(station==='captain'?1:2));
         const adf=n=>magneticBearing(valid('navigation.adf'+n))??
           nav?.bearings?.find(x=>x.channel===n)?.angle??null;
-        const altitude=live?.altitudeFt??adc?.pressureAltitudeFt??0;
+        const adcRecord=snapshot?.['airdata.adc'+(station==='captain'?1:2)];
+        const adcInvalid=!!adcRecord&&(adcRecord.quality!=='VALID'||adc?.powered===false||adc?.failed===true);
+        const altitude=adc?.pressureAltitudeFt??live?.altitudeFt??0;
         const selectedCas=mcp?.powered===true&&mcp.speedBlank!==true?
           (mcp.speedDisplayMode==='MACH'&&Number.isFinite(mcp.selectedMachHundredths)?
            photos.calibratedSpeed(mcp.selectedMachHundredths/100,altitude):
@@ -667,12 +669,12 @@ try{
         const rdmiNoPower=isCapt&&!captainRdmiPower;
         const chosen1=settings[station].adf1?adf(1):bearing(1),chosen2=settings[station].adf2?adf(2):bearing(2);
         const state={...base,...settings[station],
-          altFlag:!altPowered,airDataOff:!asiPowered,ivsiOff:!vsiPowered,
+          altFlag:!altPowered||adcInvalid,airDataOff:!asiPowered||adcInvalid,ivsiOff:!vsiPowered||adcInvalid,
           headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),
           bearingFlag:rdmiNoPower||(!Number.isFinite(chosen1)&&!Number.isFinite(chosen2)),
           adfInop:rdmiNoPower,
           orangeBugs:Number.isFinite(selectedCas)?[selectedCas,selectedCas]:[null,null],
-          ias:live?.indicatedSpeedKt??adc?.casKt??speedsForStation?.airspeedKts??0,
+          ias:adc?.casKt??live?.indicatedSpeedKt??speedsForStation?.airspeedKts??0,
           limit:speedsForStation?.vmoMmoKts??base.limit,
           altitude,
           vs:live?.verticalSpeedFpm??0,
@@ -694,7 +696,7 @@ try{
   }
   for(const name of ['b737:flight-presentation-frame',
     'b737:photo-needle-update','b737:photo-airspeed-update',
-    'b737:standby-altimeter-sample','b737:flight-scenario-stopped','b737:mcp-afds-state','b737:avionics-data','b737:bus-consumer-snapshot','b737:electrical-distribution-changed','b737:cb-state-change']){
+    'b737:standby-altimeter-sample','b737:flight-scenario-stopped','b737:flight-scenario-loaded','b737:mcp-afds-state','b737:avionics-data','b737:bus-consumer-snapshot','b737:electrical-distribution-changed','b737:cb-state-change']){
     window.addEventListener(name,repaint);
   }
   // Owner F/O image and mode transforms mount in an animation frame.

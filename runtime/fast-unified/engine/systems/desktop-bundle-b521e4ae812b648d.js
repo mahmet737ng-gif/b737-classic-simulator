@@ -802,7 +802,8 @@ try{
     constructor(options) {
       const opt = options || {};
       this.variant = opt.variant || "737-300";
-      this.takeoffFlapMinimum = this.variant === "737-500" ? 5 : this.variant === "737-300" ? 1 : null;
+      // Classic model-specific T/O ranges: 737-300 1-15, 737-400/-500 5-15.
+      this.takeoffFlapMinimum = this.variant === "737-300" ? 1 : ["737-400","737-500"].includes(this.variant) ? 5 : null;
       this.reset();
     }
     reset() {
@@ -1012,6 +1013,8 @@ try{
     cabinAltitudeFt: 0, engine1Fire: false, engine2Fire: false, apuFire: false, wheelWellFire: false
   }; }
   const SENSOR_FIELDS = Object.freeze({onGround: 'boolean', cabinAltitudeFt: 'number',
+    flaps:'number',leadingEdgeTakeoff:'boolean',speedbrakeDown:'boolean',
+    parkingBrakeSet:'boolean',stabilizerTrimTakeoff:'boolean',takeoffThrust:'boolean',
     engine1Fire: 'boolean', engine2Fire: 'boolean', apuFire: 'boolean', wheelWellFire:'boolean'});
 
   class Session {
@@ -1037,7 +1040,7 @@ try{
       this.sensors = warningInputs();
       // 737-400 suppresses an unverified takeoff-flap threshold; fire and cabin
       // alerts have separate, source-located behavior in the existing engine.
-      this.warningEngine = new this.WarningEngine({variant: '737-400'});
+      this.warningEngine = new this.WarningEngine({variant: '737-300'});
       this.seq = 0;
       this.events = [];
       this.snapshot = this.compute(null);
@@ -1094,10 +1097,24 @@ try{
             pump.overheat = command.value;
           }
         }
-      } else if (command.type === 'WARNING_SENSOR') {
-        const kind = SENSOR_FIELDS[command.key];
-        if (!kind || typeof command.value !== kind || (kind === 'number' && !Number.isFinite(command.value))) throw Error('Unrecognized warning sensor');
-        this.sensors[command.key] = command.value;
+      } else if (command.type === 'WARNING_SENSOR' || command.type === 'WARNING_SENSORS') {
+        // Batch the installed cockpit's real switch/lever observations into a single
+        // authoritative warning update to avoid a frame of intermediate horn demands.
+        const values=command.type==='WARNING_SENSOR'?{[command.key]:command.value}:command.values;
+        if(!values||typeof values!=='object'||Array.isArray(values)||!Object.keys(values).length)
+          throw Error('Warning sensor values required');
+        for(const [key,value] of Object.entries(values)){
+          const kind=SENSOR_FIELDS[key];
+          if(!kind||typeof value!==kind||(kind==='number'&&!Number.isFinite(value)))
+            throw Error('Unrecognized warning sensor '+key);
+        }
+        Object.assign(this.sensors,values);
+      } else if (command.type === 'WARNING_VARIANT') {
+        const variant=command.value;
+        if(!['737-300','737-400','737-500'].includes(variant))throw Error('Unsupported B737 warning variant');
+        // Preserve existing cabin cutout and active warning demand on family swap.
+        this.warningEngine.variant=variant;
+        this.warningEngine.takeoffFlapMinimum=variant==='737-300'?1:5;
       } else if (command.type === 'CUTOUT_CABIN') {
         this.warningEngine.cutoutCabin();
       } else if (command.type === 'ACK_FIRE') {

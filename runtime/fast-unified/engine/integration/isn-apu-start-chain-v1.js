@@ -20,6 +20,31 @@
    engineMotoringMs:28000,engineLightoffMs:37000,engineIdleSettleMs:8000})
  });
  const copy=v=>JSON.parse(JSON.stringify(v));
+ // Copy the hot, JSON-shaped presentation snapshot without serializing and
+ // parsing its whole tree on every instrument update. Keep the public
+ // snapshot detached and retain JSON conversion for non-plain values.
+ function copySnapshot(value){
+  if(value===null)return null;
+  switch(typeof value){
+   case 'number':return Number.isFinite(value)?value+0:null;
+   case 'boolean':case 'string':return value;
+   case 'undefined':case 'function':case 'symbol':return undefined;
+  }
+  if(Array.isArray(value)){
+   const result=new Array(value.length);
+   for(let i=0;i<value.length;i++)result[i]=copySnapshot(value[i])??null;
+   return result;
+  }
+  const proto=Object.getPrototypeOf(value);
+  if((proto!==Object.prototype&&proto!==null)||typeof value.toJSON==='function')return copy(value);
+  const result={};
+  for(const key of Object.keys(value)){
+   if(key==='__proto__')return copy(value);
+   const item=copySnapshot(value[key]);
+   if(item!==undefined)result[key]=item;
+  }
+  return result;
+ }
  // The fault is a classroom curve. Queue its crossing before the normal
  // completion checkpoint so a large advance() cannot skip the 725°C gate.
  const HIGH_EGT_THRESHOLD_MS=(()=>{let low=0,high=Dynamics.duration.lightoffMs;
@@ -36,7 +61,6 @@
    this.effects=[];this.lastError='';this.apuProtectionReason=null;this.controls={};this.guards={};this.started={engine1:false,engine2:false};
    this.dynamic={engine1:null,engine2:null};this.fuelAvailable={engine1:true,engine2:true}; // Legacy direct Chain tests use explicitly simulated fuel; ISN-12 replaces this with source resolution.
    this.operating={engine1:null,engine2:null};this.throttle={engine1:0,engine2:0};
-   this.flightDamage={engine1:null,engine2:null};
    this.flight={onGround:true,pressureAltitudeFt:0,iasKt:0};
    // Pneumatics V6 exposes measured duct pressure as UNKNOWN unless a
    // sensor is supplied. This is an independent ECU bench TRAINING input,
@@ -70,24 +94,10 @@
   updateDynamics(at){for(const device of ['engine1','engine2']){
    const operating=this.operating[device];
    if(this.phase[device]==='RUNNING'&&operating&&at>=operating.at){
-    const nominal=Dynamics.stepRunning(operating.nominal||operating.values,{
+    const values=Dynamics.stepRunning(operating.values,{
      deltaMs:at-operating.at,throttle:this.throttle[device],onGround:this.flight.onGround,
      pressureAltitudeFt:this.flight.pressureAltitudeFt,iasKt:this.flight.iasKt});
-    let values=nominal;
-    const fault=this.flightDamage[device];
-    // Training-only spool approximation, not CFM56 performance data.
-    if(fault?.type==='SEVERE_DAMAGE'){
-     const t=Math.max(0,(at-fault.at)/1000),wave=t<30?Math.sin(t*5.8):0,slow=t<30?Math.sin(t*2.3):0;
-     values={...nominal,n1Percent:Math.max(0,Math.min(110,nominal.n1Percent*(.56+.18*wave))),
-      n2Percent:Math.max(0,Math.min(110,nominal.n2Percent*(.70+.10*slow))),
-      egtC:Math.max(0,Math.min(900,nominal.egtC+115+90*wave+30*slow)),
-      fuelFlowKgHr:Math.max(0,nominal.fuelFlowKgHr*(.70+.15*slow))};
-    }else if(fault?.type==='FIRE'){
-     const t=Math.max(0,(at-fault.at)/1000),d=Math.min(t/25,1);
-     values={...nominal,n1Percent:nominal.n1Percent*(1-.16*d),n2Percent:nominal.n2Percent*(1-.09*d),
-      egtC:Math.min(900,nominal.egtC+160*d)};
-    }
-    this.operating[device]={at,values,nominal};
+    this.operating[device]={at,values};
     // Training feedback never replaces externally-owned sensor/instructor observations.
     const feedback=this.start.getLive().observation[device].feedback;
     for(const [key,value] of [['n2Percent',values.n2Percent],['egtC',values.egtC],
@@ -320,7 +330,6 @@
    return this.get();
   }
   startEngine(device){
-   if(this.flightDamage[device]?.type==='SEPARATION'){this.lastError='ENGINE SEPARATED — RESTART INHIBITED';return;}
    const fuelLever=this.start.getLive().observation[device].feedback.fuelStartLever.value;
    if(globalThis.B737UnifiedCB?.available(device+'.starter')===false){this.phase[device]='BLOCKED';this.lastError=device.toUpperCase()+': START VALVE CB OPEN';return;}
    if(!['OFF','BLOCKED'].includes(this.phase[device])){
@@ -383,22 +392,6 @@
    this.lastError=device.toUpperCase()+': TRAINING FUEL SUPPLY LOSS — '+reason+
      '; START LEVER remains '+this.start.getLive().observation[device].feedback.fuelStartLever.value;
    return this.get();
-  }
-  injectFlightFailure(device,type){
-   if(!['engine1','engine2'].includes(device)||!['FLAME_OUT','FIRE','SEVERE_DAMAGE','SEPARATION'].includes(type))throw Error('Invalid flight engine failure');
-   if(this.flightDamage[device]||this.phase[device]!=='RUNNING')throw Error('Engine must be running and not already failed');
-   if(type==='FLAME_OUT'||type==='SEPARATION'){
-    this.fuelFlameout(device,'INSTRUCTOR_'+type);
-    if(this.phase[device]==='RUNNING')throw Error('Native combustion loss not acknowledged');
-    this.phase[device]='FLAMEOUT';
-   }
-   this.flightDamage[device]={type,at:this.time};
-   return {accepted:true,device,type};
-  }
-  clearFlightFailure(device){
-   if(!['engine1','engine2'].includes(device))throw Error('Invalid engine');
-   this.flightDamage[device]=null;
-   if(this.operating[device])delete this.operating[device].nominal;
   }
   // Lever mechanics and fuel valve commands are independent of N2 and start
   // phase. Spark requires an electrically eligible selected ignition channel.
@@ -511,7 +504,6 @@
   }
   instructorRunEngine(device,{instructor=false}={}){
    if(instructor!==true||!['engine1','engine2'].includes(device))throw Error('Explicit instructor engine preset required');
-   if(this.flightDamage[device]?.type==='SEPARATION')throw Error('Engine separated — load new aircraft first');
    if(this.phase[device]==='RUNNING')return this.get();
    this.cancel(device);this.dynamic[device]=null;
    this.command({type:'SOURCE_REQUEST',device,request:'START'});
@@ -549,21 +541,21 @@
      this.start.core.pack.electricalState.faults.APU_FAILED!==true;
    projected['apu-gen-off-bus']=apuGeneratorAvailable&&!apuConnected;
    projected['apu-low-pressure']=['INLET_DOOR','STARTING'].includes(this.phase.apu);
-   return {clockMs:this.time,phase:copy(this.phase),apuProtectionReason:this.apuProtectionReason,lastError:this.lastError,timingProfile:this.timingProfile,timing:copy(this.timing),
-     trainingStartDuctPsi:copy(this.startDuctPsi),
-     effectiveEngineStartTiming:copy(Object.fromEntries(['engine1','engine2'].map(id=>[id,this.startDuration(id)]))),trainingFaults:copy(this.trainingFaults),
+   return {clockMs:this.time,phase:copySnapshot(this.phase),apuProtectionReason:this.apuProtectionReason,lastError:this.lastError,timingProfile:this.timingProfile,timing:copySnapshot(this.timing),
+     trainingStartDuctPsi:copySnapshot(this.startDuctPsi),
+     effectiveEngineStartTiming:copySnapshot(Object.fromEntries(['engine1','engine2'].map(id=>[id,this.startDuration(id)]))),trainingFaults:copySnapshot(this.trainingFaults),
     runningEnvelope:{
      origin:ORIGIN,quality:'SIMULATION_APPROX_ONLY',
      onGround:this.flight.onGround,pressureAltitudeFt:this.flight.pressureAltitudeFt,
-      iasKt:this.flight.iasKt,throttle:copy(this.throttle),
-     engines:copy(Object.fromEntries(['engine1','engine2'].map(d=>[d,this.phase[d]==='RUNNING'?
+      iasKt:this.flight.iasKt,throttle:copySnapshot(this.throttle),
+     engines:copySnapshot(Object.fromEntries(['engine1','engine2'].map(d=>[d,this.phase[d]==='RUNNING'?
       this.operating[d]?.values??null:null]))),
-     limits:copy(Dynamics.ENVELOPE)
+     limits:copySnapshot(Dynamics.ENVELOPE)
     },
-    faultStatus:copy(faultStatus),
-    sources:copy(engine.network.source),electrical:copy(pack.electrical.bus),
-    selectedSources:copy(pack.electrical.source),bleed:copy(this.start.core.Pneumatics.derive(this.start.core.pneumaticState).bleed),
-    controls:copy(this.controls),projected,observations:copy(engine.observation),
+    faultStatus,
+    sources:copySnapshot(engine.network.source),electrical:copySnapshot(pack.electrical.bus),
+    selectedSources:copySnapshot(pack.electrical.source),bleed:copySnapshot(this.start.core.Pneumatics.derive(this.start.core.pneumaticState).bleed),
+    controls:copySnapshot(this.controls),projected,observations:copySnapshot(engine.observation),
     trainingNotice:'TRAINING_SEQUENCE_SIMULATED: continuous classroom interpolation between compressed checkpoints; NOT calibrated engine/APU performance or sensor evidence'};
   }
  }

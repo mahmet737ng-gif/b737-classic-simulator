@@ -1,6 +1,6 @@
 (async()=>{
 ;
-/* ../cockpit/overhead-bridge.js?v=CREW-ACTUAL-DETENT-0001&amp;wheel=0002 */
+/* ../cockpit/overhead-bridge.js?v=CREW-ACTUAL-DETENT-0001&amp;wheel=0002&amp;camera=0001&amp;desktopCam=0002 */
 try{
 (function(){
  'use strict';
@@ -250,7 +250,7 @@ try{
   pendingPan=null;
  }
  document.addEventListener('pointerdown',e=>{
-  if(e.button!==0||isControl(e))return;
+  if(e.pointerType==='touch'||e.button!==0||isControl(e))return;
   if(drag!==null)flushPan();
   drag=e.pointerId;
   send({kind:'pan-start',screenX:e.screenX,screenY:e.screenY});
@@ -261,6 +261,7 @@ try{
   if(!panFrame)panFrame=requestAnimationFrame(()=>{panFrame=0;flushPan();});
  });
  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+  if(drag!==e.pointerId)return;
   if(drag!==null){
    if(type==='pointerup'&&e.pointerId===drag&&Number.isFinite(e.screenX)&&Number.isFinite(e.screenY))
     pendingPan={screenX:e.screenX,screenY:e.screenY};
@@ -269,12 +270,17 @@ try{
   }
   drag=null;
  });
+ let wheelPanAt=-Infinity,wheelX=0,wheelY=0;
  document.addEventListener('wheel',e=>{
-  if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopImmediatePropagation();send({kind:'zoom',delta:e.deltaY,clientX:e.clientX,clientY:e.clientY,inputAt:performance.timeOrigin+e.timeStamp});return;}
+  if(e.ctrlKey||e.metaKey){wheelPanAt=-Infinity;e.preventDefault();e.stopImmediatePropagation();send({kind:'zoom',delta:e.deltaY,deltaMode:e.deltaMode,clientX:e.clientX,clientY:e.clientY,inputAt:performance.timeOrigin+e.timeStamp});return;}
   // OH iframe is overflow:clip. Route wheel to parent without modifying approved hardware.
   // Physical knobs/guarded levers retain their existing wheel-detent gestures.
-  if(e.target.closest('.oh14-lever-hit,.oh14-top-hinge-lid,.mounted-toggle[data-control="emergency-exit-lights"],.mounted-rotary,.rg-detent-hit,.guard-node,.aircon400-knob,.oh22-dcpcs-altitude-knob,input,select,textarea,[contenteditable="true"]'))return;
+  // Latch an inert-surface trackpad gesture as the overhead moves under
+  // a stationary pointer. A new burst or a moved pointer still honors knobs.
+  const moving=e.timeStamp-wheelPanAt<180&&Math.hypot(e.screenX-wheelX,e.screenY-wheelY)<6;
+  if(!moving&&e.target.closest('.oh14-lever-hit,.oh14-top-hinge-lid,.mounted-toggle[data-control="emergency-exit-lights"],.mounted-rotary,.rg-detent-hit,.guard-node,.aircon400-knob,.oh22-dcpcs-altitude-knob,input,select,textarea,[contenteditable="true"]'))return;
   if(!Number.isFinite(e.deltaX)||!Number.isFinite(e.deltaY))return;
+  wheelPanAt=e.timeStamp;wheelX=e.screenX;wheelY=e.screenY;
   e.preventDefault();e.stopImmediatePropagation();
   send({kind:'wheel-pan',deltaX:e.deltaX,deltaY:e.deltaY,deltaMode:e.deltaMode,shiftKey:e.shiftKey});
  },{capture:true,passive:false});

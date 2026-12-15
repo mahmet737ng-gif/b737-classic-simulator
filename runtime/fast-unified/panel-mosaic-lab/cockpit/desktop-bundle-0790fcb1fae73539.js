@@ -1,6 +1,6 @@
 (async()=>{
 ;
-/* ./unified-workspace-v1.js?v=WORKSPACE-0002-P15-CTR-0043 */
+/* ./unified-workspace-v1.js?v=WORKSPACE-0002-P15-CTR-0043-CLOCK3 */
 try{
 /* UNIFIED WORKSPACE V1: lightweight instructor navigation and aircraft ground services.
  * This layer never edits locked overhead/guard/IRS visuals. Test lab actions reuse
@@ -51,6 +51,7 @@ try{
   [10,'EFIS Display Lab','../../efis-display-lab/'],
   [10,'Main Panel Lab','../../main-panel-lab/'],
   [10,'Speed Tape Lab','./speed-tape-lab.html'],
+  [10,'Clock Test Lab','./clock-test-lab-v3.html'],
   [10,'Scale Calibration Lab','./scale-calibration-lab/'],
   [11,'CDU Font Test','../../cdu-font-test/'],
   [11,'IRS Test Lab','../irs-test-lab/'],

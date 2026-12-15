@@ -154,7 +154,7 @@ try{
   // Instructor feed-matrix is not part of the aircraft instruments.
   // Never calculate the 16-row diagnostic DOM on every ECU tick while
   // Controls is closed; the real EIS/conventional paint remains unchanged.
-  if(!document.body.classList.contains('side-open'))return;
+  if(!document.body?.classList?.contains?.('side-open'))return;
   const owner=$('#isnQuickEngineControls');if(!owner)return;
   let node=$('#isnEngineInstrumentFeedsV1');
   if(!node){
@@ -250,11 +250,17 @@ try{
    const nextMode=desired==='CONVENTIONAL'?'CONVENTIONAL':'EIS';
    if(mode!==nextMode){mode=nextMode;lastPaint.clear();}
    const observed=api().fromEcu(live);
+   // Explicit educational AVM approximation. Instructor overrides below take precedence.
+   for(const id of ['engine1','engine2']){
+    const rpm=observed[id]?.n2?.value;
+    if(numeric(rpm)&&!observed[id].vibration){
+     const v=rpm<5?0:rpm<55?1.5*(rpm-5)/50:1.5+.5*Math.min(1,(rpm-55)/45);
+     observed[id].vibration={value:v,unit:'units',valid:true,origin:'TRAINER_AVM_ESTIMATE',quality:'TRAINING_SIMULATION_ONLY'};
+    }
+   }
    for(const id of ['engine1','engine2'])for(const [param,override] of Object.entries(sensorOverrides[id])){
     observed[id][param]=copy(override);
    }
-   for(const id of ['engine1','engine2'])if(live.engines?.[id]?.flightFailure==='SEPARATION')
-    for(const param of P)observed[id][param]={valid:false,reason:'ENGINE_SEPARATION',origin:'INSTRUCTOR_FLIGHT_FAILURE'};
    const now=numeric(live.timeMs)?live.timeMs:0;
    const dt=lastTime===null?0:Math.max(0,Math.min(60000,Math.round(now-lastTime)));
    // EIS FUEL USED is a momentary ten-second display. Conventional uses its

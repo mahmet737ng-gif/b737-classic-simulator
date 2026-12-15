@@ -14,13 +14,13 @@
   const aircraft = by('unifiedWelcomeAircraft');
   const flight = by('unifiedWelcomeFlight');
   const manual = by('unifiedWelcomeManual');
+  const initialLoad = by('unifiedWelcomeLoad');
+  const fuel = by('unifiedWelcomeFuel');
+  const mass = by('unifiedWelcomeMass');
   const cockpit = [...doc.querySelectorAll('body > header, body > main')];
   const moved = [];
   const decoded = new WeakMap();
   let setup = false;
-  let pendingEngineScenario = () => false;
-  let selectedV1Type = () => null;
-  let requestedV1Type = null;
   let restoreWelcomeLocation = () => {};
   let startRequested = new URLSearchParams(win.location.search).has('crewRoom');
   let lastProgressAt = performance.now();
@@ -101,7 +101,7 @@
       if (o.value === 'FINAL_10') o.textContent = '10 NM FINAL';
       if (o.value === 'MANUAL') o.textContent = 'MANUAL';
     }
-    flight.querySelector('h2').textContent = 'Location and Weather';
+    flight.querySelector('h2').textContent = 'Flight Phase';
     const stripRunwayHeadings = () => {
       for (const o of by('flightRunway').options) o.textContent = 'RWY ' + o.value;
     };
@@ -119,10 +119,6 @@
       #unifiedWelcome .welcome-choice:has(input:disabled){opacity:.56}
       #unifiedWelcome .welcome-choice small{margin-left:auto;color:#a7b8c0;font-size:10px;text-align:right}
       #unifiedWelcome .welcome-note{font-size:12px;color:#a8c2cd;margin:8px 0 0}
-      #unifiedWelcome .welcome-failure-options{margin:0 0 12px 18px;padding:4px 10px 8px;border:1px solid #365564;border-radius:7px;min-width:0}
-      #unifiedWelcome .welcome-failure-options[hidden]{display:none!important}
-      #unifiedWelcome .welcome-failure-options legend{font-size:12px;color:#a8c2cd;padding:0 5px}
-      #unifiedWelcome .welcome-failure-options .welcome-choice{padding:6px 8px;margin:5px 0;font-size:12px}
       #unifiedWelcome .welcome-weather{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       #unifiedWelcome input:disabled,#unifiedWelcome select:disabled{opacity:.6}
       @media(max-width:900px){#unifiedWelcome #unifiedWelcomeSetup{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -132,72 +128,29 @@
     const general = doc.createElement('div');
     general.id = 'welcomeGeneralState';
     general.innerHTML = '<h3 class="welcome-subheading">Aircraft General State</h3>' +
-      '<label class="welcome-choice"><input id="welcomeColdDark" name="welcomeGroundState" value="COLD_DARK" type="radio"> <span>COLD &amp; DARK</span><small>AVAILABLE</small></label>' +
-      '<label class="welcome-choice"><input name="welcomeGroundState" value="READY_FOR_START" type="radio"> <span>READY FOR START</span><small>TEST</small></label>' +
-      '<label class="welcome-choice"><input name="welcomeGroundState" value="READY_FOR_TAKEOFF" type="radio"> <span>READY FOR TAKEOFF</span><small>TEST</small></label>' +
+      '<label class="welcome-choice"><input id="welcomeColdDark" type="checkbox"> <span>COLD &amp; DARK</span><small>AVAILABLE</small></label>' +
+      '<label class="welcome-choice"><input type="radio" disabled> <span>READY FOR START</span><small>COMING SOON</small></label>' +
+      '<label class="welcome-choice"><input type="radio" disabled> <span>READY FOR TAKEOFF</span><small>COMING SOON</small></label>' +
       '<p class="welcome-note" id="welcomeGeneralNote">Optional: existing flight-location presets are retained when no general state is selected.</p>';
     aircraft.append(general);
     const cold = by('welcomeColdDark');
-    const groundChoices=[...general.querySelectorAll('input[name="welcomeGroundState"]')];
     cold.disabled = !locationButton || !generalButton;
     if (cold.disabled) by('welcomeGeneralNote').textContent = 'Cold & Dark owner selector unavailable.';
     const scenarios = doc.createElement('section');
     scenarios.className = 'welcome-section';
     scenarios.id = 'unifiedWelcomeScenarios';
-    const engineFailureTypes = [
-      ['FLAME_OUT', 'FLAME OUT'], ['FIRE', 'FIRE'],
-      ['SEVERE_DAMAGE', 'SEVERE DAMAGE'], ['SEPARATION', 'SEPARATION']
-    ];
-    const abnormalStartTypes = [
-      ['HOT_START', 'HOT START'], ['HUNG_START', 'HUNG START'],
-      ['WET_START', 'WET START'], ['OIL_PRESSURE', 'OIL PRESSURE']
-    ];
-    const engineScenarios = [
-      ['ENGINE_FAILURE_V1', 'ENGINE FAILURE AT V1', engineFailureTypes],
-      ['ENGINE_FAILURE_FINAL', 'ENGINE FAILURE ON FINAL', engineFailureTypes],
-      ['ENGINE_FAILURE_CRUISE', 'ENGINE FAILURE IN CRUISE', engineFailureTypes],
-      ['ABNORMAL_ENGINE_START', 'ABNORMAL ENGINE START', abnormalStartTypes]
-    ];
     scenarios.innerHTML = '<h2>Scenarios</h2>' +
       '<label class="welcome-choice"><input type="radio" name="welcomeScenario" value="NONE" checked> <span>NORMAL FLIGHT</span></label>' +
       '<h3 class="welcome-subheading">Engine Failure</h3>' +
-      engineScenarios.map(([id, title, types]) =>
-        '<label class="welcome-choice"><input type="radio" name="welcomeScenario" value="' + id +
-        '" aria-controls="welcomeFailure_' + id + '" aria-expanded="false"> <span>' + title + '</span><small>'+(id==='ENGINE_FAILURE_V1'?'AVAILABLE':'SETUP ONLY')+'</small></label>' +
-        '<fieldset class="welcome-failure-options" id="welcomeFailure_' + id + '" hidden disabled><legend>Failure Type</legend>' +
-        types.map(([value, label]) => '<label class="welcome-choice"><input type="radio" name="welcomeFailure_' +
-          id + '" value="' + value + '"> <span>' + label + '</span></label>').join('') + '</fieldset>'
-      ).join('') +
+      '<label class="welcome-choice"><input type="radio" name="welcomeScenario" disabled> <span>ENGINE FAILURE AT V1</span><small>COMING SOON</small></label>' +
+      '<label class="welcome-choice"><input type="radio" name="welcomeScenario" disabled> <span>ENGINE FAILURE ON FINAL</span><small>COMING SOON</small></label>' +
+      '<label class="welcome-choice"><input type="radio" name="welcomeScenario" disabled> <span>ENGINE FAILURE IN CRUISE</span><small>COMING SOON</small></label>' +
       '<h3 class="welcome-subheading">Special Operations</h3>' +
       '<label class="welcome-choice"><input type="radio" name="welcomeScenario" disabled> <span>RAPID DECOMPRESSION</span><small>COMING SOON</small></label>' +
       '<label class="welcome-choice"><input type="radio" name="welcomeScenario" disabled> <span>EMERGENCY DESCENT</span><small>COMING SOON</small></label>' +
-      '<p class="welcome-note" id="welcomeScenarioNote" role="status">Normal Flight available. Engine scenario behavior is not yet configured.</p>';
+      '<p class="welcome-note">Unverified training scenarios are locked until their trigger and aircraft-state owners are validated.</p>';
     by('unifiedWelcomeSetup').append(scenarios);
-    const currentScenario=()=>scenarios.querySelector('input[name="welcomeScenario"]:checked')?.value;
-    selectedV1Type=()=>currentScenario()==='ENGINE_FAILURE_V1'?by('welcomeFailure_ENGINE_FAILURE_V1')?.querySelector('input:checked')?.value||null:null;
-    pendingEngineScenario = () => currentScenario()!=='NONE'&&!(currentScenario()==='ENGINE_FAILURE_V1'&&selectedV1Type()&&!new URLSearchParams(win.location.search).has('crewRoom'));
-    let enforceV1Ground=()=>{};
-    const syncEngineScenario = () => {
-      const selected = scenarios.querySelector('input[name="welcomeScenario"]:checked')?.value;
-      for (const [id] of engineScenarios) {
-        const group = by('welcomeFailure_' + id);
-        const active = selected === id;
-        group.hidden = !active;
-        group.disabled = !active;
-        scenarios.querySelector('input[name="welcomeScenario"][value="' + id + '"]').setAttribute('aria-expanded', String(active));
-        if (!active) group.querySelectorAll('input').forEach(input => { input.checked = false; });
-      }
-      const pending = pendingEngineScenario();
-      const subtype = pending ? by('welcomeFailure_' + selected)?.querySelector('input:checked') : null;
-      by('welcomeScenarioNote').textContent = selected==='ENGINE_FAILURE_V1'
-        ? (new URLSearchParams(win.location.search).has('crewRoom')?'V1 is single cockpit only.':selectedV1Type()?'Ready for Takeoff · random engine · 140 KT IAS.':'Select a failure type. Ready for Takeoff is required.')
-        : pending?(subtype?'Failure type selected. Scenario execution is not configured yet.':'Select a failure type. Scenario execution is not configured yet.'):'Normal Flight available.';
-      enforceV1Ground();
-      if (!startRequested) start.disabled = pending;
-    };
-    scenarios.addEventListener('change', syncEngineScenario);
-    syncEngineScenario();
-    flight.append(manual);
+    flight.append(manual, initialLoad);
     relocate(by('flightAlt').closest('.flight-grid'), manual);
     const weather = doc.createElement('div');
     weather.id = 'welcomeOnlineWeather';
@@ -213,40 +166,32 @@
       if (syncing) return;
       syncing = true;
       try {
-        const v1=currentScenario()==='ENGINE_FAILURE_V1';
-        if(v1){locationSelect.value='RUNWAY_READY';for(const choice of groundChoices)choice.checked=choice.value==='READY_FOR_TAKEOFF';}
-        locationSelect.disabled=v1;
         const ground = locationSelect.value === 'RUNWAY_READY';
-        for(const choice of groundChoices){if(!ground)choice.checked=false;choice.disabled=v1||!ground||!locationButton||!generalButton;}
-        const chosen=groundChoices.find(x=>x.checked);
-        const native=chosen&&doc.querySelector('input[name="flightGeneralSetup"][value="'+chosen.value+'"]');
-        if(native)native.checked=true;
-        const target = native ? generalButton : locationButton;
+        if (!ground) cold.checked = false;
+        cold.disabled = !ground || !locationButton || !generalButton;
+        const target = cold.checked ? generalButton : locationButton;
         if (target && target.getAttribute('aria-pressed') !== 'true') target.click();
         locationGrid.hidden = false;
         locationGrid.style.display = '';
         setManualVisibility();
-        if(v1)by('welcomeGeneralNote').textContent='Ready for Takeoff is required for Engine Failure at V1.';
-        else if (ground && !cold.disabled) by('welcomeGeneralNote').textContent = 'Optional: no selection retains the existing flight-location preset.';
-        else if (!ground) by('welcomeGeneralNote').textContent = 'Ground presets require ON THRESHOLD.';
+        if (ground && !cold.disabled) by('welcomeGeneralNote').textContent = 'Optional: no selection retains the existing flight-location preset.';
+        else if (!ground) by('welcomeGeneralNote').textContent = 'Cold & Dark requires ON THRESHOLD. No airborne power-off preset is applied.';
       } finally { syncing = false; }
     };
-    enforceV1Ground=syncGeneral;
-    for(const choice of groundChoices)choice.addEventListener('change',syncGeneral);
+    cold.addEventListener('change', syncGeneral);
     locationSelect.addEventListener('change', syncGeneral);
     locationSelect.dispatchEvent(new Event('change', {bubbles:true}));
     syncGeneral();
     // Restore the original dialog visibility and listeners when entering the cockpit.
     restoreWelcomeLocation = () => {
       locationSelect.removeEventListener('change', syncGeneral);
-      locationSelect.disabled=false;
       by('flightAirport').removeEventListener('change', stripRunwayHeadings);
       const isGeneral = generalButton?.getAttribute('aria-pressed') === 'true';
       locationGrid.hidden = isGeneral;
       locationGrid.style.display = isGeneral ? 'none' : '';
     };
     aircraft.addEventListener('change', () => {
-      const changes = Object.fromEntries([...aircraft.querySelectorAll('fieldset input[name]:checked')]
+      const changes = Object.fromEntries([...aircraft.querySelectorAll('input[name]:checked')]
         .map(input => [input.name, input.value]));
       win.B737AircraftProfileStore.set(changes);
       lastProgressAt = performance.now();
@@ -293,22 +238,18 @@
     win.dispatchEvent(new Event('b737:welcome-panels-ready'));
   }
 
-  function preparationFailed(message){
-    win.B737PoweredGeneralPresetsV1?.stop();
-    error.textContent=message;error.hidden=false;scenarioStarted=false;startRequested=false;
-    start.disabled=pendingEngineScenario();start.textContent='Start Flight';
-  }
   function beginFlight(now) {
     const shared = new URLSearchParams(win.location.search).has('crewRoom');
     if (!scenarioStarted) {
-      if (!shared && pendingEngineScenario()) {
-        startRequested = false;
-        start.disabled = true;
-        start.textContent = 'Start Flight';
-        return;
-      }
+      const startupLoad = fuel.value !== '' || mass.value !== '';
+      const owner = win.B737ISNCockpitV1;
+      if (!shared && startupLoad && !owner?.applyStartupLoad) return;
+      const applyLoad = startupLoad ? () => owner.applyStartupLoad({
+        fuelKg: fuel.value === '' ? null : fuel.valueAsNumber,
+        massKg: mass.value === '' ? null : mass.valueAsNumber
+      }) : null;
       directorPaintBaseline = mainPaints();
-      if (!shared && !win.B737UnifiedFlightScenarioV1?.startFromSelection?.(null)) {
+      if (!shared && !win.B737UnifiedFlightScenarioV1?.startFromSelection?.(applyLoad)) {
         error.textContent = by('flightScenarioStatus')?.textContent || 'FLIGHT SCENARIO NOT READY';
         error.hidden = false;
         startRequested = false;
@@ -327,22 +268,13 @@
       const scenario = win.B737UnifiedFlightScenarioV1;
       const state = scenario?.getState?.();
       const active = scenario?.getDiagnostics?.()?.active === true;
-      const powered=win.B737PoweredGeneralPresetsV1;
-      const p=powered?.getStatus();
-      if(powered?.applies(state?.preset)&&p?.state===state.preset&&p.timedOut&&!p.coreReady){
-        preparationFailed('Preset incomplete: '+p.missing.map(k=>k+(p.reasons?.[k]?': '+p.reasons[k]:'')).join(' | '));return;
-      }
-      const ready = powered?.applies(state?.preset) ? active&&p?.state===state.preset&&p?.settled===true&&p?.coreReady===true : state?.preset==='COLD_DARK' ? active && win.B737ColdDarkGeneralPresetV1?.getStatus()?.settled===true : win.B737WelcomeReadinessV2?.scenarioReady?.({
+      const ready = state?.preset==='COLD_DARK' ? active && win.B737ColdDarkGeneralPresetV1?.getStatus()?.settled===true : win.B737WelcomeReadinessV2?.scenarioReady?.({
         active, beforePaints:directorPaintBaseline || [],
         afterPaints:mainPaints(), final10:state?.preset === 'FINAL_10',
         final10Complete:win.B737Final10ApproachPresetV1?.getStatus?.()?.complete,
         elapsedMs:now-scenarioStartedAt
       }) === true;
       if (!ready) return;
-      if(requestedV1Type){
-       try{if(!win.B737EngineFailureV1Scenario)throw Error('V1 scenario owner not loaded');win.B737EngineFailureV1Scenario.arm(requestedV1Type,state);}
-       catch(e){error.textContent=String(e.message||e);error.hidden=false;scenarioStarted=false;startRequested=false;start.disabled=false;start.textContent='Start Flight';return;}
-      }
     }
     restoreWelcomeLocation();
     for (const [node, anchor] of moved) anchor.replaceWith(node);
@@ -369,7 +301,6 @@
       currentLabel = text;
     }
     progress.parentElement.dataset.ready = String(labels.length === 0);
-    progress.parentElement.style.display=labels.length===0?'none':'';
     retry.hidden = labels.length === 0 || now - lastProgressAt < 25000;
   }
 
@@ -406,16 +337,6 @@
     // Release it as soon as MAIN + throttle + forward images are present,
     // then KEEP the welcome overlay until functional instruments/ECU pass.
     if (priorityReady) releaseSystems();
-    if(startRequested&&scenarioStarted){
-      const state=win.B737UnifiedFlightScenarioV1?.getState?.();
-      const p=win.B737PoweredGeneralPresetsV1?.getStatus?.();
-      if(p?.state===state?.preset&&p?.timedOut&&!p.coreReady){
-        preparationFailed('Preset incomplete: '+p.missing.map(k=>k+(p.reasons?.[k]?': '+p.reasons[k]:'')).join(' | '));
-      }else if(now-scenarioStartedAt>40000&&['READY_FOR_START','READY_FOR_TAKEOFF'].includes(state?.preset)){
-        const keys=[...(p?.missing||[]),...(p?.pending||[])];
-        preparationFailed('Cockpit preparation timed out: '+(keys.map(k=>k+(p.reasons?.[k]?': '+p.reasons[k]:'')).join(' | ')||'Readiness gate not satisfied'));
-      }
-    }
     if (stable && startRequested) beginFlight(now);
     if (welcome.hidden) {
       win.clearInterval(timer);
@@ -439,10 +360,6 @@
         const cd=win.B737ColdDarkGeneralPresetV1?.getStatus();
         if(!cd?.settled)labels.unshift('Configuring Cold & Dark: owner confirmations…');
       }
-      if(win.B737PoweredGeneralPresetsV1?.applies(preset)){
-        const p=win.B737PoweredGeneralPresetsV1.getStatus();
-        if(!p?.settled)labels.unshift('Configuring '+preset.replaceAll('_',' ')+': '+[...(p?.missing||[]),...(p?.pending||[])].slice(0,2).map(k=>k+(p?.reasons?.[k]?': '+p.reasons[k]:'')).join(' | '));
-      }
       if (preset === 'FINAL_10') {
         const status = win.B737Final10ApproachPresetV1?.getStatus?.();
         if (status?.complete !== true)
@@ -455,8 +372,7 @@
         labels.push('Applying Flight Phase to both EADIs…');
     }
     if (gate?.canEnter && !setup) labels.push('Preparing Flight Setup…');
-    if (!labels.length && !startRequested) {progress.parentElement.hidden=true;report([],now);return;}
-    progress.parentElement.hidden=false;
+    if (!labels.length && !startRequested) labels.push('Cockpit ready · select a flight phase');
     if (!labels.length && startRequested) labels.push('Finalizing cockpit and flight phase…');
     const prefix = gate ? gate.percent + '% readiness · ' : '';
     report(labels.map(label => prefix + label), now);
@@ -464,11 +380,9 @@
 
   cockpit.forEach(node => { node.inert = true; });
   start.addEventListener('click', () => {
-    if (pendingEngineScenario()) return;
     const controls = [...flight.querySelectorAll('input, select')];
     if (controls.some(node => !node.closest('[hidden]') && !node.reportValidity())) return;
     error.hidden = true;
-    requestedV1Type=selectedV1Type();
     startRequested = true;
     start.disabled = true;
     start.textContent = 'Preparing Cockpit…';

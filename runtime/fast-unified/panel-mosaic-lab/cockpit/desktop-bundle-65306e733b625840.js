@@ -519,7 +519,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ../../engine/runtime/avionics-data-network-v1.js?v=AVIONICS-NET-0001 */
+/* ../../engine/runtime/avionics-data-network-v1.js?v=AVIONICS-NET-0001&amp;frameBudget=0003 */
 try{
 /* Unified B737 Classic avionics data network v1 — independent source ownership.
  * Signal exchange / evidence only. Not certified ARINC wiring; never commands actuators.
@@ -585,13 +585,19 @@ try{
   const state=new Map(),owners=new Set(),listeners=new Map(),trace=[],errors=[];
   let revision=0;
   function error(item){errors.push(item);if(errors.length>32)errors.shift();if(typeof onError==='function')onError(item);}
+  function expired(topic,stored,stamp){
+   return stored.quality==='VALID'&&stamp-stored.receivedAtMs>CATALOG[topic].ttl;
+  }
   function read(topic){
    if(!Object.hasOwn(CATALOG,topic))throw Error('UNKNOWN_TOPIC_'+topic);
    const stored=state.get(topic);
    if(!stored)return {topic,owner:CATALOG[topic].owner,quality:'UNKNOWN',origin:'UNVERIFIED',value:null,revision:0,receivedAtMs:null,reason:'NO_SOURCE_CONNECTED'};
-   const next=copy(stored),ttl=CATALOG[topic].ttl;delete next.fingerprint;
-   if(next.quality==='VALID'&&now()-next.receivedAtMs>ttl){next.quality='STALE';next.reason='TIME_TO_LIVE_EXCEEDED';}
-   return next;
+   const stale=expired(topic,stored,now());
+   // The fingerprint contains the entire payload again as JSON; keep it
+   // internal rather than copying and dropping it on every signal read.
+   return {topic,owner:stored.owner,quality:stale?'STALE':stored.quality,
+    origin:stored.origin,value:copy(stored.value),revision:stored.revision,
+    receivedAtMs:stored.receivedAtMs,reason:stale?'TIME_TO_LIVE_EXCEEDED':copy(stored.reason)};
   }
   function producer(owner){
    if(!/^[A-Z][A-Z_0-9]{1,32}$/.test(owner))throw Error('INVALID_OWNER');
@@ -616,7 +622,7 @@ try{
     revision++;
     const next={topic,owner,quality,origin,value:payload,revision,receivedAtMs:stamp,reason,fingerprint};
     state.set(topic,next);
-    const record=read(topic);delete record.fingerprint;
+    const record=read(topic);
     trace.push({topic,owner,quality,revision,receivedAtMs:stamp});
     if(trace.length>256)trace.shift();
     for(const key of [topic,'*'])for(const listener of [...(listeners.get(key)||[])])try{listener(copy(record));}catch(e){error({topic,consumerError:String(e?.message||e),revision});}
@@ -633,7 +639,19 @@ try{
    return ()=>listeners.get(topic)?.delete(fn);
   }
   function snapshot(){return Object.fromEntries(Object.keys(CATALOG).map(topic=>[topic,read(topic)]));}
-  function audit(){const signals=Object.values(snapshot());return {schema:'B737_AVIONICS_NETWORK_V1',revision,totalTopics:signals.length,valid:signals.filter(x=>x.quality==='VALID').length,stale:signals.filter(x=>x.quality==='STALE').length,unavailable:signals.filter(x=>x.quality==='UNKNOWN').map(x=>x.topic),invalid:signals.filter(x=>x.quality==='INVALID').map(x=>x.topic),owners:[...owners],errors:copy(errors),trace:copy(trace)};}
+  function audit(){
+   let valid=0,stale=0;
+   const invalid=[],unavailable=[],topics=Object.keys(CATALOG),stamp=now();
+   for(const topic of topics){
+    const sample=state.get(topic);
+    if(!sample||sample.quality==='UNKNOWN')unavailable.push(topic);
+    else if(expired(topic,sample,stamp))stale++;
+    else if(sample.quality==='VALID')valid++;
+    else if(sample.quality==='INVALID')invalid.push(topic);
+   }
+   return {schema:'B737_AVIONICS_NETWORK_V1',revision,totalTopics:topics.length,
+    valid,stale,unavailable,invalid,owners:[...owners],errors:copy(errors),trace:copy(trace)};
+  }
   return Object.freeze({producer,read,subscribe,snapshot,audit,topics:()=>Object.keys(CATALOG),getRevision:()=>revision});
  }
  return Object.freeze({CATALOG,QUALITIES,ORIGINS,createNetwork});
@@ -642,7 +660,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ../../engine/integration/avionics-fmc-computer-v1.js?v=CH11-ROUTE-PAGES-0001 */
+/* ../../engine/integration/avionics-fmc-computer-v1.js?v=CH11-ROUTE-PAGES-0001&amp;frameBudget=0003 */
 try{
 /* FMC consumer/projection for the independent avionics topic network.
  * FCOM 11.20/11.30–32 evidence model. Does NOT move aircraft or fabricate radio fixes.
@@ -730,8 +748,9 @@ try{
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
-  const out=network.producer('FMC');let previous='',updating=false;
+  const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false;
   function refresh(){
+   if(batchDepth){dirty=true;return null;}
    if(updating)return null;
    updating=true;
    try{const value=project(network),fingerprint=JSON.stringify(value);
@@ -739,9 +758,17 @@ try{
     return value;
    }finally{updating=false;}
   }
+  function batch(apply){
+   batchDepth++;
+   try{return apply();}
+   finally{
+    batchDepth--;
+    if(!batchDepth&&dirty){dirty=false;refresh();}
+   }
+  }
   const unsub=network.subscribe('*',msg=>{if(msg.topic!=='fmc.computed')refresh();},{replay:false});
   refresh();
-  return Object.freeze({refresh,getState:()=>copy(project(network)),disconnect:unsub});
+  return Object.freeze({refresh,batch,getState:()=>copy(project(network)),disconnect:unsub});
  }
  return Object.freeze({INPUTS,project,connect});
 });
@@ -971,7 +998,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./avionics-network-runtime-v1.js?v=AVIONICS-NET-0004-WMM2025-MAG */
+/* ./avionics-network-runtime-v1.js?v=AVIONICS-NET-0004-WMM2025-MAG&amp;frameBudget=0003 */
 try{
 /* Unified read-only avionics source adapters + FMC consumer.
  * Each subsystem owns its topic. Readings are published to any subscribers in
@@ -1100,8 +1127,8 @@ try{
    displayRoute:r.displayRoute??null,legsVerified:r.legsVerified===true,discontinuitiesUnknown:r.discontinuitiesUnknown!==false,
    routeSource:'DUAL_CDU_SHARED_SESSION',transactional:true},'CREW_ENTRY');
  }
- function engine(){
-  const e=snapshotFns.ecu();
+ function engine(sample){
+  const e=sample.ecu();
   if(!e?.engines)return;
   for(const n of [1,2]){
    const v=e.engines['engine'+n];if(!v||typeof v!=='object')continue;
@@ -1112,12 +1139,11 @@ try{
   // An ECU fuel-flow indication is NOT a fuel-quantity summation signal.
   // Fuel quantity stays UNKNOWN until an authoritative summation adapter is attached.
  }
- function auxiliarySystems(){
-  const ecu=snapshotFns.ecu();
+ function auxiliarySystems(sample){
+  const ecu=sample.ecu();
   if(!ecu)return;
   const aircraft=ecu.aircraft;
-  const scenarioApi=root.B737UnifiedFlightScenarioV1;
-  const scenario=scenarioApi?.getDiagnostics?.()?.active===true?scenarioApi.getState?.():null;
+  const scenario=sample.scenario();
   if(scenario||(aircraft&&typeof aircraft==='object'))
    send('FLIGHT_CONTEXT','flightcontext.state',{
     pressureAltitudeFt:scenario?.altitudeFt??aircraft?.pressureAltitudeFt??null,
@@ -1135,8 +1161,8 @@ try{
    send('FUEL','fuel.pumps',{observations:pumps,
     note:'INCLUDES_HYDRAULIC_PUMPS; EQUIPMENT_FEED_ASSIGNMENTS_UNVERIFIED'},'TRAINING_SCENARIO');
  }
- function fuelQuantity(){
-  const fuel=snapshotFns.ecu()?.fuel;
+ function fuelQuantity(sample){
+  const fuel=sample.ecu()?.fuel;
   const t=fuel?.tanksKg;
   if(!t||!['main1','main2','center'].every(k=>typeof t[k]==='number'&&Number.isFinite(t[k])&&t[k]>=0))return;
   const totalKg=t.main1+t.main2+t.center;
@@ -1144,10 +1170,9 @@ try{
    source:'ISN09_12_SIMULATED_TANKS_NOT_A_VERIFIED_FUEL_SUMMATION_UNIT',
    trainingModel:true},'TRAINING_SCENARIO');
  }
- function airGround(){
-  const scenarioApi=root.B737UnifiedFlightScenarioV1;
-  const scenario=scenarioApi?.getDiagnostics?.()?.active===true?scenarioApi.getState?.():null;
-  const a=snapshotFns.ecu()?.aircraft;
+ function airGround(sample){
+  const scenario=sample.scenario();
+  const a=sample.ecu()?.aircraft;
   if(scenario||typeof a?.onGround==='boolean'){
    send('AIRGROUND','aircraft.airground',{onGround:scenario?!scenario.airborne:a.onGround,
     source:scenario?'FLIGHT_SCENARIO_INSTRUCTOR_OVERRIDE':'ISN13_18_TRAINING_FLIGHT_CONTEXT'},'TRAINING_SCENARIO');
@@ -1177,13 +1202,31 @@ try{
   const time=new Date();
   send('CLOCK','clock.utc',{isoUtc:time.toISOString(),epochMs:time.valueOf()},'LIVE_SYSTEM');
  }
+ const adapters=[electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,profile,clock];
+ // One consistent set of observed values per poll; each getter copies a
+ // large simulation snapshot, so avoid refetching it for each topic.
+ function once(get){
+  let called=false,value;
+  return ()=>{
+   if(!called){called=true;value=get();}
+   return value;
+  };
+ }
  function refresh(){
   refreshPending=false;
-  for(const f of [electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,profile,clock])try{f()}catch(e){
-   faults.push({source:f.name,error:String(e.message||e)});if(faults.length>32)faults.shift();
-  }
-  computer.refresh(); // Let TTL expiry invalidate computed FMC even without new sensor frames.
-  return network.audit();
+  const sample={
+   ecu:once(snapshotFns.ecu),
+   scenario:once(()=>{
+    const api=root.B737UnifiedFlightScenarioV1;
+    return api?.getDiagnostics?.()?.active===true?api.getState?.():null;
+   })
+  };
+  computer.batch(()=>{
+   for(const f of adapters)try{f(sample)}catch(e){
+    faults.push({source:f.name,error:String(e.message||e)});if(faults.length>32)faults.shift();
+   }
+   computer.refresh(); // Recheck TTL even when no sensor value changed.
+  });
  }
  const computer=Computer.connect(network);
  network.subscribe('*',record=>{
@@ -1209,7 +1252,7 @@ try{
   getSignal:topic=>{flushRefresh();return network.read(topic)},getSnapshot:()=>{flushRefresh();return network.snapshot()},
   getDiagnostics:()=>{flushRefresh();return {...network.audit(),adapterErrors:clone(faults)}},
   getFmcInputs:()=>{flushRefresh();return computer.getState()},subscribe:(...args)=>{flushRefresh();return network.subscribe(...args)},
-  connectExternal,refresh,topics:network.topics,
+  connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,
   configureSensorIngress(options){
    if(!sensorIngress)throw Error('SENSOR_INGRESS_MODULE_NOT_LOADED');
    if(options?.equipment)for(const [kind,nums] of Object.entries(options.equipment)){
