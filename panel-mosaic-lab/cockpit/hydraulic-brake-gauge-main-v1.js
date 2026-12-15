@@ -64,6 +64,7 @@
    flag=E(canvas,'text',{x:c,y:z+4,'text-anchor':'middle','font-size':17,
     fill:'#ffbe6b',visibility:'hidden'},'--');
    tip=E(canvas,'title',{});
+   rotor.setAttribute('transform','rotate('+angle(0)+' '+CAL.cx+' '+CAL.cy+')');
    pressure=undefined;return true;
   }
   function source(){
@@ -77,7 +78,7 @@
    if(n===pressure)return n;
    pressure=n;updates++;
    if(n===null){
-    rotor.setAttribute('visibility','hidden');flag.setAttribute('visibility','visible');
+    rotor.setAttribute('visibility','visible');flag.setAttribute('visibility','visible');
     tip.textContent='Brake pressure sensor invalid';
    }else{
     rotor.setAttribute('visibility','visible');flag.setAttribute('visibility','hidden');
