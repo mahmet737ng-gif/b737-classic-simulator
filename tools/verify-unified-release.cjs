@@ -14,6 +14,16 @@ const bundles=[
  'engine/instruments/desktop-bundle-3c2a43159f0a9d87.js',
  'engine/systems/desktop-bundle-1c26f618d23f066a.js'
 ];
+const COLD='panel-mosaic-lab/cockpit/cold-dark-release.json';
+function coldAssets(raw){
+ const data=JSON.parse(raw.toString('utf8'));
+ if(data.version!=='CDK-20261215-02'||data.installed?.length!==7||
+    !data.installed.every(x=>Number.isInteger(x.owners)&&x.owners>0)||
+    !Array.isArray(data.files)||data.files.length===0||
+    data.files.some(p=>typeof p!=='string'||p.includes('..')||! /^(?:engine|panel-mosaic-lab)\/[a-zA-Z0-9._/-]+\.js$/.test(p)))
+  throw Error('Missing or invalid cold-dark runtime overlay');
+ return [COLD,...data.files];
+}
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
 function stamp(sha,root=ROOT){
  if(!/^[a-f0-9]{40}$/.test(sha||''))throw Error('Missing exact checkout commit SHA');
@@ -28,7 +38,8 @@ function stamp(sha,root=ROOT){
   assets.push(p);
  }
  if(!html.includes('peerBuild:"'+sha+'"')||!html.includes('P2P_ROOM_V4'))throw Error('Incorrect P2P protocol release');
- assets.push(...peers);
+ if(!html.includes('name="unified-cold-dark-fix" content="CDK-20261215-02"'))throw Error('Missing cold-dark build marker');
+ assets.push(...peers,...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
  const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
  fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify(proof,null,2)+'\n');
  console.log('Stamped '+sha+' and '+assets.length+' final deployed files');return proof;
@@ -48,6 +59,7 @@ async function verify(url,sha,expectedManifestHash,fetcher=globalThis.fetch){
  const proof=JSON.parse(raw.toString('utf8'));
  if(proof.schema!=='UNIFIED_RELEASE_PROOF_V1'||proof.mainCommit!==sha)throw Error('Wrong release commit');
  const expected=[ENTRY,ALIAS,...bundles,...peers];
+ expected.push(...coldAssets(await read(COLD)).filter(p=>!expected.includes(p)));
  if(JSON.stringify(proof.assets?.map(a=>a.path))!==JSON.stringify(expected))throw Error('Invalid asset list');
  for(const a of proof.assets){
   if(digest(await read(a.path))!==a.sha256)throw Error('Published byte mismatch '+a.path);

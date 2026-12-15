@@ -27,6 +27,66 @@ function standalone(html,peerBuild='local-p2p-v4'){
 function localPaths(html){
  return html.replace(/(\b(?:src|href)=["'])\/(?!\/)(?=(?:panel-mosaic-lab|cdu-standalone-v6|assets|engine|audio|audio-lab|cb-panel-lab|efis-display-lab|flight-controls-panel)\/)/g,'$1'+PROJECT);
 }
+
+// The pinned runtime is a verified baseline, not the current editable source.
+// Install the current cold-dark modules into their actual bundled owners before
+// content hashes and Pages release proof are generated. Never mount duplicate owners.
+function installColdDark({bytes}){
+ const targets=[
+  'engine/systems/cpcs-v5.js',
+  COCKPIT+'cdu-bus-failure-gate-v1.js',
+  COCKPIT+'instrument-lab/gauges.js',
+  COCKPIT+'instrument-lab/unified.js',
+  COCKPIT+'hydraulic-brake-gauge-main-v1.js',
+  COCKPIT+'eis-cold-dark-glass-v1.js',
+  COCKPIT+'engine-indication-live-v2.js'
+ ];
+ const changed=new Set(),installed=[];
+ for(const target of targets){
+  const suffix=target.startsWith(COCKPIT)?'./'+target.slice(COCKPIT.length):'../../'+target;
+  const source=fs.readFileSync(path.join(ROOT,target),'utf8').trimEnd();
+  new vm.Script(source,{filename:target});
+  let matches=0;
+  if(bytes.has(target)){
+   bytes.set(target,Buffer.from(source+'\n'));changed.add(target);matches++;
+  }
+  for(const [file,body] of bytes){
+   if(!/desktop-bundle-[a-f0-9]+\.js$/.test(file))continue;
+   let text=body.toString('utf8');
+   const marker='/* '+suffix+'?';
+   const index=text.indexOf(marker);
+   if(index<0)continue;
+   if(text.indexOf(marker,index+marker.length)>=0)throw Error('Duplicate cold-dark module '+target+' in '+file);
+   const headerEnd=text.indexOf(' */\ntry{\n',index);
+   if(headerEnd<0)throw Error('Cold-dark module header '+target);
+   const start=headerEnd+' */\ntry{\n'.length;
+   const end=text.indexOf('\n}catch(error){queueMicrotask(()=>{throw error});}',start);
+   if(end<0)throw Error('Cold-dark module boundary '+target);
+   let replacement=source;
+   if(target.endsWith('/instrument-lab/unified.js')){
+    // Keep the post-flight-overlay implementation, including reset and power
+    // projection changes; only add the missing RDMI logic to that owner.
+    replacement=text.slice(start,end);
+    replacement=exact(replacement,'const rdmiNoPower=isCapt&&!captainRdmiPower;',
+     "const rdmiNoPower=isCapt?!captainRdmiPower:!devicePowered('RDMI FO','electronic2');");
+    replacement=exact(replacement,'headingFlag:rdmiNoPower||','rdmiNoPower,headingFlag:rdmiNoPower||');
+   }
+   new vm.Script(replacement,{filename:target});
+   bytes.set(file,Buffer.from(text.slice(0,start)+replacement.trimEnd()+'\n'+text.slice(end)));
+   changed.add(file);matches++;
+  }
+  if(matches===0)throw Error('Cold-dark source is not installed into pinned runtime: '+target);
+  installed.push({source:target,owners:matches});
+ }
+ const files=[...changed].sort();
+ const entry=COCKPIT+'index.html';
+ let html=bytes.get(entry).toString('utf8');
+ html=exact(html,'</head>','<meta name="unified-cold-dark-fix" content="CDK-20261215-02"></head>');
+ bytes.set(entry,Buffer.from(html));
+ bytes.set(COCKPIT+'cold-dark-release.json',Buffer.from(JSON.stringify({version:'CDK-20261215-02',installed,files},null,2)+'\n'));
+ console.log('Cold-dark release owners: '+JSON.stringify(installed)+'; bundles: '+files.join(', '));
+}
+
 function publish(){
  if(!fs.existsSync(path.join(OUT,COCKPIT,'index.html')))throw Error('Build the existing Pages artifact before the release overlay');
  try{run(['cat-file','-e',RELEASE+'^{commit}']);}
@@ -83,6 +143,23 @@ function publish(){
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
   require('./pages-startup/overlay.cjs').install({bytes});
+  installColdDark({bytes});
+  bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||w.dataset.stage==='setup'){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<12000||link)return;link=document.createElement('a');link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
+  // Give static startup requests the same content identity whether issued
+  // by <link preload> or a later dynamic script element. Never alias APIs,
+  // navigation, HTML, room credentials or arbitrary query-driven resources.
+  const startupPaths=new Set([COCKPIT+'assembly.json',COCKPIT+'boot-trace.js']);
+  const startupHtml=bytes.get(entry).toString('utf8');
+  for(const match of startupHtml.matchAll(/<link\b[^>]*\brel="preload"[^>]*\bas="script"[^>]*\bhref="([^"]+)"/g)){
+   const u=new URL(match[1].replaceAll('&amp;','&'),'https://static.invalid'+PROJECT+entry);
+   if(u.origin==='https://static.invalid'&&u.pathname.startsWith(PROJECT))startupPaths.add(decodeURIComponent(u.pathname.slice(PROJECT.length)));
+  }
+  const startupHashes={};
+  for(const key of startupPaths){const data=bytes.get(key);if(data)startupHashes[PROJECT+key]=crypto.createHash('sha256').update(data).digest('hex');}
+  if(Object.keys(startupHashes).length<15)throw Error('Missing critical startup cache identities');
+  const swPath=COCKPIT+'sw.js';
+  const sw=bytes.get(swPath).toString('utf8');
+  bytes.set(swPath,Buffer.from(exact(sw,'const root=new URL', 'const STARTUP_HASHES='+JSON.stringify(startupHashes)+';\\nconst root=new URL').replace('};\\nconst root','};\nconst root')));
   // Static resources are served within the repository's project URL, not /.
   // Only browser runtime files are overlaid; the existing public Pages tree
   // supplies original reference artwork and shared source dependencies.
@@ -106,6 +183,9 @@ function publish(){
    const dest=path.join(OUT,relative);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,data);
   }
   // Canonical alias with no Railway redirect and no room credentials.
+  const recovery=path.join(OUT,'panel-mosaic-lab','unified','recovery.html');
+  fs.mkdirSync(path.dirname(recovery),{recursive:true});
+  fs.writeFileSync(recovery,"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Unified recovery</title><style>body{background:#0c1821;color:#e4f4fa;font:16px system-ui;padding:24px;max-width:640px;margin:auto}button,a{font:inherit;color:#9be5ff}button{background:#203743;padding:12px;border:1px solid #6b9db0;border-radius:8px;cursor:pointer}pre{white-space:pre-wrap}</style></head><body><h1>Unified startup recovery</h1><p>This resets only Unified's browser cache and its cockpit service worker. Saved settings and other websites are not touched.</p><button id=\"recover\">RESET UNIFIED CACHE &amp; OPEN</button><p><a href=\"../cockpit/\">Open without reset</a></p><pre id=\"result\" role=\"status\"></pre><script>(function(){const button=document.getElementById('recover'),out=document.getElementById('result');const cockpit=new URL('../cockpit/',location.href);button.addEventListener('click',async()=>{button.disabled=true;out.textContent='Resetting Unified cache…';try{if(navigator.serviceWorker){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.filter(r=>r.scope===cockpit.href).map(r=>r.unregister()));}if(window.caches){const names=await caches.keys();await Promise.all(names.filter(n=>n.startsWith('b737-unified-perf-')).map(n=>caches.delete(n)));}cockpit.searchParams.set('recovery',String(Date.now()));location.replace(cockpit.href);}catch(e){out.textContent='Recovery failed: '+String(e.message||e);button.disabled=false;}});})();</script></body></html>");
   const alias=path.join(OUT,'panel-mosaic-lab','unified','index.html');
   fs.mkdirSync(path.dirname(alias),{recursive:true});
   fs.writeFileSync(alias,'<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../cockpit/"><title>Unified Standalone</title></head><body><a href="../cockpit/">Open Unified</a></body></html>');
