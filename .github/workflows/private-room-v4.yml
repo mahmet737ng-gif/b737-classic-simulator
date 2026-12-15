@@ -1,7 +1,7 @@
 name: Private Room V4 persistent invitations
 on:
   push:
-    branches: [private-room-v4-persistent-invites, private-room-v4-resilient-signaling]
+    branches: [private-room-v4-persistent-invites, private-room-v4-resilient-signaling, private-room-fast-join]
     paths: ['tools/peer-room/**', '.github/workflows/private-room-v4.yml']
   pull_request:
     paths: ['tools/peer-room/**', '.github/workflows/private-room-v4.yml']
@@ -40,7 +40,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/room-v4/node_modules" PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/room-v4/node_modules/playwright" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/peerjs/dist/peerjs.min.js" UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/room-v4/node_modules/mqtt/dist/mqtt.min.js" node tools/peer-room/peer-browser-v4.integration.cjs
 
       - name: Public signaling endpoint smoke (external availability)
-        if: github.ref_name == 'private-room-v4-resilient-signaling'
+        if: github.ref_name == 'private-room-v4-resilient-signaling' || github.ref_name == 'private-room-fast-join'
         continue-on-error: true
         timeout-minutes: 3
         run: |
