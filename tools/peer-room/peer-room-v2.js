@@ -36,9 +36,22 @@
  let interrupted=false,disconnectTimer=null,statsTimer=null,metrics={controlSent:0,flightSent:0,flightDropped:0,interruptions:0,recoveries:0,bytesSent:0},selectedPair=null;
  let pc=null,control=null,telemetry=null,role=null,roomId=null,authority=null,feed=null,active=false,closed=false,serial=0,localClient=null,remoteClient=null,remoteHello=false,helloSent=false,localReady=false,remoteReady=false,feedOpened=false,flightSerial=0,generation=0,waiting=new Map(),backlog=[],rtt=null,started=false;
  const root=new URL('.',doc.baseURI);
+ const signalBase=win.B737StandaloneRelease?.signalBase||'https://ata24-review-gateway-production.up.railway.app/api/p2p-signal/';
+ let inviteId=null,hostKey=null,signalTimer=null,signalDeadline=0;
+ const validInvite=v=>/^[A-Za-z0-9_-]{22}$/.test(v||'');
+ async function signal(action,body){const res=await fetch(new URL(action,signalBase),{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});const result=await res.json();if(!res.ok)throw Error(result.error||'Signaling unavailable');return result;}
+ function stopSignal(){clearTimeout(signalTimer);signalTimer=null;}
+ function closeLobby(){if(largeQR.open)largeQR.close();if(dialog.open)dialog.close();}
+ async function pollAnswer(){
+  if(!inviteId||!hostKey||closed||active)return;
+  if(Date.now()>signalDeadline){status('Invitation expired — leave/reset and create another.');return;}
+  try{const result=await signal('poll',{id:inviteId,host:hostKey});if(result.answer){el('input').value=result.answer;await applyAnswer();void signal('close',{id:inviteId,host:hostKey}).catch(()=>{});return;}}
+  catch(e){status('Automatic pairing: '+e.message+' — retrying');}
+  if(!closed&&!active)signalTimer=setTimeout(pollAnswer,1500);
+ }
  const dialog=doc.createElement('dialog');dialog.id='peerRoomDialog';
  dialog.style.cssText='width:min(740px,96vw);max-height:94vh;overflow:auto;background:#14202d;color:#e9f5ff;border:1px solid #5e7e99;border-radius:12px;padding:18px;box-sizing:border-box;font:14px system-ui';
- dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Pairing code <span data-p="length"></span><textarea data-p="output" rows="2" readonly style="box-sizing:border-box;width:100%;font:12px monospace"></textarea></label></p><div data-p="qrbox" hidden style="background:#fff;color:#000;text-align:center;padding:12px;border-radius:8px;margin:10px 0"><div data-p="qr" style="display:flex;justify-content:center;overflow:auto"></div><p data-p="qrhint" style="margin:8px 0;color:#000;font-weight:600">Scan with the other device camera.</p><button data-p="expandqr" style="background:#111;color:#fff;padding:10px 18px;font:600 16px system-ui;border:0;border-radius:6px">LARGE QR / FULL SCREEN</button></div><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="showqr">SHOW QR</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
+ dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates a room. FO scans the QR or opens the invitation link; the connection is automatic. Manual pairing is a fallback.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button><button data-p="manual">MANUAL / OFFLINE SIGNALING</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Pairing code <span data-p="length"></span><textarea data-p="output" rows="2" readonly style="box-sizing:border-box;width:100%;font:12px monospace"></textarea></label></p><div data-p="qrbox" hidden style="background:#fff;color:#000;text-align:center;padding:12px;border-radius:8px;margin:10px 0"><div data-p="qr" style="display:flex;justify-content:center;overflow:auto"></div><p data-p="qrhint" style="margin:8px 0;color:#000;font-weight:600">Scan with the other device camera.</p><button data-p="expandqr" style="background:#111;color:#fff;padding:10px 18px;font:600 16px system-ui;border:0;border-radius:6px">LARGE QR / FULL SCREEN</button></div><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="showqr">SHOW QR</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
  const el=k=>dialog.querySelector('[data-p="'+k+'"]'),status=s=>{el('status').textContent=s;};
  doc.body.append(dialog);
  function open(){if(!dialog.open)dialog.showModal();}
@@ -71,7 +84,7 @@
   }
  }
  function fail(message){
-  if(closed)return;closed=true;active=false;status(message);clearTimeout(disconnectTimer);clearInterval(statsTimer);
+  if(closed)return;closed=true;active=false;stopSignal();status(message);clearTimeout(disconnectTimer);clearInterval(statsTimer);
   for(const p of waiting.values()){clearTimeout(p.timer);p.reject(Error(message));}waiting.clear();
   try{pc?.close();}catch{}
   if(feed){feed.readyState=2;feed.dispatchEvent(new Event('error'));}
@@ -159,7 +172,7 @@
    const events=backlog;backlog=[];
    for(const [name,value] of events)if(name!=='command'||value.sequence>data.shared.sequence)feed.dispatchEvent(new MessageEvent(name,{data:JSON.stringify(value)}));
    feed.dispatchEvent(new Event('open'));
-   status('P2P CONNECTED · '+(role==='captain'?'Captain / authority':'First Officer')+' · Close this dialog; Captain loads a new scenario.');
+   status('P2P CONNECTED · '+(role==='captain'?'Captain / authority':'First Officer')+' · Cockpit ready.');stopSignal();closeLobby();
   }catch(e){fail(e.message);}
  }
  function createFeed(){
@@ -186,7 +199,7 @@
   await new Promise(resolve=>{const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();},check=()=>{if(pc.iceGatheringState==='complete')done();},timer=setTimeout(done,12000);pc.addEventListener('icegatheringstatechange',check);});
  }
  function privateURL(value){
-  const u=new URL(location.href);u.searchParams.delete('crewRoom');u.hash='peer='+encodeURIComponent(value);return u.href;
+  const u=new URL(location.href);u.searchParams.delete('crewRoom');u.hash=validInvite(value)?'join='+value:'peer='+encodeURIComponent(value);return u.href;
  }
  const largeQR=doc.createElement('dialog');
  largeQR.id='peerLargeQR';
@@ -230,15 +243,29 @@
   el('output').value=value;el('length').textContent='('+value.length+' characters)';showQR();
  }
  async function parse(type){let raw=el('input').value.trim();if(/^https?:\/\//i.test(raw)){const u=new URL(raw);if(!u.hash.startsWith('#peer='))throw Error('Invalid invitation link');raw=decodeURIComponent(u.hash.slice(6));}const v=await unpack(raw);if(v.protocol!==protocol||v.build!==build||v.type!==type||! /^[a-f0-9]{32}$/.test(v.roomId)||typeof v.sdp!=='string'||v.sdp.length>100000)throw Error('Invalid '+type+' code or different release');return v;}
- async function busy(fn){try{for(const k of ['host','join','answer'])el(k).disabled=true;await fn();}catch(e){status(e.message);}finally{for(const k of ['host','join','answer'])el(k).disabled=false;}}
- el('host').onclick=()=>busy(async()=>{make('captain',uid());status('Gathering ICE candidates…');await pc.setLocalDescription(await pc.createOffer());await gather();await code('offer');status('Scan the OFFER QR on your phone, or copy the link.');});
- el('join').onclick=()=>busy(async()=>{const v=await parse('offer');make('firstOfficer',v.roomId);status('Creating answer…');await pc.setRemoteDescription({type:'offer',sdp:v.sdp});await pc.setLocalDescription(await pc.createAnswer());await gather();await code('answer');status('Send the ANSWER link or code back to Captain.');});
- el('answer').onclick=()=>busy(async()=>{const v=await parse('answer');if(role!=='captain'||v.roomId!==roomId)throw Error('Answer does not match this room');await pc.setRemoteDescription({type:'answer',sdp:v.sdp});status('Connecting…');});
+ async function busy(fn){try{for(const k of ['host','join','answer','manual'])el(k).disabled=true;await fn();}catch(e){status(e.message);}finally{for(const k of ['host','join','answer','manual'])el(k).disabled=false;}}
+ async function createRoom(auto){
+  make('captain',uid());status('Gathering ICE candidates…');await pc.setLocalDescription(await pc.createOffer());await gather();await code('offer');
+  if(auto)try{const created=await signal('create',{offer:el('output').value});if(!validInvite(created.id)||!validInvite(created.host))throw Error('Invalid invitation');inviteId=created.id;hostKey=created.host;signalDeadline=Date.now()+300000;el('output').value=inviteId;el('length').textContent='(22 characters · expires in 5 minutes)';showQR();status('Scan QR · waiting for FO · no answer copying');void pollAnswer();return;}catch(e){status('Automatic signaling unavailable: '+e.message+' · use manual QR/code.');return;}
+  status('Manual fallback: scan offer QR, return ANSWER.');
+ }
+ async function joinRoom(id){
+  if(id){if(!validInvite(id))throw Error('Invalid invitation ID');const found=await signal('offer',{id});el('input').value=found.offer;}
+  const v=await parse('offer');make('firstOfficer',v.roomId);status('Creating answer…');await pc.setRemoteDescription({type:'offer',sdp:v.sdp});await pc.setLocalDescription(await pc.createAnswer());await gather();await code('answer');
+  if(id){try{await signal('answer',{id,answer:el('output').value});status('Answer sent automatically · connecting…');return;}catch(e){status('Automatic answer failed: '+e.message+' · manual answer available.');return;}}
+  status('Manual fallback: send ANSWER link or code to Captain.');
+ }
+ async function applyAnswer(){const v=await parse('answer');if(role!=='captain'||v.roomId!==roomId)throw Error('Answer does not match this room');await pc.setRemoteDescription({type:'answer',sdp:v.sdp});status('Connecting…');}
+ el('host').onclick=()=>busy(()=>createRoom(true));
+ el('manual').onclick=()=>busy(()=>createRoom(false));
+ el('join').onclick=()=>busy(()=>{const raw=el('input').value.trim();let id=validInvite(raw)?raw:null;if(raw.startsWith('https://')||raw.startsWith('http://')){const u=new URL(raw);if(u.hash.startsWith('#join='))id=u.hash.slice(6);}return joinRoom(id);});
+ el('answer').onclick=()=>busy(applyAnswer);
  el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('output').value);status('Code copied.');}catch{el('output').select();status('Select and copy the code manually.');}};
  el('link').onclick=async()=>{const value=el('output').value;if(!value)return status('Create an offer or answer first.');try{await navigator.clipboard.writeText(privateURL(value));status('Private link copied. Share only with the intended crew member.');}catch{el('output').select();status('Clipboard unavailable; copy and send the code manually.');}};
  // Invitation data stays in the URL fragment (not a server query or log).
  const invitation=new URL(location.href).hash;
- if(invitation.startsWith('#peer=')){try{if(invitation.length>150000)throw Error('Invitation too large');el('input').value=decodeURIComponent(invitation.slice(6));open();status('Private pairing code received. Join as FO or apply answer as Captain.');}catch(e){status(e.message);}finally{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u);}}
+ if(invitation.startsWith('#join=')){const id=invitation.slice(6);const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u);open();if(validInvite(id))void busy(()=>joinRoom(id));else status('Invalid room invitation');}
+ else if(invitation.startsWith('#peer=')){try{if(invitation.length>150000)throw Error('Invitation too large');el('input').value=decodeURIComponent(invitation.slice(6));open();status('Private pairing code received. Join as FO or apply answer as Captain.');}catch(e){status(e.message);}finally{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u);}}
  el('showqr').onclick=()=>{showQR();expandQR();};
  el('expandqr').onclick=expandQR;
  el('close').onclick=()=>dialog.close();el('leave').onclick=()=>{fail('Room ended');const u=new URL(location.href);u.searchParams.delete('crewRoom');location.replace(u.href);};

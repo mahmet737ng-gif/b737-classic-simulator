@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'tools/peer-room/**'
+      - 'gateway/p2p-signal.js'
+      - 'gateway/tests/p2p-signal.test.cjs'
       - '.github/workflows/unified-p2p-direct.yml'
   workflow_dispatch:
 permissions:
@@ -16,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tools/peer-room/peer-authority.test.cjs
+      - run: node tools/peer-room/peer-authority.test.cjs && node --test gateway/tests/p2p-signal.test.cjs
       - name: Install isolated browser test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/peer-browser" --no-save playwright@1.51.1
