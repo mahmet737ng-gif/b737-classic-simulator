@@ -65,3 +65,17 @@ test('QRH uncontrollable branch requires MAN AC',()=>{const s=clinic();s.send(fa
 test('QRH observation accepts UNKNOWN explicitly',()=>{const s=clinic();s.send(fault('autoControllerFailed'));const d=s.send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:null});assert.equal(d.checklist.branch,'ASSESS')});
 test('QRH observation rejects fabricated values',()=>{assert.throws(()=>clinic().send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:'yes'}),/Invalid/)});
 console.log('TOTAL',n,'CPCS v5 tests passing');
+// Regression: transient uninitialized CPCS CB availability must not latch AUTO FAIL.
+test('CPCS cold-start CB initialization does not latch, later confirmed loss does',()=>{
+ const original=globalThis.B737UnifiedCB;
+ try{
+  let available=false;globalThis.B737UnifiedCB={available:()=>available};
+  let s=CPCS.initial();s=CPCS.apply(s,{type:'ADVANCE',ms:1000});s=CPCS.apply(s,{type:'ADVANCE',ms:2000});
+  assert.equal(CPCS.derive(s).lamps.autoFail,false);
+  assert.equal(CPCS.derive(s).operatingMode,'AUTO');
+  available=true;s=CPCS.apply(s,{type:'ADVANCE',ms:1000});
+  available=false;s=CPCS.apply(s,{type:'ADVANCE',ms:1000});s=CPCS.apply(s,{type:'ADVANCE',ms:1000});
+  assert.equal(CPCS.derive(s).lamps.autoFail,true);
+  assert.equal(CPCS.derive(s).operatingMode,'STBY');
+ }finally{if(original===undefined)delete globalThis.B737UnifiedCB;else globalThis.B737UnifiedCB=original;}
+});
