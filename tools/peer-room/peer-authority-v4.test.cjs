@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict'),{createAuthority}=require('./peer-authority-v4.js');
+const roomId='a'.repeat(32),events=[];let time=1000;
+const a=createAuthority(roomId,(name,value)=>events.push({name,value}),()=>time,{hostRole:'firstOfficer'});
+const clients={host:'host-first-officer',capt:'captain-guest-01',inst:'instructor-guest',obs1:'observer-guest-01',obs2:'observer-guest-02'};
+const call=(role,client,action,data={})=>a.request(role,action,{roomId,client,...data});
+const join=(role,client)=>call(role,client,'cockpit');
+assert.equal(join('firstOfficer',clients.host).manager,true);
+assert.equal(join('captain',clients.capt).manager,false);
+assert.throws(()=>join('captain','captain-guest-02'),/occupied/);
+assert.deepEqual(a.get('captain',clients.capt).counts,{captain:1,firstOfficer:1,instructor:0,observer:0});
+assert.equal(call('captain',clients.capt,'startSession').started,true);
+let seq=0;
+function cmd(role,client,type,id,value){return call(role,client,'command',{commands:[{requestId:'request-'+String(++seq).padStart(8,'0'),command:{type,id,value}}]}).results[0];}
+for(let i=0;i<1000;i++){const role=i%2?'captain':'firstOfficer',client=i%2?clients.capt:clients.host;assert.equal(cmd(role,client,'toggle','test-switch',i%3?'ON':'OFF').sequence,i+1);}
+assert.equal(events.filter(e=>e.name==='command').length,1000);
+call('firstOfficer',clients.host,'snapshot',{overhead:{toggles:{battery:'ON'},rotaries:{},guards:{}}});
+call('firstOfficer',clients.host,'flight',{state:{altitudeFt:22000,iasKt:250},paused:false});
+time+=31*60*1000;
+const late=join('instructor',clients.inst);assert.equal(late.started,true);assert.equal(late.shared.overhead.toggles.battery,'ON');assert.equal(late.flight.state.altitudeFt,22000);
+assert.ok(cmd('instructor',clients.inst,'failure','electrical.test',true).sequence);
+assert.ok(cmd('captain',clients.capt,'failure','electrical.test',true).error);
+join('observer',clients.obs1);join('observer',clients.obs2);
+assert.equal(a.get('observer',clients.obs1).counts.observer,2);
+assert.throws(()=>cmd('observer',clients.obs1,'toggle','battery','OFF'),/read only/);
+assert.throws(()=>call('observer',clients.obs1,'startSession'),/required/);
+assert.throws(()=>call('captain',clients.capt,'flight',{state:{altitudeFt:2,iasKt:250},paused:false}),/authority/);
+assert.throws(()=>call('captain',clients.capt,'snapshot',{overhead:{}}),/Host/);
+a.drop(clients.capt);assert.equal(join('captain','captain-rejoin-03').started,true);
+assert.equal(a.get('observer',clients.obs2).controllerClient,clients.host);
+console.log('PASS V4: independent host role, 1000 ordered controls, 31-minute late join, instructor authorization, multiple read-only observers, rejoin, host flight authority.');
