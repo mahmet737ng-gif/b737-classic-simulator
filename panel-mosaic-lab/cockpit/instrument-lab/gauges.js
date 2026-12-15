@@ -254,8 +254,8 @@
           const air=airData(s.ias,s.altitude,s.oat);
           mach.textContent=s.airDataOff||air.mach<.4?'':Math.min(.99,air.mach).toFixed(2).slice(1);
           setVisible(manual,s.cursorManual);
-          // A low IAS is a valid numeric reading. Ground/zero must not blank the drum.
-          ias.set(Math.max(0,Math.min(s.ias,999.999)),!s.airDataOff&&Number.isFinite(s.ias));
+          // MASI display floor only; actual simulated IAS remains unchanged.
+          ias.set(Math.max(45,Math.min(s.ias,999.999)),!s.airDataOff&&Number.isFinite(s.ias));
           setVisible(sprite['ias-needle'],true);
           if(!s.airDataOff||!sprite['ias-needle'].hasAttribute('transform')) rotate('ias-needle',interpolate(s.airDataOff?0:s.ias,iasScale));
           rotate('set-knob',(s.cursor-145)*3,100,630);
