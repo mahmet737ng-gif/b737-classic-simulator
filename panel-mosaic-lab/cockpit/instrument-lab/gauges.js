@@ -223,9 +223,9 @@
           setVisible(neg,!s.altFlag&&altitude<0);
 
           setVisible(sprite['alt-flag'],!s.altFlag&&small);
-          setVisible(sprite.needle,!s.altFlag);
+          setVisible(sprite.needle,true);
           baro(qnh,s.qnh);
-          rotate('needle',(s.altitudeAngle ?? altitude*0.36)-290);
+          if(!s.altFlag||!sprite.needle.hasAttribute('transform')) rotate('needle',(s.altFlag?0:(s.altitudeAngle ?? altitude*0.36))-290);
           rotate('bug',s.altitudeBug*0.36-180);
           rotate('baro-knob',(s.qnh-1013)*6,161,961);
           rotate('bug-knob',s.altitudeBug*.1,959,961);
@@ -254,8 +254,8 @@
           setVisible(manual,s.cursorManual);
           // A low IAS is a valid numeric reading. Ground/zero must not blank the drum.
           ias.set(Math.max(0,Math.min(s.ias,999.999)),!s.airDataOff&&Number.isFinite(s.ias));
-          setVisible(sprite['ias-needle'],!s.airDataOff);
-          rotate('ias-needle',interpolate(s.ias,iasScale));
+          setVisible(sprite['ias-needle'],true);
+          if(!s.airDataOff||!sprite['ias-needle'].hasAttribute('transform')) rotate('ias-needle',interpolate(s.airDataOff?0:s.ias,iasScale));
           rotate('set-knob',(s.cursor-145)*3,100,630);
           sprite['set-knob'].setAttribute('transform',(s.cursorManual?'translate(0 5) ':'')+sprite['set-knob'].getAttribute('transform'));
           rotate('limit-needle',interpolate(s.limit,iasScale)-276);
@@ -294,13 +294,17 @@
         update=s=>{
           selectors.forEach((label,i)=>label.textContent=s['adf'+(i+1)]?'ADF':'VOR');
           rotate('card',-s.hdg);
-          rotate('single-needle',s.adf1 ? s.adfBearing1-s.hdg-90 : (s.bearingAngle1 ?? s.bearing1-s.hdg-90));
-          rotate('double-needle',s.adf2 ? s.adfBearing2-s.hdg-30 : (s.bearingAngle2 ?? s.bearing2-s.hdg-30));
+          const b1=s.adf1?s.adfBearing1:s.bearing1, b2=s.adf2?s.adfBearing2:s.bearing2;
+          const valid1=!s.rdmiNoPower&&(!s.adf1||!s.adfInop)&&Number.isFinite(b1);
+          const valid2=!s.rdmiNoPower&&(!s.adf2||!s.adfInop)&&Number.isFinite(b2);
+          // Original single-needle sprite points right; double sprite points 30 degrees.
+          rotate('single-needle',valid1?(s.adf1?b1-s.hdg-90:(s.bearingAngle1??b1-s.hdg-90)):0);
+          rotate('double-needle',valid2?(s.adf2?b2-s.hdg-30:(s.bearingAngle2??b2-s.hdg-30)):240);
           setVisible(sprite['hdg-flag'],s.headingFlag);
           setVisible(sprite['bearing-flag'],s.bearingFlag);
           setVisible(placard,s.adfInop);
-          setVisible(sprite['double-needle'],!s.bearingFlag&&(!s.adf2||!s.adfInop)&&Number.isFinite(s.adf2?s.adfBearing2:s.bearing2));
-          setVisible(sprite['single-needle'],(!s.adf1||!s.adfInop)&&Number.isFinite(s.adf1?s.adfBearing1:s.bearing1));
+          setVisible(sprite['double-needle'],true);
+          setVisible(sprite['single-needle'],true);
           [s.dme1,s.dme2].forEach((value,i)=>{
             const chars=Number.isFinite(value)?Math.round(value*10).toString().padStart(4,'0').slice(-4):'––––';
             dme[i].forEach((node,j)=>{node.textContent=chars[j];});
