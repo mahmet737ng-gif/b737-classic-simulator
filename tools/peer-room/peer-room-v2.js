@@ -37,8 +37,8 @@
  let pc=null,control=null,telemetry=null,role=null,roomId=null,authority=null,feed=null,active=false,closed=false,serial=0,localClient=null,remoteClient=null,remoteHello=false,helloSent=false,localReady=false,remoteReady=false,feedOpened=false,flightSerial=0,generation=0,waiting=new Map(),backlog=[],rtt=null,started=false;
  const root=new URL('.',doc.baseURI);
  const dialog=doc.createElement('dialog');dialog.id='peerRoomDialog';
- dialog.style.cssText='width:min(570px,92vw);max-height:85vh;overflow:auto;background:#14202d;color:#e9f5ff;border:1px solid #5e7e99;border-radius:12px;padding:18px;box-sizing:border-box;font:14px system-ui';
- dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Pairing code <span data-p="length"></span><textarea data-p="output" rows="2" readonly style="box-sizing:border-box;width:100%;font:12px monospace"></textarea></label></p><div data-p="qrbox" hidden style="background:white;color:#111;text-align:center;padding:12px;border-radius:8px;margin:10px 0"><div data-p="qr" style="display:flex;justify-content:center;overflow:auto"></div><p data-p="qrhint" style="margin:8px 0 0">Scan with the other device camera.</p></div><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="showqr">SHOW QR</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
+ dialog.style.cssText='width:min(740px,96vw);max-height:94vh;overflow:auto;background:#14202d;color:#e9f5ff;border:1px solid #5e7e99;border-radius:12px;padding:18px;box-sizing:border-box;font:14px system-ui';
+ dialog.innerHTML='<h2 style="margin:0 0 8px">Private Room · P2P Direct</h2><p>Captain creates an offer. First Officer pastes it and returns an answer. Use the same release on both devices.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button data-p="host">1 · CREATE AS CAPTAIN</button><button data-p="join">2 · JOIN AS FO</button></div><p><label>Received code<textarea data-p="input" rows="4" style="box-sizing:border-box;width:100%"></textarea></label></p><button data-p="answer">3 · CAPTAIN: APPLY ANSWER</button><p><label>Pairing code <span data-p="length"></span><textarea data-p="output" rows="2" readonly style="box-sizing:border-box;width:100%;font:12px monospace"></textarea></label></p><div data-p="qrbox" hidden style="background:#fff;color:#000;text-align:center;padding:12px;border-radius:8px;margin:10px 0"><div data-p="qr" style="display:flex;justify-content:center;overflow:auto"></div><p data-p="qrhint" style="margin:8px 0;color:#000;font-weight:600">Scan with the other device camera.</p><button data-p="expandqr" style="background:#111;color:#fff;padding:10px 18px;font:600 16px system-ui;border:0;border-radius:6px">LARGE QR / FULL SCREEN</button></div><button data-p="copy">COPY CODE</button> <button data-p="link">COPY PRIVATE LINK</button> <button data-p="showqr">SHOW QR</button> <button data-p="diag">DIAGNOSTICS</button><p role="status" data-p="status">Not connected. Start inside the cockpit on both devices.</p><pre data-p="stats" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p><button data-p="close">CLOSE</button> <button data-p="leave">LEAVE / RESET</button></p><small>Captain and FO only. Direct-only; some networks cannot connect. Share private links only with your crew. Short interruptions pause the flight and recover if the same connection returns. If recovery fails, pair again.</small>';
  const el=k=>dialog.querySelector('[data-p="'+k+'"]'),status=s=>{el('status').textContent=s;};
  doc.body.append(dialog);
  function open(){if(!dialog.open)dialog.showModal();}
@@ -188,17 +188,41 @@
  function privateURL(value){
   const u=new URL(location.href);u.searchParams.delete('crewRoom');u.hash='peer='+encodeURIComponent(value);return u.href;
  }
+ const largeQR=doc.createElement('dialog');
+ largeQR.id='peerLargeQR';
+ largeQR.setAttribute('aria-label','Large invitation QR code');
+ largeQR.style.cssText='width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:12px;box-sizing:border-box;border:0;background:#fff;color:#000;overflow:auto;text-align:center';
+ largeQR.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;gap:8px"><strong style="font:700 20px system-ui;color:#000">SCAN TO CONNECT</strong><div data-large-qr style="display:flex;justify-content:center;width:100%"></div><button data-close-qr style="background:#111;color:#fff;border:0;border-radius:6px;padding:12px 24px;font:600 16px system-ui">CLOSE QR</button></div>';
+ doc.body.append(largeQR);
+ let qrModel=null;
+ function renderQR(target,large=false){
+  if(!qrModel)return;
+  const modules=qrModel.getModuleCount(),total=modules+8;
+  // Integral module sizes keep edges sharp even on high-DPI screens.
+  const available=large?Math.min(win.innerWidth-32,win.innerHeight-110,1000):Math.min(win.innerWidth-64,660);
+  const cssCell=Math.max(1,Math.floor(available/total)),scale=Math.max(1,Math.ceil(win.devicePixelRatio||1)),cell=cssCell*scale;
+  const canvas=doc.createElement('canvas');
+  canvas.width=canvas.height=total*cell;
+  canvas.style.cssText='width:'+(total*cssCell)+'px;height:'+(total*cssCell)+'px;flex:none;image-rendering:pixelated;background:#fff';
+  canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Scannable private room invitation');
+  const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=false;ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+  for(let y=0;y<modules;y++)for(let x=0;x<modules;x++)if(qrModel.isDark(y,x))ctx.fillRect((x+4)*cell,(y+4)*cell,cell,cell);
+  target.replaceChildren(canvas);
+ }
+ function expandQR(){
+  if(!qrModel)return;
+  renderQR(largeQR.querySelector('[data-large-qr]'),true);
+  if(!largeQR.open)largeQR.showModal();
+ }
+ largeQR.querySelector('[data-close-qr]').onclick=()=>largeQR.close();
+ win.addEventListener('resize',()=>{if(qrModel){renderQR(el('qr'));if(largeQR.open)renderQR(largeQR.querySelector('[data-large-qr]'),true);}});
  function showQR(){
   const value=el('output').value;if(!value)return status('Create an offer or answer first.');
-  el('qrbox').hidden=false;el('qr').replaceChildren();el('qrhint').textContent='Scan with the other device camera. Share only with your crew.';
+  qrModel=null;el('qrbox').hidden=false;el('qr').replaceChildren();el('qrhint').textContent='Scan with the other device camera. Share only with your crew.';
   if(typeof win.qrcode!=='function'){el('qrhint').textContent='QR generator unavailable. Copy the private link instead.';return;}
   try{
    const qr=win.qrcode(0,'M');qr.addData(privateURL(value),'Byte');qr.make();
-   const size=qr.getModuleCount(),canvas=doc.createElement('canvas'),cell=4;
-   canvas.width=canvas.height=(size+8)*cell;canvas.style.cssText='max-width:100%;height:auto;image-rendering:pixelated';
-   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
-   for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*cell,(y+4)*cell,cell,cell);
-   el('qr').append(canvas);
+   qrModel=qr;renderQR(el('qr'));
   }catch{el('qrhint').textContent='Invitation exceeds QR capacity. Copy the private link instead.';}
  }
  async function code(type){
@@ -215,7 +239,8 @@
  // Invitation data stays in the URL fragment (not a server query or log).
  const invitation=new URL(location.href).hash;
  if(invitation.startsWith('#peer=')){try{if(invitation.length>150000)throw Error('Invitation too large');el('input').value=decodeURIComponent(invitation.slice(6));open();status('Private pairing code received. Join as FO or apply answer as Captain.');}catch(e){status(e.message);}finally{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u);}}
- el('showqr').onclick=showQR;
+ el('showqr').onclick=()=>{showQR();expandQR();};
+ el('expandqr').onclick=expandQR;
  el('close').onclick=()=>dialog.close();el('leave').onclick=()=>{fail('Room ended');const u=new URL(location.href);u.searchParams.delete('crewRoom');location.replace(u.href);};
  el('diag').onclick=async()=>{const d=win.B737CrewDiagnosticsV1?.report?.()||{};let pair=null;try{const stats=await pc?.getStats();stats?.forEach(s=>{if(s.type==='candidate-pair'&&s.state==='succeeded'&&(s.nominated||s.selected))pair=s;});if(pair&&Number.isFinite(pair.currentRoundTripTime))rtt=Math.round(pair.currentRoundTripTime*1000);}catch{}el('stats').textContent=JSON.stringify({...win.B737PeerRoomV2?.diagnostics(),rttMs:rtt,cockpit:d},null,2);};
 })(window,document);
