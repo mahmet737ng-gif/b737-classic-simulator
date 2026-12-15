@@ -377,3 +377,13 @@ jobs:
           done
           echo "::error::Pages deployed but the public runtime bytes could not be verified."
           exit 1
+      - name: Install Chromium driver for final live cockpit validation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/peer-browser" --no-save playwright@1.58.2 --ignore-scripts --no-audit --no-fund
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            "$RUNNER_TEMP/peer-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Verify actual cockpit startup after publishing
+        run: PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/peer-browser/node_modules/playwright" node tools/pages-startup/live-smoke.cjs

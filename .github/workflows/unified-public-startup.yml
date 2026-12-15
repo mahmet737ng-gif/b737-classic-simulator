@@ -1,0 +1,34 @@
+name: Unified public cockpit startup diagnosis
+on:
+  push:
+    paths:
+      - 'tools/pages-startup/**'
+      - '.github/workflows/unified-public-startup.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/peer-browser" --no-save playwright@1.58.2 --ignore-scripts --no-audit --no-fund
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            "$RUNNER_TEMP/peer-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Check public cockpit setup, readiness and actual asset errors
+        run: PEER_PLAYWRIGHT_PATH="$RUNNER_TEMP/peer-browser/node_modules/playwright" node tools/pages-startup/live-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-startup-evidence
+          path: live-unified-*.png
+          if-no-files-found: ignore

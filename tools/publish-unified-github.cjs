@@ -79,6 +79,7 @@ function publish(){
   require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
+  require('./pages-startup/overlay.cjs').install({bytes});
   // Static resources are served within the repository's project URL, not /.
   // Only browser runtime files are overlaid; the existing public Pages tree
   // supplies original reference artwork and shared source dependencies.
@@ -89,7 +90,13 @@ function publish(){
     let html=localPaths(body.toString('utf8'));
     html=html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=["'])([^"']+\.(?:js|css)(?:\?[^"']*)?)(["'])/g,(all,start,url,close)=>{
      if(/^(?:https?:|\/\/)/.test(url))return all;
-     return start+url+(url.includes('?')?'&amp;':'?')+'ghRelease='+RELEASE.slice(0,12)+close;
+     const documentURL=new URL(PROJECT+relative,'https://static.invalid');
+     const base=new URL(html.match(/<base\s+href="([^"]+)"/i)?.[1]||documentURL.href,documentURL);
+     const assetURL=new URL(url.replaceAll('&amp;','&'),base);
+     const key=decodeURIComponent(assetURL.pathname.slice(PROJECT.length));
+     const asset=bytes.get(key);
+     const revision=asset?crypto.createHash('sha256').update(asset).digest('hex').slice(0,16):RELEASE.slice(0,12);
+     return start+url+(url.includes('?')?'&amp;':'?')+'ghRelease='+revision+close;
     });
     data=Buffer.from(html);
    }

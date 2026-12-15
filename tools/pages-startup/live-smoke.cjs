@@ -1,0 +1,24 @@
+'use strict';
+// Runs against actual public Pages release, not a local mock or source build.
+const {chromium}=require(process.env.PEER_PLAYWRIGHT_PATH||'playwright');
+const assert=require('node:assert/strict');
+const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosaic-lab/cockpit/';
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ try{
+ for(const mode of ['fresh','warm']){
+  const ctx=await browser.newContext({viewport:{width:1600,height:900}});
+  const page=await ctx.newPage(),errors=[],failed=[];
+  page.on('pageerror',e=>errors.push(String(e.message).slice(0,300)));
+  page.on('requestfailed',r=>failed.push([new URL(r.url()).pathname,r.failure()?.errorText]));
+  page.on('response',r=>{if(r.status()>=400)failed.push([new URL(r.url()).pathname,r.status()]);});
+  if(mode==='warm'){await page.goto(BASE,{waitUntil:'domcontentloaded',timeout:60000});await page.waitForTimeout(10000);}
+  const started=Date.now();await page.goto(BASE+'?bootTrace=1',{waitUntil:'domcontentloaded',timeout:60000});
+  let ready=false;
+  try{await page.waitForFunction(()=>window.B737UnifiedWelcomeGateV2?.snapshot()?.canEnter===true&&document.querySelector('#unifiedWelcome')?.dataset.stage==='setup',null,{timeout:60000});ready=true;}catch{}
+  const evidence=await page.evaluate(()=>({gate:window.B737UnifiedWelcomeGateV2?.snapshot?.(),load:window.B737LoadDiagnostics?.snapshot?.()?.cockpit,stage:document.querySelector('#unifiedWelcome')?.dataset.stage,status:document.querySelector('#unifiedWelcomeStatus')?.textContent,brokenImages:[...document.images].filter(x=>x.complete&&!x.naturalWidth).map(x=>{try{return new URL(x.currentSrc||x.src).pathname;}catch{return 'invalid';}}).slice(0,25),frames:[...document.querySelectorAll('iframe')].map(f=>({id:f.id,src:f.getAttribute('src'),ready:f.contentDocument?.readyState})),release:window.B737StandaloneRelease?.peerBuild,resources:performance.getEntriesByType('resource').sort((a,b)=>b.duration-a.duration).slice(0,12).map(x=>({path:new URL(x.name).pathname,ms:Math.round(x.duration),bytes:x.transferSize}))}));
+  console.log('LIVE_BOOT_EVIDENCE '+JSON.stringify({mode,ready,wallMs:Date.now()-started,evidence,errors:errors.slice(0,25),failed:failed.slice(0,40)}));
+  await page.screenshot({path:'live-unified-'+mode+'.png'});await ctx.close();assert.ok(ready,'Published cockpit did not reach actual welcome setup readiness');
+ }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
