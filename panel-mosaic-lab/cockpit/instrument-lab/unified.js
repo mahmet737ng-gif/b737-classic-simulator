@@ -147,11 +147,11 @@
         const vsiPowered=devicePowered(isCapt?'VSI Captain':'VSI FO',electronic);
         const peer=window.B737UnifiedEfisSources?.project(isCapt?'FO':'CAPT',snapshot);
         const captainRdmiPower=devicePowered('RDMI Captain','electronic2')||(nav?.irs===1&&peer?.irs===1&&busPowered('standby'));
-        const rdmiNoPower=isCapt&&!captainRdmiPower;
+        const rdmiNoPower=isCapt?!captainRdmiPower:!devicePowered('RDMI FO','electronic2');
         const chosen1=settings[station].adf1?adf(1):bearing(1),chosen2=settings[station].adf2?adf(2):bearing(2);
         const state={...base,...settings[station],
           altFlag:!altPowered||adcInvalid,airDataOff:!asiPowered||adcInvalid,ivsiOff:!vsiPowered||adcInvalid,
-          headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),
+          rdmiNoPower,headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),
           bearingFlag:rdmiNoPower||(!Number.isFinite(chosen1)&&!Number.isFinite(chosen2)),
           adfInop:rdmiNoPower,
           orangeBugs:Number.isFinite(selectedCas)?[selectedCas,selectedCas]:[null,null],
