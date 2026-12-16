@@ -9,7 +9,8 @@ const overlay=require('../tools/cockpit-toolbar/overlay.cjs');
 const css=read('cockpit-toolbar-v1.css'),dock=read('cockpit-toolbar-v1.js');
 assert.match(header,/<a id="performanceCalculatorOpen"[^>]*href="\.\.\/calculator\/"[^>]*>Calculator<\/a>/);
 assert.equal((header.match(/id="performanceCalculatorOpen"/g)||[]).length,1);
-assert.ok(html.includes('cockpit-toolbar-v1.css')&&html.includes('cockpit-toolbar-v1.js'));
+assert.ok(html.includes('<style id="cockpitToolbarStyleV1">'+css+'</style>')&&html.includes('cockpit-toolbar-v1.js'),
+ 'The canonical CSS is inlined without an extra stylesheet request');
 for(const key of ['#procedureTrainerOpen','#aircraftSettingsOpen','#inspectorToggle','[data-crew-open]']){
  assert.ok(css.slice(0,css.indexOf('display:none!important')).includes(key),key+' must be hidden in the header before JS');
  assert.ok(dock.includes(key),key+' original handler must be relocated, not discarded');
