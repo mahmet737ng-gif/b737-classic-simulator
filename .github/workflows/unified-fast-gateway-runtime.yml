@@ -6,10 +6,12 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: unified-fast-gateway-runtime
+  # A deliberately Pages-only push must not sync or cancel the auth Gateway.
+  group: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[unified-pages-only]') && 'unified-pages-only-gateway-noop' || 'unified-fast-gateway-runtime' }}
   cancel-in-progress: true
 jobs:
   compile-and-sync:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[unified-pages-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -123,6 +125,7 @@ jobs:
         run: if [ -f /tmp/unified-release.log ]; then tail -30 /tmp/unified-release.log; fi
 
   crew-browser-sync:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[unified-pages-only]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
