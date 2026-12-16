@@ -44,7 +44,8 @@ function stamp(sha,root=ROOT){
  }
  if(!html.includes('peerBuild:"'+sha+'"')||!html.includes('P2P_ROOM_V4'))throw Error('Incorrect P2P protocol release');
  if(!html.includes('name="unified-cold-dark-fix" content="CDK-20261215-02"'))throw Error('Missing cold-dark build marker');
- assets.push(...peers,...cpcsBundles,...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
+ assets.push(...peers,...cpcsBundles);
+ assets.push(...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
  const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
  fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify(proof,null,2)+'\n');
  console.log('Stamped '+sha+' and '+assets.length+' final deployed files');return proof;

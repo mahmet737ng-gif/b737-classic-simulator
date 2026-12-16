@@ -70,8 +70,44 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   });
   assert.equal(recovered.stillLatched,true);assert.equal(recovered.output.operatingMode,'AUTO');
   assert.equal(recovered.output.lamps.autoFail,false);assert.equal(recovered.output.lamps.standby,false);
-  console.log('LIVE_CPCS_EVIDENCE '+JSON.stringify({mode,requested,actualPreset:afterStart.scenario,initial:initialCpcs.controller,powered:before.controller,failure:failure.controller,recovered:recovered.output.controller}));
-  await page.screenshot({path:'live-unified-'+mode+'-entry.png'});await ctx.close();
+  // Actual live CB persistence/refresh path: no fake power injection.
+  const cbState=await page.evaluate(()=>{
+   const network=window.B737UnifiedCB;
+   const before=network.snapshot();
+   if(network.available('press.autoAC')!==true)throw Error('AUTO AC breaker not available before test');
+   const next=JSON.parse(JSON.stringify(before));next.breakers.push({id:'P6-4|CPCS|F1',pulled:true,tripped:false,fault:null});
+   localStorage.setItem(window.B737UnifiedCircuitGatesV1.STORAGE,JSON.stringify(next));network.refresh();return before;
+  });
+  await page.waitForFunction(()=>window.B737PressurizationIntegration.read('CPCS').lamps.autoFail===true,null,{timeout:10000});
+  const realPowerLoss=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
+  assert.equal(realPowerLoss.controller.autoFailure.autoAcPowerLoss,true);
+  await page.evaluate(before=>{
+   const net=window.B737UnifiedCB;
+   localStorage.setItem(window.B737UnifiedCircuitGatesV1.STORAGE,JSON.stringify(before));net.refresh();
+   const p=window.B737PressurizationIntegration;
+   p.dispatch('CPCS',{type:'MODE',value:'STBY'});p.dispatch('CPCS',{type:'MODE',value:'AUTO'});
+  },cbState);
+  await page.waitForFunction(()=>window.B737PressurizationIntegration.read('CPCS').controller.lifecycle==='NORMAL',null,{timeout:10000});
+  await page.evaluate(()=>window.B737AircraftProfileStore.set({pressurization:'DCPCS'}));
+  await page.waitForFunction(()=>window.B737PressurizationIntegration.getSelected()==='DCPCS');
+  await page.evaluate(()=>window.B737AircraftProfileStore.set({pressurization:'CPCS'}));
+  await page.waitForFunction(()=>{const o=window.B737PressurizationIntegration.read('CPCS');return o.controller.lifecycle==='NORMAL'&&!o.lamps.autoFail&&o.operatingMode==='AUTO'},null,{timeout:10000});
+  console.log('LIVE_CPCS_EVIDENCE '+JSON.stringify({mode,requested,actualPreset:afterStart.scenario,initial:initialCpcs.controller,powered:before.controller,failure:failure.controller,powerLoss:realPowerLoss.controller,recovered:recovered.output.controller}));
+  await page.screenshot({path:'live-unified-'+mode+'-entry.png'});
+  if(mode==='fresh'){
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>window.B737UnifiedWelcomeGateV2?.snapshot()?.canEnter===true&&document.querySelector('#unifiedWelcome')?.dataset.stage==='setup',null,{timeout:60000});
+   assert.equal(await page.evaluate(()=>window.B737AircraftProfileStore.get().pressurization),'CPCS');
+   await page.locator('#flightPreset').selectOption('RUNWAY_READY');
+   await page.locator('#welcomeGroundState').selectOption('COLD_DARK');
+   await page.locator('#unifiedWelcomeStart').click();
+   await page.waitForFunction(()=>document.documentElement.dataset.unifiedWelcome==='entered',null,{timeout:60000});
+   await page.waitForFunction(()=>window.B737PressurizationIntegration.read('CPCS').controller.lifecycle==='UNPOWERED',null,{timeout:15000});
+   const refreshed=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
+   assert.equal(refreshed.lamps.autoFail,false);assert.equal(refreshed.controller.autoFailureLatched,false);
+   console.log('LIVE_CPCS_REFRESH '+JSON.stringify(refreshed.controller));
+  }
+  await ctx.close();
  }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
