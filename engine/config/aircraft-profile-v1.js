@@ -178,9 +178,17 @@
     }
     function stepPhysics(ms, environment = {}) {
       if (!hasPlant) throw Error('Pressure plant dependency not supplied');
-      const logical = engine.derive(state), sensor = state.input || state.inputs;
+      const sensor = state.input || state.inputs;
       const aircraftAltitudeFt = environment.aircraftAltitudeFt ?? sensor.airplaneAltitudeFt;
       const onGround = environment.onGround ?? sensor.onGround;
+      const cpcs=selected.id==='CPCS';
+      // A single CPCS cycle uses the same air/ground and aircraft altitude
+      // for valve demand and delivered pressure. Leave DCPCS unchanged.
+      let working=state;
+      if(cpcs&&onGround!==sensor.onGround)working=engine.apply(working,{type:'INPUT',key:'onGround',value:onGround});
+      if(cpcs&&aircraftAltitudeFt!==sensor.airplaneAltitudeFt)
+        working=engine.apply(working,{type:'INPUT',key:'airplaneAltitudeFt',value:aircraftAltitudeFt});
+      const logical=engine.derive(working);
       const plantInput = {
         ms, aircraftAltitudeFt, onGround,
         packsAvailable: environment.packsAvailable,
@@ -192,21 +200,25 @@
         standbyCabinAltitudeFt: state.settings?.standbyCabinAltitudeFt,
         cabinTargetFt: logical.outflow?.cabinTargetFt,
         prepressurized: Boolean(logical.prepressQualified),
-        cpcsGroundVent:selected.id==='CPCS'&&state.livePower===true&&logical.flightGroundEffective==='GRD'
+        cpcsFlowModel:cpcs&&state.livePower===true,
+        cpcsGroundVent:cpcs&&state.livePower===true&&logical.flightGroundEffective==='GRD'
       };
       // Compute before mutating the controller, so failure cannot leave a
       // partly-applied input set on a malformed instructor environment.
       const nextPlant = plant.step(plantState,plantInput);
       const measurement = plant.observe(nextPlant);
-      const map = selected.id === 'DCPCS' ?
-        {cabinAltitudeFt:'cabinAltitudeFt',cabinRateFtMin:'cabinRateFtMin',differentialPsid:'cabinDifferentialPsid'} :
-        {cabinAltitudeFt:'cabinAltitudeFt',cabinRateFtMin:'cabinRateFtMin',differentialPsid:'differentialPsid'};
-      let nextState = engine.apply(state,{type:'ADVANCE',ms});
-      for (const [key,sensorKey] of Object.entries(map)) {
-        nextState = engine.apply(nextState,{type:'INPUT',key:sensorKey,value:measurement[key]});
+      let nextState = engine.apply(working,{type:'ADVANCE',ms});
+      if(cpcs){
+        nextState=engine.apply(nextState,{type:'CPCS_PRESSURE_SAMPLE',cabinAltitudeFt:measurement.cabinAltitudeFt,
+          cabinRateFtMin:measurement.cabinRateFtMin,cabinPressureRateSlFtMin:measurement.cabinPressureRateSlFtMin,
+          differentialPsid:measurement.differentialPsid});
+      }else{
+        const map={cabinAltitudeFt:'cabinAltitudeFt',cabinRateFtMin:'cabinRateFtMin',differentialPsid:'cabinDifferentialPsid'};
+        for (const [key,sensorKey] of Object.entries(map))
+          nextState = engine.apply(nextState,{type:'INPUT',key:sensorKey,value:measurement[key]});
+        if (onGround !== sensor.onGround) nextState=engine.apply(nextState,{type:'INPUT',key:'onGround',value:onGround});
+        if (aircraftAltitudeFt !== sensor.airplaneAltitudeFt) nextState=engine.apply(nextState,{type:'INPUT',key:'airplaneAltitudeFt',value:aircraftAltitudeFt});
       }
-      if (onGround !== sensor.onGround) nextState=engine.apply(nextState,{type:'INPUT',key:'onGround',value:onGround});
-      if (aircraftAltitudeFt !== sensor.airplaneAltitudeFt) nextState=engine.apply(nextState,{type:'INPUT',key:'airplaneAltitudeFt',value:aircraftAltitudeFt});
       plantState=nextPlant;state=nextState;
       return read();
     }

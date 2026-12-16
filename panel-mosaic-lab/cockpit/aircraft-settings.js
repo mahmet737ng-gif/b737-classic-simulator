@@ -282,7 +282,10 @@
       '\\nAUTO FAIL: '+Boolean(out.lamps.autoFail)+' | ALT: '+pressureEnvironment.aircraftAltitudeFt+' ft'+
       '\nAIRPORT: '+(window.B737UnifiedFlightScenarioV1?.getState?.()?.airport||groundSelection.icao||'OTHER')+
       ' | FIELD: '+(active==='CPCS'?getPressureSession(active).groundReference().fieldElevationFt:groundSelection.fieldElevationFt)+' ft'+
-      (active==='CPCS'?'\nCPCS: '+out.controller.lifecycle+' | CAUSE: '+(Object.entries(out.controller.autoFailure).filter(([,v])=>v).map(([k])=>k).join(', ')||'NONE'):'');
+      (active==='CPCS'?'\nCPCS: '+out.controller.lifecycle+
+       ' | PRESS RATE: '+p.cabinPressureRateSlFtMin.toFixed(0)+' SL ft/min'+
+       ' | CAUSE: '+(out.controller.firstTrip?.causes?.join(', ')||
+        Object.entries(out.controller.autoFailure).filter(([,v])=>v).map(([k])=>k).join(', ')||'NONE'):'');
   }
   // Keep cabin physics isolated to the selected installation; browser tabs
   // in the background must not simulate a giant elapsed interval on return.
