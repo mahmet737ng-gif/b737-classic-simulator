@@ -178,3 +178,46 @@ test('V/S energy authority is cleared by other commands; FD-only, CWS and captur
   assert.equal(o.energyDemandVsFpm,0,'no pitch-command feedforward without active CMD V/S');
  }
 });
+
+test('LVL CHG recovers 231 to 220 on pitch at N1 and hands off to A/T at 10,000 ft',()=>{
+ const Servo=require('../engine/afds/autothrottle-speed-servo-v1.js');
+ const fixedN1=89.8,dt=.1;
+ function run(altitude){
+  const m=mcp({values:{heading:309,speed:220,altitude},displayBlank:{speed:false},
+   controls:{atArm:true,fd:{left:true,right:true}},modes:{autopilot:'CMD_B',vertical:'LVL_CHG',lateral:'HDG_SEL',thrust:'N1'}});
+  let s=frame({altitudeFt:8160,speedKt:231,headingDeg:309,vsFpm:2200});
+  s=Flight.command(s,{type:'AERO_CONFIG',flapLever:1,flapActual:1,slatsFull:false,massKg:55000});
+  s.pitchDeg=7;
+  let fcc=FCC.createState(),at=Servo.initial(),n1=fixedN1,throttle=Servo.throttleForN1(n1),capture=null,speedAt40;
+  for(let i=0;i<1000;i++){
+   const r=FCC.evaluate(fcc,m,s,{magneticVariationDeg:0});fcc=r.state;
+   for(const action of r.actions){
+    if(action.type==='ALT_ACQ'&&s.altitudeCapture?.phase==='ACQUIRE')continue;
+    s=Flight.command(s,{...action,source:'FCC_CMD'});
+   }
+   if(r.altAcquireConfirmed&&m.capture.pitch!=='ALT_ACQ'){
+    capture=s.iasKt;m.capture.pitch='ALT_ACQ';m.modes.thrust='SPEED';
+    assert.equal(s.target.verticalAuthority,undefined,'pitch-speed authority must end at capture');
+   }
+   if(r.altitudeHoldConfirmed){m.capture.pitch='ALT_HOLD';m.modes.vertical='ALT_HLD';}
+   if(m.modes.thrust==='N1'){
+    assert.equal(s.target.verticalAuthority,'MCP_LVL_CHG_SPEED');
+    assert.equal(n1,fixedN1,'LVL CHG pitch, not A/T speed, corrects the overspeed');
+   }else{
+    const e={running:true,n1Percent:n1,throttle};
+    at=Servo.step(at,{dtSec:dt,mcp:m,flight:s,engines:{engine1:e,engine2:e},n1LimitPct:fixedN1});
+    throttle=at.throttle;n1+=(32+65*Math.pow(throttle,1.12)-n1)*(1-Math.exp(-dt/2.2));
+   }
+   s=Flight.step(s,dt,{valid:true,engines:[{running:true,n1Percent:n1},{running:true,n1Percent:n1}],gearExtension:0});
+   if(i===399)speedAt40=s.iasKt;
+  }
+  return {s,m,capture,speedAt40};
+ }
+ const long=run(14000);
+ assert.ok(Math.abs(long.speedAt40-220)<2,'speed must return to 220 while still climbing at N1');
+ assert.ok(Math.abs(long.s.iasKt-220)<1&&long.s.vsFpm>0);
+ const capture=run(10000);
+ assert.ok(Math.abs(capture.capture-220)<3,'speed should be near target entering altitude capture');
+ near(capture.s.altitudeFt,10000,2);near(capture.s.iasKt,220,1);
+ assert.equal(capture.m.capture.pitch,'ALT_HOLD');
+});

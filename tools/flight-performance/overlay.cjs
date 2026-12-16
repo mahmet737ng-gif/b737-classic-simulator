@@ -9,7 +9,7 @@ function patchSelectedVsCore(s){
  s=once(s,"next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';","next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';delete next.target.verticalAuthority;");
  s=once(s,"next.target.verticalMode='ALTITUDE';","next.target.verticalMode='ALTITUDE';delete next.target.verticalAuthority;");
  s=once(s,"next.target.verticalMode='PITCH';next.altitudeCapture=null;","next.target.verticalMode='PITCH';delete next.target.verticalAuthority;next.altitudeCapture=null;");
- s=once(s,"next.target.verticalMode='VS';next.altitudeCapture=null;","next.target.verticalMode='VS';next.altitudeCapture=null;\n    if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';\n    else delete next.target.verticalAuthority;");
+ s=once(s,"next.target.verticalMode='VS';next.altitudeCapture=null;","next.target.verticalMode='VS';next.altitudeCapture=null;\n    if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';\n    else if(action.source==='FCC_CMD'&&action.verticalAuthority==='MCP_LVL_CHG_SPEED')\n     next.target.verticalAuthority='MCP_LVL_CHG_SPEED';\n    else delete next.target.verticalAuthority;");
  s=once(s,"next.target.vsFpm=next.vsFpm;","next.target.vsFpm=next.vsFpm;delete next.target.verticalAuthority;");
  // Use the canonical source energy law, not another stale controller.
  const current=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../engine/flight/flight-scenario-core-v1.js'),'utf8');

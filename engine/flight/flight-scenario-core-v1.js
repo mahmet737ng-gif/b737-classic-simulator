@@ -158,6 +158,8 @@
     next.target.vsFpm=finite(action.value,-5000,5000,'VS');
     next.target.verticalMode='VS';next.altitudeCapture=null;
     if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';
+    else if(action.source==='FCC_CMD'&&action.verticalAuthority==='MCP_LVL_CHG_SPEED')
+     next.target.verticalAuthority='MCP_LVL_CHG_SPEED';
     else delete next.target.verticalAuthority;
     break;
    case 'SPEED':next.target.speedKt=finite(action.value,0,450,'SPEED');break;
@@ -383,13 +385,19 @@
    // The reserve expires as IAS approaches the training maneuver floor.
    // This is a training approximation, not an AFM or certified FCC law.
    const selectedVS=target.verticalMode==='VS'&&target.verticalAuthority==='MCP_VS';
-   const floor=s.aeroEnvelope?.minimumManeuverKt;
-   const reserve=selectedVS&&live&&effective&&count>0&&Number.isFinite(floor)?
+   const speedOnPitch=target.verticalMode==='VS'&&target.verticalAuthority==='MCP_LVL_CHG_SPEED';
+   const maneuverFloor=s.aeroEnvelope?.minimumManeuverKt;
+   // LVL CHG at climb thrust can spend airspeed ABOVE the selected IAS
+   // to climb momentarily above the constant-speed rate. Otherwise the
+   // plant clips the positive pitch correction and overspeed persists.
+   const floor=speedOnPitch&&Number.isFinite(target.speedKt)?
+    Math.max(target.speedKt,maneuverFloor??0):maneuverFloor;
+   const reserve=(selectedVS||speedOnPitch)&&live&&effective&&count>0&&Number.isFinite(floor)?
     Math.max(0,((s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio))**2-
       (floor*KT_TO_MPS/Math.sqrt(densityRatio))**2)/(2*9.80665*8))*60/.3048:0;
    const transientClimbFpm=reserve>0?clamp(excess*v/weight*60/.3048+reserve,0,5000):maxClimbFpm;
-   const verticalCapacityFpm=selectedVS?Math.max(maxClimbFpm,transientClimbFpm):maxClimbFpm;
-   if(s.propulsion&&selectedVS)s.propulsion.verticalCapacityFpm=verticalCapacityFpm;
+   const verticalCapacityFpm=Math.max(maxClimbFpm,transientClimbFpm);
+   if(s.propulsion&&(selectedVS||speedOnPitch))s.propulsion.verticalCapacityFpm=verticalCapacityFpm;
    wantVS=Math.min(wantVS,verticalCapacityFpm);
    const headingHold=singleEngine&&s.oeiHeadingHold&&!s.oeiHeadingHold.turning?s.oeiHeadingHold:null;
    const lateralTarget=headingHold?{...target,lateralMode:'HEADING',headingDeg:headingHold.referenceDeg}:target;
