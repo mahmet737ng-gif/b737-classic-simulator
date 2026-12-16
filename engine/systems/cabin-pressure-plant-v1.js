@@ -47,6 +47,20 @@
   const packs=hasPacks?clamp(finite(env.packMassFlowKgS)?env.packMassFlowKgS:PARAMETERS.packMassFlowKgS,0,2):0;
   const target=targetFt({...env,aircraftAltitudeFt:altitudeFt,prepressurized:prepress},s);
   s.targetCabinAltitudeFt=target;s.packFlowKgS=packs;s.lastMode=manual?'MAN':opening?'GROUND_OPEN':failed?'FAILED_HOLD':'AUTO';
+  // CPCS GRD / fully-open outflow valve: the unpressurized ground cabin
+  // is an ambient-pressure boundary, not a closed vessel being filled.
+  // The generic provisional inflow/area coefficients otherwise create a
+  // several-thousand-ft/min false transient from normal PACK activation.
+  // Apply only to an already equalized, physically open valve; real
+  // pressurization/depressurization, a valve not fully open and FLT retain
+  // the full integrator. An unpowered motor does not close an open valve;
+  // the electrical fault/latch is evaluated independently.
+  if(env.cpcsGroundVent===true&&env.onGround&&(opening||failed)&&
+     old.valveOpenFraction>=.999&&Math.abs(old.pressurePa-pressureAtFt(old.aircraftAltitudeFt))<=.05*PSI){
+   s.pressurePa=pressureAtFt(altitudeFt);s.cabinAltitudeFt=altitudeFt;
+   s.cabinRateFtMin=(altitudeFt-old.cabinAltitudeFt)*60000/ms;
+   s.timeMs+=ms;return s;
+  }
   const n=Math.max(1,Math.ceil(ms/250)),dt=ms/n/1000;
   let previousAlt=old.cabinAltitudeFt;
   for(let k=0;k<n;k++){

@@ -191,7 +191,8 @@
         landingAltitudeFt: state.settings?.landingAltitudeFt ?? sensor.landingAltitudeFt,
         standbyCabinAltitudeFt: state.settings?.standbyCabinAltitudeFt,
         cabinTargetFt: logical.outflow?.cabinTargetFt,
-        prepressurized: Boolean(logical.prepressQualified)
+        prepressurized: Boolean(logical.prepressQualified),
+        cpcsGroundVent:selected.id==='CPCS'&&state.livePower===true&&logical.flightGroundEffective==='GRD'
       };
       // Compute before mutating the controller, so failure cannot leave a
       // partly-applied input set on a malformed instructor environment.
@@ -214,6 +215,20 @@
       read, snapshot: () => JSON.parse(JSON.stringify(state)),
       physical: () => hasPlant ? plant.observe(plantState) : null,
       dispatch, stepPhysics,
+      initializeCpcsGround(fieldElevationFt){
+        // This is a new installation's initial equalized pressure boundary,
+        // not an in-service reset or suppression of a detected fault.
+        if(selected.id!=='CPCS'||!state.livePower||state.autoCbEverAvailable||state.inputs.onGround!==true)
+          throw Error('CPCS initial ground reference requires an unarmed ground session');
+        if(!Number.isFinite(fieldElevationFt)||fieldElevationFt< -2000||fieldElevationFt>14000)
+          throw Error('Invalid CPCS initial field elevation');
+        groundFieldElevationFt=fieldElevationFt;
+        for(const [key,value] of [['airplaneAltitudeFt',fieldElevationFt],['cabinAltitudeFt',fieldElevationFt],
+          ['differentialPsid',0],['cabinRateFtMin',0]])
+          state=engine.apply(state,{type:'INPUT',key,value});
+        if(hasPlant)plantState=makeInitialPlant();
+        return read();
+      },
       reset() { state=makeInitialState();if (hasPlant) plantState=makeInitialPlant();return read(); },
       rebaseGround(fieldElevationFt) {
         // Explicit trainer location change is a cold/dark INITIALIZATION,

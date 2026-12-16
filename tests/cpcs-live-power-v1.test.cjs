@@ -33,3 +33,21 @@ test('real upstream power loss, restoration does not silently clear latch',()=>{
 test('unknown after ready cannot trigger, real fault is still latched',()=>{const s=start();sample(s,snap(gens()));sample(s,null);lamps(s,false);sample(s,snap(gens()));normal(s);s.dispatch({type:'FAULT',id:'autoControllerFailed',active:true,instructor:true});lamps(s,true);s.dispatch({type:'MODE',value:'STBY'});s.dispatch({type:'MODE',value:'AUTO'});lamps(s,true);s.dispatch({type:'FAULT',id:'autoControllerFailed',active:false,instructor:true});lamps(s,true);s.dispatch({type:'MODE',value:'STBY'});s.dispatch({type:'MODE',value:'AUTO'});normal(s);});
 test('variant deactivate and restore does not latch inactive loss; DCPCS state independent',()=>{const s=start();sample(s,snap(gens()));s.dispatch({type:'POWER_DETACH'});sample(s,snap(cold()));lamps(s,false);sample(s,snap(apu()));normal(s);const d=P.createPressurizationSession(P.DEFAULTS,{B737DCPCSV4:D});A.equal(d.system,'DCPCS');A.equal(d.snapshot().schema,D.initial().schema);});
 test('live mode cannot inject fake AC/DC from OH22 sensor',()=>{const s=start();A.throws(()=>s.dispatch({type:'INPUT',key:'acPowerAvailable',value:true}),/electrical\/CB owner/);});
+
+test('actual OIII-to-OIMM startup altitude mismatch is initialized before power; no synthetic cabin rate',()=>{
+ const s=P.createPressurizationSession({...P.DEFAULTS,pressurization:'CPCS'},
+  {B737CPCSV5:C,B737CabinPressurePlantV1:Plant},{livePower:true,fieldElevationFt:3963});
+ // Reproduce the old failure: a 700 ft ambient jump produces a spurious >1890 fpm.
+ const old=Plant.step(Plant.initial({aircraftAltitudeFt:3963}),{ms:1000,aircraftAltitudeFt:3263,onGround:true,packsAvailable:false,bleedAirAvailable:false,outflowCommand:'NO_ACTUATION_AVAILABLE'});
+ A.ok(Math.abs(Plant.observe(old).cabinRateFtMin)>C.LIMITS.autoFailRateFtMin);
+ s.initializeCpcsGround(3263);
+ for(let i=0;i<5;i++){s.stepPhysics(1000,{aircraftAltitudeFt:3263,onGround:true,packsAvailable:true,bleedAirAvailable:true});lamps(s,false);}
+ sample(s,snap(apu()));normal(s);
+ for(const packs of [false,true])for(let i=0;i<8;i++){s.stepPhysics(1000,{aircraftAltitudeFt:3263,onGround:true,packsAvailable:packs,bleedAirAvailable:packs});normal(s);}
+ s.dispatch({type:'INPUT',key:'cabinRateFtMin',value:2000});lamps(s,true);
+ A.throws(()=>s.initializeCpcsGround(3963),/unarmed/);
+});
+test('ground initialization preserves explicitly injected AUTO fault/latch',()=>{
+ const s=start();s.dispatch({type:'FAULT',id:'autoControllerFailed',instructor:true,active:true});
+ s.initializeCpcsGround(3263);lamps(s,true);sample(s,snap(apu()));lamps(s,true);
+});
