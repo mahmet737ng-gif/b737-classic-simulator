@@ -23,15 +23,31 @@ assert.ok(at300[320]<at300[280], '320 kt must be above 280 kt on speed tape');
 assert.ok(at300[300]>at280[300],
  'As actual IAS increases, existing 300-kt tick scrolls DOWN toward the current-speed index');
 assert.equal(Tape.TAPE.pxPerKt,5.2);
-const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'eadi-speed-tape-v1.js'),'utf8');
-// In the rolling CAS window the NEXT numeral must enter from ABOVE and
-// travel downward when IAS increases. This matches existing scale tick motion
-// and photo-instrument / standby drums.
-assert.ok(source.includes('[[1,f.previous],[0,f.digit],[-1,f.next]]'),
- 'EADI upcoming IAS drum number must be above current digit');
-assert.ok(source.includes('y+(j+f.fraction)*34'),
- 'EADI digits must move DOWN with increasing indicated speed');
-
+// The magnified CAS window must display exactly one current integer.
+// The white scale still scrolls continuously, as checked above.
+function magnified(ias,reference,seat='CAPT'){
+ const calls=[];
+ const ctx=new Proxy({},{
+  get:(obj,k)=>k==='fillText'?(value,x,y)=>calls.push({value:String(value),x,y,size:Number(obj.font?.match(/(\d+)px/)?.[1])}):()=>{},
+  set:(obj,k,v)=>{obj[k]=v;return true;}
+ });
+ let s=Model.initialState(seat);
+ s=Model.transition(s,{type:'ADC',valid:true,casKt:ias,timeMs:1000,pressureAltitudeFt:2000});
+ const glyph={canvas:(_ctx,value,x,y,size)=>calls.push({value:String(value),x,y,size})};
+ Tape.draw(ctx,Model.view(s),reference?{reference:true,glyph}:{});
+ const digits=calls.filter(c=>c.size===37);
+ assert.ok(digits.every(c=>c.y===Tape.TAPE.centerY),'no adjacent or vertically drifting numerals');
+ return digits.sort((a,b)=>a.x-b.x).map(c=>c.value).join('');
+}
+for(const seat of ['CAPT','FO'])for(const reference of [true,false]){
+ for(const [ias,expected] of [
+  [193,'193'],[193.8,'193'],[198.99,'198'],[199,'199'],[199.999,'199'],
+  [200,'200'],[200.8,'200'],[199.99,'199'],[199,'199'],
+  [209.99,'209'],[210,'210'],[209.99,'209'],[99.99,'099'],[100,'100'],[99.99,'099']
+ ])assert.equal(magnified(ias,reference,seat),expected,`${seat} ${reference?'reference':'standard'} at ${ias}`);
+}
+console.log('PASS magnified IAS: exactly one integer, correct tens/hundreds carry in both directions and both seats');
+ 
 console.log('PASS EADI IAS scale: high speeds above lower speeds and correct downward tape scroll on acceleration');
 
 
