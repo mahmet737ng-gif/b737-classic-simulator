@@ -56,11 +56,28 @@ try{
   }
   // One authoritative engine state per installation. Swapping installation
   // does not mix CPCS controls, lamp output or memory with DCPCS.
+  const cpcsGroundInitialized=new WeakSet();
   function syncCpcs(session){
     const electrical=window.B737UnifiedBusConsumerLiveV1;
     // The welcome/AGS transaction can temporarily energize buses while
     // building a preset. That is not an operational CPCS power episode.
     const booting=document.documentElement.dataset.unifiedWelcome==='active';
+    // The scenario owns the initial altitude. During Welcome the cabin and
+    // runway may still belong to different airports. Establish an equalized
+    // physical starting boundary BEFORE any validated AUTO controller power,
+    // preserving actual controller faults and the selector.
+    if(!booting&&!cpcsGroundInitialized.has(session)){
+      if(pressureEnvironment.onGround&&!session.snapshot().autoCbEverAvailable){
+        const flight=window.B737UnifiedFlightScenarioV1?.getState?.();
+        const field=Number.isFinite(flight?.altitudeFt)&&flight.airborne===false?flight.altitudeFt:pressureEnvironment.aircraftAltitudeFt;
+        session.initializeCpcsGround(field);
+        if(Number.isFinite(field)){
+          pressureEnvironment.aircraftAltitudeFt=field;
+          if(altitudeBox)altitudeBox.value=String(Math.round(field));
+        }
+      }
+      cpcsGroundInitialized.add(session);
+    }
     const feeds=window.B737CPCSV5.samplePower(booting?null:electrical?.getSnapshot?.(),window.B737UnifiedCB);
     if(JSON.stringify(session.snapshot().power)!==JSON.stringify(feeds))
       session.dispatch({type:'POWER_SAMPLE',feeds});
@@ -267,7 +284,9 @@ try{
       '\\nDIFF: '+p.differentialPsid.toFixed(2)+' psid | VALVE: '+(100*p.valveOpenFraction).toFixed(0)+'% open'+
       '\\nTARGET: '+p.targetCabinAltitudeFt.toFixed(0)+' ft | PACK: '+p.packFlowKgS.toFixed(2)+' kg/s ('+packSource+')'+
       '\\nAUTO FAIL: '+Boolean(out.lamps.autoFail)+' | ALT: '+pressureEnvironment.aircraftAltitudeFt+' ft'+
-      '\\nAIRPORT: '+(groundSelection.icao||'OTHER')+' | FIELD: '+groundSelection.fieldElevationFt+' ft';
+      '\nAIRPORT: '+(window.B737UnifiedFlightScenarioV1?.getState?.()?.airport||groundSelection.icao||'OTHER')+
+      ' | FIELD: '+(active==='CPCS'?getPressureSession(active).groundReference().fieldElevationFt:groundSelection.fieldElevationFt)+' ft'+
+      (active==='CPCS'?'\nCPCS: '+out.controller.lifecycle+' | CAUSE: '+(Object.entries(out.controller.autoFailure).filter(([,v])=>v).map(([k])=>k).join(', ')||'NONE'):'');
   }
   // Keep cabin physics isolated to the selected installation; browser tabs
   // in the background must not simulate a giant elapsed interval on return.
@@ -297,7 +316,13 @@ try{
           if(Math.abs(current.engineN2Pct-sample.n2Percent)>.05)session.dispatch({type:'INPUT',key:'engineN2Pct',value:sample.n2Percent});
         }
       }
-      if(active==='CPCS')syncCpcs(session);
+      if(active==='CPCS'){
+        // Do not advance a cabin at a provisional field altitude during an
+        // open AGS initialization transaction. No operational simulation has
+        // begun yet, and no elapsed-time delay is used for failure detection.
+        if(document.documentElement.dataset.unifiedWelcome==='active')return;
+        syncCpcs(session);
+      }
       session.stepPhysics(1000,{...pressureEnvironment});
       // Send measured cabin altitude to the ALREADY EXISTING ISN warning
       // engine. No second horn instance or duplicate audio timer is created.
