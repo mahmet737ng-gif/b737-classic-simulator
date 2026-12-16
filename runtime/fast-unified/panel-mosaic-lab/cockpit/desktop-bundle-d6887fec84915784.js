@@ -553,7 +553,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ../../engine/afds/mcp-mode-core-v1.js?v=LVLCHG-CH4-0001&amp;exclusive=MCP-FMA-0001&amp;cws=CWS-AXIS-0001&amp;cb=CB-UNIFIED-0008&amp;fd=FCOM-CH4-0002&amp;alt=ACQ-0001&amp;ils=SHI-CH4-ARM-FIX-0005&amp;dual=DUAL-ILS-CAPTURE-0001&amp;locapp=INDEPENDENT-0001&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;speedWindow=TO-GA-0001 */
+/* ../../engine/afds/mcp-mode-core-v1.js?v=LVLCHG-CH4-0001&amp;exclusive=MCP-FMA-0001&amp;cws=CWS-AXIS-0001&amp;cb=CB-UNIFIED-0008&amp;fd=FCOM-CH4-0002&amp;alt=ACQ-0001&amp;ils=SHI-CH4-ARM-FIX-0005&amp;dual=DUAL-ILS-CAPTURE-0001&amp;locapp=INDEPENDENT-0001&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;speedWindow=TO-GA-0001&amp;afds=CH4-UNIFIED-20261216 */
 try{
 /* MCP AFDS integration slice 1: deterministic educational state machine.
  * Not an autopilot flight dynamics model; unobserved FMS/NAV, capture, and servo
@@ -564,7 +564,7 @@ try{
  if(root)root.B737McpModeCoreV1=api;
 })(typeof globalThis!=="undefined"?globalThis:null,function(){
 "use strict";
-const Rules=typeof globalThis!=="undefined"?globalThis.B737McpFCOMCh4NumericV1:null;
+const Rules=globalThis.B737McpFCOMCh4NumericV1||(typeof module==="object"&&typeof require==="function"?require("./mcp-fcom-ch4-numeric-v1.js"):null);
 // Decision-only Ch4 model. Browser module loads before this AFDS core;
  // CommonJS import is used only by deterministic Node regression tests.
 const SpeedLimit=globalThis.B737ClassicSpeedLimitCh4V1||
@@ -602,11 +602,11 @@ function initialState(){return {
  values:{courseL:261,courseR:261,speed:110,machHundredths:60,heading:134,altitude:10000,verticalSpeed:0},
   speedDisplayMode:"IAS",bankAngleLimit:20,
  modes:{lateral:null,vertical:null,thrust:null,autopilot:null},
- evidence:{fmcRouteReady:null,approachCapture:null},
+ evidence:{fmcRouteReady:null,approachCapture:null},fmcGuidance:null,
  autoThrustByPitch:false,lvlChgPhase:'UNKNOWN',
  pending:{approach:false},selectors:{vorLoc:false},armed:{pitch:null,roll:null},
  capture:{pitch:null,roll:null},override:{pitch:false,roll:false,altHold:false},
- nav:{loc:false,gs:false},togaActive:false,togaPhase:null,togaSingleEngine:false,dualApproach:{second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null},flight:null,targets:{pitch:null,roll:null},
+ nav:{loc:false,gs:false},togaActive:false,togaPhase:null,togaSingleEngine:false,togaAtMode:null,togaTargetKt:null,dualApproach:{second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null},flight:null,targets:{pitch:null,roll:null},
  speedLimit:SpeedLimit?.initialState?.()??null,flightDirectorBarsRetracted:false,
  lastRejection:null,lastAutopilotDisengagement:null
 };}
@@ -649,13 +649,15 @@ function clearModes(s){
  s.armed={pitch:null,roll:null};s.capture={pitch:null,roll:null};
  s.override={pitch:false,roll:false,altHold:false};s.nav={loc:false,gs:false};
  s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};
- s.targets={pitch:null,roll:null};s.flight=null;s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;
+ s.targets={pitch:null,roll:null};s.flight=null;s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;s.togaAtMode=null;s.togaTargetKt=null;
  s.autoThrustByPitch=false;s.lvlChgPhase='UNKNOWN';
  s.speedLimit=SpeedLimit?.initialState?.()??null;
  s.flightDirectorBarsRetracted=false;
 }
 function selectPitch(s,id){
  const previous=s.modes.vertical;
+ const wasSpeed=s.modes.thrust==='SPEED'||s.modes.thrust==='FMC_SPD'||previous==='LVL_CHG'||previous==='VNAV';
+ const priorThrust=s.modes.thrust;
  const next=previous===id?null:id;
  s.modes.vertical=next;
  s.capture.pitch=null;s.override.pitch=false;s.override.altHold=false;
@@ -672,11 +674,25 @@ function selectPitch(s,id){
   // With qualified active aircraft-altitude evidence the Chapter 4 LVL CHG
   // A/T can select N1 in climb or RETARD then ARM in descent. Without a
   // measured altitude, leave A/T in ARM rather than invent the direction.
+  if(previous==='VNAV'&&Number.isFinite(s.fmcGuidance?.targetKt)){
+   s.speedDisplayMode='IAS';s.values.speed=Rules.normalize('speed',s.fmcGuidance.targetKt);
+  }else if(!wasSpeed){
+   const f=s.flight;
+   const ias=f?.iasKt??f?.indicatedAirspeedKt;
+   const alt=f?.pressureAltitudeFt??f?.altitudeFt;
+   const mach=f?.mach??Rules?.casToMach(ias,alt);
+   if(s.speedDisplayMode==='MACH'&&Number.isFinite(mach)){
+    s.values.machHundredths=Rules.normalize('machHundredths',mach*100);
+   }else if(Number.isFinite(ias)){
+    s.values.speed=Rules.normalize('speed',ias);
+   }
+  }
   s.modes.thrust=null;s.lvlChgPhase='UNKNOWN';
+  if(Number.isFinite(s.flight?.secondsSinceLiftoff)&&s.flight.secondsSinceLiftoff<150&&priorThrust==='N1')s.modes.thrust='N1';
   setLvlChgThrust(s);
  }else if(next==="VNAV"){
   // A generic VNAV selection cannot prove N1/RETARD/FMC SPD.
-  s.modes.thrust=null;
+  s.modes.thrust=s.autoThrottleArm&&s.fmcGuidance?.vertical?(s.fmcGuidance.thrust==='FMC SPD'?'FMC_SPD':s.fmcGuidance.thrust):null;
  }else if(autoSpeedPitch(next)&&s.autoThrottleArm){
   // FCOM 4.10.5/4.10.11: V/S and ALT HOLD engage A/T SPEED.
   s.modes.thrust="SPEED";
@@ -687,24 +703,36 @@ function selectPitch(s,id){
 // during the first 150 s after liftoff. State is never inferred from the
 // speed selector or a fixed training engine N1 percentage.
 function setLvlChgThrust(s){
- if(s.modes.vertical!=='LVL_CHG'||s.autoThrottleArm!==true)return;
+ if(s.modes.vertical!=='LVL_CHG'||s.autoThrottleArm!==true||s.capture.pitch==='ALT_ACQ')return;
  const measured=s.flight?.altitudeFt,selected=s.values.altitude;
  if(!Number.isFinite(measured)||!Number.isFinite(selected))return;
  const diff=selected-measured;
  const direction=diff>50?'CLIMB':diff< -50?'DESCENT':'LEVEL';
  if(direction!==s.lvlChgPhase){
   s.lvlChgPhase=direction;
-  s.modes.thrust=direction==='DESCENT'?'RETARD':null;
+  s.modes.thrust=direction==='DESCENT'?'RETARD':direction==='CLIMB'&&s.modes.thrust==='N1'?'N1':null;
  }
  if(direction==='CLIMB'){
   const elapsed=s.flight?.secondsSinceLiftoff;
   // Flight phase is necessarily known if elapsed is present. Outside a
   // documented just-takeoff interval only qualified phase may enable N1.
-  if(Number.isFinite(elapsed)&&elapsed<150)s.modes.thrust=null;
+  if(Number.isFinite(elapsed)&&elapsed<150){/* retain existing takeoff thrust; do not reduce */}
   else if(s.flight?.establishedEnroute===true||
           Number.isFinite(elapsed)&&elapsed>=150)s.modes.thrust='N1';
  }else if(direction==='DESCENT'&&s.modes.thrust==='RETARD'&&
    s.flight?.thrustIdleConfirmed===true)s.modes.thrust='ARM';
+}
+function changeSpeedMode(s,mode){
+ if(mode===s.speedDisplayMode)return;
+ const altitude=s.flight?.pressureAltitudeFt??s.flight?.altitudeFt;
+ if(mode==='MACH'){
+  const m=Rules?.casToMach(s.values.speed,altitude);
+  if(Number.isFinite(m))s.values.machHundredths=Rules.normalize('machHundredths',m*100);
+ }else{
+  const k=Rules?.machToCas(s.values.machHundredths/100,altitude);
+  if(Number.isFinite(k))s.values.speed=Rules.normalize('speed',k);
+ }
+ s.speedDisplayMode=mode;
 }
 function transition(state,action){
  if(!state||state.schema!=="B737_MCP_AFDS_V1")throw Error("AFDS state required");
@@ -712,6 +740,21 @@ function transition(state,action){
  let s=clone(state);
  const done=()=>{s.lastRejection=null;s.revision++;return s;};
  if(action.type==="RESET")return initialState();
+ if(action.type==='TOGA_STATUS'){
+  if(action.confirmed!==true||action.source!=='SIMULATED_FCC'||!s.togaActive||
+     action.phase!==s.togaPhase||!['N1','THR HLD','ARM','GA',''].includes(action.atMode))
+   return rejected(s,'UNQUALIFIED_TOGA_STATUS');
+  s.togaAtMode=action.atMode||null;
+  s.togaTargetKt=Number.isFinite(action.targetSpeedKt)?action.targetSpeedKt:null;
+  s.modes.thrust=s.autoThrottleArm?(action.atMode==='THR HLD'?'THR_HLD':action.atMode||null):null;
+  return done();
+ }
+ if(action.type==='TOGA_RELEASE'){
+  if(action.confirmed!==true||action.source!=='SIMULATED_FCC')return rejected(s,'UNQUALIFIED_TOGA_RELEASE');
+  if(s.togaActive){s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;
+   s.togaAtMode=null;s.togaTargetKt=null;s.modes.thrust=null;}
+  return done();
+ }
  if(action.type==='TOGA_ENGINE_STATUS'){
   if(action.confirmed!==true||action.source!=='SIMULATED_FCC'||s.togaActive!==true)
    return rejected(s,'UNQUALIFIED_TOGA_ENGINE_UPDATE');
@@ -719,7 +762,7 @@ function transition(state,action){
   return done();
  }
  if(action.type==='TOGA_ENGAGED'){
-  if(action.confirmed!==true||action.source!=='SIMULATED_FCC')
+  if(action.confirmed!==true||action.source!=='SIMULATED_FCC'||s.electrical.mcpPower!==true)
    return rejected(s,'TOGA_REQUIRES_CONFIRMED_FCC');
   s.pending.approach=false;s.selectors.vorLoc=false;s.armed={pitch:null,roll:null};
   s.capture={pitch:null,roll:null};s.nav={loc:false,gs:false};
@@ -731,6 +774,7 @@ function transition(state,action){
   s.flightDirectorBarsRetracted=false;s.togaActive=true;
   s.togaPhase=action.phase==='GA'?'GA':'TO';
   s.togaSingleEngine=action.singleEngine===true;
+  s.togaAtMode=null;s.togaTargetKt=null;s.modes.thrust=null;s.autoThrustByPitch=false;
   return done();
  }
  // Verified hardware retune is an approved APP exit. A NAV signal
@@ -762,6 +806,7 @@ function transition(state,action){
    if(!["VS","LVL_CHG"].includes(s.modes.vertical))
     return rejected(s,"ALT_ACQ_REQUIRES_VS_OR_LEVEL_CHANGE");
    s.capture.pitch="ALT_ACQ";s.armed.pitch=null;
+   if(s.autoThrottleArm){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
   }else{
    if(s.capture.pitch!=="ALT_ACQ")
     return rejected(s,"ALT_HOLD_REQUIRES_CONFIRMED_ACQ");
@@ -780,7 +825,7 @@ function transition(state,action){
   s.modes.autopilot=null;s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};s.override={pitch:false,roll:false,altHold:false};
   s.targets={pitch:null,roll:null};
   // With both F/Ds OFF, an A/P disconnect leaves no guidance owner.
-  if(!s.fd.left&&!s.fd.right)clearModes(s);
+  if(!s.fd.left&&!s.fd.right&&!s.togaActive)clearModes(s);
   // FCOM: switching the A/P off does NOT turn F/D select switches off;
   // command bars may stay visible with valid pitch+roll F/D modes.
   return done();
@@ -820,8 +865,9 @@ function transition(state,action){
   const frame={...f,type:'FCC_SPEED_LIMIT',confirmed:true,source:'SIMULATED_FCC',
    pitchMode:pitch,
    commandSource:s.modes.vertical==='VNAV'?'FMC':
-     s.speedDisplayMode==='IAS'?'MCP':null,
-   selectedMcpCasKt:s.speedDisplayMode==='IAS'?s.values.speed:null,
+     'MCP',
+   selectedMcpCasKt:s.speedDisplayMode==='IAS'?s.values.speed:
+    Rules?.machToCas(s.values.machHundredths/100,s.flight?.pressureAltitudeFt??s.flight?.altitudeFt),
    atArmed:s.autoThrottleArm,
    atSpeedControl:s.modes.thrust==='SPEED'||f.fmcAtSpeedConfirmed===true,
    afdsEngaged:s.fd.left||s.fd.right||!!s.modes.autopilot,
@@ -861,10 +907,20 @@ function transition(state,action){
   s.targets.pitch=null;s.targets.roll=null;
   return done();
  }
+ if(action.type==='FMC_GUIDANCE'){
+  const g=action.sample;
+  if(g?.confirmed!==true||g.source!=='SIMULATED_FCC'||typeof g.lateral!=='boolean'||typeof g.vertical!=='boolean')return rejected(s,'INVALID_FMC_GUIDANCE');
+  const vertical=g.vertical&&['VNAV SPD','VNAV PTH'].includes(g.mode);
+  s.fmcGuidance={lateral:g.lateral,vertical,lnavEngage:g.lnavEngage===true,vnavEngage:g.vnavEngage===true,mode:['VNAV SPD','VNAV PTH'].includes(g.mode)?g.mode:null,targetKt:Number.isFinite(g.targetKt)?g.targetKt:null,reason:typeof g.reason==='string'?g.reason:null,thrust:['FMC SPD','N1','RETARD','ARM'].includes(g.thrust)?g.thrust:null};
+  if(!g.lateral&&s.modes.lateral==='LNAV'){s.modes.lateral=null;s.capture.roll=null;}
+  if(!vertical&&s.modes.vertical==='VNAV'){s.modes.vertical=null;s.capture.pitch=null;s.modes.thrust=null;}
+  if(s.modes.vertical==='VNAV'&&s.autoThrottleArm)s.modes.thrust=s.fmcGuidance.thrust==='FMC SPD'?'FMC_SPD':s.fmcGuidance.thrust;
+  return done();
+ }
  if(action.type==="EVIDENCE"){
   if(!["fmcRouteReady","approachCapture"].includes(action.key)||![true,false,null].includes(action.value))throw Error("Unrecognized AFDS evidence");
   s.evidence[action.key]=action.value;
-  if(action.key==="fmcRouteReady"&&action.value!==true){
+  if(action.key==="fmcRouteReady"&&action.value!==true&&!s.fmcGuidance){
    if(s.modes.lateral==="LNAV")s.modes.lateral=null;
    if(s.modes.vertical==="VNAV")s.modes.vertical=null;
   }
@@ -884,7 +940,7 @@ function transition(state,action){
    return rejected(s,"QUALIFIED_FLIGHT_SAMPLE_REQUIRED");
   if(s.electrical.mcpPower!==true)return rejected(s,"MCP_BUS_OR_CB_NOT_POWERED");
   for(const k of ["bankDeg","headingDeg","pitchDeg","altitudeFt",
-   "radioAltitudeFt","tasKt","gsBelowDots","verticalSpeedFpm"])
+   "radioAltitudeFt","tasKt","iasKt","indicatedAirspeedKt","mach","pressureAltitudeFt","gsBelowDots","verticalSpeedFpm"])
    if(f[k]!==undefined&&f[k]!==null&&!Number.isFinite(f[k]))
     return rejected(s,"INVALID_FLIGHT_SENSOR_"+k);
   if(f.flightElapsedSec!==undefined&&(!Number.isFinite(f.flightElapsedSec)||f.flightElapsedSec<0))
@@ -922,7 +978,13 @@ function transition(state,action){
     s.flightDirectorBarsRetracted=true;
    }
   }
+  const previousAlt=s.flight?.pressureAltitudeFt??s.flight?.altitudeFt;
   s.flight={...(s.flight||{}),...f};
+  const newAlt=s.flight.pressureAltitudeFt??s.flight.altitudeFt;
+  if(Number.isFinite(previousAlt)&&Number.isFinite(newAlt)&&!s.togaActive&&s.modes.vertical!=='VNAV'){
+   if(previousAlt<26000&&newAlt>=26000&&s.speedDisplayMode==='IAS')changeSpeedMode(s,'MACH');
+   if(previousAlt>=26000&&newAlt<26000&&s.speedDisplayMode==='MACH')changeSpeedMode(s,'IAS');
+  }
   if(s.modes.vertical==='LVL_CHG')setLvlChgThrust(s);
   const cmd=/^CMD_[AB]$/.test(s.modes.autopilot||"");
   if(cmd&&f.dualAutopilot===true&&s.nav.loc&&s.nav.gs&&
@@ -958,6 +1020,7 @@ function transition(state,action){
   if(cmd&&f.altitudeHoldConfirmed===true&&s.capture.pitch==="ALT_ACQ"){
    s.capture.pitch="ALT_HOLD";s.modes.vertical="ALT_HLD";
    s.override.pitch=false;s.targets.pitch=null;s.armed.pitch=null;
+   if(s.autoThrottleArm){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
   }
   const director=s.fd.left||s.fd.right||cmd;
   if(director&&s.armed.roll==="VOR/LOC"&&f.navCaptureConfirmed===true&&
@@ -1044,7 +1107,9 @@ function transition(state,action){
  if(action.type==="AT_ARM"){
   if(typeof action.armed!=="boolean")throw Error("Invalid A/T switch");
   s.autoThrottleArm=action.armed;
-  if(!action.armed){s.modes.thrust=null;s.autoThrustByPitch=false;}
+  if(!action.armed){s.modes.thrust=null;s.autoThrustByPitch=false;s.lvlChgPhase='UNKNOWN';}
+  else if(s.capture.pitch==="ALT_ACQ"){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
+  else if(s.modes.vertical==="LVL_CHG")setLvlChgThrust(s);
   else if(autoSpeedPitch(s.modes.vertical)){
    s.modes.thrust="SPEED";s.autoThrustByPitch=true;
   }
@@ -1053,8 +1118,8 @@ function transition(state,action){
  if(s.electrical.mcpPower!==true)return rejected(s,"MCP_BUS_OR_CB_NOT_POWERED");
  if(action.type==="SPEED_MODE"){
   if(!["IAS","MACH"].includes(action.mode))throw Error("Unknown IAS/MACH display mode");
-  if(s.modes.vertical==="VNAV")return rejected(s,"IAS_MACH_DISPLAY_BLANK");
-  s.speedDisplayMode=action.mode;return done();
+  if(s.modes.vertical==="VNAV"||(s.togaActive&&s.togaPhase==="GA"&&!s.togaSingleEngine))return rejected(s,"IAS_MACH_DISPLAY_BLANK");
+  changeSpeedMode(s,action.mode);return done();
  }
  if(action.type==="VALUE"){
   const id=action.id,v=action.value;
@@ -1113,7 +1178,9 @@ function transition(state,action){
   return done();
  }
  if(id==="LNAV"||id==="VNAV"){
-  if(s.evidence.fmcRouteReady!==true)return rejected(s,"FMC_ROUTE_EVIDENCE_REQUIRED");
+  const g=s.fmcGuidance;
+  if(id==='LNAV'&&s.modes.lateral!=='LNAV'&&!(g?g.lateral&&g.lnavEngage:s.evidence.fmcRouteReady===true))return rejected(s,g?'LNAV_CAPTURE_CRITERIA_NOT_MET':'FMC_ROUTE_EVIDENCE_REQUIRED');
+  if(id==='VNAV'&&s.modes.vertical!=='VNAV'&&!(g?g.vertical&&g.vnavEngage:s.evidence.fmcRouteReady===true))return rejected(s,g?'VNAV_PROFILE_OR_RA_REQUIRED':'FMC_ROUTE_EVIDENCE_REQUIRED');
  }
  if(id==="VOR_LOC"){
   if(s.pending.approach&&s.nav.loc&&s.nav.gs)
@@ -1188,10 +1255,15 @@ function transition(state,action){
   if(!s.autoThrottleArm)return rejected(s,"AUTOTHROTTLE_NOT_ARMED");
   // A/T SPEED is incompatible with LVL CHG's pitch-owned speed
   // hold, and N1 is incompatible with V/S/ALT HOLD A/T speed hold.
-  if(id==="SPEED"&&s.modes.vertical==="LVL_CHG")
+  if(id==="SPEED"&&s.modes.vertical==="LVL_CHG"&&s.capture.pitch!=="ALT_ACQ")
    return rejected(s,"AT_SPEED_INCOMPATIBLE_WITH_LVL_CHG");
   if(id==="N1"&&autoSpeedPitch(s.modes.vertical))
    return rejected(s,"AT_N1_INCOMPATIBLE_WITH_PITCH_SPEED_HOLD");
+  if(s.togaActive){
+   if(id!=='N1'||s.togaPhase!=='TO'||s.togaAtMode!=='ARM'||!togaN1)
+    return rejected(s,'TOGA_THRUST_MODE_PROTECTED');
+   s.modes.thrust='N1';return done();
+  }
   const was=s.modes.thrust;
   s.modes.thrust=was===id?null:id;
   s.autoThrustByPitch=false;
@@ -1209,13 +1281,15 @@ function transition(state,action){
   return done();
  }
  if(vertical.includes(id)){
-  s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;
   // FCOM 4.10.9–11: ALT HOLD, LVL CHG and V/S are inhibited
   // following G/S capture in APP.
   if(s.pending.approach&&s.nav.loc&&s.nav.gs&&vertical.includes(id))
    return rejected(s,"CAPTURED_APP_PITCH_MODE_LOCKED");
   if(s.nav.gs&&["ALT_HLD","LVL_CHG","VS"].includes(id))
    return rejected(s,"PITCH_MODE_INHIBITED_AFTER_GS_CAPTURE");
+  if(s.togaActive&&Number.isFinite(s.flight?.radioAltitudeFt)&&s.flight.radioAltitudeFt<400)
+   return rejected(s,"TOGA_PITCH_PROTECTED_BELOW_400_RA");
+  s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;s.togaAtMode=null;s.togaTargetKt=null;
   selectPitch(s,id);return done();
  }
  return rejected(s,"NOT_SUPPORTED");
@@ -1263,7 +1337,7 @@ function output(s){
   speedLimit:SpeedLimit?.view(s.speedLimit)??null,
   flightDirectorBarsRetracted:s.flightDirectorBarsRetracted,
   lastAutopilotDisengagement:s.lastAutopilotDisengagement?{...s.lastAutopilotDisengagement}:null,
-  modes:{...s.modes},togaActive:s.togaActive===true,togaSingleEngine:s.togaSingleEngine===true,dualApproach:{...s.dualApproach},lvlChgPhase:s.lvlChgPhase,axisControl:axisControl(s,powered),
+  modes:{...s.modes},fmcGuidance:s.fmcGuidance?{...s.fmcGuidance}:null,togaActive:s.togaActive===true,togaPhase:s.togaPhase,togaAtMode:s.togaAtMode,togaTargetKt:s.togaTargetKt,togaSingleEngine:s.togaSingleEngine===true,dualApproach:{...s.dualApproach},lvlChgPhase:s.lvlChgPhase,axisControl:axisControl(s,powered),
   armed:{...s.armed},capture:{...s.capture},nav:{...s.nav},
   flight:s.flight?{...s.flight}:null,
   axisDemand:{pitch:s.targets.pitch,roll:s.targets.roll},
@@ -1272,10 +1346,11 @@ function output(s){
 }
 return Object.freeze({STATES,MODE_OWNERS,autoSpeedPitch,axisControl,initialState,globalPowerPossible,transition,output});
 });
+
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./mcp-afds-bridge-v1.js?v=MCP-FINAL10-LOAD-0001&amp;cb=CB-UNIFIED-0008&amp;ils=SHI-CH4-ARM-FIX-0005&amp;dual=DUAL-ILS-CAPTURE-0001&amp;locapp=INDEPENDENT-0001&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;speedWindow=TO-GA-0001 */
+/* ./mcp-afds-bridge-v1.js?v=MCP-FINAL10-LOAD-0001&amp;cb=CB-UNIFIED-0008&amp;ils=SHI-CH4-ARM-FIX-0005&amp;dual=DUAL-ILS-CAPTURE-0001&amp;locapp=INDEPENDENT-0001&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;speedWindow=TO-GA-0001&amp;afds=CH4-UNIFIED-20261216 */
 try{
 /* MCP Phase 3 / slice 1: real Electrical V7 evidence -> conservative AFDS
  * educational mode core -> visual/hardware projection. No invented LRU feed.
@@ -1459,16 +1534,24 @@ function hardwareCommand(e){
  // FCOM 4.20.16: engaging CMD after the FD-only takeoff at >=400ft
  // terminates TO/GA; pitch automatically becomes LVL CHG / MCP SPD,
  // with HDG SEL roll retained unless the crew has selected another mode.
- if((t?.phase==='TO'||t?.phase==='GA')&&/^CMD_[AB]$/.test(id)&&f?.airborne===true&&
+ if(t?.phase==='TO'&&/^CMD_[AB]$/.test(id)&&f?.airborne===true&&
     Number.isFinite(f.radioAltitudeFt)&&f.radioAltitudeFt>=400){
   state=Core.transition(state,{type:'BUTTON',id});
   if(state.modes.autopilot===id){
-   if(state.modes.vertical!=='LVL_CHG')
+   if(state.modes.vertical!=='LVL_CHG'){
+    // Takeoff CMD transition retains the FCC speed target (V2+profile).
+    const target=Math.round(t.targetSpeedKt);
+    if(Number.isFinite(target)&&target>=110&&target<=340){
+     state=Core.transition(state,{type:'VALUE',id:'speed',value:target});
+     state.modes.thrust='SPEED'; // preserve target during atomic transition
+    }
     state=Core.transition(state,{type:'BUTTON',id:'LVL_CHG'});
+   }
    if(!state.modes.lateral)state=Core.transition(state,{type:'BUTTON',id:'HDG_SEL'});
   }
   project();notify();return Core.output(state);
  }
+ if(id==='LNAV'||id==='VNAV')window.B737UnifiedFccFlightV1?.refreshFmcGuidance?.();
  refreshSecondApproachChannel(id);
  return send({type:"BUTTON",id});
 }
@@ -1575,7 +1658,24 @@ function applyFinal10Preset({speedKt,headingMag,courseMag,altitudeFt}={}){
  }
  return {accepted:true,output:Core.output(state)};
 }
+// Ground preset uses the same AFDS transitions as knob/paddle actions.
+function applyGroundPreset({speedKt,headingMag,altitudeFt,atArm=false}={}){
+ electrical();
+ let out=Core.output(state);
+ if(out.power!==true)return {accepted:false,reason:'MCP_NOT_POWERED',feed:out.feedStatus};
+ const heading=(Math.round(headingMag)%360+360)%360;
+ const targets={speed:Math.round(speedKt),heading,courseL:heading,courseR:heading,altitude:Math.round(altitudeFt/100)*100};
+ if(!Object.values(targets).every(Number.isFinite))return {accepted:false,reason:'INVALID_GROUND_TARGETS'};
+ for(const [id,value] of Object.entries(targets)){
+  if(out.values[id]!==value){out=send({type:'VALUE',id,value});if(out.values[id]!==value)return {accepted:false,reason:out.rejection||'VALUE_NOT_ACKNOWLEDGED',step:id};}
+ }
+ for(const side of ['left','right'])if(out.controls.fd[side]!==true)out=send({type:'FD',side,on:true});
+ if(out.controls.atArm!==atArm)out=send({type:'AT_ARM',armed:atArm});
+ const accepted=out.power===true&&out.controls.fd.left===true&&out.controls.fd.right===true&&out.controls.atArm===atArm&&Object.entries(targets).every(([id,v])=>out.values[id]===v);
+ return {accepted,reason:accepted?null:out.rejection||'PADDLE_NOT_ACKNOWLEDGED',output:out};
+}
 window.B737McpAFDSBridgeV1=Object.freeze({
+ applyGroundPreset,
  getState:()=>JSON.parse(JSON.stringify(state)),
  getOutput:()=>Core.output(state),
  applyFinal10Preset,
@@ -1596,16 +1696,29 @@ window.B737McpAFDSBridgeV1=Object.freeze({
  observePower:()=>Core.output(state), // compatibility: read-only, no manual power injection
  setEvidence:(key,value)=>send({type:"EVIDENCE",key,value}),
  observeFlight:sample=>send({type:"FLIGHT_OBSERVATION",sample}),
+ observeFmcGuidance:sample=>send({type:'FMC_GUIDANCE',sample}),
  observeAltitudeCapture:sample=>send({type:"FCC_ALTITUDE_CAPTURE",...sample}),
  beginToga:(dualApGA,singleEngine,phase)=>send({type:'TOGA_ENGAGED',confirmed:true,
   source:'SIMULATED_FCC',phase,dualApGA:dualApGA===true,singleEngine:singleEngine===true}),
+ updateTogaStatus:sample=>send({type:'TOGA_STATUS',confirmed:true,source:'SIMULATED_FCC',...sample}),
+ releaseToga:()=>send({type:'TOGA_RELEASE',confirmed:true,source:'SIMULATED_FCC'}),
  updateTogaEngine:singleEngine=>send({type:'TOGA_ENGINE_STATUS',confirmed:true,
   source:'SIMULATED_FCC',singleEngine:singleEngine===true}),
- disconnectConfirmed:sample=>send({type:"AP_DISENGAGE_CONFIRMED",...sample}),
+ disconnectConfirmed:sample=>{
+  const before=Core.output(state);
+  if(!before.modes.autopilot&&sample?.confirmed===true&&sample?.reason==="CONTROL_WHEEL_AP_DISCONNECT"&&sample?.source==="COCKPIT_HARDWARE"){
+   window.B737AFDSAnnunciatorUnifiedV1?.acknowledge?.("AP");return before;
+  }
+  return send({type:"AP_DISENGAGE_CONFIRMED",...sample});
+ },
+ disconnectAutothrottle:()=>{const before=Core.output(state);if(!before.controls.atArm){window.B737AFDSAnnunciatorUnifiedV1?.acknowledge?.("AT");return before;}return send({type:"AT_ARM",armed:false});},
  press:requestMode,
- reset:()=>send({type:"RESET"})
+ applyCrewControl:(type,id,value)=>{if(type==='mcpValue')return send({type:'VALUE',id,value});if(type==='mcpHardware'){if(['FD_LEFT','FD_RIGHT','AT_ARM','VS_WHEEL','CO','SPD_INTV','ALT_INTV'].includes(id)){hardwareCommand({detail:{id,value,method:'crew'}});return Core.output(state);}window.B737McpHardwareV1?.setState(id,value);return true;}return false;},
+
+ reset:()=>{window.dispatchEvent(new CustomEvent("b737:afds-owner-reset"));send({type:"RESET"});lastElectrical="";electrical();return Core.output(state);}
 });
 })();
+
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;

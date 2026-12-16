@@ -1,6 +1,6 @@
 (async()=>{
 ;
-/* ../../engine/afds/fcc-flight-guidance-v1.js?v=FCC-GUIDANCE-TOGA-FD-SPEED-20261123&amp;fd=CMD-AXES-0002&amp;alt=ACQ-0001&amp;ils=SHI-CH4-0004 */
+/* ../../engine/afds/fcc-flight-guidance-v1.js?v=FCC-GUIDANCE-TOGA-FD-SPEED-20261123&amp;fd=CMD-AXES-0002&amp;alt=ACQ-0001&amp;ils=SHI-CH4-0004&amp;afds=CH4-UNIFIED-20261216 */
 try{
 /* B737 Classic unified FCC flight guidance for instructor Flight Scenario.
  * FCOM Ch 4.20.4-10 mode selection and FD visibility; commands are a training
@@ -19,6 +19,7 @@ try{
  const AltCapture=(typeof globalThis==='object'?globalThis.B737AltitudeCaptureTrainingV1:null)||
   (typeof module==='object'&&typeof require==='function'?
    require('../flight/altitude-capture-training-v1.js'):null);
+ const Speed=globalThis.B737McpFCOMCh4NumericV1||(typeof module==='object'&&typeof require==='function'?require('./mcp-fcom-ch4-numeric-v1.js'):null);
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const norm=x=>((x%360)+360)%360;
  const delta=(from,to)=>((to-from+540)%360)-180;
@@ -59,11 +60,12 @@ try{
   const fdCommand=fn=>fn===true&&mcp.flightDirectorBarsRetracted!==true;
   const bankLimit=[10,15,20,25,30].includes(mcp.bankAngleLimit)?mcp.bankAngleLimit:20;
   const direction=m.lateral;
+  const lnavBank=nav?.hold?.active===true?20:25,independentBank=15;
   const speedForPitch=valid(flight.tasKt)?flight.tasKt:flight.iasKt;
   const pitchForVs=vs=>Laws?.pitchForVs(vs,speedForPitch)??clamp(
    2+Math.atan2(vs*.3048/60,Math.max(speedForPitch*.514444,35))*180/Math.PI,-10,15);
-  const bankForHeading=trueTarget=>Laws?.bankForHeading(flight.trueHeadingDeg,trueTarget,bankLimit)??
-   clamp(delta(flight.trueHeadingDeg,trueTarget)*.65,-bankLimit,bankLimit);
+  const bankForHeading=(trueTarget,limit=bankLimit)=>Laws?.bankForHeading(flight.trueHeadingDeg,trueTarget,limit)??
+   clamp(delta(flight.trueHeadingDeg,trueTarget)*.65,-limit,limit);
   const altitudeVs=alt=>Laws?.altitudeVs(flight.altitudeFt,alt)??
    clamp((alt-flight.altitudeFt)*2,-2500,2500);
   function acquireAltitude(selected){
@@ -97,6 +99,7 @@ try{
   if(rAxis==='CWS'){
    if(!valid(out.state.cwsHeadingDeg))out.state.cwsHeadingDeg=flight.trueHeadingDeg;
    out.actions.push({type:'HEADING',value:norm(out.state.cwsHeadingDeg)});
+   out.actions.push({type:'BANK_LIMIT',value:30});
    out.rollCommandDeg=0;out.rollValid=true;
   }else if(direction==='HDG_SEL'&&valid(v.heading)){
    // MCP selector and EHSI bug are MAGNETIC. The flight plant uses TRUE
@@ -111,12 +114,14 @@ try{
   }else if(direction==='LNAV'){
    if(nav?.fmcTrackValid===true&&valid(nav.trackDeg)){
     out.actions.push({type:'HEADING',value:norm(nav.trackDeg)});
-    out.rollCommandDeg=bankForHeading(nav.trackDeg);
+    out.actions.push({type:'BANK_LIMIT',value:lnavBank});
+    out.rollCommandDeg=bankForHeading(nav.trackDeg,lnavBank);
     out.rollValid=true;
    }else out.reasons.push('LNAV_ACTIVE_LEG_TRACK_NOT_VERIFIED');
   }else if(direction==='VOR_LOC'||mcp.capture?.roll==='VOR_LOC'){
    if(nav?.courseTrackValid===true&&valid(nav.courseDeg)){
     out.actions.push({type:'HEADING',value:norm(nav.courseDeg)});
+    out.actions.push({type:'BANK_LIMIT',value:bankLimit});
     out.rollCommandDeg=bankForHeading(nav.courseDeg);
     out.rollValid=true;
    }else out.reasons.push('VOR_LOC_CAPTURE_SOURCE_UNVERIFIED');
@@ -154,23 +159,35 @@ try{
     }
    }
   }else if(pitchMode==='LVL_CHG'){
-   if(valid(v.speed)&&valid(v.altitude)&&mcp.speedDisplayMode==='IAS'){
-    const climb=Math.sign(v.altitude-flight.altitudeFt);
-    const iasError=v.speed-flight.iasKt;
-    // LVL CHG regulates IAS with pitch. A climb clearance must not
-    // accidentally turn into descent merely because target IAS is high.
-    const climbRate=climb>0?clamp(1700-iasError*12,0,2400):
-     climb<0?clamp(-1700-iasError*12,-2400,0):0;
-    out.actions.push({type:'SPEED',value:v.speed});
+   const requested=Speed?.targetIas(mcp,flight);
+   const target=valid(mcp.speedLimit?.effectiveCommandKt)&&Math.abs(mcp.speedLimit.selectedCasKt-requested)<1?mcp.speedLimit.effectiveCommandKt:requested;
+   if(valid(target)&&valid(v.altitude)&&valid(flight.iasKt)&&valid(flight.altitudeFt)){
+    const direction=Math.sign(v.altitude-flight.altitudeFt);
+    const p=flight.propulsion;
+    const velocity=Math.max((flight.tasKt??flight.iasKt)*.514444,35);
+    // Excess power at current thrust and drag sets the equilibrium V/S for
+    // constant speed. Speed error and acceleration adjust pitch around it.
+    // Gains/fallback are training-only, not published Boeing FCC gains.
+    const available=valid(p?.thrustN)&&valid(p?.dragN)&&valid(p?.massKg)&&p.massKg>0?
+     (p.thrustN-p.dragN)*velocity/(p.massKg*9.80665)*60/.3048:
+     direction*(Math.abs(flight.vsFpm||0)>300?Math.abs(flight.vsFpm):1500);
+    const error=flight.iasKt-target;
+    const accel=valid(p?.accelerationKtSec)?clamp(p.accelerationKtSec,-6,5):0;
+    const correction=error*90+accel*80;
+    const raw=available+correction;
+    const rate=direction>0?clamp(raw,0,5000):direction<0?clamp(raw,-5000,0):0;
+    out.actions.push({type:'SPEED',value:clamp(target,0,450)});
     if(!acquireAltitude(v.altitude)){
-     out.actions.push({type:'VS',value:climbRate});
-     out.pitchCommandDeg=pitchForVs(climbRate);
+     out.actions.push({type:'VS',value:rate});
+     out.pitchCommandDeg=pitchForVs(rate);
     }
     out.pitchValid=true;
-   }else out.reasons.push('LVL_CHG_VALID_IAS_AND_ALTITUDE_REQUIRED');
+   }else out.reasons.push('LVL_CHG_VALID_IAS_MACH_AND_ALTITUDE_REQUIRED');
   }else if(pitchMode==='VNAV'){
-   if(nav?.fmcVerticalValid===true&&valid(nav.vsFpm)){
-    out.actions.push({type:'VS',value:clamp(nav.vsFpm,-5000,5000)});
+   if(nav?.fmcVerticalValid===true&&valid(nav.vsFpm)&&valid(nav.targetKt)){
+    if(valid(nav.targetKt))out.actions.push({type:'SPEED',value:nav.targetKt});
+    if(valid(nav.targetAltitudeFt)&&Math.abs(nav.targetAltitudeFt-flight.altitudeFt)<=80)out.actions.push({type:'ALTITUDE',value:nav.targetAltitudeFt});
+    else out.actions.push({type:'VS',value:clamp(nav.vsFpm,-5000,5000)});
     out.pitchCommandDeg=pitchForVs(clamp(nav.vsFpm,-5000,5000));
     out.pitchValid=true;
    }else out.reasons.push('VNAV_FMC_VERTICAL_PROFILE_UNVERIFIED');
@@ -186,7 +203,8 @@ try{
    if(!rollSelected){
     out.rollValid=true;
     out.rollCommandDeg=Number.isFinite(nav.togaTrackDeg)?
-     bankForHeading(nav.togaTrackDeg):0;
+     bankForHeading(nav.togaTrackDeg,independentBank):0;
+    out.actions.push({type:'BANK_LIMIT',value:independentBank});
    }
    if(active){
     out.actions=out.actions.filter(a=>!['VS','ALTITUDE','ALT_ACQ','PITCH'].includes(a.type)&&
@@ -470,7 +488,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ../../engine/afds/classic-toga-ch4-v1.js?v=CH4-TOGA-FD-SPEED-20261123&amp;trainer=TOGA-145-FD-N1-110-125-0001 */
+/* ../../engine/afds/classic-toga-ch4-v1.js?v=CH4-TOGA-FD-SPEED-20261123&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;afds=CH4-UNIFIED-20261216 */
 try{
 /* Boeing 737 Classic Chapter 4 TO/GA — instructor-only flight-mode state machine.
  * Source: Sepehran FCOM D6-27370-300/400/500-SHI 4.20.14-16,
@@ -632,7 +650,7 @@ try{
     const after=elapsed-next.liftoffSec;
     // Unified instructor schedule: THR HLD -> ARM at 400 ft AGL; N1
     // may then be explicitly reselected from the real MCP pushbutton.
-    if(ra>=400&&next.atMode==='THR HLD'){next.atMode='ARM';next.thrustDemand='ARM';}
+    if(ra>=400&&after>=18&&next.atMode==='THR HLD'){next.atMode='ARM';next.thrustDemand='ARM';}
     if(ctx.autopilotEngaged===true&&ra>=400){
      next={...next,afdsMode:'CMD',pitchMode:'MCP SPD',
       rollMode:ctx.otherRollMode||next.rollMode,reason:'CMD_AFTER_TAKEOFF'};
@@ -642,7 +660,15 @@ try{
   if(previous.phase==='GA'){
    // Reduced GA has to be achieved before a second TOGA press can ask full N1.
    next.gaFullReady=ctx.reducedGaN1Reached===true||previous.gaFullReady;
-   next.fdPitchDeg=next.singleEngine?13:15;
+   if(!next.singleEngine&&ctx.airborne===true){
+    next.climbQualifiedSec=safe(ctx.vsFpm,0)>=1000?previous.climbQualifiedSec+dtSec:0;
+    next.speedGuidanceActive=previous.speedGuidanceActive||next.climbQualifiedSec>=.75;
+    if(next.speedGuidanceActive){
+     if(finite(ctx.maneuverSpeedKt))next.targetSpeedKt=ctx.maneuverSpeedKt;
+     const cue=speedPitch({...previous,targetSpeedKt:next.targetSpeedKt},ctx,dtSec);
+     next.fdPitchDeg=cue.pitch;next.previousIasKt=ias;
+    }else next.fdPitchDeg=15;
+   }else next.fdPitchDeg=next.singleEngine?13:15;
    if(next.singleEngine){
     const v2=safe(ctx.v2Kt,0);
     const selected=safe(ctx.selectedSpeedKt,next.targetSpeedKt);
@@ -659,7 +685,7 @@ try{
   if(ctx.atArmed!==true||engineCount(ctx)<1)
    return {...previous,reason:'N1_REQUIRES_ARMED_RUNNING_ENGINE'};
   if(previous.atMode!=='ARM')return {...previous,reason:'WAIT_THR_HLD_TO_ARM'};
-  return {...previous,atMode:'N1',thrustDemand:'TAKEOFF_LIMIT',
+  return {...previous,atMode:'N1',thrustDemand:'CLIMB_LIMIT',
    throttleFraction:1,n1SelectedAfterArm:true,reason:'N1_SELECTED_AFTER_400_RA'};
  }
  function fma(s){

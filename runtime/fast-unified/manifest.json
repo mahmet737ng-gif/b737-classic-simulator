@@ -1,14 +1,14 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "8ab080a3d4c27539fe75678c54d43a8630ff9282",
-  "mainBefore": 332,
-  "mainAfter": 106,
+  "sourceCommit": "8816f223abf63b77c8f96440f49b24821e4d9b38",
+  "mainBefore": 333,
+  "mainAfter": 107,
   "overheadBefore": 62,
   "overheadAfter": 43,
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "8f7df58aab505d6b5ed71380677896277dd8ce041cec9fe1106b7682eef8fe0c"
+      "sha256": "c8eb342f24d01bb920dd76acd5afb8afd568a3abdb9b5e447fa952aed8f36635"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
@@ -23,12 +23,12 @@
       "sha256": "6b08d0cd89e5e470aa126288dcbff67066f97d677d3c39a5fdaed5fe52b43c44"
     },
     {
-      "path": "engine/afds/desktop-bundle-824bd1661d8cf653.js",
-      "sha256": "824bd1661d8cf653e67be65b58b657f82ce1a41e65e1c7db371c906d8150d0f1"
+      "path": "engine/afds/desktop-bundle-ee069e148229a1d2.js",
+      "sha256": "ee069e148229a1d258db0181434bf8ce120728c7b6d68ecb2010712f679b56ee"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-b9c3938e8541751f.js",
-      "sha256": "b9c3938e8541751f87ecab9af3b3d4889ffef96574c3fdcda69aee3b9938c022"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-d6887fec84915784.js",
+      "sha256": "d6887fec84915784a953f08186eaa01a9b3bb5249550f33d1c44aae67cf763c1"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-68d4f5acf351d53f.js",
@@ -155,8 +155,8 @@
       "sha256": "ff2aad9531946ce11294ed6556b67edd95cb0346eb44e8dd734d85a299e11aa9"
     },
     {
-      "path": "engine/efis/desktop-bundle-087e5841318998ab.js",
-      "sha256": "087e5841318998ab427a80c7068d8874974e8679fd6858b74758ededd4f4cb42"
+      "path": "engine/efis/desktop-bundle-13a3c9b190c7d87f.js",
+      "sha256": "13a3c9b190c7d87fd4a0dd15a569a26b3c3d3d2d8e77b8da1f66548682ce44e2"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-5db4117e839416ef.js",
@@ -175,16 +175,16 @@
       "sha256": "faf3d8f71f7ec668296cc5bd001150a67d5bfcc9d429cdead7309cb018e65143"
     },
     {
-      "path": "engine/afds/desktop-bundle-294ba7933f8dc01d.js",
-      "sha256": "294ba7933f8dc01d22daa852cf29b356c9e9b6768ba4f10d060ea2a07c9e4a4f"
+      "path": "engine/afds/desktop-bundle-44d2796f33e95920.js",
+      "sha256": "44d2796f33e959206eb2c9955f79f378fda4967d2a42f29109e0b4122b9aa9d2"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-dfaeef9bc153140d.js",
-      "sha256": "dfaeef9bc153140dcef87f8c475c7588b155e16afe7686a748c6e6e7f64119ce"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-aebeace4263a58da.js",
+      "sha256": "aebeace4263a58daa3be5e0a39cca09305d56b16f827cb29911897265b48929d"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-bd096fac52d41337.js",
-      "sha256": "bd096fac52d41337731e6da7a281b863bed86179303325d0e57dbe7d504594a6"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-e09748e129ef0440.js",
+      "sha256": "e09748e129ef0440d9279f669c1c4c3eb7acd44a628de761339bbd27cc7863f8"
     },
     {
       "path": "engine/instruments/desktop-bundle-312715f15b803270.js",
@@ -520,7 +520,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/isn-cockpit.js",
-      "sha256": "b70b1fbb4b02b384ec6b64ac3fedec9224d7093e211dae430bf70ffbbf7c0422"
+      "sha256": "96f453fbe970509108d651be3a44ffafaae58c6602387f03c11a611daa5ca403"
     },
     {
       "path": "panel-mosaic-lab/cockpit/irs-isdu-frontend-v1.js",
@@ -653,6 +653,10 @@
     {
       "path": "panel-mosaic-lab/cockpit/pedestal-dual-vhf-knobs-v1.js",
       "sha256": "e2e4589f097e9cb35c1325fd95adff8cc01967f5876464b66b6c188fb6d74a35"
+    },
+    {
+      "path": "panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js",
+      "sha256": "ed77b324532810518f77f42ee71d237f50733ed7ed79fc19f699311e64e51cb2"
     },
     {
       "path": "panel-mosaic-lab/cockpit/tcas-photo/ivsi.js",
@@ -1200,7 +1204,7 @@
     },
     {
       "path": "engine/afds/fma-mode-engine-v1.js",
-      "sha256": "5195d1e27507581060d6d1825c7d9e4eb72d22a2a611b4cd495ee33731eb7d75"
+      "sha256": "9df56bf7cc6cadf16f34ff3f76893ef291020a84143531a98cb062b57bc1d3b0"
     },
     {
       "path": "engine/efis/classic-flap-speed-profile-v1.js",
@@ -1818,5 +1822,99 @@
       "path": "panel-mosaic-lab/cockpit/performance/boot-art/manifest.json",
       "sha256": "e76740a158421e4a3d987e8f17e86e08aa1d92614178e6338602b706330a86fe"
     }
-  ]
+  ],
+  "afdsSourceProof": {
+    "engine/afds/mcp-fcom-ch4-numeric-v1.js": {
+      "sha256": "d1bf79b94d5cea65e67b3c79072eb2bdffed790f9bd887bfdde6723708e6fd95",
+      "copies": [
+        "engine/afds/desktop-bundle-ee069e148229a1d2.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/afds/mcp-mode-core-v1.js": {
+      "sha256": "6e7a7a60b61405020896154726d087b9d0ef20be7544516471c6e767d2d9dcd1",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-d6887fec84915784.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/afds/fcc-flight-guidance-v1.js": {
+      "sha256": "d2cd85f72e82c6a0bd93bcb9b96acf018d1146b1413cae98329b386551aea9b8",
+      "copies": [
+        "engine/afds/desktop-bundle-44d2796f33e95920.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/afds/classic-toga-ch4-v1.js": {
+      "sha256": "7491dce80ad456b6ccd235b3963a7f53f31b48c7348598ddcf3f17c42f3afaf8",
+      "copies": [
+        "engine/afds/desktop-bundle-44d2796f33e95920.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/afds/fmc-training-guidance-v1.js": {
+      "sha256": "9c3242862193870ba6ceb4b5f12d981d115e29323ad6e733a8b6d30151823bf7",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-e09748e129ef0440.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/afds/autothrottle-speed-servo-v1.js": {
+      "sha256": "f96f6180698270d1c2db3caa00c60e5c282880dbfc953f5867bc2060b45cdc8b",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-e09748e129ef0440.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/afds/fma-mode-engine-v1.js": {
+      "sha256": "48c320005d84790738683211b98d075fc1b2ce301015a2f3a0b6914260f060eb",
+      "copies": [
+        "engine/efis/desktop-bundle-13a3c9b190c7d87f.js",
+        "engine/afds/fma-mode-engine-v1.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/mcp-afds-bridge-v1.js": {
+      "sha256": "c95c5dad5a6d26eafc5023905c3ab99e545854f83059762e0e530c7d1a5dfc2b",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-d6887fec84915784.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js": {
+      "sha256": "2682854080aa372888d07c6e49ac8b8e4bd7a42fa97aa77f5a6fd38f244ec0b7",
+      "copies": [
+        "panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/toga-unified-ch4-v1.js": {
+      "sha256": "5084cd07c00e18fdc53fc013939627ec92dcf9204cd6f9a5317b1e4325ef3971",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-aebeace4263a58da.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/autothrottle-unified-v1.js": {
+      "sha256": "60919984d08a82d9a70deba48b6907ddae703157336b07ec9bdd52452e60e405",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-e09748e129ef0440.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/lvlchg-thrust-servo-ch4-v1.js": {
+      "sha256": "0aaf6d0d2e92f7fcdc9cf3a14cb6e5839eb75ba5af4560fc167e1b3461d0f864",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-e09748e129ef0440.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/isn-cockpit.js": {
+      "sha256": "58b51957c1628bf512d592eb276f031e5ae1fca3a35f730080c88e079da6b56c",
+      "copies": [
+        "panel-mosaic-lab/cockpit/isn-cockpit.js"
+      ],
+      "scope": "full module"
+    }
+  }
 }
