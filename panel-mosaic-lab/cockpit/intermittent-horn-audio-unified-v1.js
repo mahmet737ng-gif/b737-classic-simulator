@@ -82,10 +82,12 @@
    if(finite(pct1)&&finite(pct2)){
      readings.takeoffThrust=Math.max(pct1,pct2)>=THRUST_TAKEOFF_PROXY_PERCENT;
    }
-   const le=root.B737LEDevicesUnifiedLink?.getState?.();
-   if(le&&finite(le.actualTe)){
-     readings.flaps=le.actualTe;
-     const p=le.projection;
+   const le=root.B737Final10ApproachPresetV1?.getLiveFlapOwnerState?.()??
+     root.B737LEDevicesUnifiedLink?.getState?.();
+   const p=le?.projection;
+   const actualTe=p?.tePosition??le?.actualTe;
+   if(finite(actualTe)){
+     readings.flaps=actualTe;
      if(p){
        readings.leadingEdgeTakeoff=Boolean(['EXT','FULL'].includes(p.leStage)&&
          p.center?.extended===true&&p.center?.transit!==true&&!p.mismatch?.length);
@@ -107,7 +109,7 @@
    const bridge=owner();
    const state=publishedState(),current=state?.sensors;
    if(!current||typeof bridge.instructor!=='function')return;
-   const variant=root.B737AircraftProfileStore?.get?.()?.aircraftModel;
+   const variant=root.B737AircraftProfileStore?.get?.()?.aircraftModel?.replace(/W$/,'');
    if(['737-300','737-400','737-500'].includes(variant)&&state.variant!==variant){
      try{bridge.instructor({type:'WARNING_VARIANT',value:variant});}
      catch(e){lastError='WARNING_VARIANT_BRIDGE: '+e.message;}

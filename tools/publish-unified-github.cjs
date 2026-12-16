@@ -143,6 +143,7 @@ function publish(){
   bytes.set(COCKPIT+'vendor/mqtt-5.10.4.min.js',fs.readFileSync(mqttBundle));
   // Add checksum-verified cockpit sounds to the actual pinned release.
   require('./nonpropulsion-audio/overlay.cjs').install({bytes,root:ROOT,out:OUT});
+  require('./nonpropulsion-audio/horn-overlay.cjs').install({bytes,root:ROOT});
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
   require('./pages-startup/overlay.cjs').install({bytes});

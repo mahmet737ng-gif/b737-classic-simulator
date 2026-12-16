@@ -11,3 +11,23 @@ try{
  const bytes=make();install({bytes,root,out});assert.equal(bytes.get('audio/engine-original.js').toString(),'keep');assert.equal([...bytes.keys()].filter(k=>k.endsWith('.wav')).length,32);assert(bytes.get(p+'index.html').includes('bridge.js'));assert(bytes.get(p+'unified-welcome-v1.js').includes('audio.ready()'));assert(bytes.get(p+'desktop-bundle-f1289c3f47af2175.js').includes('nonpropulsion-trim-stop'));assert(bytes.get('cb-panel-lab/photo-viewer-v2.js').includes('a?.cb(action)'));
  fs.writeFileSync(path.join(dir,assets[0].file),'wrong');assert.throws(()=>install({bytes:make(),root,out}),/checksum mismatch/);console.log('PASS overlay hooks, 32 hash checks, propulsion untouched and corrupted asset rejected');
 }finally{fs.rmSync(root,{recursive:true,force:true});}
+
+// The pinned release used to drop both the player and the takeoff inputs.
+// This fixture verifies the narrow overlay without rewriting other owners.
+{
+ const installHorn=require('./horn-overlay.cjs').install;
+ const prefix='panel-mosaic-lab/cockpit/';
+ const pack='engine/systems/desktop-bundle-4bb33cfc18fe750e.js';
+ const fixture=new Map([
+  [pack,Buffer.from("  const SENSOR_FIELDS = Object.freeze({onGround:'boolean'});\n  class Session {\n      } else if (command.type === 'WARNING_SENSOR') {\n        this.sensors[command.key]=command.value;\n      } else if (command.type === 'CUTOUT_CABIN') {\nKEEP_AIRCRAFT_MODELS")],
+  [prefix+'isn-cockpit.js',Buffer.from('getState:()=>bridge.get(),getStartState:()=>chain.get()')],
+  [prefix+'index.html',Buffer.from('<html><head></head></html>')]
+ ]);
+ installHorn({bytes:fixture,root:path.resolve(__dirname,'../..')});
+ const html=String(fixture.get(prefix+'index.html'));
+ assert.match(html,/owner-intermittent-horn-clip-v1\.js[^<]*<\/script><script[^>]+intermittent-horn-audio-unified-v1\.js/);
+ assert.match(String(fixture.get(pack)),/takeoffThrust:'boolean'/);
+ assert.match(String(fixture.get(pack)),/WARNING_SENSORS/);
+ assert.match(String(fixture.get(pack)),/KEEP_AIRCRAFT_MODELS$/);
+ assert.match(String(fixture.get(prefix+'isn-cockpit.js')),/getWarningSnapshot/);
+}
