@@ -33,7 +33,7 @@
   const radio=win.B737ClassicILSApproachCH4V1?.evaluate?.({
    output,flight:frame,snapshot:snap,declinationDeg:variation})||null;
   const t=win.B737UnifiedTOGACh4V1?.getState?.();
-  const togaActive=t?.phase==='TO'||t?.phase==='GA';
+  const togaActive=output?.togaActive===true&&(t?.phase==='TO'||t?.phase==='GA');
   const computed=net?.getSignal?.('fmc.computed');const value=computed?.quality==='VALID'?computed.value:null;
   const engineValues=win.B737ISNCockpitV1?.getPropulsionSnapshot?.()?.engines;
   const running=Object.values(engineValues||{}).filter(x=>x?.running===true),idle=running.length>0&&running.every(x=>finiteNumber(x.throttle)&&x.throttle<=.06);
@@ -94,10 +94,10 @@
   const showPitch=['captain','firstOfficer'].some(side=>view.fdAxes?.[side]?.pitch);
   const showRoll=['captain','firstOfficer'].some(side=>view.fdAxes?.[side]?.roll);
   const toga=win.B737UnifiedTOGACh4V1?.getState?.();
-  const togaGuidance=toga?.phase==='TO'||toga?.phase==='GA';
+  const togaGuidance=out?.togaActive===true&&(toga?.phase==='TO'||toga?.phase==='GA');
   // TO/GA guidance remains subject to independent director-axis validity.
   // No blank mode may gain an invented cross-axis command.
-  const pitchGoal=togaGuidance?toga.fdPitchDeg:view.pitchCommandDeg;
+  const pitchGoal=togaGuidance&&!view.altAcquireConfirmed?toga.fdPitchDeg:view.pitchCommandDeg;
   const rollGoal=togaGuidance&&!out?.modes?.lateral?0:view.rollCommandDeg;
   if(showPitch&&Number.isFinite(pitchGoal))
    // FCOM ground-roll detents must appear immediately at -10/+15.
@@ -243,6 +243,13 @@
   const all=win.B737ISNCockpitV1?.getPropulsionSnapshot?.()?.engines;
   const observed=Object.values(all||{}).filter(e=>e?.running===true);
   const idle=observed.length>0&&observed.every(e=>Number.isFinite(e.throttle)&&e.throttle<=.06);
+  // Training-only proxy: this simulator has a trim position but no
+  // validated elevator/dual FCC trim feedback. Require an operational trim
+  // channel, an in-range trim indication and stabilized positive climb.
+  const trim=win.B737StabilizerTrim,units=trim?.get?.(),limits=trim?.limits?.('AUTOPILOT');
+  const gaSingleChannelTrimReady=Number.isFinite(units)&&Array.isArray(limits)&&units>=limits[0]&&units<=limits[1]&&
+   trim?.getCutouts?.().AUTOPILOT==='NORMAL'&&frame.radioAltitudeFt>=400&&frame.vsFpm>500&&
+   Number.isFinite(to?.fdPitchDeg)&&Math.abs(frame.pitchDeg-to.fdPitchDeg)<=3;
   bridge.observeFlight({schema:'B737_AFDS_FLIGHT_OBSERVATION_V1',
    confirmed:true,source:'SIMULATED_FCC',altitudeFt:frame.altitudeFt,
    radioAltitudeFt:frame.radioAltitudeFt,verticalSpeedFpm:frame.vsFpm,
@@ -251,7 +258,7 @@
    secondsSinceLiftoff:sinceLiftoff,
    flightElapsedSec:frame.elapsedSec,onGround:frame.airborne===false,
    establishedEnroute:frame.phase==='AIRBORNE'&&!insideTakeoff,
-   thrustIdleConfirmed:idle,
+   thrustIdleConfirmed:idle,gaSingleChannelTrimReady,
    stabTrimAutopilotNormal:win.B737StabilizerTrim?.getCutouts?.().AUTOPILOT!=='CUTOUT',
    navValid:radio?.valid===true,navKind:radio?.kind??'NONE',
    dualIlsValid:radio?.dualIlsValid===true,
@@ -270,9 +277,9 @@
  win.addEventListener('b737:mcp-afds-state',()=>{
   const frame=flight();if(frame)paintDirector(frame);
  });
- win.addEventListener('b737:flight-scenario-loaded',()=>{liftoffAt=null;wasAirborne=false;});
+ win.addEventListener('b737:flight-scenario-loaded',()=>{liftoffAt=null;wasAirborne=false;win.B737McpAFDSBridgeV1?.resetFlightEvidence?.();});
  win.addEventListener('b737:flight-scenario-stopped',()=>{
-  releaseDirector();fcc=Guidance.createState();protect=Protection.initial();last=null;liftoffAt=null;wasAirborne=false;fmcTrainer?.reset();lastFmcSignature='';refreshFmcGuidance(null,true);
+  releaseDirector();win.B737McpAFDSBridgeV1?.resetFlightEvidence?.();fcc=Guidance.createState();protect=Protection.initial();last=null;liftoffAt=null;wasAirborne=false;fmcTrainer?.reset();lastFmcSignature='';refreshFmcGuidance(null,true);
   directorServo={pitch:null,roll:null,lastMs:null};
  });
  win.addEventListener('b737:afds-hardware-disconnect',e=>{
@@ -317,3 +324,4 @@
    return result.disengage?disconnect(result.reason):false;
   }});
 })(window);
+

@@ -11,10 +11,10 @@ assert.deepEqual(e.FIELDS,['at','pitch','roll','afds']);
 assert.equal(e.VERSION,'B737-FMA-ENGINE-0002-CWS-AXIS');
 let s=e.fromMcp(out(),'CAPT');
 assert.equal(s.at.active,'MCP SPD');
-assert.equal(e.fromMcp(out({modes:{thrust:null,vertical:'ALT_HLD',lateral:null,autopilot:null}}),'CAPT').at.active,'MCP SPD',
- 'ALT HOLD automatically engages MCP SPD when armed');
-assert.equal(e.fromMcp(out({modes:{thrust:null,vertical:'VS',lateral:null,autopilot:null}}),'CAPT').at.active,'MCP SPD',
- 'V/S automatically engages MCP SPD when armed');
+assert.equal(e.fromMcp(out({modes:{thrust:null,vertical:'ALT_HLD',lateral:null,autopilot:null}}),'CAPT').at.active,'ARM',
+ 'FMA must not fabricate A/T SPEED when its owner is ARM');
+assert.equal(e.fromMcp(out({modes:{thrust:null,vertical:'VS',lateral:null,autopilot:null}}),'CAPT').at.active,'ARM',
+ 'V/S cannot override the actual A/T owner in FMA');
 
 assert.equal(s.pitch.active,'ALT HOLD');
 assert.equal(s.roll.active,'HDG SEL');
@@ -55,3 +55,4 @@ assert.throws(()=>e.project(out(),'FO',valid),/seat-specific/);
 assert.throws(()=>e.withFcc(s,evidence({pitch:{active:'INVALID'}})),/Invalid FMA/);
 assert.equal(e.project({schema:'WRONG'},'CAPT'),null);
 console.log('PASS: FCOM annunciation vocabulary, power gating, MCP selected modes, and source-validated FCC capture/FLARE.');
+

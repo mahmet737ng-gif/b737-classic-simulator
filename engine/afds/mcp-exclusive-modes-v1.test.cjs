@@ -97,7 +97,7 @@ check();
 // Leaving the pitch speed-hold cancels its AUTOMATIC A/T source.
 send({type:'BUTTON',id:'ALT_HLD'});
 assert.equal(state.modes.vertical,null);
-assert.equal(state.modes.thrust,null);
+assert.equal(state.modes.thrust,'ARM');
 assert.equal(fma('CAPT').at.active,'ARM');
 check();
 // Lateral source replacement: HDG SEL is extinguished on LNAV selection.
@@ -138,7 +138,8 @@ check();
 // Once A/P is switched OFF with both F/Ds OFF, no automatic guidance remains.
 send({type:'BUTTON',id:'CWS_A'});
 send({type:'FD',side:'left',on:false});
-for(const v of ['lateral','vertical','thrust','autopilot'])assert.equal(state.modes[v],null);
+for(const v of ['lateral','vertical','autopilot'])assert.equal(state.modes[v],null);
+assert.equal(state.modes.thrust,'ARM');
 assert.equal(fma('CAPT').roll.active,'');
 assert.equal(fma('CAPT').pitch.active,'');
 check();
@@ -147,3 +148,4 @@ const dead=Object.fromEntries(required.map(k=>[k,false]));dead.electronic1=false
 send({type:'ELECTRICAL',snapshot:{schema:'B737_ELECTRICAL_V7_RESULT',revision:2,bus:dead}});
 for(const col of FMA.FIELDS)assert.equal(fma('CAPT')[col].active,'');
 console.log('PASS: one active per FMA channel; A/T SPEED→LVL CHG handoff retains IAS target, incompatible selections reject, transitions replace old modes and lamps.');
+

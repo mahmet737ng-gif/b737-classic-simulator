@@ -77,7 +77,7 @@ test('TOGA phase and thrust state are shared: TO speed visible, GA blank, OEI GA
  s=obs(s,'TOGA_ENGAGED',{phase:'GA',singleEngine:false});
  s=obs(s,'TOGA_STATUS',{phase:'GA',atMode:'GA'});assert.equal(Core.output(s).displayBlank.speed,true);
  s=obs(s,'TOGA_ENGINE_STATUS',{singleEngine:true});assert.equal(Core.output(s).displayBlank.speed,false);
- s=obs(s,'TOGA_RELEASE');assert.equal(s.togaActive,false);assert.equal(s.modes.thrust,null);
+ s=obs(s,'TOGA_RELEASE');assert.equal(s.togaActive,false);assert.equal(s.modes.thrust,'ARM');
 });
 test('4.20.15 THR HLD needs BOTH 400 RA and 18 s, then explicit climb N1',()=>{
  let s=T.press(T.initial(),ctx);
@@ -128,4 +128,142 @@ test('Qualified FMC guidance retained at the Pages/Source boundary and VNAV to L
  s=obs(s,'FMC_GUIDANCE',{sample:{source:'SIMULATED_FCC',confirmed:true,lateral:true,vertical:true,lnavEngage:true,vnavEngage:true,mode:'VNAV PTH',targetKt:270,thrust:'FMC SPD'}});
  s=button(s,'VNAV');assert.equal(s.modes.thrust,'FMC_SPD');assert.equal(FMA.fromMcp(Core.output(s),'CAPT').pitch.active,'VNAV PTH');
  s=button(s,'LVL_CHG');assert.equal(s.values.speed,270);
+});
+
+
+// Stage 3/4: actual MCP owner transitions, not only FMA text.
+const ga=(s,ra=500,extra={})=>{
+ s=flight(s,{altitudeFt:1000,radioAltitudeFt:ra,iasKt:145,verticalSpeedFpm:1200});
+ return obs(s,'TOGA_ENGAGED',{phase:'GA',singleEngine:false,atMode:'GA',targetSpeedKt:155,...extra});
+};
+test('4.20.24–26 protected GA: all pitch and roll requests blocked below 400 RA; existing AP can disconnect',()=>{
+ let s=ga(ready(),399);
+ for(const id of ['HDG_SEL','VOR_LOC','LNAV','APP','LVL_CHG','VNAV','ALT_HLD','VS','CMD_A','CWS_A']){
+  const t=button(s,id);assert.ok(t.lastRejection,id);assert.deepEqual(t.modes,s.modes);assert.equal(t.togaActive,true);
+ }
+ s.modes.autopilot='CMD_A';s.flight.apDisengageBarUp=false;
+ const t=button(s,'CMD_A');assert.equal(t.modes.autopilot,null);assert.equal(t.lastRejection,null);
+});
+test('4.20.26 F/D GA roll-first preserves pitch and GA thrust; pitch-first selects HDG SEL and relinquishes GA thrust',()=>{
+ let s=ga(ready(),450);
+ s=button(s,'HDG_SEL');assert.equal(s.togaActive,true);assert.equal(s.modes.thrust,'GA');
+ assert.equal(FMA.fromMcp(Core.output(s),'CAPT').pitch.active,'TO/GA');
+ assert.equal(FMA.fromMcp(Core.output(s),'CAPT').roll.active,'HDG SEL');
+ s=button(s,'LVL_CHG');assert.equal(s.togaActive,false);assert.equal(s.modes.vertical,'LVL_CHG');assert.equal(s.values.speed,155);
+ assert.notEqual(s.modes.thrust,'GA');assert.equal(s.modes.lateral,'HDG_SEL');
+ let p=ga(ready(),450);p=button(p,'VS');assert.equal(p.modes.lateral,'HDG_SEL');assert.equal(p.modes.thrust,'SPEED');assert.equal(p.values.verticalSpeed,1200);
+ const old=obs(p,'TOGA_RELEASE');assert.equal(old.modes.thrust,'SPEED','delayed TOGA release must not clear replacement A/T owner');
+});
+test('4.20.26 CMD during F/D GA makes one atomic LVL CHG / HDG SEL transition',()=>{
+ let s=ga(ready(),500);s=button(s,'CMD_A');
+ assert.equal(s.modes.autopilot,'CMD_A');assert.equal(s.modes.vertical,'LVL_CHG');
+ assert.equal(s.modes.lateral,'HDG_SEL');assert.equal(s.togaActive,false);
+ assert.equal(s.values.speed,155);assert.notEqual(s.modes.thrust,'GA');
+});
+test('4.20.16 CMD after takeoff keeps TOGA speed reference or selected lateral mode',()=>{
+ let s=flight(ready(),{radioAltitudeFt:500,altitudeFt:1500,iasKt:155,secondsSinceLiftoff:25});
+ s=obs(s,'TOGA_ENGAGED',{phase:'TO',atMode:'ARM',targetSpeedKt:160,rollMode:'HDG SEL'});
+ s=button(s,'CMD_A');assert.equal(s.modes.vertical,'LVL_CHG');assert.equal(s.values.speed,160);
+ assert.equal(s.modes.lateral,'HDG_SEL');assert.equal(s.togaActive,false);
+});
+test('4.20.24–25 dual GA roll-first leaves second AP in pitch; pitch exit requires trim readiness',()=>{
+ let s=ready();s.modes.autopilot='CMD_A';s.dualApproach.second='CMD_B';s.dualApproach.coupled=true;
+ s=ga(s,500,{dualApGA:true});
+ assert.equal(s.togaDual,true);s=button(s,'HDG_SEL');assert.equal(s.dualApproach.second,'CMD_B');
+ let r=button(s,'LVL_CHG');assert.equal(r.lastRejection,'DUAL_GA_SINGLE_CHANNEL_TRIM_NOT_CONFIRMED');
+ s=flight(s,{radioAltitudeFt:550,gaSingleChannelTrimReady:true});
+ s=button(s,'LVL_CHG');assert.equal(s.togaDual,false);assert.equal(s.dualApproach.second,null);assert.equal(s.modes.autopilot,'CMD_A');
+});
+test('dual GA pitch-first exits to CWS R; qualified ALT ACQ ends GA thrust',()=>{
+ let s=ready();s.modes.autopilot='CMD_A';s.dualApproach.second='CMD_B';s.dualApproach.coupled=true;
+ s=ga(s,500,{dualApGA:true});s=flight(s,{radioAltitudeFt:550,gaSingleChannelTrimReady:true});
+ const p=button(s,'VS');assert.equal(Core.output(p).axisControl.roll,'CWS');assert.equal(p.dualApproach.second,null);
+ const q=obs(s,'FCC_ALTITUDE_CAPTURE',{stage:'ACQUIRE'});assert.equal(q.capture.pitch,'ALT_ACQ');assert.equal(q.togaActive,false);assert.equal(q.modes.thrust,'SPEED');
+});
+test('4.10.3 blank speed window is a hardware interlock, not only a rendering condition',()=>{
+ let s=ga(ready(),500);
+ const a=Core.transition(s,{type:'VALUE',id:'speed',value:201});assert.equal(a.lastRejection,'IAS_MACH_DISPLAY_BLANK');assert.equal(a.values.speed,s.values.speed);
+ s=obs(s,'TOGA_ENGINE_STATUS',{singleEngine:true});s=obs(s,'TOGA_STATUS',{phase:'GA',atMode:'GA',targetSpeedKt:170});assert.equal(s.values.speed,170);
+ s=Core.transition(s,{type:'VALUE',id:'speed',value:180});assert.equal(s.values.speed,180);
+});
+test('4.20.11 A/T is independent of FD switches and FMA follows actual A/T owner',()=>{
+ let s=ready();s=button(s,'SPEED');s=Core.transition(s,{type:'FD',side:'left',on:false});
+ assert.equal(s.modes.thrust,'SPEED');assert.equal(FMA.fromMcp(Core.output(s),'CAPT').at.active,'MCP SPD');
+ s=button(s,'SPEED');assert.equal(s.modes.thrust,'ARM');assert.equal(FMA.fromMcp(Core.output(s),'CAPT').at.active,'ARM');
+ s=Core.transition(s,{type:'AT_ARM',armed:false});assert.equal(FMA.fromMcp(Core.output(s),'CAPT').at.active,'');
+});
+test('manual N1 deselection during LVL CHG is not undone by every FCC frame',()=>{
+ let s=flight(ready(),{altitudeFt:10000,iasKt:220});s=button(s,'LVL_CHG');assert.equal(s.modes.thrust,'N1');
+ s=button(s,'N1');assert.equal(s.modes.thrust,'ARM');
+ s=flight(s,{altitudeFt:11000,iasKt:220});assert.equal(s.modes.thrust,'ARM');
+ s=button(s,'N1');assert.equal(s.modes.thrust,'N1');
+});
+test('4.10.10–11 ALT HOLD at MCP altitude inhibits climb modes; new altitude arms V/S and wheel engages',()=>{
+ let s=flight(ready(10000),{altitudeFt:10000,iasKt:240,verticalSpeedFpm:0});s=button(s,'ALT_HLD');
+ for(const id of ['LVL_CHG','VS'])assert.equal(button(s,id).lastRejection,'ALT_HOLD_AT_SELECTED_ALTITUDE');
+ s=Core.transition(s,{type:'VALUE',id:'altitude',value:10400});assert.equal(s.armed.pitch,'V/S');
+ s=Core.transition(s,{type:'VALUE',id:'verticalSpeed',value:1200});assert.equal(s.modes.vertical,'VS');assert.equal(s.values.verticalSpeed,1200);
+});
+test('4.10.11 altitude acquisition captures original target: 100-foot detent retained, >100 cancels into observed VS',()=>{
+ let s=flight(ready(10000),{altitudeFt:9700,iasKt:230,verticalSpeedFpm:650});s=button(s,'CMD_A');s=button(s,'LVL_CHG');s=obs(s,'FCC_ALTITUDE_CAPTURE',{stage:'ACQUIRE'});
+ s=Core.transition(s,{type:'VALUE',id:'altitude',value:10100});assert.equal(s.capture.pitch,'ALT_ACQ');
+ s=Core.transition(s,{type:'VALUE',id:'altitude',value:10200});assert.equal(s.capture.pitch,null);assert.equal(s.modes.vertical,'VS');assert.equal(s.values.verticalSpeed,650);
+});
+test('4.20.11–12 GA arming requires descent below 2000 RA; automatic A/T disengage 2 s after manual touchdown',()=>{
+ let s=flight(ready(),{radioAltitudeFt:1900,onGround:false,verticalSpeedFpm:500,flightElapsedSec:10});assert.equal(s.landing.gaArmed,false);
+ s=flight(s,{radioAltitudeFt:1900,onGround:false,verticalSpeedFpm:-500,flightElapsedSec:20});assert.equal(s.landing.gaArmed,true);
+ s=flight(s,{radioAltitudeFt:0,onGround:true,flightElapsedSec:30});assert.equal(s.autoThrottleArm,true);
+ s=flight(s,{radioAltitudeFt:0,onGround:true,flightElapsedSec:31.99});assert.equal(s.autoThrottleArm,true);
+ s=flight(s,{radioAltitudeFt:0,onGround:true,flightElapsedSec:32});assert.equal(s.autoThrottleArm,false);assert.equal(s.modes.thrust,null);
+ assert.equal(obs(s,'FLIGHT_RESET').landing.touchdownSec,null);
+});
+test('GA second push cannot re-engage after A/T off; no stale GA N1 after rearm',()=>{
+ const c={...ctx,airborne:true,radioAltitudeFt:500,iasKt:145,atGaArmed:true};
+ let s=T.press(T.initial(),c);s=T.advance(s,{...c,reducedGaN1Reached:true},1);
+ s=T.advance(s,{...c,atArmed:false},0);assert.equal(s.atMode,'');assert.equal(s.thrustDemand,'NONE');
+ s=T.advance(s,c,0);assert.equal(s.atMode,'ARM');assert.notEqual(T.press(s,c).thrustDemand,'GA_FULL');
+ const unarmed=T.press(T.initial(),{...c,atGaArmed:false});assert.equal(unarmed.thrustDemand,'NONE');
+ const late=T.press(T.initial(),{...c,airborne:false,touchedDown:true,sinceTouchdownSec:2});assert.equal(late.thrustDemand,'NONE');
+});
+test('FMA rejects stale independent TOGA packets after pitch handoff and ignores old APP capture during GA',()=>{
+ const old={schema:'B737_FMA_FCC_OBSERVATION_V1',confirmed:true,seat:'CAPT',evidence:{togaModeConfirmed:true},fields:{at:{active:'GA'},pitch:{active:'TO/GA'}}};
+ let s=ga(ready(),500);
+ s=button(s,'VS');const a=FMA.project(Core.output(s),'CAPT',old);
+ assert.equal(a.pitch.active,'V/S');assert.equal(a.at.active,'MCP SPD');
+});
+test('live TOGA bridge consumes committed MCP transition synchronously and never resurrects GA thrust',()=>{
+ const vm=require('node:vm');let clock=1000,loop,engineCommands=0,modeEvents=0;
+ let s=flight(ready(),{radioAltitudeFt:800,altitudeFt:1800,iasKt:145,verticalSpeedFpm:-700,onGround:false,flightElapsedSec:1});
+ let f={phase:'AIRBORNE',airborne:true,radioAltitudeFt:800,altitudeFt:1800,iasKt:145,vsFpm:-700,elapsedSec:1,trueTrackDeg:90,flapLever:30};
+ const listeners={};
+ class E{constructor(type,options={}){this.type=type;this.detail=options.detail;}}
+ const win={B737ClassicTogaCH4V1:T,B737AutothrottleSpeedServoV1:Servo,document:{getElementById:()=>null,dispatchEvent(){}},
+  B737UnifiedFlightScenarioV1:{getState:()=>f,getDiagnostics:()=>({active:true})},
+  B737ISNCockpitV1:{getStartState:()=>({phase:{engine1:'RUNNING',engine2:'RUNNING'}}),
+   getPropulsionSnapshot:()=>({engines:{engine1:{running:true,n1Percent:82,throttle:.85},engine2:{running:true,n1Percent:82,throttle:.85}}}),
+   togaThrottleCommand:()=>{engineCommands++;return {accepted:true};}},
+  addEventListener:(name,fn)=>(listeners[name]??=[]).push(fn),dispatchEvent:e=>{if(e.type==='b737:fma-fcc-observation')modeEvents++;for(const fn of listeners[e.type]??[])fn(e);},
+  setInterval:fn=>{loop=fn;},console};
+ const send=a=>{s=Core.transition(s,a);const out=Core.output(s);win.dispatchEvent(new E('b737:mcp-afds-state',{detail:out}));return out;};
+ const qualified=(type,fields)=>send({type,source:'SIMULATED_FCC',confirmed:true,...fields});
+ win.B737McpAFDSBridgeV1={getOutput:()=>Core.output(s),
+  beginToga:(dualApGA,singleEngine,phase,initial)=>qualified('TOGA_ENGAGED',{dualApGA,singleEngine,phase,...initial}),
+  updateTogaStatus:sample=>qualified('TOGA_STATUS',sample),releaseToga:()=>qualified('TOGA_RELEASE')};
+ vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../panel-mosaic-lab/cockpit/toga-unified-ch4-v1.js'),'utf8'),
+  {window:win,CustomEvent:E,performance:{now:()=>clock},console});
+ const api=win.B737UnifiedTOGACh4V1;
+ assert.equal(api.press().phase,'GA');assert.ok(engineCommands>0);assert.equal(modeEvents,0,'No independent FMA writer');
+ send({type:'AT_ARM',armed:false});assert.equal(api.getState().atMode,'');
+ const count=engineCommands;clock+=150;loop();assert.equal(engineCommands,count);
+ send({type:'AT_ARM',armed:true});assert.equal(api.getState().atMode,'ARM');
+ clock+=150;loop();assert.equal(engineCommands,count);
+ send({type:'BUTTON',id:'VS'});assert.equal(api.getState().phase,'OFF');
+ assert.equal(s.modes.thrust,'SPEED');clock+=150;loop();assert.equal(engineCommands,count);
+});
+test('4.20.15 early takeoff VS transition does not reduce thrust until 150 seconds; ALT ACQ remains higher priority',()=>{
+ let s=flight(ready(),{radioAltitudeFt:500,altitudeFt:1000,iasKt:150,secondsSinceLiftoff:25,verticalSpeedFpm:1200});
+ s=obs(s,'TOGA_ENGAGED',{phase:'TO',atMode:'ARM',targetSpeedKt:160});
+ s=button(s,'VS');assert.equal(s.earlyTakeoffThrustInhibit,true);assert.equal(s.modes.thrust,'ARM');
+ s=flight(s,{radioAltitudeFt:1500,secondsSinceLiftoff:149});assert.equal(s.modes.thrust,'ARM');
+ s=flight(s,{radioAltitudeFt:1500,secondsSinceLiftoff:150});assert.equal(s.earlyTakeoffThrustInhibit,false);assert.equal(s.modes.thrust,'SPEED');
 });

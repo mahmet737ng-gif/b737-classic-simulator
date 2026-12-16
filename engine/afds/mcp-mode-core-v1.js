@@ -46,10 +46,10 @@ function initialState(){return {
   speedDisplayMode:"IAS",bankAngleLimit:20,
  modes:{lateral:null,vertical:null,thrust:null,autopilot:null},
  evidence:{fmcRouteReady:null,approachCapture:null},fmcGuidance:null,
- autoThrustByPitch:false,lvlChgPhase:'UNKNOWN',
+ autoThrustByPitch:false,lvlChgPhase:'UNKNOWN',lvlChgManualArm:false,earlyTakeoffThrustInhibit:false,
  pending:{approach:false},selectors:{vorLoc:false},armed:{pitch:null,roll:null},
- capture:{pitch:null,roll:null},override:{pitch:false,roll:false,altHold:false},
- nav:{loc:false,gs:false},togaActive:false,togaPhase:null,togaSingleEngine:false,togaAtMode:null,togaTargetKt:null,dualApproach:{second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null},flight:null,targets:{pitch:null,roll:null},
+ capture:{pitch:null,roll:null},altAcquireReferenceFt:null,altHoldReferenceFt:null,override:{pitch:false,roll:false,altHold:false},
+ nav:{loc:false,gs:false},togaActive:false,togaPhase:null,togaSingleEngine:false,togaAtMode:null,togaTargetKt:null,togaDual:false,togaFdAutoPopUp:false,togaRollDefault:null,landing:{airborneSeen:false,touchdownSec:null,gaArmed:false},dualApproach:{second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null},flight:null,targets:{pitch:null,roll:null},
  speedLimit:SpeedLimit?.initialState?.()??null,flightDirectorBarsRetracted:false,
  lastRejection:null,lastAutopilotDisengagement:null
 };}
@@ -86,14 +86,35 @@ function projectPower(s){
  return {globalPowerPossible:global,feed,mcpPower:main,course2Power:course2,
   electronic1:e.electronic1,dc1:e.dc1,batteryBus:e.batteryBus,rawRevision:e.rawRevision};
 }
+function exitToga(s){
+ if(!s.togaActive)return;
+ s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;
+ s.togaAtMode=null;s.togaTargetKt=null;s.togaDual=false;s.togaFdAutoPopUp=false;s.togaRollDefault=null;
+ s.dualApproach.second=null;
+ if(['GA','THR_HLD','N1','ARM'].includes(s.modes.thrust))s.modes.thrust=s.autoThrottleArm?'ARM':null;
+ s.autoThrustByPitch=false;
+}
+function clearGuidance(s){
+ // A/T is an independent axis. F/D and A/P disconnection cannot disarm
+ // the A/T or erase its independently selected active speed/thrust mode.
+ const thrust=s.modes.thrust,activeToga=s.togaActive;
+ exitToga(s);
+ const keep=activeToga?s.modes.thrust:thrust;
+ clearModes(s);
+ s.modes.thrust=s.autoThrottleArm?(['SPEED','N1','THR_HLD'].includes(keep)?keep:'ARM'):null;
+}
+const isAp=id=>/^(CMD|CWS)_[AB]$/.test(id||'');
+const togaProtected=s=>s.togaActive&&(!Number.isFinite(s.flight?.radioAltitudeFt)||s.flight.radioAltitudeFt<400);
+const speedBlank=s=>s.modes.vertical==='VNAV'||s.modes.thrust==='FMC_SPD'||(s.togaActive&&s.togaPhase==='GA'&&!s.togaSingleEngine);
+const atSelectedAltitude=s=>s.modes.vertical==='ALT_HLD'&&Number.isFinite(s.flight?.altitudeFt)&&Math.abs(s.values.altitude-s.flight.altitudeFt)<=100;
 function clearModes(s){
  s.modes={lateral:null,vertical:null,thrust:null,autopilot:null};
  s.pending.approach=false;s.selectors.vorLoc=false;
- s.armed={pitch:null,roll:null};s.capture={pitch:null,roll:null};
+ s.armed={pitch:null,roll:null};s.capture={pitch:null,roll:null};s.altAcquireReferenceFt=null;s.altHoldReferenceFt=null;
  s.override={pitch:false,roll:false,altHold:false};s.nav={loc:false,gs:false};
  s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};
- s.targets={pitch:null,roll:null};s.flight=null;s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;s.togaAtMode=null;s.togaTargetKt=null;
- s.autoThrustByPitch=false;s.lvlChgPhase='UNKNOWN';
+ s.targets={pitch:null,roll:null};s.flight=null;s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;s.togaAtMode=null;s.togaTargetKt=null;s.togaDual=false;s.togaFdAutoPopUp=false;s.togaRollDefault=null;
+ s.autoThrustByPitch=false;s.lvlChgPhase='UNKNOWN';s.lvlChgManualArm=false;s.earlyTakeoffThrustInhibit=false;
  s.speedLimit=SpeedLimit?.initialState?.()??null;
  s.flightDirectorBarsRetracted=false;
 }
@@ -101,14 +122,17 @@ function selectPitch(s,id){
  const previous=s.modes.vertical;
  const wasSpeed=s.modes.thrust==='SPEED'||s.modes.thrust==='FMC_SPD'||previous==='LVL_CHG'||previous==='VNAV';
  const priorThrust=s.modes.thrust;
- const next=previous===id?null:id;
- s.modes.vertical=next;
+ const next=previous===id&&s.capture.pitch!=='ALT_ACQ'?null:id;
+ s.modes.vertical=next;if(!['LVL_CHG','VS'].includes(next))s.earlyTakeoffThrustInhibit=false;s.altAcquireReferenceFt=null;s.altHoldReferenceFt=next==='ALT_HLD'&&Number.isFinite(s.flight?.altitudeFt)?s.flight.altitudeFt:null;
+ if(next==='VS'&&Number.isFinite(s.flight?.verticalSpeedFpm)){
+  s.values.verticalSpeed=Rules.normalize('verticalSpeed',s.flight.verticalSpeedFpm);
+ }
  s.capture.pitch=null;s.override.pitch=false;s.override.altHold=false;
  s.targets.pitch=null;if(!s.pending.approach)s.armed.pitch=null;
  // Transition from a pitch-owned auto A/T SPEED mode: the new pitch mode
  // replaces the old one, with exactly one illuminated pitch selector.
  if(s.autoThrustByPitch){
-  s.modes.thrust=null;
+  s.modes.thrust=s.autoThrottleArm?'ARM':null;
   s.autoThrustByPitch=false;
  }
  if(next==="LVL_CHG"){
@@ -130,7 +154,7 @@ function selectPitch(s,id){
     s.values.speed=Rules.normalize('speed',ias);
    }
   }
-  s.modes.thrust=null;s.lvlChgPhase='UNKNOWN';
+  s.modes.thrust=null;s.lvlChgPhase='UNKNOWN';s.lvlChgManualArm=false;
   if(Number.isFinite(s.flight?.secondsSinceLiftoff)&&s.flight.secondsSinceLiftoff<150&&priorThrust==='N1')s.modes.thrust='N1';
   setLvlChgThrust(s);
  }else if(next==="VNAV"){
@@ -152,9 +176,10 @@ function setLvlChgThrust(s){
  const diff=selected-measured;
  const direction=diff>50?'CLIMB':diff< -50?'DESCENT':'LEVEL';
  if(direction!==s.lvlChgPhase){
-  s.lvlChgPhase=direction;
+  s.lvlChgPhase=direction;s.lvlChgManualArm=false;
   s.modes.thrust=direction==='DESCENT'?'RETARD':direction==='CLIMB'&&s.modes.thrust==='N1'?'N1':null;
  }
+ if(s.lvlChgManualArm)return;
  if(direction==='CLIMB'){
   const elapsed=s.flight?.secondsSinceLiftoff;
   // Flight phase is necessarily known if elapsed is present. Outside a
@@ -183,19 +208,29 @@ function transition(state,action){
  let s=clone(state);
  const done=()=>{s.lastRejection=null;s.revision++;return s;};
  if(action.type==="RESET")return initialState();
+ if(action.type==='FLIGHT_RESET'){
+  if(action.confirmed!==true||action.source!=='SIMULATED_FCC')return rejected(s,'QUALIFIED_FLIGHT_RESET_REQUIRED');
+  exitToga(s);s.flight=null;s.landing={airborneSeen:false,touchdownSec:null,gaArmed:false};return done();
+ }
  if(action.type==='TOGA_STATUS'){
   if(action.confirmed!==true||action.source!=='SIMULATED_FCC'||!s.togaActive||
      action.phase!==s.togaPhase||!['N1','THR HLD','ARM','GA',''].includes(action.atMode))
    return rejected(s,'UNQUALIFIED_TOGA_STATUS');
-  s.togaAtMode=action.atMode||null;
+  const allowed=s.togaPhase==='TO'?['N1','THR HLD','ARM','']:['GA','ARM',''];
+  if(!allowed.includes(action.atMode))return rejected(s,'TOGA_THRUST_PHASE_MISMATCH');
+  s.togaAtMode=s.autoThrottleArm?(action.atMode||null):null;
+  s.togaFdAutoPopUp=action.fdAutoPopUp===true;
+  if(s.togaPhase==='TO'&&s.togaRollDefault==='HDG_SEL'&&!s.modes.lateral&&!s.selectors.vorLoc)s.modes.lateral='HDG_SEL';
   s.togaTargetKt=Number.isFinite(action.targetSpeedKt)?action.targetSpeedKt:null;
-  s.modes.thrust=s.autoThrottleArm?(action.atMode==='THR HLD'?'THR_HLD':action.atMode||null):null;
+  if(s.togaPhase==='GA'&&s.togaSingleEngine&&Number.isFinite(s.togaTargetKt)){
+   s.speedDisplayMode='IAS';s.values.speed=Rules.normalize('speed',s.togaTargetKt);
+  }
+  s.modes.thrust=s.autoThrottleArm?(action.atMode==='THR HLD'?'THR_HLD':action.atMode||'ARM'):null;
   return done();
  }
  if(action.type==='TOGA_RELEASE'){
   if(action.confirmed!==true||action.source!=='SIMULATED_FCC')return rejected(s,'UNQUALIFIED_TOGA_RELEASE');
-  if(s.togaActive){s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;
-   s.togaAtMode=null;s.togaTargetKt=null;s.modes.thrust=null;}
+  exitToga(s);
   return done();
  }
  if(action.type==='TOGA_ENGINE_STATUS'){
@@ -205,19 +240,28 @@ function transition(state,action){
   return done();
  }
  if(action.type==='TOGA_ENGAGED'){
-  if(action.confirmed!==true||action.source!=='SIMULATED_FCC'||s.electrical.mcpPower!==true)
+  if(action.confirmed!==true||action.source!=='SIMULATED_FCC'||s.electrical.mcpPower!==true||!['TO','GA'].includes(action.phase))
    return rejected(s,'TOGA_REQUIRES_CONFIRMED_FCC');
   s.pending.approach=false;s.selectors.vorLoc=false;s.armed={pitch:null,roll:null};
   s.capture={pitch:null,roll:null};s.nav={loc:false,gs:false};
   s.modes.lateral=null;s.modes.vertical=null;
   const preserveDual=s.dualApproach.coupled&&action.dualApGA===true;
+  s.togaDual=preserveDual;s.togaFdAutoPopUp=false;s.togaRollDefault=null;
+  s.override={pitch:false,roll:false,altHold:false};s.targets={pitch:null,roll:null};
   if(!preserveDual)s.dualApproach.second=null;
   s.dualApproach.coupled=false;s.dualApproach.flareArmed=false;
   s.dualApproach.flareEngaged=false;s.dualApproach.retard=false;
   s.flightDirectorBarsRetracted=false;s.togaActive=true;
   s.togaPhase=action.phase==='GA'?'GA':'TO';
   s.togaSingleEngine=action.singleEngine===true;
-  s.togaAtMode=null;s.togaTargetKt=null;s.modes.thrust=null;s.autoThrustByPitch=false;
+  s.togaAtMode=s.autoThrottleArm&&(s.togaPhase==='TO'?['N1','ARM']:['GA','ARM']).includes(action.atMode)?action.atMode:null;
+  s.togaTargetKt=Number.isFinite(action.targetSpeedKt)?action.targetSpeedKt:null;
+  s.togaFdAutoPopUp=action.fdAutoPopUp===true;s.togaRollDefault=action.rollMode==='HDG SEL'?'HDG_SEL':null;
+  if(s.togaPhase==='TO'&&s.togaRollDefault==='HDG_SEL')s.modes.lateral='HDG_SEL';
+  s.modes.thrust=s.autoThrottleArm?(s.togaAtMode||'ARM'):null;s.autoThrustByPitch=false;
+  if(s.togaPhase==='GA'&&s.togaSingleEngine&&Number.isFinite(s.togaTargetKt)){
+   s.speedDisplayMode='IAS';s.values.speed=Rules.normalize('speed',s.togaTargetKt);
+  }
   return done();
  }
  // Verified hardware retune is an approved APP exit. A NAV signal
@@ -246,14 +290,21 @@ function transition(state,action){
   if(s.electrical.mcpPower!==true||!/^CMD_[AB]$/.test(s.modes.autopilot||""))
    return rejected(s,"NO_POWERED_CMD_FOR_ALT_CAPTURE");
   if(action.stage==="ACQUIRE"){
-   if(!["VS","LVL_CHG"].includes(s.modes.vertical))
+   if(!["VS","LVL_CHG"].includes(s.modes.vertical)&&!(s.togaActive&&s.togaPhase==="GA"))
     return rejected(s,"ALT_ACQ_REQUIRES_VS_OR_LEVEL_CHANGE");
-   s.capture.pitch="ALT_ACQ";s.armed.pitch=null;
+   if(s.togaActive&&s.togaPhase==='GA'){
+    if(togaProtected(s))return rejected(s,'TOGA_PITCH_PROTECTED_BELOW_400_RA');
+    if(s.togaDual&&s.flight?.gaSingleChannelTrimReady!==true)
+     return rejected(s,'DUAL_GA_SINGLE_CHANNEL_TRIM_NOT_CONFIRMED');
+    const wasDual=s.togaDual;exitToga(s);s.modes.vertical='LVL_CHG';
+    if(!s.modes.lateral&&!wasDual)s.modes.lateral='HDG_SEL';
+   }
+   s.earlyTakeoffThrustInhibit=false;s.capture.pitch="ALT_ACQ";s.altAcquireReferenceFt=s.values.altitude;s.armed.pitch=null;
    if(s.autoThrottleArm){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
   }else{
    if(s.capture.pitch!=="ALT_ACQ")
     return rejected(s,"ALT_HOLD_REQUIRES_CONFIRMED_ACQ");
-   s.capture.pitch="ALT_HOLD";s.modes.vertical="ALT_HLD";
+   s.earlyTakeoffThrustInhibit=false;s.capture.pitch="ALT_HOLD";s.modes.vertical="ALT_HLD";s.altHoldReferenceFt=s.altAcquireReferenceFt??s.values.altitude;s.altAcquireReferenceFt=null;
    s.armed.pitch=null;s.override.pitch=false;
    if(s.autoThrottleArm){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
   }
@@ -265,10 +316,10 @@ function transition(state,action){
    return rejected(s,"UNVERIFIED_AP_DISCONNECT_EVENT");
   if(!s.modes.autopilot)return rejected(s,"AUTOPILOT_NOT_ENGAGED");
   s.lastAutopilotDisengagement={reason:action.reason,source:action.source};
-  s.modes.autopilot=null;s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};s.override={pitch:false,roll:false,altHold:false};
+  s.modes.autopilot=null;s.togaDual=false;s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};s.override={pitch:false,roll:false,altHold:false};
   s.targets={pitch:null,roll:null};
   // With both F/Ds OFF, an A/P disconnect leaves no guidance owner.
-  if(!s.fd.left&&!s.fd.right&&!s.togaActive)clearModes(s);
+  if(!s.fd.left&&!s.fd.right&&(!s.togaActive||!s.togaFdAutoPopUp&&!['TOGA_BELOW_2000_RA','DUAL_AP_TOGA_AFTER_TOUCHDOWN'].includes(action.reason)))clearGuidance(s);
   // FCOM: switching the A/P off does NOT turn F/D select switches off;
   // command bars may stay visible with valid pitch+roll F/D modes.
   return done();
@@ -288,7 +339,7 @@ function transition(state,action){
   if(s.electrical.mcpPower!==true){
    if(s.modes.autopilot)s.lastAutopilotDisengagement={
     reason:"ELECTRICAL_POWER_LOST",source:"SIMULATED_FCC"};
-   clearModes(s);
+   clearModes(s);s.autoThrottleArm=false;s.landing={airborneSeen:false,touchdownSec:null,gaArmed:false};
   }
   return done();
  }
@@ -325,7 +376,7 @@ function transition(state,action){
   if(result.reversion==='LVL_CHG_MINIMUM'||result.reversion==='LVL_CHG_PERFORMANCE'||
    result.reversion==='LVL_CHG_VMO'){
    // Chapter 4's explicit mode transition; not a synthetic aircraft servo.
-   s.modes.vertical='LVL_CHG';s.capture.pitch=null;s.override.pitch=false;
+   exitToga(s);s.modes.vertical='LVL_CHG';s.capture.pitch=null;s.override.pitch=false;
    s.targets.pitch=null;s.armed.pitch=null;
    s.modes.thrust=null;s.autoThrustByPitch=false;
   }else if(result.reversion==='AT_SPEED_PLACARD'&&s.autoThrottleArm){
@@ -346,8 +397,8 @@ function transition(state,action){
   // FCOM 4.20: repositioning EFI transfer disengages the autopilot.
   if(!s.modes.autopilot)return state;
   s.lastAutopilotDisengagement={reason:"EFI_TRANSFER_REPOSITIONED",source:"COCKPIT_HARDWARE"};
-  s.modes.autopilot=null;s.override.pitch=false;s.override.roll=false;
-  s.targets.pitch=null;s.targets.roll=null;
+  s.modes.autopilot=null;s.togaDual=false;s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};s.override.pitch=false;s.override.roll=false;
+  s.targets.pitch=null;s.targets.roll=null;if(!s.fd.left&&!s.fd.right&&!s.togaActive)clearGuidance(s);
   return done();
  }
  if(action.type==='FMC_GUIDANCE'){
@@ -399,7 +450,7 @@ function transition(state,action){
    "pitchOverrideConfirmed","rollOverrideConfirmed","pitchForceReleased",
    "rollForceReleased","altAcquireConfirmed","altitudeHoldConfirmed",
    "navCaptureConfirmed","gsCaptureConfirmed","dualAutopilot","dualIlsValid","onGround",
-   "controlWheelForceApplied","stabTrimAutopilotNormal","apDisengageBarUp"];
+   "controlWheelForceApplied","stabTrimAutopilotNormal","apDisengageBarUp","gaSingleChannelTrimReady"];
   if(flags.some(k=>f[k]!==undefined&&typeof f[k]!=="boolean"))
    return rejected(s,"INVALID_FLIGHT_SENSOR_FLAG");
   // An explicit lost/retuned front course invalidates captured navigation.
@@ -423,19 +474,44 @@ function transition(state,action){
   }
   const previousAlt=s.flight?.pressureAltitudeFt??s.flight?.altitudeFt;
   s.flight={...(s.flight||{}),...f};
+  // Independent A/T GA arming and touchdown timeout, including single
+  // channel/manual landings (not only a dual FLARE landing).
+  if(f.onGround===false){
+   s.landing.airborneSeen=true;s.landing.touchdownSec=null;
+   if(s.autoThrottleArm&&f.radioAltitudeFt<2000&&f.verticalSpeedFpm<0&&!s.togaActive)s.landing.gaArmed=true;
+  }else if(f.onGround===true&&s.landing.airborneSeen&&Number.isFinite(f.flightElapsedSec)){
+   if(s.landing.touchdownSec===null)s.landing.touchdownSec=f.flightElapsedSec;
+   if(f.flightElapsedSec-s.landing.touchdownSec>=2&&!s.togaActive){
+    s.autoThrottleArm=false;s.modes.thrust=null;s.autoThrustByPitch=false;s.landing.gaArmed=false;
+   }
+  }
   const newAlt=s.flight.pressureAltitudeFt??s.flight.altitudeFt;
   if(Number.isFinite(previousAlt)&&Number.isFinite(newAlt)&&!s.togaActive&&s.modes.vertical!=='VNAV'){
    if(previousAlt<26000&&newAlt>=26000&&s.speedDisplayMode==='IAS')changeSpeedMode(s,'MACH');
    if(previousAlt>=26000&&newAlt<26000&&s.speedDisplayMode==='MACH')changeSpeedMode(s,'IAS');
   }
-  if(s.modes.vertical==='LVL_CHG')setLvlChgThrust(s);
+  if(!s.togaActive&&s.modes.thrust==='THR_HLD'&&f.radioAltitudeFt>=400&&f.secondsSinceLiftoff>=18)s.modes.thrust='ARM';
+  if(s.earlyTakeoffThrustInhibit&&Number.isFinite(f.secondsSinceLiftoff)&&f.secondsSinceLiftoff>=150){
+   s.earlyTakeoffThrustInhibit=false;
+   if(s.autoThrottleArm&&s.modes.vertical==='VS'){s.modes.thrust='SPEED';s.autoThrustByPitch=true;}
+  }
+  if(s.modes.vertical==='LVL_CHG'&&s.modes.thrust!=='THR_HLD')setLvlChgThrust(s);
   const cmd=/^CMD_[AB]$/.test(s.modes.autopilot||"");
-  if(cmd&&f.dualAutopilot===true&&s.nav.loc&&s.nav.gs&&
+  if(cmd&&(f.dualAutopilot===true||s.dualApproach.coupled)&&s.nav.loc&&s.nav.gs&&
    (f.pitchOverrideConfirmed||f.rollOverrideConfirmed)){
    // FCOM 4.10.16: override after dual-channel LOC + GS capture
    // disengages the A/P, not a CWS axis.
-   s.modes.autopilot=null;s.override.pitch=false;s.override.roll=false;
+   s.modes.autopilot=null;s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};s.override.pitch=false;s.override.roll=false;
+   s.lastAutopilotDisengagement={reason:'DUAL_APP_MANUAL_OVERRIDE',source:'SIMULATED_FCC'};
    s.targets.pitch=null;s.targets.roll=null;return done();
+  }
+  if(cmd&&s.pending.approach&&s.nav.loc&&s.nav.gs&&
+     (f.pitchOverrideConfirmed===true||f.rollOverrideConfirmed===true)){
+   // 4.10.16 single-channel CWS override is an approved APP exit.
+   s.pending.approach=false;s.selectors.vorLoc=false;s.nav={loc:false,gs:false};
+   s.armed={pitch:null,roll:null};s.capture={pitch:null,roll:null};
+   s.modes.vertical=null;s.modes.lateral=null;
+   s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};
   }
   if(cmd&&f.pitchOverrideConfirmed===true){
    if(!s.override.pitch)s.override.altHold=
@@ -453,15 +529,15 @@ function transition(state,action){
    s.override.altHold&&Number.isFinite(f.altitudeFt)&&
    Math.abs(f.altitudeFt-s.values.altitude)<=250){
    s.override.pitch=false;s.override.altHold=false;
-   s.capture.pitch="ALT_ACQ";s.targets.pitch=null;
+   s.earlyTakeoffThrustInhibit=false;s.capture.pitch="ALT_ACQ";s.altAcquireReferenceFt=s.values.altitude;s.targets.pitch=null;
   }
   if(cmd&&f.altAcquireConfirmed===true&&
    axisControl(s,true).pitch==="CWS"&&!s.nav.gs){
-   s.capture.pitch="ALT_ACQ";s.override.pitch=false;
+   s.earlyTakeoffThrustInhibit=false;s.capture.pitch="ALT_ACQ";s.altAcquireReferenceFt=s.values.altitude;s.override.pitch=false;
    s.override.altHold=false;s.targets.pitch=null;
   }
   if(cmd&&f.altitudeHoldConfirmed===true&&s.capture.pitch==="ALT_ACQ"){
-   s.capture.pitch="ALT_HOLD";s.modes.vertical="ALT_HLD";
+   s.earlyTakeoffThrustInhibit=false;s.capture.pitch="ALT_HOLD";s.modes.vertical="ALT_HLD";s.altHoldReferenceFt=s.altAcquireReferenceFt??s.values.altitude;s.altAcquireReferenceFt=null;
    s.override.pitch=false;s.targets.pitch=null;s.armed.pitch=null;
    if(s.autoThrottleArm){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
   }
@@ -533,10 +609,10 @@ function transition(state,action){
  }
  if(action.type==="FD"){
   if(!["left","right"].includes(action.side)||typeof action.on!=="boolean")throw Error("Invalid FD position");
-  s.fd[action.side]=action.on;
+  s.fd[action.side]=action.on;if(!action.on)s.togaFdAutoPopUp=false;
   // FCOM 4.10.19: both F/D OFF retract command bars, but an already
   // engaged A/P keeps flying its selected modes. Never clear an active AP.
-  if(!s.fd.left&&!s.fd.right&&!s.modes.autopilot)clearModes(s);
+  if(!s.fd.left&&!s.fd.right&&!s.modes.autopilot)clearGuidance(s);
   if(action.on)s.flightDirectorBarsRetracted=false;
   return done();
  }
@@ -549,8 +625,15 @@ function transition(state,action){
  }
  if(action.type==="AT_ARM"){
   if(typeof action.armed!=="boolean")throw Error("Invalid A/T switch");
+  if(action.armed&&s.electrical.mcpPower!==true)return rejected(s,'MCP_BUS_OR_CB_NOT_POWERED');
+  if(s.autoThrottleArm===action.armed)return done();
   s.autoThrottleArm=action.armed;
-  if(!action.armed){s.modes.thrust=null;s.autoThrustByPitch=false;s.lvlChgPhase='UNKNOWN';}
+  if(!action.armed){s.modes.thrust=null;s.togaAtMode=null;s.autoThrustByPitch=false;s.lvlChgPhase='UNKNOWN';s.lvlChgManualArm=false;s.landing.gaArmed=false;}
+  else if(s.togaActive){s.modes.thrust='ARM';s.togaAtMode='ARM';}
+  else if(s.earlyTakeoffThrustInhibit)s.modes.thrust='ARM';
+  else if(s.nav.gs&&s.dualApproach.retard!==true){s.modes.thrust='SPEED';s.autoThrustByPitch=true;}
+  else if(s.modes.vertical==='VNAV'&&s.fmcGuidance?.vertical){s.modes.thrust=s.fmcGuidance.thrust==='FMC SPD'?'FMC_SPD':s.fmcGuidance.thrust;}
+
   else if(s.capture.pitch==="ALT_ACQ"){s.modes.thrust="SPEED";s.autoThrustByPitch=true;}
   else if(s.modes.vertical==="LVL_CHG")setLvlChgThrust(s);
   else if(autoSpeedPitch(s.modes.vertical)){
@@ -561,20 +644,24 @@ function transition(state,action){
  if(s.electrical.mcpPower!==true)return rejected(s,"MCP_BUS_OR_CB_NOT_POWERED");
  if(action.type==="SPEED_MODE"){
   if(!["IAS","MACH"].includes(action.mode))throw Error("Unknown IAS/MACH display mode");
-  if(s.modes.vertical==="VNAV"||(s.togaActive&&s.togaPhase==="GA"&&!s.togaSingleEngine))return rejected(s,"IAS_MACH_DISPLAY_BLANK");
+  if(speedBlank(s))return rejected(s,'IAS_MACH_DISPLAY_BLANK');
   changeSpeedMode(s,action.mode);return done();
  }
  if(action.type==="VALUE"){
   const id=action.id,v=action.value;
   if(!Rules?.valid||!Rules.valid(id,v))throw Error("MCP value out of FCOM Chapter 4 range or increment");
+  if(['speed','machHundredths'].includes(id)&&speedBlank(s))return rejected(s,'IAS_MACH_DISPLAY_BLANK');
+  if(id==='verticalSpeed'&&s.armed.pitch==='V/S'){
+   selectPitch(s,'VS');s.armed.pitch=null;
+  }else if(id==='verticalSpeed'&&s.modes.vertical!=='VS')return rejected(s,'VERTICAL_SPEED_DISPLAY_BLANK');
   const old=s.values[id];s.values[id]=v;
-  if(id==='altitude'&&s.modes.vertical==='LVL_CHG')setLvlChgThrust(s);
-  if(id==="altitude"&&s.capture.pitch==="ALT_ACQ"&&v!==old){
+  if(id==='altitude'&&s.modes.vertical==='LVL_CHG'&&s.modes.thrust!=='THR_HLD')setLvlChgThrust(s);
+  if(id==="altitude"&&s.capture.pitch==="ALT_ACQ"&&Math.abs(v-(s.altAcquireReferenceFt??old))>100){
    // Any real MCP ALT detent during ALT ACQ cancels capture. Resume V/S
    // at the OBSERVED instantaneous rate, not the pre-capture selected rate.
    // MCP display is quantized to its existing 50-fpm selector increments;
    // the plant retains its continuous present vertical speed.
-   s.capture.pitch=null;s.modes.vertical="VS";s.override.pitch=false;
+   s.capture.pitch=null;s.altAcquireReferenceFt=null;s.modes.vertical="VS";s.override.pitch=false;
    s.armed.pitch=null;s.targets.pitch=null;
    if(Number.isFinite(s.flight?.verticalSpeedFpm)){
     const observedVS=Math.max(-5000,Math.min(5000,s.flight.verticalSpeedFpm));
@@ -587,11 +674,19 @@ function transition(state,action){
    // FCOM 4.10.10/11: arming is relative to present aircraft altitude,
    // not the previous MCP selector value. No unverified altitude assumption.
    s.armed.pitch="V/S";
-  }
+  }else if(id==='altitude'&&atSelectedAltitude(s)&&s.armed.pitch==='V/S')s.armed.pitch=null;
   return done();
  }
  if(action.type!=="BUTTON"||!buttons.includes(action.id))throw Error("Unrecognized MCP mode command");
  const id=action.id;
+ // Source of truth for the protected phase: hardware and all API entry points
+ // obey exactly the same interlock. An existing channel can always disconnect.
+ if(togaProtected(s)&&(
+   vertical.includes(id)||id==='APP'||lateral.includes(id)||
+   isAp(id)&&id!==s.modes.autopilot&&id!==s.dualApproach.second))
+  return rejected(s,isAp(id)?'NEW_AP_ENGAGEMENT_INHIBITED_BELOW_400_RA':
+   vertical.includes(id)?'TOGA_PITCH_PROTECTED_BELOW_400_RA':'TOGA_ROLL_PROTECTED_BELOW_400_RA');
+ if(s.togaActive&&id==='APP')return rejected(s,'TOGA_APP_INCOMPATIBLE');
  if(id==="APP"){
   // Independent APP/LOC pushbutton intent; capture stays FCC-verified.
   if(s.pending.approach&&s.nav.loc&&s.nav.gs)
@@ -641,6 +736,18 @@ function transition(state,action){
   return done();
  }
  if(id.startsWith("CMD_")||id.startsWith("CWS_")){
+  if(id===s.dualApproach.second){
+   s.dualApproach.second=null;s.dualApproach.coupled=false;s.dualApproach.flareArmed=false;
+   s.dualApproach.flareEngaged=false;s.dualApproach.retard=false;s.togaDual=false;return done();
+  }
+  if(id===s.modes.autopilot){
+   s.modes.autopilot=null;s.dualApproach={second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null};s.togaDual=false;
+   s.override={pitch:false,roll:false,altHold:false};s.targets={pitch:null,roll:null};
+   s.lastAutopilotDisengagement={reason:'ILLUMINATED_AP_ENGAGE_SWITCH',source:'COCKPIT_HARDWARE'};
+   if(!s.fd.left&&!s.fd.right)clearGuidance(s);
+   return done();
+  }
+  if(s.togaActive&&(s.togaDual||id.startsWith('CWS_')))return rejected(s,'TOGA_AP_CHANGE_REQUIRES_PITCH_MODE_EXIT');
   // FCOM SHI 4.10.19/4.20.2 permits CMD/CWS with both F/Ds OFF.
   // Neither F/D switch is an autopilot engagement interlock.
   // Engagement depends on control-wheel force, trim cutout and A/P bar.
@@ -661,7 +768,7 @@ function transition(state,action){
     s.dualApproach.flareArmed=false;s.dualApproach.flareEngaged=false;
     s.dualApproach.retard=false;return done();
    }
-   if(Number.isFinite(s.flight?.radioAltitudeFt)&&s.flight.radioAltitudeFt<800)
+   if(!Number.isFinite(s.flight?.radioAltitudeFt)||s.flight.radioAltitudeFt<=800)
     return rejected(s,'DUAL_AP_SELECTION_INHIBITED_BELOW_800_RA');
    if(s.flight?.dualIlsValid!==true)
     return rejected(s,'DUAL_AP_REQUIRES_MATCHING_NAV1_NAV2_ILS');
@@ -684,7 +791,16 @@ function transition(state,action){
   else s.lastAutopilotDisengagement=null;
   s.override={pitch:false,roll:false,altHold:false};
   s.targets={pitch:null,roll:null};
-  if(selected===id&&!s.fd.left&&!s.fd.right)clearModes(s);
+  if(s.togaActive&&id.startsWith('CMD_')){
+   const target=s.togaTargetKt,phase=s.togaPhase,priorThrust=s.modes.thrust;
+   exitToga(s);
+   if(Number.isFinite(target)){s.speedDisplayMode='IAS';s.values.speed=Rules.normalize('speed',target);s.modes.thrust='SPEED';}
+   selectPitch(s,'LVL_CHG');
+   if(phase==='TO'&&(!Number.isFinite(s.flight?.secondsSinceLiftoff)||s.flight.secondsSinceLiftoff<150)){
+    s.earlyTakeoffThrustInhibit=true;s.modes.thrust=s.autoThrottleArm?(['THR_HLD','N1'].includes(priorThrust)?priorThrust:'ARM'):null;
+   }
+   if(phase==='GA'||!s.modes.lateral)s.modes.lateral='HDG_SEL';
+  }
   return done();
  }
  // TO/GA is permitted with both F/D switches OFF. After 400 ft and
@@ -692,15 +808,16 @@ function transition(state,action){
  // falsely requiring the physical flight director selectors ON.
  const togaN1=s.togaActive===true&&id==='N1'&&
   Number.isFinite(s.flight?.radioAltitudeFt)&&s.flight.radioAltitudeFt>=400;
- if(!s.fd.left&&!s.fd.right&&!s.modes.autopilot&&!togaN1)
+ if(!s.fd.left&&!s.fd.right&&!s.modes.autopilot&&!togaN1&&!thrust.includes(id)&&!s.togaActive)
   return rejected(s,"FLIGHT_DIRECTOR_NOT_SELECTED");
  if(thrust.includes(id)){
   if(!s.autoThrottleArm)return rejected(s,"AUTOTHROTTLE_NOT_ARMED");
   // A/T SPEED is incompatible with LVL CHG's pitch-owned speed
   // hold, and N1 is incompatible with V/S/ALT HOLD A/T speed hold.
+  if(s.modes.vertical==='VNAV')return rejected(s,'FMC_OWNS_VNAV_THRUST');
   if(id==="SPEED"&&s.modes.vertical==="LVL_CHG"&&s.capture.pitch!=="ALT_ACQ")
    return rejected(s,"AT_SPEED_INCOMPATIBLE_WITH_LVL_CHG");
-  if(id==="N1"&&autoSpeedPitch(s.modes.vertical))
+  if(id==="N1"&&(autoSpeedPitch(s.modes.vertical)||s.capture.pitch==="ALT_ACQ"||s.nav.gs))
    return rejected(s,"AT_N1_INCOMPATIBLE_WITH_PITCH_SPEED_HOLD");
   if(s.togaActive){
    if(id!=='N1'||s.togaPhase!=='TO'||s.togaAtMode!=='ARM'||!togaN1)
@@ -708,7 +825,8 @@ function transition(state,action){
    s.modes.thrust='N1';return done();
   }
   const was=s.modes.thrust;
-  s.modes.thrust=was===id?null:id;
+  s.modes.thrust=was===id?'ARM':id;
+  if(s.modes.vertical==='LVL_CHG'&&id==='N1'){s.lvlChgManualArm=was===id;if(was!==id)s.earlyTakeoffThrustInhibit=false;}
   s.autoThrustByPitch=false;
   return done();
  }
@@ -721,6 +839,7 @@ function transition(state,action){
   s.selectors.vorLoc=false;
   s.capture.roll=null;s.override.roll=false;s.targets.roll=null;
   if(!s.pending.approach)s.armed.roll=null;
+  if(s.togaActive)s.togaRollDefault=null;
   return done();
  }
  if(vertical.includes(id)){
@@ -730,9 +849,21 @@ function transition(state,action){
    return rejected(s,"CAPTURED_APP_PITCH_MODE_LOCKED");
   if(s.nav.gs&&["ALT_HLD","LVL_CHG","VS"].includes(id))
    return rejected(s,"PITCH_MODE_INHIBITED_AFTER_GS_CAPTURE");
-  if(s.togaActive&&Number.isFinite(s.flight?.radioAltitudeFt)&&s.flight.radioAltitudeFt<400)
-   return rejected(s,"TOGA_PITCH_PROTECTED_BELOW_400_RA");
-  s.togaActive=false;s.togaPhase=null;s.togaSingleEngine=false;s.togaAtMode=null;s.togaTargetKt=null;
+  if(id==='ALT_HLD'&&s.capture.pitch==='ALT_HOLD'&&s.armed.pitch!=='V/S')return rejected(s,'ALT_HOLD_DESELECTION_INHIBITED');
+  if(id!=='ALT_HLD'&&atSelectedAltitude(s))return rejected(s,'ALT_HOLD_AT_SELECTED_ALTITUDE');
+  if(s.togaActive){
+   const ga=s.togaPhase==='GA',dual=s.togaDual,hadRoll=!!s.modes.lateral,target=s.togaTargetKt,priorThrust=s.modes.thrust;
+   if(dual&&s.flight?.gaSingleChannelTrimReady!==true)return rejected(s,'DUAL_GA_SINGLE_CHANNEL_TRIM_NOT_CONFIRMED');
+   exitToga(s);
+   if(ga&&!hadRoll&&!dual)s.modes.lateral='HDG_SEL';
+   if(ga&&!hadRoll&&dual){s.modes.lateral=null;s.override.roll=true;}
+   if(id==='LVL_CHG'&&Number.isFinite(target)){s.speedDisplayMode='IAS';s.values.speed=Rules.normalize('speed',target);s.modes.thrust='SPEED';}
+   selectPitch(s,id);
+   if(!ga&&['LVL_CHG','VS'].includes(id)&&(!Number.isFinite(s.flight?.secondsSinceLiftoff)||s.flight.secondsSinceLiftoff<150)){
+    s.earlyTakeoffThrustInhibit=true;s.modes.thrust=s.autoThrottleArm?(['THR_HLD','N1'].includes(priorThrust)?priorThrust:'ARM'):null;
+   }
+   return done();
+  }
   selectPitch(s,id);return done();
  }
  return rejected(s,"NOT_SUPPORTED");
@@ -745,7 +876,7 @@ function axisControl(s,powered){
  const ap=powered&&typeof s.modes.autopilot==="string"?s.modes.autopilot:"";
  const engaged=/^(?:CMD|CWS)_[AB]$/.test(ap);
  if(!engaged)return {pitch:"OFF",roll:"OFF"};
- if(s.togaActive===true)return {pitch:"CMD",roll:"CMD"};
+ if(s.togaActive===true&&!ap.startsWith("CWS_"))return {pitch:"CMD",roll:"CMD"};
  const manual=ap.startsWith("CWS_");
  return {pitch:manual||s.override.pitch||
    (!s.capture.pitch&&s.modes.vertical===null)?"CWS":"CMD",
@@ -771,17 +902,20 @@ function output(s){
   // Both explicitly selected buttons can illuminate while armed.
   // Actual LOC and G/S captures still require verified flight evidence.
   lamps.VOR_LOC=s.selectors.vorLoc===true;
+  if(s.capture.pitch==='ALT_HOLD'&&s.armed.pitch!=='V/S'&&(s.altHoldReferenceFt??s.values.altitude)===s.values.altitude)lamps.ALT_HLD=false;
+  if(s.capture.pitch==='ALT_ACQ')lamps.LVL_CHG=lamps.VS=false;
+  if(s.togaActive&&s.togaRollDefault==='HDG_SEL'&&!s.modes.lateral&&!s.capture.roll)lamps.HDG_SEL=true;
  }
  return {schema:"B737_MCP_AFDS_OUTPUT_V1",power:s.electrical.mcpPower,course2Power:s.electrical.course2Power,powerEvidence:s.electrical.feed,
   electricalRevision:s.electrical.rawRevision,feedStatus:{electronic1:s.electrical.electronic1,dc1:s.electrical.dc1,batteryBus:s.electrical.batteryBus},lamps,values:{...s.values},
-   speedDisplayMode:s.speedDisplayMode,bankAngleLimit:s.bankAngleLimit,displayBlank:{speed:s.modes.vertical==="VNAV"||(s.togaActive===true&&s.togaPhase==="GA"&&!s.togaSingleEngine),
+   speedDisplayMode:s.speedDisplayMode,bankAngleLimit:s.bankAngleLimit,displayBlank:{speed:speedBlank(s),
     verticalSpeed:s.modes.vertical!=="VS"},
    controls:{fd:{...s.fd},atArm:s.autoThrottleArm},
   speedLimit:SpeedLimit?.view(s.speedLimit)??null,
   flightDirectorBarsRetracted:s.flightDirectorBarsRetracted,
   lastAutopilotDisengagement:s.lastAutopilotDisengagement?{...s.lastAutopilotDisengagement}:null,
-  modes:{...s.modes},fmcGuidance:s.fmcGuidance?{...s.fmcGuidance}:null,togaActive:s.togaActive===true,togaPhase:s.togaPhase,togaAtMode:s.togaAtMode,togaTargetKt:s.togaTargetKt,togaSingleEngine:s.togaSingleEngine===true,dualApproach:{...s.dualApproach},lvlChgPhase:s.lvlChgPhase,axisControl:axisControl(s,powered),
-  armed:{...s.armed},capture:{...s.capture},nav:{...s.nav},
+  modes:{...s.modes},fmcGuidance:s.fmcGuidance?{...s.fmcGuidance}:null,togaActive:s.togaActive===true,togaPhase:s.togaPhase,togaAtMode:s.togaAtMode,togaTargetKt:s.togaTargetKt,togaSingleEngine:s.togaSingleEngine===true,togaDual:s.togaDual,togaFdAutoPopUp:s.togaFdAutoPopUp,togaRollDefault:s.togaRollDefault,landing:{...s.landing},earlyTakeoffThrustInhibit:s.earlyTakeoffThrustInhibit,dualApproach:{...s.dualApproach},lvlChgPhase:s.lvlChgPhase,axisControl:axisControl(s,powered),
+  armed:{...s.armed},capture:{...s.capture},altAcquireReferenceFt:s.altAcquireReferenceFt,altHoldReferenceFt:s.altHoldReferenceFt,nav:{...s.nav},
   flight:s.flight?{...s.flight}:null,
   axisDemand:{pitch:s.targets.pitch,roll:s.targets.roll},
   pending:{...s.pending},selectors:{...s.selectors},rejection:s.lastRejection,
@@ -789,3 +923,4 @@ function output(s){
 }
 return Object.freeze({STATES,MODE_OWNERS,autoSpeedPitch,axisControl,initialState,globalPowerPossible,transition,output});
 });
+

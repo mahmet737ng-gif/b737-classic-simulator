@@ -52,10 +52,11 @@
   const at=ctx.atArmed===true;
   const altitude=safe(ctx.radioAltitudeFt,Infinity),postTouchdown=ctx.touchedDown===true;
   const canGA=(airborne&&altitude<2000&&ctx.isTakeoffMode!==true)||
-   (postTouchdown&&safe(ctx.sinceTouchdownSec,Infinity)<=2);
+   (postTouchdown&&safe(ctx.sinceTouchdownSec,Infinity)<2);
   if(!airborne&&ctx.groundReady!==true&&!postTouchdown)return {...previous,reason:'GROUND_TAKEOFF_NOT_ARMED'};
   if(airborne&&!canGA)return {...previous,reason:'GA_NOT_AVAILABLE'};
   const phase=airborne||postTouchdown?'GA':'TO';
+  const atEngage=at&&(phase==='TO'||ctx.atGaArmed!==false&&(!postTouchdown||safe(ctx.sinceTouchdownSec,Infinity)<2));
   const autoPop=phase==='TO'?eligibleTakeoffFdPopUp(ctx):
    ctx.allowFdAutoEngage===true&&altitude<2000;
   // Pressing TO/GA on the runway is permitted with BOTH FD switches OFF.
@@ -74,21 +75,22 @@
    takeoffIncrementKt:increment,previousIasKt:target,
    fdPitchDeg:phase==='TO'?(target<60?-10:15):single?13:15,
    fdRollTrackDeg:safe(ctx.groundTrackDeg,0),
-   thrustDemand:at&&engines>0?(phase==='TO'?'TAKEOFF_LIMIT':'GA_REDUCED'):'NONE',
-   atMode:at&&engines>0?(phase==='TO'?'N1':'GA'):'',
+   thrustDemand:atEngage&&engines>0?(phase==='TO'?'TAKEOFF_LIMIT':'GA_REDUCED'):'NONE',
+   atMode:atEngage&&engines>0?(phase==='TO'?'N1':'GA'):'',
    pitchMode:'TO/GA',rollMode:phase==='TO'&&ctx.takeoffRollHdGSel===true?'HDG SEL':'',
    afdsMode:dual?'CMD':'FD',apDisengage:(ctx.apChannels??0)>0&&!dual,
    targetSpeedKt:phase==='TO'?(single?Math.max(safe(ctx.v2Kt,v2),v2):v2+increment):
     single?Math.max(safe(ctx.v2Kt,0),approachTarget):approachTarget,
    atLimit:phase==='TO'?'TO':'G/A',singleEngine:single,gaFullReady:false,
    // First GA press is reduced GA; first TO press selects FMC takeoff N1.
-   throttleFraction:at&&engines>0?(phase==='TO'?1:.86):0,
+   throttleFraction:atEngage&&engines>0?(phase==='TO'?1:.86):0,
    reason:phase==='TO'?'TAKEOFF_FD':'GO_AROUND_FD'};
  }
  function press(previous,ctx={}){
   if(previous.phase==='TO'&&previous.presses>=1&&previous.atMode)return {...previous,reason:'TAKEOFF_ALREADY_ACTIVE'};
   if(previous.phase!=='GA'||previous.presses<1)return engage(previous,ctx);
-  if(ctx.atArmed!==true||engineCount(ctx)<1)return {...previous,reason:'GA_AUTOTHROTTLE_NOT_AVAILABLE'};
+  if(ctx.atArmed!==true||engineCount(ctx)<1||previous.atMode!=='GA')return {...previous,reason:'GA_AUTOTHROTTLE_NOT_AVAILABLE'};
+  if(previous.presses>=2)return {...previous,reason:'FULL_GA_ALREADY_ACTIVE'};
   if(previous.gaFullReady!==true)return {...previous,reason:'WAIT_REDUCED_GA_N1'};
   return {...previous,presses:2,thrustDemand:'GA_FULL',throttleFraction:1,
    reason:'FULL_GO_AROUND_N1'};
@@ -124,7 +126,9 @@
      reason:'ENGINE_FAILURE_DURING_TAKEOFF'};
    }
   }
-  if(ctx.atArmed===false||observedEngines===0){next.atMode='';next.thrustDemand='NONE';next.throttleFraction=0;}
+  if(ctx.atArmed===false||observedEngines===0){next.atMode='';next.thrustDemand='NONE';next.throttleFraction=0;next.gaFullReady=false;}
+  // Re-arming a disconnected A/T must not restore stale TO/GA thrust.
+  if(ctx.atArmed===true&&next.atMode===''&&observedEngines!==0){next.atMode='ARM';next.thrustDemand='ARM';}
   if(previous.phase==='TO'){
    // Fixed ground-roll cue, then a predictive IAS director after positive
    // climb is established. MCP V2 stays the speed reference for this mode.
@@ -167,7 +171,7 @@
   }
   if(previous.phase==='GA'){
    // Reduced GA has to be achieved before a second TOGA press can ask full N1.
-   next.gaFullReady=ctx.reducedGaN1Reached===true||previous.gaFullReady;
+   next.gaFullReady=next.atMode==='GA'&&(ctx.reducedGaN1Reached===true||previous.gaFullReady);
    if(!next.singleEngine&&ctx.airborne===true){
     next.climbQualifiedSec=safe(ctx.vsFpm,0)>=1000?previous.climbQualifiedSec+dtSec:0;
     next.speedGuidanceActive=previous.speedGuidanceActive||next.climbQualifiedSec>=.75;
@@ -203,3 +207,4 @@
  return Object.freeze({VERSION,FCOM_TAKEOFF_INCREMENT_KT,eligibleTakeoffFdPopUp,
   initial,engage,press,advance,selectN1,fma});
 });
+

@@ -154,48 +154,16 @@ function hardwareCommand(e){
  }
  function requestMode(id){
  if(!id)return;
- // The source-grounded TO/GA FCC controls pitch until 400 ft RA, not an
- // unrelated MCP pushbutton. Also inhibit a new single A/P engagement below
- // the takeoff/go-around floor. A dual A/P already engaged for FLARE is
- // handled by the TO/GA FCC logic and is not a new MCP button selection.
- const t=window.B737UnifiedTOGACh4V1?.getState?.();
- const f=window.B737UnifiedFlightScenarioV1?.getState?.();
- if(t?.phase==='TO'&&id==='N1'&&
-    (f?.airborne!==true||!Number.isFinite(f.radioAltitudeFt)||
-     f.radioAltitudeFt<400||t.atMode!=='ARM')){
-  state={...state,lastRejection:'TOGA_N1_REQUIRES_ARM_ABOVE_400_RA',
-   revision:state.revision+1};
-  project();notify();return Core.output(state);
- }
- if((t?.phase==='TO'||t?.phase==='GA')&&f?.airborne===true&&
-    Number.isFinite(f.radioAltitudeFt)&&f.radioAltitudeFt<400){
-  const lockedPitch=['VNAV','LVL_CHG','VS','ALT_HLD'].includes(id);
-  const lockedAp=/^(?:CMD|CWS)_[AB]$/.test(id);
-  if(lockedPitch||lockedAp){
-   state={...state,lastRejection:lockedPitch?'TOGA_PITCH_PROTECTED_BELOW_400_RA':
-    'NEW_AP_ENGAGEMENT_INHIBITED_BELOW_400_RA',revision:state.revision+1};
-   project();notify();return Core.output(state);
-  }
- }
- // FCOM 4.20.16: engaging CMD after the FD-only takeoff at >=400ft
- // terminates TO/GA; pitch automatically becomes LVL CHG / MCP SPD,
- // with HDG SEL roll retained unless the crew has selected another mode.
- if(t?.phase==='TO'&&/^CMD_[AB]$/.test(id)&&f?.airborne===true&&
-    Number.isFinite(f.radioAltitudeFt)&&f.radioAltitudeFt>=400){
-  state=Core.transition(state,{type:'BUTTON',id});
-  if(state.modes.autopilot===id){
-   if(state.modes.vertical!=='LVL_CHG'){
-    // Takeoff CMD transition retains the FCC speed target (V2+profile).
-    const target=Math.round(t.targetSpeedKt);
-    if(Number.isFinite(target)&&target>=110&&target<=340){
-     state=Core.transition(state,{type:'VALUE',id:'speed',value:target});
-     state.modes.thrust='SPEED'; // preserve target during atomic transition
-    }
-    state=Core.transition(state,{type:'BUTTON',id:'LVL_CHG'});
-   }
-   if(!state.modes.lateral)state=Core.transition(state,{type:'BUTTON',id:'HDG_SEL'});
-  }
-  project();notify();return Core.output(state);
+ // Use a fresh qualified simulated RA at the interaction boundary, but
+ // leave every command decision and transition in the deterministic core.
+ const out=Core.output(state),sim=window.B737UnifiedFlightScenarioV1;
+ const f=sim?.getDiagnostics?.()?.active===true?sim.getState?.():null;
+ if(out.togaActive&&Number.isFinite(f?.radioAltitudeFt)){
+  state=Core.transition(state,{type:'FLIGHT_OBSERVATION',sample:{
+   schema:'B737_AFDS_FLIGHT_OBSERVATION_V1',confirmed:true,source:'SIMULATED_FCC',
+   radioAltitudeFt:f.radioAltitudeFt,altitudeFt:f.altitudeFt,iasKt:f.iasKt,
+   verticalSpeedFpm:f.vsFpm,onGround:f.airborne===false,flightElapsedSec:f.elapsedSec
+  }});
  }
  if(id==='LNAV'||id==='VNAV')window.B737UnifiedFccFlightV1?.refreshFmcGuidance?.();
  refreshSecondApproachChannel(id);
@@ -344,10 +312,11 @@ window.B737McpAFDSBridgeV1=Object.freeze({
  observeFlight:sample=>send({type:"FLIGHT_OBSERVATION",sample}),
  observeFmcGuidance:sample=>send({type:'FMC_GUIDANCE',sample}),
  observeAltitudeCapture:sample=>send({type:"FCC_ALTITUDE_CAPTURE",...sample}),
- beginToga:(dualApGA,singleEngine,phase)=>send({type:'TOGA_ENGAGED',confirmed:true,
-  source:'SIMULATED_FCC',phase,dualApGA:dualApGA===true,singleEngine:singleEngine===true}),
+ beginToga:(dualApGA,singleEngine,phase,initial={})=>send({type:'TOGA_ENGAGED',confirmed:true,
+  source:'SIMULATED_FCC',phase,dualApGA:dualApGA===true,singleEngine:singleEngine===true,...initial}),
  updateTogaStatus:sample=>send({type:'TOGA_STATUS',confirmed:true,source:'SIMULATED_FCC',...sample}),
  releaseToga:()=>send({type:'TOGA_RELEASE',confirmed:true,source:'SIMULATED_FCC'}),
+ resetFlightEvidence:()=>send({type:'FLIGHT_RESET',confirmed:true,source:'SIMULATED_FCC'}),
  updateTogaEngine:singleEngine=>send({type:'TOGA_ENGINE_STATUS',confirmed:true,
   source:'SIMULATED_FCC',singleEngine:singleEngine===true}),
  disconnectConfirmed:sample=>{
@@ -364,3 +333,4 @@ window.B737McpAFDSBridgeV1=Object.freeze({
  reset:()=>{window.dispatchEvent(new CustomEvent("b737:afds-owner-reset"));send({type:"RESET"});lastElectrical="";electrical();return Core.output(state);}
 });
 })();
+

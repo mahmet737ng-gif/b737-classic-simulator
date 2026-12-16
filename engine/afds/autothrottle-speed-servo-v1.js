@@ -57,7 +57,7 @@
   if(m.power!==true)return deactivated('MCP_NOT_POWERED');
   if(m.controls?.atArm!==true)return deactivated('AT_NOT_ARMED');
   const fmc=m.modes?.thrust==='FMC_SPD'&&m.modes?.vertical==='VNAV'&&m.fmcGuidance?.vertical===true;
-  if(m.togaActive||(m.modes?.vertical==='LVL_CHG'&&m.capture?.pitch!=='ALT_ACQ')||(m.modes?.thrust!=='SPEED'&&!fmc))return deactivated('AT_SPEED_NOT_ENGAGED');
+  if(m.togaActive||m.earlyTakeoffThrustInhibit||(m.modes?.vertical==='LVL_CHG'&&m.capture?.pitch!=='ALT_ACQ')||(m.modes?.thrust!=='SPEED'&&!fmc))return deactivated('AT_SPEED_NOT_ENGAGED');
   const requested=fmc?m.fmcGuidance.targetKt:Speed?.targetIas(m,flight);
   const target=Number.isFinite(m.speedLimit?.effectiveCommandKt)&&Math.abs(m.speedLimit.selectedCasKt-requested)<1?m.speedLimit.effectiveCommandKt:requested;
   if(!finite(target,80,450))return deactivated('IAS_MACH_TARGET_UNAVAILABLE');
@@ -105,3 +105,4 @@
  }
  return Object.freeze({VERSION,initial,step,holdN1,throttleForN1,resolveN1Limit,n1Feedback});
 });
+

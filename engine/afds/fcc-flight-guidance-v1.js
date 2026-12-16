@@ -32,7 +32,11 @@
    reasons:[],status:'INACTIVE',altAcquireConfirmed:false,altitudeHoldConfirmed:false};
   if(flight?.schema!=='B737_FLIGHT_SCENARIO_STATE_V1'||mcp?.power!==true)
    return {...out,status:'NO_ACTIVE_POWERED_FLIGHT_SOURCE'};
-  const m=mcp.modes||{},a=mcp.axisControl||{},v=mcp.values||{};
+  const m=mcp.modes||{},a=mcp.axisControl||{},v={...(mcp.values||{})};
+  // ALT ACQ uses its latched acquisition target until the MCP core
+  // authorizes a >100 ft cancellation. A single detent must not silently
+  // redirect the plant and invalidate the still-annunciated capture.
+  if(mcp.capture?.pitch==='ALT_ACQ'&&valid(mcp.altAcquireReferenceFt))v.altitude=mcp.altAcquireReferenceFt;
   const active=/^(?:CMD|CWS)_[AB]$/.test(m.autopilot||'');
   const cmd=active&&(m.autopilot.startsWith('CMD_'));
   const pAxis=active?a.pitch:null,rAxis=active?a.roll:null;
@@ -140,7 +144,7 @@
    out.pitchValid=true;
   }else if(pitchMode==='ALT_HLD'||mcp.capture?.pitch==='ALT_HOLD'){
    if(!valid(out.state.altitudeHoldFt))
-    out.state.altitudeHoldFt=mcp.capture?.pitch==='ALT_HOLD'&&valid(v.altitude)?
+    out.state.altitudeHoldFt=valid(mcp.altHoldReferenceFt)?mcp.altHoldReferenceFt:mcp.capture?.pitch==='ALT_HOLD'&&valid(v.altitude)?
      v.altitude:flight.altitudeFt;
    out.actions.push({type:'ALTITUDE',value:out.state.altitudeHoldFt});
    out.pitchCommandDeg=pitchForVs(altitudeVs(out.state.altitudeHoldFt));
@@ -190,7 +194,14 @@
   }else if(mcp.capture?.pitch==='ALT_ACQ'&&valid(v.altitude)){
    acquireAltitude(v.altitude);
   }else if(active)out.reasons.push('PITCH_MODE_CWS_OR_NO_COMMAND');
-  if(nav?.togaActive===true){
+  if(nav?.togaActive===true&&mcp.togaActive!==false){
+   // During a dual A/P GA, capture is conditional on the same trim readiness
+   // used by the MCP interlock. Never command ALT ACQ while pitch is locked.
+   const gaAcquiring=cmd&&mcp.togaPhase==='GA'&&flight.radioAltitudeFt>=400&&
+    (!mcp.togaDual||mcp.flight?.gaSingleChannelTrimReady===true)&&acquireAltitude(v.altitude);
+   if(gaAcquiring){
+    out.actions=out.actions.filter(a=>['HEADING','BANK_LIMIT','ALT_ACQ','ALTITUDE'].includes(a.type));
+   }else{
    // Go-around pitch remains commanded while a separately selected roll
    // mode can replace track-hold above 400ft per FCOM 4.20.24-26.
    const rollSelected=!!m.lateral;
@@ -209,6 +220,7 @@
     out.actions.push({type:'PITCH',value:clamp(nav.togaPitchDeg??15,-10,15)});
     if(!rollSelected&&Number.isFinite(nav.togaTrackDeg))
      out.actions.push({type:'HEADING',value:norm(nav.togaTrackDeg)});
+   }
    }
   }
   // Independent axes: an active pitch mode never authorizes a roll cue,
@@ -243,3 +255,4 @@
  }
  return Object.freeze({VERSION,createState,evaluate});
 });
+

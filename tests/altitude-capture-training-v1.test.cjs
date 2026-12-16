@@ -28,7 +28,7 @@ function runCapture({vsFpm=1800,target=7000,gapFt=100,step=.1,changeAt=null}={})
    altitudeFt:scene.altitudeFt};
   if(changeAt!==null&&cancelAt===null&&now>=changeAt){
    const exact=scene.vsFpm,alt=scene.altitudeFt;
-   mcp=MCP.transition(mcp,{type:'VALUE',id:'altitude',value:target+100});
+   mcp=MCP.transition(mcp,{type:'VALUE',id:'altitude',value:target+200});
    cancelAt=now;cancelSample={exact,alt,selected:mcp.values.verticalSpeed,
     capture:mcp.capture.pitch,mode:mcp.modes.vertical};
   }
@@ -107,7 +107,7 @@ test('FCC, flight plant, MCP and FMA agree from ALT ACQ to ALT HOLD within 10 s'
   assert.ok(Math.abs(r.scene.vsFpm)<40);
  }
 });
-test('first 100ft MCP detent cancels ALT ACQ and keeps instantaneous VS',()=>{
+test('MCP change greater than 100ft cancels ALT ACQ and keeps instantaneous VS',()=>{
  const r=runCapture({vsFpm:1800,gapFt:110,changeAt:2.1});
  assert.notEqual(r.cancelAt,null);
  assert.equal(r.cancelSample.capture,null);
@@ -117,18 +117,21 @@ test('first 100ft MCP detent cancels ALT ACQ and keeps instantaneous VS',()=>{
  assert.equal(r.mcp.capture.pitch,null);
  assert.equal(r.mcp.modes.vertical,'VS');
  assert.equal(r.scene.target.verticalMode,'VS');
- assert.equal(r.mcp.values.altitude,7100);
+ assert.equal(r.mcp.values.altitude,7200);
  assert.equal(r.trace.at(-1).fma,'V/S');
  assert.ok(Math.abs(r.trace.at(-1).vs-r.cancelSample.exact)<500,
   'Rate continuity is maintained after changing MCP altitude');
  assert.ok(r.holdAt===null,'must not auto-engage ALT HOLD after cancelling capture');
 });
-test('MCP change below 100ft still cancels when the selector value actually changes',()=>{
+test('MCP change of 100ft retains capture; next detent beyond 100ft cancels',()=>{
  let m=mcpState(7000);
- m.capture.pitch='ALT_ACQ';m.flight={verticalSpeedFpm:-1473,altitudeFt:7230};
+ m.capture.pitch='ALT_ACQ';m.altAcquireReferenceFt=7000;m.flight={verticalSpeedFpm:-1473,altitudeFt:7230};
  m=MCP.transition(m,{type:'VALUE',id:'altitude',value:7100});
+ assert.equal(m.capture.pitch,'ALT_ACQ');
+ m=MCP.transition(m,{type:'VALUE',id:'altitude',value:7200});
  assert.equal(m.capture.pitch,null);
  assert.equal(m.modes.vertical,'VS');
  assert.equal(m.values.verticalSpeed,Numeric.normalize('verticalSpeed',-1473));
  assert.equal(FMA.fromMcp(MCP.output(m),'FO').pitch.active,'V/S');
 });
+

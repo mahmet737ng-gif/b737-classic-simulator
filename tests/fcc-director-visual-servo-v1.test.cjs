@@ -8,7 +8,7 @@ function boot(toga=null){
  const callbacks={},published=[];let currentMs=100;
  const scenario=Flight.newScenario({airport:'OIII',preset:'MANUAL',airborne:true,
   altitudeFt:6000,speedKt:220,headingDeg:85,vsFpm:0});
- const modes={power:true,controls:{fd:{left:true,right:true}},modes:{autopilot:'CMD_A',
+ const modes={power:true,togaActive:!!toga,togaPhase:toga?.phase??null,controls:{fd:{left:true,right:true}},modes:{autopilot:'CMD_A',
   vertical:'VS',lateral:'HDG_SEL'},axisControl:{pitch:'CMD',roll:'CMD'},
   values:{speed:220,heading:134,altitude:10000,verticalSpeed:2000},bankAngleLimit:20,
   speedDisplayMode:'IAS',capture:{pitch:null,roll:null}};
@@ -61,3 +61,4 @@ test('TOGA ground pitch bars instantly show FCOM -10 and +15, then speed command
  assert.ok(updated<15&&updated>=15-.55-1e-7);
  assert.equal(r.get(2).pitchDeg,updated);
 });
+

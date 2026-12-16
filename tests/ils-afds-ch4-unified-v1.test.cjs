@@ -185,7 +185,7 @@ test('matching NAV receivers allow second CMD above 800 RA; FLARE arms below 150
  push({type:'FLIGHT_OBSERVATION',sample:sample({...ev,radioAltitudeFt:25})});
  assert.equal(s.dualApproach.retard,true);
  assert.equal(FMA.fromMcp(MCP.output(s),'CAPT').at.active,'RETARD');
- push({type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',dualApGA:true});
+ push({type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',phase:'GA',dualApGA:true});
  assert.equal(s.nav.loc,false);assert.equal(s.nav.gs,false);
  assert.equal(s.capture.pitch,null);assert.equal(s.dualApproach.second,'CMD_B');
 });
@@ -259,7 +259,7 @@ test('Unqualified TOGA transition cannot clear genuine captured ILS',()=>{
  const rejected=MCP.transition(state,{type:'TOGA_ENGAGED',source:'MANUAL',confirmed:false});
  assert.equal(rejected.nav.gs,true);
  assert.equal(rejected.lastRejection,'TOGA_REQUIRES_CONFIRMED_FCC');
- const accepted=MCP.transition(state,{type:'TOGA_ENGAGED',source:'SIMULATED_FCC',confirmed:true});
+ const accepted=MCP.transition(state,{type:'TOGA_ENGAGED',source:'SIMULATED_FCC',confirmed:true,phase:'GA'});
  assert.equal(accepted.nav.gs,false);
  assert.equal(accepted.pending.approach,false);
  assert.equal(accepted.togaActive,true);
@@ -281,7 +281,7 @@ test('Mehrabad RWY29L five-mile ILS initial state follows 3.30 degree descent an
 test('Two-engine GA blanks MCP IAS/MACH; single-engine GA preserves target display',()=>{
  const base=powered();
  const go=(singleEngine)=>MCP.transition(base,{
-  type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',singleEngine});
+  type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',phase:'GA',singleEngine});
  assert.equal(MCP.output(go(false)).displayBlank.speed,true);
  assert.equal(MCP.output(go(true)).displayBlank.speed,false);
  assert.equal(MCP.output(go(false)).axisControl.pitch,'OFF');
@@ -367,7 +367,7 @@ test('captured APP exits only with FCOM-authorized TOGA, two FD OFF after AP rem
  a.push({type:'BUTTON',id:'APP'});
  assert.equal(a.get().pending.approach,true,'reselection after proper reset succeeds');
  const b=captured();
- b.push({type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',dualApGA:false});
+ b.push({type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',phase:'GA',dualApGA:false});
  assert.equal(b.get().pending.approach,false);
  assert.equal(b.get().togaActive,true);
  const c=captured();
@@ -492,13 +492,15 @@ test('TOGA and reset clear both independently selected MCP buttons',()=>{
  push({type:'BUTTON',id:'VOR_LOC'});push({type:'BUTTON',id:'APP'});
  assert.equal(MCP.output(s).lamps.APP,true);
  assert.equal(MCP.output(s).lamps.VOR_LOC,true);
- push({type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC'});
+ push({type:'TOGA_ENGAGED',confirmed:true,source:'SIMULATED_FCC',phase:'GA'});
  assert.equal(MCP.output(s).lamps.APP,false);
  assert.equal(MCP.output(s).lamps.VOR_LOC,false);
  assert.equal(s.selectors.vorLoc,false);
+ push({type:'FLIGHT_OBSERVATION',sample:sample({radioAltitudeFt:500})});
  push({type:'BUTTON',id:'VOR_LOC'});
  assert.equal(MCP.output(s).lamps.VOR_LOC,true);
  s=MCP.transition(s,{type:'RESET'});
  assert.equal(s.selectors.vorLoc,false);
  assert.equal(s.pending.approach,false);
 });
+

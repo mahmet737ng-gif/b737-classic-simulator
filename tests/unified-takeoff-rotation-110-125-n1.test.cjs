@@ -92,7 +92,7 @@ test('Integration wires automatic FD follow and manual control distinctly',()=>{
  assert.ok(mode.includes("s.togaActive===true&&id==='N1'"));
 });
 
-test('real MCP mode core permits N1 after 400 RA with both F/D switches OFF only in TOGA',()=>{
+test('real MCP mode core protects N1 below 400 RA during TOGA; independent A/T N1 otherwise needs no FD',()=>{
  const fresh=()=>{const s=MCP.initialState();
   s.electrical.mcpPower=true;s.autoThrottleArm=true;
   s.togaActive=true;s.togaPhase='TO';s.togaAtMode='ARM';s.flight={radioAltitudeFt:450};
@@ -103,7 +103,7 @@ test('real MCP mode core permits N1 after 400 RA with both F/D switches OFF only
  const blocked=MCP.transition(early,{type:'BUTTON',id:'N1'});
  assert.notEqual(blocked.modes.thrust,'N1');
  const withoutToga=fresh();withoutToga.togaActive=false;
- assert.notEqual(MCP.transition(withoutToga,{type:'BUTTON',id:'N1'}).modes.thrust,'N1');
+ assert.equal(MCP.transition(withoutToga,{type:'BUTTON',id:'N1'}).modes.thrust,'N1');
 });
 
 test('published static FLT PHASE HTML includes actual manual FD-follow control',()=>{
@@ -113,3 +113,4 @@ test('published static FLT PHASE HTML includes actual manual FD-follow control',
  assert.match(html,/id="flightManualPitchApply"/);
  assert.match(html,/data-training-manual-fd="TRAINER-MANUAL-PITCH-0001"/);
 });
+
