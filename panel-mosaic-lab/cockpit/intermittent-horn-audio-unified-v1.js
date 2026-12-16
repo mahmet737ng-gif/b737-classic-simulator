@@ -11,7 +11,7 @@
  // Approximate green-band trim limits: training model, not AFM dispatch data.
  const TRIM_GREEN_MIN=4.5,TRIM_GREEN_MAX=7.5;
  let ctx=null,buffer=null,source=null,gain=null,ready=false,armed=false;
- let loadPromise=null,testing=false,testTimer=null,testButton=null,testStatus=null;
+ let loadPromise=null,testing=false,testTimer=null;
  let lastError=null,lastDemand=false,lastSensorFingerprint='',panel=null,lastStatus='';
  let playCount=0,stopCount=0,unlockAttempts=0;
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
@@ -46,11 +46,7 @@
    if(s!==lastStatus){
      lastStatus=s;
      const node=$('intermittentHornStatus');if(node)node.textContent=s;
-     if(testStatus){
-       testStatus.textContent=lastError?'HORN ERROR':source?'HORN PLAYING':ready&&armed?'AUDIO READY':ready?'AUDIO LOCKED':'DECODING';
-       testStatus.title=s;
-     }
-     if(testButton)testButton.dataset.audioReady=ready&&armed?'yes':'no';
+
    }
  }
  function sampleDemands(){
@@ -177,26 +173,6 @@
    });
  }
  function mount(){
-   // Visible cockpit test: differentiates autoplay, asset decoding and
-   // warning-input failures; inspector strip is frequently hidden.
-   if(!testButton){
-     // The old workbench toolbar is display:none in production Unified.
-     // Mount on the visible minimal-header controls instead.
-     const toolbar=root.document.querySelector('header.unified-minimal-header .header-settings')||
-        root.document.querySelector('.workbench .toolbar .tools:last-child');
-     if(toolbar){
-       testButton=root.document.createElement('button');testButton.type='button';
-       testButton.id='unifiedHornTestButton';testButton.textContent='🔊 HORN TEST';testButton.style.cssText='order:102;white-space:nowrap';
-       testButton.title='Play the actual takeoff / cabin warning horn for 2.2 seconds';
-       testButton.setAttribute('aria-label','Test actual takeoff and cabin altitude warning sound');
-       testButton.addEventListener('click',event=>{
-         event.stopPropagation();testHorn().catch(e=>root.console?.error?.('Horn test failed',e));
-       });
-       testStatus=root.document.createElement('span');testStatus.id='unifiedHornAudioStatus';
-       testStatus.setAttribute('role','status');testStatus.style.cssText='order:103;font:10px monospace;max-width:90px;white-space:normal';
-       toolbar.append(testButton,testStatus);
-     }
-   }
    if(panel||!$('inspector')){status();return;}
    panel=root.document.createElement('section');
    panel.id='ownerIntermittentHornAudioV1';
@@ -206,7 +182,7 @@
     '<button type="button" id="intermittentHornEnable">ENABLE HORN AUDIO</button>'+
     '<small style="display:block;margin-top:5px">One shared intermittent horn. Repeats while either ISN warning is active; stops immediately on clear. Aircraft cutout applies only to Cabin Altitude.</small>';
    $('inspector').prepend(panel);
-   $('intermittentHornEnable').addEventListener('click',()=>testHorn().catch(e=>{lastError=e.message;status();}));
+   $('intermittentHornEnable').addEventListener('click',()=>enable().catch(e=>{lastError=e.message;status();}));
    status();
  }
  const promptUnlock=()=>{if(!armed)enable().catch(e=>{lastError=e.message;status();});};

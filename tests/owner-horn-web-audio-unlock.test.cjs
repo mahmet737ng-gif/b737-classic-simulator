@@ -7,8 +7,8 @@ const file=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/inte
 const html=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/index.html'),'utf8');
 assert.ok(html.includes('intermittent-horn-audio-unified-v1.js?v=HORN-OWNER-0002'),
  'Live Unified must invalidate cached old autoplay runtime');
-assert.ok(file.includes("header.unified-minimal-header .header-settings"),
- 'Horn test must be in visible header, not hidden workbench toolbar');
+assert.doesNotMatch(file,/unifiedHornTestButton|unifiedHornAudioStatus|toolbar\.append/,
+ 'The horn runtime must not add anything to the top bar');
 const callbacks=new Map(),timers=[],events=[],result={resume:0,decode:0,starts:0,stops:0};
 let resolveDecode=null,active=false;
 class Node{
@@ -53,8 +53,7 @@ vm.runInNewContext(file,{window:fakeWindow,Uint8Array,
 });
 const api=fakeWindow.B737UnifiedIntermittentHornAudioV1;
 assert.ok(api?.enable&&api?.testHorn,'horn runtime should expose test controls');
-assert.equal(header.children[0].id,'unifiedHornTestButton');
-assert.ok(header.children[0].handlers.click,'test button must be clickable');
+assert.equal(header.children.length,0,'The physical warning does not need a header button');
 (async()=>{
  const pending=api.enable();
  // Critical regression: the resume MUST happen synchronously while the
@@ -66,6 +65,7 @@ assert.ok(header.children[0].handlers.click,'test button must be clickable');
  await pending;
  assert.equal(api.getState().ready,true);
  assert.equal(api.getState().contextState,'running');
+ assert.equal(result.starts,0,'Unlock cannot start a horn without a warning');
  await api.testHorn();assert.equal(api.getState().playing,true);
  assert.equal(result.starts,1);
  timers[timers.length-1]();assert.equal(api.getState().playing,false);
@@ -73,5 +73,5 @@ assert.ok(header.children[0].handlers.click,'test button must be clickable');
  active=true;api.refresh();assert.equal(api.getState().playing,true,'alert must start after test');
  active=false;api.refresh();assert.equal(api.getState().playing,false,'alert must stop on clear');
  assert.equal(result.starts,2);assert.equal(result.stops,2);
- console.log('PASS: owner horn browser unlock before decode, visible header button, test waveform routing and immediate warning clear');
+ console.log('PASS: owner horn browser unlock before decode, no top-bar control, diagnostic waveform routing and immediate warning clear');
 })().catch(e=>{console.error(e);process.exitCode=1;});

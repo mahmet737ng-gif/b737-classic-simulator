@@ -45,6 +45,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const retired='#procedureTrainerOpen,#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
    await page.waitForFunction(sel=>document.querySelectorAll('#workspaceCockpitActions :is('+sel+')').length===4,retired);
    assert.equal(await bar.locator(retired).count(),0,'secondary actions must not return to the mobile top bar');
+   assert.equal(await bar.locator('#unifiedHornTestButton,#unifiedHornAudioStatus').count(),0,'No horn test or status in the top bar');
    const calculator=bar.getByRole('link',{name:'Calculator',exact:true});
    assert.equal(await calculator.count(),1);
    const box=await calculator.boundingBox();
