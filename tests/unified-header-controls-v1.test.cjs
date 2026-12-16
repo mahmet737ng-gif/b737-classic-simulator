@@ -5,11 +5,21 @@ const read=n=>fs.readFileSync(path.join(base,n),'utf8');
 const html=read('index.html');
 const header=html.match(/<header class="unified-minimal-header">([\s\S]*?)<\/header>/)?.[1];
 assert.ok(header,'Main Unified top bar exists');
-const ids=[...header.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]);
-assert.deepEqual(ids,['flightScenarioHeader','performanceCalculatorOpen','inspectorToggle','aircraftSettingsOpen','unifiedEfisHeader','cbPanelOpen','groundPowerHeader','failuresHeaderOpen'],
- 'The top bar includes owner-requested QRH Calculator alongside EFIS CONTROL');
-assert.match(header,/<button[^>]*id="performanceCalculatorOpen"[^>]*>QRH Calculator<\/button>/);
-assert.match(header,/<button[^>]*id="inspectorToggle"[^>]*\bhidden\b[^>]*>/);
+const overlay=require('../tools/cockpit-toolbar/overlay.cjs');
+const css=read('cockpit-toolbar-v1.css'),dock=read('cockpit-toolbar-v1.js');
+assert.match(header,/<a id="performanceCalculatorOpen"[^>]*href="\.\.\/calculator\/"[^>]*>Calculator<\/a>/);
+assert.equal((header.match(/id="performanceCalculatorOpen"/g)||[]).length,1);
+assert.ok(html.includes('cockpit-toolbar-v1.css')&&html.includes('cockpit-toolbar-v1.js'));
+for(const key of ['#procedureTrainerOpen','#aircraftSettingsOpen','#inspectorToggle','[data-crew-open]']){
+ assert.ok(css.slice(0,css.indexOf('display:none!important')).includes(key),key+' must be hidden in the header before JS');
+ assert.ok(dock.includes(key),key+' original handler must be relocated, not discarded');
+}
+assert.match(dock,/workspaceLabsMenu/);
+assert.match(dock,/area\.append\(node\)/);
+new vm.Script(dock);
+const pinned=overlay.html('<!DOCTYPE html><head></head><body><header class="unified-minimal-header"><div class="header-settings"></div></header></body>');
+assert.match(pinned,/id="performanceCalculatorOpen"/);
+assert.throws(()=>overlay.html(pinned),/Duplicate Calculator/);
 assert.match(header,/<button[^>]*id="unifiedEfisHeader"[^>]*aria-controls="unifiedEfisDialog"[^>]*>EFIS CONTROL<\/button>/);
 for(const preset of ['FULL_ALIGN','COLD_DARK','LIVE'])
  assert.ok(html.includes('data-efis-preset="'+preset+'"'),'EFIS preset '+preset+' must be reachable');

@@ -1,0 +1,31 @@
+/* Secondary controls use TEST LABS, not the top cockpit bar. */
+body > header.unified-minimal-header .header-settings > :is(#procedureTrainerOpen,[data-procedure-open],#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]){
+ display:none!important
+}
+body > header.unified-minimal-header .header-settings{
+ display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;
+ justify-content:flex-start!important;direction:ltr!important;gap:4px!important
+}
+body > header.unified-minimal-header .header-settings > :is(button,#performanceCalculatorOpen){
+ flex:0 0 auto!important;width:auto!important;min-width:max-content!important;
+ max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;min-height:34px!important
+}
+body > header.unified-minimal-header .header-settings > #performanceCalculatorOpen{
+ display:inline-flex!important;align-items:center;justify-content:center;order:-79!important;
+ width:auto!important;min-width:max-content!important;padding:4px 10px!important;
+ border:1px solid #559dca;border-radius:6px;background:#193d54;color:#e4f4fa;
+ text-decoration:none;font:600 11px/1.2 system-ui,sans-serif;box-sizing:border-box
+}
+#workspaceCockpitActions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#workspaceCockpitActions strong{width:100%;font-size:11px;color:#afd2e5}
+#workspaceCockpitActions button{min-height:34px;max-width:100%;white-space:normal}
+
+body > header.unified-minimal-header .header-settings > #flightScenarioHeader{order:-80!important}
+
+#workspaceCockpitActions > #inspectorToggle{display:inline-flex!important;align-items:center}
+
+@media (max-width:640px){
+ body > header.unified-minimal-header .header-settings > :is(button,#performanceCalculatorOpen){
+   font:600 10px/1.1 system-ui,sans-serif!important;padding:4px 6px!important
+ }
+}

@@ -147,6 +147,7 @@ function publish(){
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
   require('./pages-startup/overlay.cjs').install({bytes});
+  require('./cockpit-toolbar/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   installColdDark({bytes});
   const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
   console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));

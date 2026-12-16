@@ -40,6 +40,21 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   const afterStart=await page.evaluate(()=>({gate:window.B737UnifiedWelcomeGateV2?.snapshot?.(),status:document.querySelector('#unifiedWelcomeStatus')?.textContent,error:document.querySelector('#unifiedWelcomeError')?.textContent,scenario:window.B737UnifiedFlightScenarioV1?.getState?.()?.preset,coldDark:window.B737ColdDarkGeneralPresetV1?.getStatus?.(),entry:document.documentElement.dataset.unifiedWelcome}));
   console.log('LIVE_ENTRY_EVIDENCE '+JSON.stringify({mode,entered,afterStartMs:Date.now()-start,totalMs:Date.now()-started,afterStart,errors:errors.slice(0,25),failed:failed.slice(0,40)}));
   assert.ok(entered,'Published cockpit failed to enter after START ('+mode+')');
+  if(mode==='mobile'){
+   const bar=page.locator('header.unified-minimal-header .header-settings');
+   const retired='#procedureTrainerOpen,#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
+   await page.waitForFunction(sel=>document.querySelectorAll('#workspaceCockpitActions :is('+sel+')').length===4,retired);
+   assert.equal(await bar.locator(retired).count(),0,'secondary actions must not return to the mobile top bar');
+   const calculator=bar.getByRole('link',{name:'Calculator',exact:true});
+   assert.equal(await calculator.count(),1);
+   const box=await calculator.boundingBox();
+   assert.ok(box&&box.x>=0&&box.x+box.width<=412,'Calculator must fit on the mobile viewport');
+   const [calc]=await Promise.all([page.waitForEvent('popup'),calculator.click()]);
+   await calc.waitForURL(/\/panel-mosaic-lab\/calculator\//,{timeout:15000});
+   await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
+   await calc.close();
+   console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
+  }
   await page.waitForFunction(()=>window.B737PressurizationIntegration?.getSelected()==='CPCS'&&
    ['NORMAL','UNPOWERED'].includes(window.B737PressurizationIntegration.read('CPCS').controller.lifecycle),null,{timeout:30000});
   const initialCpcs=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
