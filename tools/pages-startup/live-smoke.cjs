@@ -25,7 +25,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   await page.locator('#unifiedWelcome input[name="pressurization"][value="CPCS"]').check();
   const requested={fresh:'COLD_DARK',warm:'READY_FOR_START',mobile:'READY_FOR_TAKEOFF'}[mode];
   const ground=page.locator('#welcomeGroundState');
-  if(await ground.count()&&await ground.evaluate(e=>e.tagName==='SELECT'&&[...e.options].some(o=>o.value===requested&&!o.disabled))){
+  if(await ground.count()&&await ground.evaluate((e,value)=>e.tagName==='SELECT'&&[...e.options].some(o=>o.value===value&&!o.disabled),requested)){
    await page.locator('#flightPreset').selectOption('RUNWAY_READY');
    await ground.selectOption(requested);
   }else if(mode==='fresh'&&await page.locator('#welcomeColdDark').count()){
@@ -45,7 +45,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   assert.equal(initialCpcs.lamps.autoFail,false);assert.equal(initialCpcs.lamps.standby,false);
   assert.equal(initialCpcs.controller.autoFailureLatched,false);
   assert.equal(afterStart.scenario,requested,'Requested AGS must really load');
-  if(initialCpcs.controller.lifecycle!=='NORMAL'){
+  assert.equal(initialCpcs.controller.lifecycle,mode==='fresh'?'UNPOWERED':'NORMAL','AGS must start with the correct CPCS power state');
+  if(mode==='fresh'){
    await page.evaluate(()=>{
     const oh=document.getElementById('overheadFrame').contentWindow;
     oh.B737GuardOwner18.set('battery-master','ON',false);
