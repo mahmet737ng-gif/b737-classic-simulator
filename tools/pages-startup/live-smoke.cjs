@@ -53,6 +53,28 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const [calc]=await Promise.all([page.waitForEvent('popup'),calculator.click()]);
    await calc.waitForURL(/\/panel-mosaic-lab\/calculator\//,{timeout:15000});
    await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
+   // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
+   await calc.locator('#variant').selectOption('737-500@18500');
+   await calc.locator('#operation').selectOption('landing:normal');
+   await calc.locator('[name=landing_row]').selectOption('737-500@18500/374/Dry/normal_f15/max_manual');
+   for(const [name,value] of Object.entries({mass_kg:50000,alt_ft:4000,headwind_kt:5,downhill_pct:1,above_chart_speed_kt:5,isa_delta_c:15})){
+    await calc.locator('[name='+name+']').fill(String(value));
+   }
+   await calc.locator('#calculate').click();
+   await calc.locator('#original-chart .qrh-markup').first().waitFor({timeout:15000});
+   assert.match(await calc.locator('#original-chart .qrh-answer').first().innerText(),/3,385 ft/);
+   const chart=calc.locator('#original-chart .qrh-scroll').first();
+   const fit=()=>chart.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,left:e.scrollLeft,marks:e.querySelectorAll('.qrh-cell-hit').length}));
+   const fitted=await fit();
+   assert.ok(fitted.marks>=8&&fitted.scroll<=fitted.width+1,'full original chart and its marks must fit on the mobile viewport');
+   await calc.locator('#original-chart .qrh-zoom').first().click();
+   const zoomed=await fit();
+   assert.ok(zoomed.scroll>zoomed.width,'horizontal scrolling is available only after choosing Zoom in');
+   await chart.evaluate(e=>{e.scrollLeft=e.scrollWidth});
+   await calc.locator('#original-chart .qrh-zoom').first().click();
+   const reset=await fit();
+   assert.ok(reset.scroll<=reset.width+1&&reset.left===0,'Fit chart must restore every column and clear horizontal offset');
+   console.log('LIVE_UNIFIED_CALCULATOR_MOBILE_CHART_FIT '+JSON.stringify({resultFt:3385,fitted,zoomed,reset}));
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
   }
