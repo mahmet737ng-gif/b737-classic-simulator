@@ -1,6 +1,6 @@
 (async()=>{
 ;
-/* ./eadi-speed-tape-v1.js?v=EADI-SPEED-TAPE-GA-BUG-0014-3DRUM-DOWN-0002-GROUND-RED-0001&amp;ias=ZERO-HOLD-0001&amp;aero=TRN-LOW-0001&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;digits=SINGLE-IAS-0001 */
+/* ./eadi-speed-tape-v1.js?v=EADI-SPEED-TAPE-GA-BUG-0014-3DRUM-DOWN-0002-GROUND-RED-0001&amp;ias=ZERO-HOLD-0001&amp;aero=TRN-LOW-0001&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;digits=ROLLING-DRUM-0002 */
 try{
 /* B737 Classic EADI speed tape — event-driven read-only integration and paint.
  * FCOM 10.30.13–15, 10.40.6–8; uses independent CAPT ADC1 / FO ADC2.
@@ -14,7 +14,7 @@ try{
  if(root?.document){root.B737UnifiedSpeedTapeV1=api;api.bind(root);}
 })(typeof window==='object'?window:null,function(){
  'use strict';
- const VERSION='EADI-SPEED-TAPE-0013';
+ const VERSION='EADI-SPEED-TAPE-0014';
  const COLOR=Object.freeze({white:'#f4f4f3',green:'#16bf62',magenta:'#dc36df',
   yellow:'#dfc53c',red:'#d44747',black:'#000000'});
  const WIDTH=900,HEIGHT=720,TAPE={left:57,right:256,top:172,bottom:612,axis:199,centerY:391,pxPerKt:5.2};
@@ -91,59 +91,43 @@ try{
   }
   ctx.restore();
  }
- function digits(ctx,ias){
-  const y=TAPE.centerY,x=91,w=108,h=67;
-  ctx.save();ctx.fillStyle='#07090b';ctx.fillRect(x,y-h/2,w,h);
-  ctx.strokeStyle='#eef1f4';ctx.lineWidth=2.3;ctx.strokeRect(x,y-h/2,w,h);
-  ctx.beginPath();ctx.moveTo(x+w,y-10);ctx.lineTo(x+w+14,y);
-  ctx.lineTo(x+w,y+10);ctx.fillStyle='#eef1f4';ctx.fill();
-  ctx.fillStyle='#07090b';ctx.beginPath();ctx.moveTo(x+w-3,y-6);ctx.lineTo(x+w+8,y);
-  ctx.lineTo(x+w-3,y+6);ctx.fill();
-  // Magnified CAS is a single integer display. No adjacent drum digits.
-  // Floor, rather than round, so 199.99 remains 199 until CAS reaches 200.
-  const value=String(Math.floor(ias)).padStart(3,'0');
-  ctx.beginPath();ctx.rect(x+75,y-31,31,62);ctx.clip();
-  text(ctx,value.slice(-1),x+101,y,COLOR.white,37,'right');
-  ctx.restore();
-  ctx.save();ctx.beginPath();ctx.rect(x+4,y-31,75,62);ctx.clip();
-  text(ctx,value.slice(0,-1),x+74,y,COLOR.white,37,'right');
-  ctx.restore();
+ // Every drum turns downward as CAS increases. Higher places move ONLY
+ // in the final 1-kt interval before their respective carry (179→180,
+ // 199→200); the same position function reverses naturally on deceleration.
+ function drumFrames(ias){
+  const speed=Math.max(45,ias);
+  return [100,10,1].map(place=>{
+   const digit=Math.floor(speed/place)%10;
+   const phase=Math.max(0,Math.min(1,speed%place-(place-1)));
+   return {digit,next:(digit+1)%10,phase};
+  });
  }
- // Magnified 45-kt low speed default: a fixed window, not rolling digits.
- // The window masks the 40-kt numeral when the tape rests at 45.
- function referenceDigits(ctx,view,write){
-  const y=TAPE.centerY,x=99,edge=TAPE.axis-19,tip=TAPE.axis,top=y-36,bottom=y+36;
+ // A single, opaque three-drum aperture. Independent columns prevent the
+ // rightmost digit from being clipped by the pointer or a neighboring drum.
+ // The gap between glyphs exceeds the half window at rest, so adjacent
+ // numerals appear only as clipped transitional fragments during a roll.
+ function magnifiedDigits(ctx,view,write,ref){
+  const y=TAPE.centerY,x=ref?99:91,edge=ref?TAPE.axis-19:TAPE.axis,
+   tip=ref?TAPE.axis:TAPE.axis+14,h=ref?36:33.5,
+   top=y-h,bottom=y+h,arrow=ref?13:10;
   ctx.save();ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(edge,top);
-  ctx.lineTo(edge,y-13);ctx.lineTo(tip,y);ctx.lineTo(edge,y+13);
+  ctx.lineTo(edge,y-arrow);ctx.lineTo(tip,y);ctx.lineTo(edge,y+arrow);
   ctx.lineTo(edge,bottom);ctx.lineTo(x,bottom);ctx.closePath();
   ctx.fillStyle=COLOR.black;ctx.fill();ctx.strokeStyle=COLOR.white;ctx.lineWidth=2.5;ctx.stroke();
-  ctx.beginPath();ctx.rect(x+3,top+2,edge-x-5,bottom-top-4);ctx.clip();
-  if(view.lowSpeedDefault)write('45',edge-7,y,COLOR.white,41,'right');
-  else{
-   // Render only the current integer; the surrounding tape still moves
-   // continuously with fractional CAS. No early tens/hundreds carry.
-   const value=String(Math.floor(view.casKt)).padStart(3,'0');
-   const centers=[edge-53,edge-29,edge-7];
-   for(let i=0;i<3;i++){
-    const x=centers[i];
-    ctx.save();ctx.beginPath();ctx.rect(x-12,y-31,25,62);ctx.clip();
-    write(value[i],x+10,y,COLOR.white,37,'right');
+  const inset=4,usable=edge-x-2*inset,column=usable/3;
+  const font=37,half=18,step=34;
+  if(view.lowSpeedDefault){
+   write('45',edge-7,y,COLOR.white,41,'right');
+  }else{
+   const frames=drumFrames(view.casKt);
+   for(let i=0;i<frames.length;i++){
+    const {digit,next,phase}=frames[i],left=x+inset+i*column,cx=left+column/2;
+    ctx.save();ctx.beginPath();ctx.rect(left,y-half,column,half*2);ctx.clip();
+    write(String(digit),cx,y+phase*step,COLOR.white,font,'center');
+    if(phase>0)write(String(next),cx,y+(phase-1)*step,COLOR.white,font,'center');
     ctx.restore();
    }
   }
-  ctx.restore();
- }
- function lowSpeed45(ctx){
-  const y=TAPE.centerY,x=91,w=108,h=67;
-  ctx.save();
-  ctx.fillStyle='#07090b';ctx.fillRect(x,y-h/2,w,h);
-  ctx.strokeStyle=COLOR.white;ctx.lineWidth=2.5;
-  ctx.strokeRect(x,y-h/2,w,h);
-  ctx.beginPath();ctx.moveTo(x+w,y-10);ctx.lineTo(x+w+14,y);
-  ctx.lineTo(x+w,y+10);ctx.fillStyle=COLOR.white;ctx.fill();
-  ctx.beginPath();ctx.moveTo(x+w-3,y-6);ctx.lineTo(x+w+8,y);
-  ctx.lineTo(x+w-3,y+6);ctx.fillStyle='#07090b';ctx.fill();
-  text(ctx,'45',x+w-12,y,COLOR.white,43,'right');
   ctx.restore();
  }
  function mark(ctx,label,value,view,color=COLOR.green,write){
@@ -223,7 +207,11 @@ try{
    if(k<low-3||k>high+3)continue;
    const y=yFor(k,view);
    segment(ctx,TAPE.axis-(ref?18:k%20===0?31:17),y,TAPE.axis,y,COLOR.white,ref?3.3:2.6);
-   if(k%20===0&&!(view.lowSpeedDefault&&k===40))
+   // Suppress the entire scale label if its ink would intersect the opaque
+   // magnifier. Otherwise a cut-off 180/200 can peek above or below the box.
+   const obscured=(view.rollingDigitsVisible||view.lowSpeedDefault)&&
+    Math.abs(y-TAPE.centerY)<=(ref?36+16:33.5+17);
+   if(k%20===0&&!obscured&&!(view.lowSpeedDefault&&k===40))
      write(k,TAPE.axis-(ref?26:40),y,COLOR.white,ref?40:30,'right');
   }
   segment(ctx,TAPE.axis,TAPE.top,TAPE.axis,TAPE.bottom,'#e5e9e9',2.5);
@@ -307,9 +295,7 @@ try{
      view.commandedPosition==='ABOVE'?TAPE.top+13:TAPE.bottom-14,COLOR.magenta,23,'right');
    }
   }
-  if(ref&&(view.rollingDigitsVisible||view.lowSpeedDefault))referenceDigits(ctx,view,write);
-  else if(view.rollingDigitsVisible)digits(ctx,view.casKt);
-   else if(view.lowSpeedDefault)lowSpeed45(ctx);
+  if(view.rollingDigitsVisible||view.lowSpeedDefault)magnifiedDigits(ctx,view,write,ref);
   // Visible provenance: never masquerade instructor IAS as ADC equipment.
   if(view.provenance==='TRAINING_SCENARIO')
    write('TRN',TAPE.left+7,TAPE.bottom-13,COLOR.yellow,15,'left');
@@ -442,7 +428,7 @@ try{
   syncMcp();syncNetwork();
   return true;
  }
- return Object.freeze({VERSION,TAPE,COLOR,draw,bind,observe,getState,getView,
+ return Object.freeze({VERSION,TAPE,COLOR,draw,drumFrames,bind,observe,getState,getView,
   syncMcp,syncNetwork,observeAdc});
 });
 }catch(error){queueMicrotask(()=>{throw error});}
