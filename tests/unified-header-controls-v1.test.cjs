@@ -6,8 +6,10 @@ const html=read('index.html');
 const header=html.match(/<header class="unified-minimal-header">([\s\S]*?)<\/header>/)?.[1];
 assert.ok(header,'Main Unified top bar exists');
 const ids=[...header.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]);
-assert.deepEqual(ids,['flightScenarioHeader','inspectorToggle','aircraftSettingsOpen','unifiedEfisHeader','cbPanelOpen','groundPowerHeader','failuresHeaderOpen'],
- 'The top bar includes EFIS CONTROL alongside the existing controls');
+assert.deepEqual(ids,['flightScenarioHeader','performanceCalculatorOpen','inspectorToggle','aircraftSettingsOpen','unifiedEfisHeader','cbPanelOpen','groundPowerHeader','failuresHeaderOpen'],
+ 'The top bar includes owner-requested QRH Calculator alongside EFIS CONTROL');
+assert.match(header,/<button[^>]*id="performanceCalculatorOpen"[^>]*>QRH Calculator<\/button>/);
+assert.match(header,/<button[^>]*id="inspectorToggle"[^>]*\bhidden\b[^>]*>/);
 assert.match(header,/<button[^>]*id="unifiedEfisHeader"[^>]*aria-controls="unifiedEfisDialog"[^>]*>EFIS CONTROL<\/button>/);
 for(const preset of ['FULL_ALIGN','COLD_DARK','LIVE'])
  assert.ok(html.includes('data-efis-preset="'+preset+'"'),'EFIS preset '+preset+' must be reachable');
