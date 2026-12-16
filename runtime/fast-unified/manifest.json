@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "e420192040ff8a6d6a43c0d24aed9f4eaf094c43",
+  "sourceCommit": "e972e3a9d7f2b8f0f2815bc6cd2d595d2cff8651",
   "mainBefore": 332,
   "mainAfter": 106,
   "overheadBefore": 62,
@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "c0b0dc37cfb4d4024236efedf22cfdf4e87894895265f5be97ed813594070772"
+      "sha256": "25718d42c91a75e1306bbfb5c4f58b6adc97aad2c8f4545f0e7340f6ddeda195"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
