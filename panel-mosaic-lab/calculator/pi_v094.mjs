@@ -19,11 +19,11 @@ export function landingGroup(condition){
  if(/trailing.edge.flaps.up|^te_(flaps_up|up)/.test(c))return 'te_flaps_up';
  throw new RangeError('UNKNOWN_LANDING_GROUP:'+condition);
 }
-export function createPerformance094(base,landing,review,drift,{trainingOnly=false}={}){
+export function createPerformance094(base,landing,review,drift,{trainingOnly=false,trace=false}={}){
  if(trainingOnly!==true)throw new RangeError('TRAINING_ONLY_OPT_IN_REQUIRED');
  const api=createLanding090(base,landing,{allowProvisional:true});
  // No optional source decimal repair or estimated substitution.
- const flight=createReviewed090(base,review,drift,{allowProvisional:true,normalizePrintedTime:true,normalizePrintedDecimal:false});
+ const flight=createReviewed090(base,review,drift,{allowProvisional:true,normalizePrintedTime:true,normalizePrintedDecimal:false,trace});
  const checkedId=new Map(landing.rows.map(r=>[r.id,r]));
  const checked=r=>approvedQuality.has(r.quality);
  return {

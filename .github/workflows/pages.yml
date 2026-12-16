@@ -228,6 +228,7 @@ jobs:
       - name: Verify web runtime compilation, revisions and cache freshness
         run: |
           node --test tests/unified-web-build.test.cjs tests/unified-runtime-performance-v2.test.cjs desktop/runtime-bundle.test.cjs desktop/avionics-scheduling.test.cjs desktop/render-efficiency.test.cjs desktop/startup-gate.test.cjs
+          node --test panel-mosaic-lab/calculator/__tests__/proof.test.mjs
           node tools/build-unified-web.cjs
       - name: Validate 24-bus Test Lab standalone web entry
         run: |

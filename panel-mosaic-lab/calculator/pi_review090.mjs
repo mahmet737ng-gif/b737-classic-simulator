@@ -5,7 +5,7 @@ const finite=Number.isFinite;
 const tag={simulation_only:true,approved:false,independent_human_review:false,limits_checked:false};
 const gaTemp=[[55,58],[50,53],[45,48],[40,43],[35,38],[30,33],[25,28],[20,23],[15,18],[10,13],[5,8],[0,3],[-10,-8],[-20,-18],[-30,-28],[-40,-38],[-50,-48]].reverse();
 function interp(a,x){check(finite(x)&&x>=a[0][0]&&x<=a.at(-1)[0],'OUT_OF_RANGE');const i=a.findIndex(r=>r[0]>=x);if(a[i][0]===x)return a[i][1];const [l,h]=[a[i-1],a[i]];return l[1]+(h[1]-l[1])*(x-l[0])/(h[0]-l[0]);}
-export function createReviewed090(base,review,drift,{allowProvisional=false,normalizePrintedTime=false,normalizePrintedDecimal=false}={}){
+export function createReviewed090(base,review,drift,{allowProvisional=false,normalizePrintedTime=false,normalizePrintedDecimal=false,trace=false}={}){
  check(allowProvisional===true,'TRAINING_REVIEW_OPT_IN_REQUIRED');
  const sha=base.meta.sources.QRH.sha256;
  check(review.meta.source_sha256===sha&&drift.meta.source_sha256===sha,'SOURCE_MISMATCH');
@@ -19,7 +19,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
  check(timeRow[1]===240&&timeRow.at(-1).includes('3h60'),'SOURCE_MISMATCH');
  if(normalizePrintedTime)timeRow[3]='training_time_arithmetic_normalization_3h60';
  const core=createPerformance({...base,tables});
- const read=(v,n,x)=>({...core.lookup(v,n,x),...tag});
+ const read=(v,n,x)=>({...core.lookup(v,n,x,{trace}),...tag});
  function corrections(v,mode,{alt_ft,tat_c,engines,packs,engine_ai,wing_ai}){
   check(['CLB','GA','MCT_INITIAL','MCT_OEI'].includes(mode),'MODE');
   check([1,2].includes(engines)&&['AUTO','OFF','HIGH'].includes(packs)&&typeof engine_ai==='boolean'&&typeof wing_ai==='boolean','CONFIG');
@@ -33,7 +33,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   if(packs!=='AUTO')add('packs_'+packs.toLowerCase());
   if(mode==='GA'){if(wing_ai)add(engines===1?'wing_ai_OEI':'wing_ai_aEO');}
   else if(engine_ai)add(wing_ai?'engine_wing_ai':'engine_ai');
-  return {...tag,variant:v,mode,corrections:values,delta_n1_pct:Object.values(values).reduce((a,b)=>a+b,0),pages:[...new Set([...(parts.length?parts:[ref]).flatMap(r=>r.pages)])],interpolated:parts.some(r=>r.interpolated)};
+  return {...tag,variant:v,mode,corrections:values,...(trace?{correction_tables:parts.map(p=>p.lookup_trace)}:{}),delta_n1_pct:Object.values(values).reduce((a,b)=>a+b,0),pages:[...new Set([...(parts.length?parts:[ref]).flatMap(r=>r.pages)])],interpolated:parts.some(r=>r.interpolated)};
  }
  function n1(v,mode,x){
   check(x&&typeof x==='object','INPUT');const {alt_ft,tat_c,oat_c,engines,packs,engine_ai,wing_ai,mach,kias}=x;
@@ -48,7 +48,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   const r=read(v,'n1_'+mode,a);const base_n1_pct=r.values.n1_pct;
   const anomaly=(mode==='MCT_INITIAL'&&r.quality.some(q=>q.includes('normalization')))?decimalNotes.filter(x=>x.variant===v):[];
   const schedule=mode==='CLB'?(alt_ft<=10000?'250 KIAS':alt_ft>=15000&&alt_ft<=25000?'280 KIAS':alt_ft>=30000?'M0.74':'BETWEEN_PUBLISHED_SPEED_SCHEDULES'):mode==='MCT_INITIAL'?'M0.74':mode==='MCT_OEI'?'KIAS':'GO_AROUND';
-  return {...tag,...c,base_n1_pct,n1_pct:base_n1_pct+c.delta_n1_pct,tat_c:tat,schedule,source_normalizations:anomaly,pages:[...new Set([...c.pages,...r.pages])],interpolated:c.interpolated||r.interpolated,quality:r.quality};
+  return {...tag,...c,...(trace?{proof_tables:[r.lookup_trace,...c.correction_tables]}:{}),base_n1_pct,n1_pct:base_n1_pct+c.delta_n1_pct,tat_c:tat,schedule,source_normalizations:anomaly,pages:[...new Set([...c.pages,...r.pages])],interpolated:c.interpolated||r.interpolated,quality:r.quality};
  }
  // MCT OEI base tables contain known suspect source numbers even where the old table did not block them.
  for(const t of Object.values(tables).filter(t=>t.name==='n1_MCT_OEI')){
@@ -60,7 +60,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   check(a?!Object.hasOwn(x,'headwind_kt'):finite(x.headwind_kt),'WIND_INPUT');
   const d=a?null:read(v,'drift_air_nm',{ground_nm:x.ground_nm,headwind_kt:x.headwind_kt});
   const air_nm=a?x.air_nm:d.values.air_nm;const r=read(v,'drift_time_only',{air_nm});
-  return {...tag,variant:v,air_nm,time_min:r.values.time_min,pages:[...new Set([...(d?.pages??[]),...r.pages])],interpolated:r.interpolated||!!d?.interpolated,source_normalizations:r.quality.some(q=>q.includes('normalization'))?[{page:515,printed:'3:60',normalized_minutes:240}]:[]};
+  return {...tag,variant:v,...(trace?{proof_tables:[d?.lookup_trace,r.lookup_trace].filter(Boolean)}:{}),air_nm,time_min:r.values.time_min,pages:[...new Set([...(d?.pages??[]),...r.pages])],interpolated:r.interpolated||!!d?.interpolated,source_normalizations:r.quality.some(q=>q.includes('normalization'))?[{page:515,printed:'3:60',normalized_minutes:240}]:[]};
  }
  return {read,n1,corrections,driftTime};
 }

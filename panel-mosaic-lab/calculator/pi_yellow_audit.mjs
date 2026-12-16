@@ -5,17 +5,17 @@ const variants=['737-500@18500','737-300W@20000','737-400@22000','737-500@20000'
 const brakePages=[398,442,508,572,618,672,730,788];
 const tag={simulation_only:true,approved:false,independent_review:false,limits_checked:false};
 const finite=Number.isFinite;
-export function createYellowAudit(data){
+export function createYellowAudit(data,{trace=false}={}){
  requireValue(data?.meta?.sources?.QRH?.sha256==='47a1b08adaa55d36f8f6ebe1a00d85b14128f467109a0b943a9138ef2f270b3b','SOURCE');
  const core=createPerformance(data); const v400='737-400@22000';
  const checkVariant=v=>requireValue(variants.includes(v),'VARIANT');
  const check400=v=>requireValue(v===v400,'NOT_APPLICABLE_TO_VARIANT');
  function driftDown(v,{start_kg,isa_delta_c}){
-  checkVariant(v); const r=core.lookup(v,'oei_driftdown',{start_kg,isa_delta_c});
+  checkVariant(v); const r=core.lookup(v,'oei_driftdown',{start_kg,isa_delta_c},{trace});
   return {...r,...tag,variant:v,...r.values,residual_climb_fpm:100,includes_apu_fuel:true};
  }
  function gearCapability(v,{mass_kg,isa_delta_c}){
-  checkVariant(v);const r=core.lookup(v,'gear_capability',{mass_kg,isa_delta_c});
+  checkVariant(v);const r=core.lookup(v,'gear_capability',{mass_kg,isa_delta_c},{trace});
   return {...r,...tag,variant:v,...r.values,schedule_kias:mass_kg>62823?230:220,residual_climb_fpm:100,thrust:'MAX_CRUISE',interpolation_crosses_schedule_boundary:r.interpolated&&mass_kg>62000&&mass_kg<64000};
  }
  function taxiResidual(v,{adjusted_million_ft_lb,taxi_miles,residual_million_ft_lb}){
@@ -39,6 +39,6 @@ export function createYellowAudit(data){
  }
  // Raw lookup for each printed cell, including conditions with blank neighbours.
  function clearwayDelta(v,x){check400(v);const r=core.lookup(v,'v1_clearway',x);return {...r,...tag,...r.values};}
- function trim(v,x){check400(v);const r=core.trim400(v,x);return {...r,...tag};}
+ function trim(v,x){check400(v);const r=core.trim400(v,x,{trace});return {...r,...tag};}
  return {driftDown,gearCapability,taxiResidual,v1Wind,v1Slope,clearway,clearwayDelta,trim};
 }

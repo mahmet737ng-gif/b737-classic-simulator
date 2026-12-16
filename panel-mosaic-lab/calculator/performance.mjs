@@ -25,7 +25,7 @@ function summarize(results) {
 export function createPerformance(data) {
   requireValue(data.meta.revision==='0.8' && data.meta.simulation_only===true,'SCHEMA')
   const indexes=new Map()
-  function lookup(variant,name,input) {
+  function lookup(variant,name,input,{trace=false}={}) {
     const id=variant+'/'+name
     const t=data.tables[id]
     requireValue(t && t.variant===variant && t.name===name,'NO_TABLE')
@@ -33,30 +33,35 @@ export function createPerformance(data) {
     const used=[],pages=[],bins={}
     let interpolated=false
     if(!indexes.has(id)) indexes.set(id,makeTree(t.records,t.axes.length))
-    function sample(node,i) {
+    function sample(node,i,path) {
       if(i===t.axes.length) {
         const q=node.at(-1),v=node.slice(0,-2)
         requireValue(!q.includes('review_required') && v.every(Number.isFinite),'WITHHELD')
         used.push(q);pages.push(node.at(-2))
-        return v
+        return trace?{v,t:{kind:"cell",page:node.at(-2),quality:q,coords:path,values:v}}:{v}
       }
       const ax=t.axes[i]
       let x=input[ax]
       requireValue(Number.isFinite(x),'NONFINITE')
       if(x<t.bin_le?.[ax]) x=bins[ax]=t.bin_le[ax]
-      if(node.map.has(x)) return sample(node.map.get(x),i+1)
+      if(node.map.has(x)) {
+        const a=sample(node.map.get(x),i+1,trace?{...path,[ax]:x}:null)
+        return trace && x!==input[ax]?{v:a.v,t:{kind:"bin",axis:ax,input:input[ax],x,child:a.t}}:a
+      }
       requireValue(!t.exact_axes?.includes(ax),'EXACT_AXIS_ONLY')
       const j=node.keys.findIndex(v=>v>x)
       requireValue(j>0,'OUT_OF_RANGE:'+ax)
       const lo=node.keys[j-1],hi=node.keys[j]
       requireValue(!(hi-lo>t.max_gap?.[ax]),'GAP:'+ax)
-      const a=sample(node.map.get(lo),i+1),b=sample(node.map.get(hi),i+1)
+      const a=sample(node.map.get(lo),i+1,trace?{...path,[ax]:lo}:null)
+      const b=sample(node.map.get(hi),i+1,trace?{...path,[ax]:hi}:null)
       interpolated=true
-      return a.map((v,k)=>v+(b[k]-v)*(x-lo)/(hi-lo))
+      const v=a.v.map((v,k)=>v+(b.v[k]-v)*(x-lo)/(hi-lo))
+      return trace?{v,t:{kind:"between",axis:ax,x,lo,hi,values:v,lower:a.t,upper:b.t}}:{v}
     }
-    const result=sample(indexes.get(id),0)
-    return {id,source:t.source,simulation_only:true,values:Object.fromEntries(t.fields.map((k,i)=>[k,result[i]])),
-      pages:unique(pages).sort((a,b)=>a-b),quality:unique(used),interpolated,bins}
+    const result=sample(indexes.get(id),0,trace?{}:null)
+    return {id,source:t.source,simulation_only:true,values:Object.fromEntries(t.fields.map((k,i)=>[k,result.v[i]])),
+      pages:unique(pages).sort((a,b)=>a-b),quality:unique(used),interpolated,bins,...(trace?{lookup_trace:{name,fields:t.fields,axes:t.axes,node:result.t}}:{})}
   }
   function takeoffSpeeds(variant,{flaps,mass_kg,alt_ft,oat_c,...extra}) {
     keysMatch(extra,[])
@@ -130,14 +135,14 @@ export function createPerformance(data) {
     return {...summarize([lo,hi,base,delta]),variant,source:'QRH',min_c,max_c,base_n1_pct,reduction_pct_points,packs_delta,
       n1_pct:base_n1_pct-reduction_pct_points+packs_delta,limits_checked:false}
   }
-  function trim400(variant,x) {
+  function trim400(variant,x,options) {
     keysMatch(x,['mass_kg','cg_mac_pct','flaps'])
     const {mass_kg,cg_mac_pct,flaps}=x
     requireValue(variant==='737-400@22000' && [5,15].includes(flaps),'CONFIG')
     requireValue(Number.isFinite(mass_kg) && mass_kg>0,'MASS')
-    const r=lookup(variant,'trim_max_to_f'+flaps,{cg_mac_pct})
+    const r=lookup(variant,'trim_max_to_f'+flaps,{cg_mac_pct},options)
     const delta_units=mass_kg<=45360?-.5:mass_kg>=61235?.5:0
-    return {...summarize([r]),source:'QRH',variant,flaps,delta_units,trim_units:r.values.base_units+delta_units,limits_checked:false}
+    return {...summarize([r]),source:'QRH',variant,flaps,...(r.lookup_trace?{proof_tables:[r.lookup_trace]}:{}),delta_units,trim_units:r.values.base_units+delta_units,limits_checked:false}
   }
   function nonNormalLanding300(variant,surface,condition,x) {
     requireValue(variant==='737-300@20000','CONFIG')
