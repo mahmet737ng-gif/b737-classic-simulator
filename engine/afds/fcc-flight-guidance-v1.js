@@ -153,7 +153,7 @@
    if(valid(v.verticalSpeed)){
     if(!acquireAltitude(v.altitude)){
      const targetVS=clamp(v.verticalSpeed,-5000,5000);
-     out.actions.push({type:'VS',value:targetVS});
+     out.actions.push({type:'VS',value:targetVS,verticalAuthority:'MCP_VS'});
      out.pitchCommandDeg=pitchForVs(targetVS);
      out.pitchValid=true;
     }

@@ -324,7 +324,7 @@
     case 'HEADING':return t.lateralMode==='HEADING'&&Math.abs(Core.angle(t.headingDeg,action.value))<.01;
     case 'BANK_LIMIT':return t.bankLimitDeg===action.value;
     case 'PITCH':return t.verticalMode==='PITCH'&&Math.abs(t.pitchDeg-action.value)<.01;
-    case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value;
+    case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value&&t.verticalAuthority===action.verticalAuthority;
     case 'ALT_ACQ':return t.verticalMode==='ALT_ACQ'&&
      state.altitudeCapture?.phase==='ACQUIRE'&&
      Math.abs(t.altitudeFt-action.value)<.01;

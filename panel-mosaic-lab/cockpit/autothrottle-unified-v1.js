@@ -43,7 +43,7 @@
   const airborne=flight?flight.airborne:
    airGround?.quality==='VALID'&&airGround.value?.onGround===true?false:null;
   return {mcp,flight:{iasKt:ias,vsFpm:flight?.vsFpm??0,airborne,pressureAltitudeFt:flight?.altitudeFt??adc?.value?.pressureAltitudeFt,
-    tasKt:flight?.tasKt,propulsion:flight?.propulsion},
+    tasKt:flight?.tasKt,propulsion:flight?.propulsion,verticalAuthority:flight?.target?.verticalAuthority},
    engines,scenarioActive:status?.active===true,paused:status?.paused===true,
    ecu,owner};
  }

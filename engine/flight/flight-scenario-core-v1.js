@@ -138,25 +138,27 @@
        next.altitudeCapture.targetAltitudeFt!==selected)
      next.altitudeCapture=AltCapture.begin({altitudeFt:state.altitudeFt,
       targetAltitudeFt:selected,vsFpm:state.vsFpm});
-    next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';
+    next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';delete next.target.verticalAuthority;
     break;
    }
    case 'ALTITUDE':
     next.target.altitudeFt=finite(action.value,0,65000,'ALTITUDE');
-    next.target.verticalMode='ALTITUDE';
+    next.target.verticalMode='ALTITUDE';delete next.target.verticalAuthority;
     if(next.altitudeCapture?.phase!=='HELD'||
        next.altitudeCapture.targetAltitudeFt!==next.target.altitudeFt)
      next.altitudeCapture=null;
     break;
    case 'PITCH':
     next.target.pitchDeg=finite(action.value,-10,15,'PITCH');
-    next.target.verticalMode='PITCH';next.altitudeCapture=null;
+    next.target.verticalMode='PITCH';delete next.target.verticalAuthority;next.altitudeCapture=null;
     if(action.source!=='TRAINER_AUTO_TO'&&action.source!=='FCC_CMD')
      next.takeoffAutoMode=false;
     break;
    case 'VS':
     next.target.vsFpm=finite(action.value,-5000,5000,'VS');
     next.target.verticalMode='VS';next.altitudeCapture=null;
+    if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';
+    else delete next.target.verticalAuthority;
     break;
    case 'SPEED':next.target.speedKt=finite(action.value,0,450,'SPEED');break;
    case 'AERO_CONFIG':
@@ -186,7 +188,7 @@
     next.target.lateralMode='BANK';
     next.target.bankCommandDeg=next.bankDeg;
     next.target.verticalMode='VS';
-    next.target.vsFpm=next.vsFpm;
+    next.target.vsFpm=next.vsFpm;delete next.target.verticalAuthority;
     next.altitudeCapture=null;
     next.target.flightControlOwner='MANUAL_TRIM_NO_AP';
     next.takeoffAutoMode=false;
@@ -374,7 +376,21 @@
     wantVS=clamp(-Math.max(0,s.gsKt)*5.307+
      clamp((height-s.altitudeFt)*.8,-900,900),-2200,600);
    }
-   wantVS=Math.min(wantVS,maxClimbFpm);
+   // Selected V/S is a PITCH demand. Current excess power describes
+   // sustainable climb at constant IAS, not the instantaneous pitch limit.
+   // Permit a bounded exchange of actual kinetic energy while the engines
+   // spool; the same energy balance above removes that energy from IAS.
+   // The reserve expires as IAS approaches the training maneuver floor.
+   // This is a training approximation, not an AFM or certified FCC law.
+   const selectedVS=target.verticalMode==='VS'&&target.verticalAuthority==='MCP_VS';
+   const floor=s.aeroEnvelope?.minimumManeuverKt;
+   const reserve=selectedVS&&live&&effective&&count>0&&Number.isFinite(floor)?
+    Math.max(0,((s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio))**2-
+      (floor*KT_TO_MPS/Math.sqrt(densityRatio))**2)/(2*9.80665*8))*60/.3048:0;
+   const transientClimbFpm=reserve>0?clamp(excess*v/weight*60/.3048+reserve,0,5000):maxClimbFpm;
+   const verticalCapacityFpm=selectedVS?Math.max(maxClimbFpm,transientClimbFpm):maxClimbFpm;
+   if(s.propulsion&&selectedVS)s.propulsion.verticalCapacityFpm=verticalCapacityFpm;
+   wantVS=Math.min(wantVS,verticalCapacityFpm);
    const headingHold=singleEngine&&s.oeiHeadingHold&&!s.oeiHeadingHold.turning?s.oeiHeadingHold:null;
    const lateralTarget=headingHold?{...target,lateralMode:'HEADING',headingDeg:headingHold.referenceDeg}:target;
    const commanded={...lateralTarget,verticalMode:target.verticalMode==='PITCH'?'PITCH':'VS',vsFpm:wantVS};
@@ -419,9 +435,9 @@
    // Limit actual climb after every vertical controller (including TOGA/manual)
    // and before altitude/RA integration. Descent and MCP selection stay intact.
    if(live||singleEngine){
-    s.vsFpm=Math.min(s.vsFpm,maxClimbFpm);
+    s.vsFpm=Math.min(s.vsFpm,verticalCapacityFpm);
     if(s.flightControl&&Number.isFinite(s.flightControl.desiredVsFpm))
-     s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,maxClimbFpm);
+     s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,verticalCapacityFpm);
    }
    // Bounded training disturbance. Positive bank is toward the heavier right wing.
    // The shared controller continues to apply its corrective bank command.

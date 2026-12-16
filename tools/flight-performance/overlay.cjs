@@ -1,6 +1,29 @@
 'use strict';
 // Apply reviewed, marker-checked flight logic to the actual pinned Pages release.
 function once(s,a,b){if(s.split(a).length!==2)throw Error("marker mismatch "+a.slice(0,100));return s.replace(a,()=>b);}
+
+// Scope the V/S change to the actual pinned runtime owners. Replacing the
+// complete old flight modules would remove their separate READY presets,
+// lab time acceleration and scenario ADC/engine-failure integration.
+function patchSelectedVsCore(s){
+ s=once(s,"next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';","next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';delete next.target.verticalAuthority;");
+ s=once(s,"next.target.verticalMode='ALTITUDE';","next.target.verticalMode='ALTITUDE';delete next.target.verticalAuthority;");
+ s=once(s,"next.target.verticalMode='PITCH';next.altitudeCapture=null;","next.target.verticalMode='PITCH';delete next.target.verticalAuthority;next.altitudeCapture=null;");
+ s=once(s,"next.target.verticalMode='VS';next.altitudeCapture=null;","next.target.verticalMode='VS';next.altitudeCapture=null;\n    if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';\n    else delete next.target.verticalAuthority;");
+ s=once(s,"next.target.vsFpm=next.vsFpm;","next.target.vsFpm=next.vsFpm;delete next.target.verticalAuthority;");
+ // Use the canonical source energy law, not another stale controller.
+ const current=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../engine/flight/flight-scenario-core-v1.js'),'utf8');
+ const start=current.indexOf("// Selected V/S is a PITCH demand."),terminal="wantVS=Math.min(wantVS,verticalCapacityFpm);",end=current.indexOf(terminal,start);
+ if(start<0||end<0)throw Error('Missing canonical selected V/S law');
+ s=once(s,"wantVS=Math.min(wantVS,maxClimbFpm);",current.slice(start,end+terminal.length));
+ s=once(s,"s.vsFpm=Math.min(s.vsFpm,maxClimbFpm);","s.vsFpm=Math.min(s.vsFpm,verticalCapacityFpm);");
+ s=once(s,"s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,maxClimbFpm);","s.flightControl.desiredVsFpm=Math.min(s.flightControl.desiredVsFpm,verticalCapacityFpm);");
+ return s;
+}
+function patchSelectedVsPanel(s){
+ return once(s,"case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value;","case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value&&t.verticalAuthority===action.verticalAuthority;");
+}
+
 function patchCore(s){
  s=once(s,"  const singleEngine=",`  // Live telemetry loss must not silently switch to target-speed acceleration.
   const live=propulsion!==null||state.engineObservationSeen===true;
@@ -69,7 +92,7 @@ function patchCore(s){
  s=once(s,"if(captureStep?.phase==='HELD'){","if(captureStep?.phase==='HELD'&&(!live||Math.abs(captureStep.targetAltitudeFt-s.altitudeFt)<1)){");
  // No negative runway ground speed from wind alone while stopped.
  s=once(s,"  if(s.gsKt>0&&s.phase!=='GROUND_READY'){","  if(!s.airborne&&s.iasKt===0){s.gsKt=0;s.trueTrackDeg=s.trueHeadingDeg;}\n  if(s.gsKt>0&&s.phase!=='GROUND_READY'){");
- return s;
+ return patchSelectedVsCore(s);
 }
 function patchPanel(s){
  s=once(s,"  if(!fast&&!chain?.phase){lastPropulsion=null;return null;}","  const gear=win.B737LandingGearUnifiedV1?.getState?.();\n  const positions=Object.values(gear?.progress??{}).filter(Number.isFinite);\n  const gearExtension=positions.length===3?positions.reduce((a,b)=>a+b,0)/3:undefined;\n  const parkingBrake=win.B737UnifiedParkingBrakeV1?.getState?.()?.engaged===true;\n  const config={gearExtension,parkingBrake};\n  if(!fast&&!chain?.phase){lastPropulsion={valid:false,...config};return lastPropulsion;}");
@@ -77,7 +100,7 @@ function patchPanel(s){
  s=once(s,"lastPropulsion=engines.every(e=>Number.isFinite(e.n1Percent))?\n   {valid:true,engines,fuelImbalanceKg:owner.getFuelImbalanceKg?.()}:null;","lastPropulsion={valid:engines.every(e=>typeof e.running==='boolean'&&Number.isFinite(e.n1Percent)&&e.n1Percent>=0&&e.n1Percent<=120),engines,...config,fuelImbalanceKg:owner?.getFuelImbalanceKg?.()};");
  // Preserve explicitly entered instructor mass if avionics context is missing.
  s=once(s,"observed>=30000&&observed<=75000?observed:null;","observed>=30000&&observed<=75000?observed:state.massKg;");
- return s;
+ return patchSelectedVsPanel(s);
 }
 function patchToga(s){
  // A repeated TO push must not restart the rotation/THR HLD/400 RA state machine.

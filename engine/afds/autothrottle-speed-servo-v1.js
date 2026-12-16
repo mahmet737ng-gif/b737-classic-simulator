@@ -44,7 +44,7 @@
  }
  function initial(){
   return {schema:VERSION,active:false,reason:'NOT_ACTIVE',integral:0,throttle:0,
-   targetKt:null,iasKt:null,errorKt:null,demandN1:null,engineCount:0,revision:0};
+   targetKt:null,iasKt:null,errorKt:null,demandN1:null,energyDemandVsFpm:null,engineCount:0,revision:0};
  }
  function step(previous,input){
   if(previous?.schema!==VERSION)throw TypeError('INVALID_SERVO_STATE');
@@ -52,7 +52,7 @@
   if(!finite(dt,0,1))throw RangeError('INVALID_DT');
   const m=input.mcp||{},flight=input.flight||{},engines=input.engines||{};
   const out={...previous,revision:previous.revision+1,active:false,reason:'NOT_ACTIVE',
-   targetKt:null,iasKt:null,errorKt:null,demandN1:null,engineCount:0,commands:[]};
+   targetKt:null,iasKt:null,errorKt:null,demandN1:null,energyDemandVsFpm:null,engineCount:0,commands:[]};
   const deactivated=(reason)=>{out.reason=reason;out.integral=0;return out;};
   if(m.power!==true)return deactivated('MCP_NOT_POWERED');
   if(m.controls?.atArm!==true)return deactivated('AT_NOT_ARMED');
@@ -74,7 +74,17 @@
   const fresh=previous.active===true&&previous.engineCount===running.length;
   let integral=fresh?previous.integral:0;
   const kp=.75,ki=.006;
-  let feedforward=holdN1(out.iasKt,flight.vsFpm??0);
+  // V/S owns pitch, A/T SPEED owns thrust. Anticipate the selected rate
+   // when CMD pitch is actually coupled; waiting for measured V/S can
+   // deadlock the plant at level-flight thrust before the climb begins.
+   // ALT ACQ, CWS, TO/GA and F/D-only operation keep measured-rate feedforward.
+   const selectedVS=m.modes?.vertical==='VS'&&/^CMD_[AB]$/.test(m.modes?.autopilot||'')&&
+    m.axisControl?.pitch==='CMD'&&!m.capture?.pitch&&
+    (flight.verticalAuthority==='MCP_VS'||flight.target?.verticalAuthority==='MCP_VS')&&
+    finite(m.values?.verticalSpeed,-5000,5000);
+   const energyDemandVs=selectedVS?m.values.verticalSpeed:(flight.vsFpm??0);
+   out.energyDemandVsFpm=energyDemandVs;
+   let feedforward=holdN1(out.iasKt,energyDemandVs);
   // Invert the live training energy model, not the obsolete speed polynomial.
   const plant=flight.propulsion;
   if(plant?.calibrated===false&&finite(plant.dragN,0,1e7)&&finite(plant.thrustN,1,1e7)&&
@@ -82,7 +92,7 @@
    const n1=running.map(id=>engines[id].n1Percent);
    const normalized=n1.reduce((sum,n)=>sum+Math.pow(clamp((n-22)/78,0,1),1.25),0);
    const velocity=Math.max((flight.tasKt??flight.iasKt)*.514444,35);
-   const required=Math.max(0,plant.dragN+plant.massKg*9.80665*(flight.vsFpm??0)*.3048/60/velocity);
+   const required=Math.max(0,plant.dragN+plant.massKg*9.80665*energyDemandVs*.3048/60/velocity);
    if(normalized>.01)feedforward=clamp(22+78*Math.pow(required/(plant.thrustN/normalized*running.length),.8),IDLE_N1,92);
   }
   // Anti-windup: integrate only where the N1 range permits correction,
