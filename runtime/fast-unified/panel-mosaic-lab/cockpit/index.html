@@ -292,7 +292,7 @@ body > header.unified-minimal-header .header-settings>button{
 <header class="unified-minimal-header"><div class="header-settings">
 <button id="flightScenarioHeader" style="order:100" type="button" aria-haspopup="dialog" aria-controls="flightScenarioDialog">FLT PHASE</button>
 <button data-crew-open style="order:101" type="button">Private Room</button>
-<button id="performanceCalculatorOpen" type="button" style="order:102" onclick="window.open('https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosaic-lab/calculator/?v=095','_blank','noopener')">CALCULATOR</button>
+<button id="performanceCalculatorOpen" type="button" style="order:102" onclick="window.open('https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosaic-lab/calculator/?v=095','_blank','noopener')">QRH Calculator</button>
 <span id="aircraftProfileHeader" class="aircraft-profile-header" dir="ltr" hidden>737-300/500 · DCPCS · Non-EIS</span>
 <button id="inspectorToggle" type="button" aria-expanded="false" aria-controls="inspector">Controls</button>
 <button id="aircraftSettingsOpen" type="button" aria-haspopup="dialog" aria-controls="aircraftSettingsDialog">⚙ Settings</button>
@@ -612,4 +612,16 @@ body > header.unified-minimal-header .header-settings>button{
 <script src="../../audio-lab/owner-ra-callouts-v1.js?v=RA-CALLS-0001" defer></script>
 <script src="./desktop-bundle-8141a7a984c68908.js?v=WEB-8141a7a984c68908" defer></script><script src="../../audio/owner-egpws-approved-samples-v1.js?v=EGPWS-CH15-0001" defer></script><script src="./desktop-bundle-80ca1e7d3efede04.js?v=WEB-80ca1e7d3efede04" defer></script>
 <script src="../../audio/owner-intermittent-horn-clip-v1.js?v=HORN-OWNER-0001" defer></script>
-<script src="./desktop-bundle-40354e5907594e42.js?v=WEB-40354e5907594e42" defer></script></body></html>
+<script src="./desktop-bundle-40354e5907594e42.js?v=WEB-40354e5907594e42" defer></script><style id="unified-mobile-header-qrh-calculator-v1">
+body > header.unified-minimal-header .header-settings > #inspectorToggle,
+body > header.unified-minimal-header .header-settings > [data-crew-open],
+body > header.unified-minimal-header .header-settings > [data-header-hidden="true"] {display:none!important}
+body > header.unified-minimal-header .header-settings {display:flex!important;direction:ltr!important;justify-content:flex-start!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;gap:4px!important;max-width:100%!important;scrollbar-width:none}
+body > header.unified-minimal-header .header-settings::-webkit-scrollbar{display:none}
+body > header.unified-minimal-header .header-settings > button,body > header.unified-minimal-header .header-settings > a {flex:1 0 auto!important;width:auto!important;min-width:max-content!important;height:36px!important;min-height:36px!important;max-height:36px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;padding:4px 8px!important;font:600 11px/1.15 system-ui,sans-serif!important;order:0!important}
+body > header.unified-minimal-header .header-settings > #performanceCalculatorOpen{display:inline-flex!important;align-items:center;justify-content:center}
+@media(max-width:640px){body > header.unified-minimal-header .header-settings > button,body > header.unified-minimal-header .header-settings > a{font-size:10px!important;padding:4px 6px!important}}
+</style>
+<script id="unified-header-prune-v1">
+(function(){function init(){const h=document.querySelector('header.unified-minimal-header .header-settings');if(!h)return;function sync(){for(const e of h.children){if(e.id==='inspectorToggle'||e.hasAttribute('data-crew-open')||/^(QRH\s*TRAINER|PRIVATE\s*ROOM|CONTROLS)$/i.test(e.textContent.trim().replace(/\s+/g,' ')))e.dataset.headerHidden='true';}const c=h.querySelector('#performanceCalculatorOpen');if(c){if(c.textContent!=='QRH Calculator')c.textContent='QRH Calculator';}}sync();new MutationObserver(sync).observe(h,{childList:true,subtree:true});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();
+</script></body></html>
