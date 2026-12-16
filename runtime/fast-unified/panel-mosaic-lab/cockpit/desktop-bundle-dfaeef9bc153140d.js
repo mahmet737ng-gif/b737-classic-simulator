@@ -1195,7 +1195,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./toga-unified-ch4-v1.js?v=CH4-TOGA-FD-SPEED-20261123&amp;ils=SHI-CH4-0004&amp;trainer=TOGA-145-FD-N1-110-125-0001 */
+/* ./toga-unified-ch4-v1.js?v=CH4-TOGA-FD-SPEED-20261123&amp;ils=SHI-CH4-0004&amp;trainer=TOGA-145-FD-N1-110-125-0001&amp;speedWindow=TO-GA-0001 */
 try{
 /* TCAS-independent Unified TO/GA integration.
  * Source: Sepehran 737CL FCOM Ch 4 §§4.20.14–16,4.20.24–27.
@@ -1323,7 +1323,7 @@ try{
   }
   state=next;
   if((state.phase==='GA'&&was!=='GA')||(state.phase==='TO'&&was==='OFF'))
-   win.B737McpAFDSBridgeV1?.beginToga?.(next.afdsMode==='CMD',next.singleEngine===true);
+   win.B737McpAFDSBridgeV1?.beginToga?.(next.afdsMode==='CMD',next.singleEngine===true,next.phase);
   if(state.phase==='OFF'){banner('TO/GA BLOCKED · '+state.reason,true);return state;}
   if((was==='OFF'||was==='TO')&&state.phase==='TO'&&f.phase==='GROUND_READY'){
    // FD TO/GA may engage with unavailable A/T, but a training takeoff ROLL
