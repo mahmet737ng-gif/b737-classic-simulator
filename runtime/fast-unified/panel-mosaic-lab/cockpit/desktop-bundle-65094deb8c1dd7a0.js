@@ -836,7 +836,7 @@ try{
    if(d.lampTest!==true&&d.frames&&typeof d.power==='boolean')overheadPowered=d.power;
    update('overhead',overhead(d));
   }
-   if(d.kind==='pressurization-live-output')update('pressurization',pressurization(d));
+   if(d.kind==='pressurization-live-output'&&!win.B737PressurizationIntegration)update('pressurization',pressurization(d));
    if(d.kind==='aircon400-zone-status')update('airconZones',airconZones(d));
   });
   win.addEventListener('b737:unified-ecu-observation',e=>{
@@ -857,11 +857,21 @@ try{
   });
   // Clear retired controller/zone snapshots when switching 300/500 <-> 400 or CPCS <-> DCPCS.
   // Fresh OH live outputs will repopulate them without preserving stale cautions.
+  function refreshPressure(){
+   const owner=win.B737PressurizationIntegration;
+   const system=owner?.getSelected?.();
+   const output=system&&owner.read(system);
+   if(output?.lamps)update('pressurization',pressurization({system,lamps:output.lamps}));
+  }
+  win.addEventListener('b737:pressurization-state',e=>{
+   const d=e.detail,owner=win.B737PressurizationIntegration;
+   if(d?.system===owner?.getSelected?.())update('pressurization',pressurization({system:d.system,lamps:d.output?.lamps}));
+  });
   win.addEventListener('b737:aircraft-profile-change',()=>{
    sources.airconZones=empty();activeSource.airconZones=false;
    sources.airconRecall=empty();activeSource.airconRecall=false;
    sources.pressurization=empty();activeSource.pressurization=false;
-   publish();
+   refreshPressure();publish();
   });
   win.addEventListener('b737:aircon-fcom-status',e=>update('airconRecall',airconFcomRecall(e.detail)));
   // The bus-injection event carries only a source tag, not fault bits.
@@ -918,6 +928,7 @@ try{
     getRedundancyState:()=>redundancy?.snapshot?.()||null,
    snapshot:()=>({sources:{...activeSource},reasons:resolved(),overheadPowered,updates}),
    refresh:()=>{
+    refreshPressure();
     if(!refreshElectrical()){
      const power=win.B737UnifiedElectricalLive?.snapshot?.();
      if(power?.faults)update('electrical',electrical(power));

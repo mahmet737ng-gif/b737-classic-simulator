@@ -50,16 +50,35 @@ try{
     if(!pressureSessions.has(system)){
       pressureSessions.set(system,api.createPressurizationSession(
         {...store.get(),pressurization:system},window,
-        {fieldElevationFt:groundSelection.fieldElevationFt}));
+        {fieldElevationFt:groundSelection.fieldElevationFt,livePower:system==='CPCS'}));
     }
     return pressureSessions.get(system);
   }
   // One authoritative engine state per installation. Swapping installation
   // does not mix CPCS controls, lamp output or memory with DCPCS.
-  window.addEventListener('b737:cb-state-change',()=>publishPressureState());
+  function syncCpcs(session){
+    const electrical=window.B737UnifiedBusConsumerLiveV1;
+    // The welcome/AGS transaction can temporarily energize buses while
+    // building a preset. That is not an operational CPCS power episode.
+    const booting=document.documentElement.dataset.unifiedWelcome==='active';
+    const feeds=window.B737CPCSV5.samplePower(booting?null:electrical?.getSnapshot?.(),window.B737UnifiedCB);
+    if(JSON.stringify(session.snapshot().power)!==JSON.stringify(feeds))
+      session.dispatch({type:'POWER_SAMPLE',feeds});
+    const fault=window.B737UnifiedAdvancedInstructorV1?.getStatus?.()?.air?.autoFail===true||
+      (window.B737UnifiedInstructorNonNormalV1?.getState?.()?.active?.air||[]).includes('autoFail');
+    if(session.snapshot().faults.autoControllerFailed!==fault)
+      session.dispatch({type:'FAULT',id:'autoControllerFailed',active:fault,instructor:true});
+  }
+  // Snapshot event is emitted AFTER electrical and circuit distribution
+  // project the same profile. Never arm on a raw CB notification.
+  window.addEventListener('b737:bus-consumer-snapshot',()=>publishPressureState());
+  window.addEventListener('b737:cb-state-change',()=>{if(selectedPressure()==='DCPCS')publishPressureState();});
+  for(const event of ['b737:advanced-failures-changed','b737:instructor-failure-change'])
+    window.addEventListener(event,()=>{if(selectedPressure()==='CPCS')publishPressureState();});
   function publishPressureState(system=selectedPressure()){
     if(system!==selectedPressure())return;
     const session=getPressureSession(system);
+    if(system==='CPCS')syncCpcs(session);
     const target=byId('overheadFrame')?.contentWindow;
     if(target)target.postMessage({
       type:'b737:cockpit-command',action:'pressurization-state',
@@ -278,6 +297,7 @@ try{
           if(Math.abs(current.engineN2Pct-sample.n2Percent)>.05)session.dispatch({type:'INPUT',key:'engineN2Pct',value:sample.n2Percent});
         }
       }
+      if(active==='CPCS')syncCpcs(session);
       session.stepPhysics(1000,{...pressureEnvironment});
       // Send measured cabin altitude to the ALREADY EXISTING ISN warning
       // engine. No second horn instance or duplicate audio timer is created.
@@ -350,6 +370,7 @@ try{
     }
     byId('openSelectedPressurizationPanel').textContent = 'Open '+pressure+' Pressure Panel';
     try {
+      if(activeSession?.system==='CPCS'&&pressure!=='CPCS')activeSession.dispatch({type:'POWER_DETACH'});
       activeSession = getPressureSession(pressure);
       if(pressure==='CPCS'){
         const expected=pressureEnvironment.onGround?'GRD':'FLT';

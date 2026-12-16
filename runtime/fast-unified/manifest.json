@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "79c627f35da5b99ec77ca496dbac1e90c003c5d4",
+  "sourceCommit": "f300ea38d88de288974e64da9ccdafe50b599efc",
   "mainBefore": 333,
   "mainAfter": 107,
   "overheadBefore": 62,
@@ -8,11 +8,11 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "6ba3fe4fe1718230f74d115bddd67f91320fca125b1caf9c67e0dda796f79306"
+      "sha256": "ca6787975f0224283f212f960ca205232a8163fd5b066f3014b644b72cc4fb80"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
-      "sha256": "cac217fdd4e76f8452f00bc162738624b7fc30af5a7357f252b1fe58b781a3f8"
+      "sha256": "3d0113135f96037867b65f67e20cbe92e1320b3847da6cc17ad7479f4a57c1e0"
     },
     {
       "path": "engine/cb/desktop-bundle-ead9dd67de883c75.js",
@@ -47,12 +47,12 @@
       "sha256": "8b08647124142f06adcbfecea7fe7dd3ed74f40fbb9fa452c014fdec1f4dbb6e"
     },
     {
-      "path": "engine/config/desktop-bundle-32d9849ef25ef1fb.js",
-      "sha256": "32d9849ef25ef1fbbc116ac148ce8eca30c102dd687555919462beefb91c2780"
+      "path": "engine/config/desktop-bundle-9a8afd15bce7a49b.js",
+      "sha256": "9a8afd15bce7a49b61b41644c8e3cf04e9c2a194e50a19aaf1bd450b2c0bb6e1"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-350663f725d4bf01.js",
-      "sha256": "350663f725d4bf01977277ae541a13eb15cc781443c7a4280df464d72b4823e4"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-60c0c0d1c5d565d7.js",
+      "sha256": "60c0c0d1c5d565d7a595d35a5f504644dba36ef6facb62ca5027f29767c4ff10"
     },
     {
       "path": "engine/fmc/desktop-bundle-027cbe1b5be8f8a3.js",
@@ -131,8 +131,8 @@
       "sha256": "7508f29d61a33f3c89464fb735432bd4c8620b6498ef53766cf50ccddea07f1c"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-1891e53d326736e6.js",
-      "sha256": "1891e53d326736e628feff035c0b7454982a002312ebc087b52fcce914555e0c"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-65094deb8c1dd7a0.js",
+      "sha256": "65094deb8c1dd7a0f80dab8782edb3980ff7a481bc5c052dffaa24454059911f"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-ec7172f8c4357529.js",
@@ -227,8 +227,8 @@
       "sha256": "e3582212a6c56083d95311f82d4866cf4e2501d554eefd9ff2486f972bfbcd72"
     },
     {
-      "path": "engine/interaction/desktop-bundle-d883706ec081c633.js",
-      "sha256": "d883706ec081c633a1f0c507670d83dcda917092a1f9d5603c202510546e1c93"
+      "path": "engine/interaction/desktop-bundle-abffeb3ec1d66180.js",
+      "sha256": "abffeb3ec1d66180b4cc8b631055d8f27776e6ff5eb354653aefcb208c261ea2"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-9534396766a42893.js",
@@ -1921,6 +1921,35 @@
       "copies": [
         "panel-mosaic-lab/cockpit/desktop-bundle-6a79323923f9bb7c.js",
         "panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/systems/cpcs-v5.js": {
+      "sha256": "799b673300b9db31773b6a6dc0d651eb0012e63fa66c6624249ae0495e3820d1",
+      "copies": [
+        "engine/config/desktop-bundle-9a8afd15bce7a49b.js",
+        "engine/interaction/desktop-bundle-abffeb3ec1d66180.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/config/aircraft-profile-v1.js": {
+      "sha256": "c48d6dc7c9fdf19ec5cf54dd31472861eecca7abbab07299ca975e3ca4834a16",
+      "copies": [
+        "engine/config/desktop-bundle-9a8afd15bce7a49b.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/aircraft-settings.js": {
+      "sha256": "51d897c0950871599b56fdb5e2b47547a513cd0a78a135d6d4806099b21e52da",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-60c0c0d1c5d565d7.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/sixpack-live-integration-v1.js": {
+      "sha256": "6348bce832bce7e01d1577e98f89dd6678d9b1750f72349486112d1b412ea50c",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-65094deb8c1dd7a0.js"
       ],
       "scope": "full module"
     }
