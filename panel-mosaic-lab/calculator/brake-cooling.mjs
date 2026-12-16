@@ -1,0 +1,44 @@
+// Source recovery: FLYSEPEHRAN QRH Rev.06 (PDF SHA-256 below).
+// Reconciled the legacy 300/20K extract against PDF 618 and read the
+// three separately identified 500-series pages. No inferred table cells.
+export const sourceHash='47a1b08adaa55d36f8f6ebe1a00d85b14128f467109a0b943a9138ef2f270b3b';
+const sources={
+ '737-500@18500':[398,'PI-QRH.11.25'],
+ '737-500@20000':[572,'PI-QRH.41.25'],
+ '737-300@20000':[618,'PI-QRH.51.13'],
+ '737-500W@18500':[788,'PI-QRH.81.25'],
+};
+const cells=[[10,19,2,2.8],[12,32,3,3.2],[14,43,4,3.6],[16,53,5,4.2],[18,61,6,4.8]];
+export function extendCooling(batch,qrhHash){
+ if(qrhHash!==sourceHash)throw new RangeError('COOLING_SOURCE_MISMATCH');
+ const tables={...batch.tables},zones={...batch.cooling_zones};
+ for(const [variant,[page,folio]] of Object.entries(sources)){
+  const id=variant+'/brake_cooling_a',zone=variant+'/A';
+  if(Object.hasOwn(tables,id)||Object.hasOwn(zones,zone))throw new Error('DUPLICATE_COOLING_SOURCE:'+variant);
+  tables[id]={variant,name:'brake_cooling_a',source:'QRH',axes:['adjusted_million_ft_lb'],fields:['ground_min','inflight_gear_down_min','bti'],max_gap:{adjusted_million_ft_lb:2},records:cells.map(r=>[...r,page,'visual_source_reread_v097'])};
+  zones[zone]={pdf_page:page,printed_folio:folio,no_special_energy_max:8,no_special_bti_max:2.1,caution_energy:[18.5,23.7],fuse_energy_min:23.8,caution_bti:[4.9,6.3],fuse_bti_min:6.3,taxi_million_ft_lb_per_mile:1};
+ }
+ return {tables,zones};
+}
+export function readCooling(core,zones,variant,category,energy,method){
+ const source=zones[variant+'/'+category];
+ if(!source)return {status:'COOLING_SOURCE_NOT_AVAILABLE'};
+ const common={cooling_source:source};
+ if(energy<=source.no_special_energy_max)return {...common,status:'NO_SPECIAL_PROCEDURE_TABLE'};
+ if(energy>=source.fuse_energy_min)return {...common,status:'FUSE_PLUG_MELT_ZONE'};
+ if(energy>=source.caution_energy[0]&&energy<=source.caution_energy[1])return {...common,status:'CAUTION'};
+ let c;
+ try{c=core.lookup(variant,'brake_cooling_'+category.toLowerCase(),{adjusted_million_ft_lb:energy},{trace:true});}
+ catch(e){if(e instanceof RangeError)return {...common,status:'NO_PRINTED_VALUE'};throw e}
+ const result={...common,cooling_trace:c.lookup_trace};
+ if(!c.interpolated)return {...result,status:'PRINTED_CELL',...c.values};
+ // An explicit educational view only between adjacent numbered A columns.
+ // Do not interpolate a status/boundary, a Category B value, or a BTI reading.
+ const n=c.lookup_trace.node;
+ if(method==='training'&&category==='A'&&energy>10&&energy<18&&n.kind==='between'&&n.hi-n.lo===2){
+  const keep=c.lookup_trace.fields.map((k,i)=>[k,i]).filter(([k])=>k==='ground_min'||k==='inflight_gear_down_min');
+  const prune=t=>({...t,values:keep.map(([,i])=>t.values[i]),...(t.kind==='between'?{lower:prune(t.lower),upper:prune(t.upper)}:{})});
+  return {...result,status:'TRAINING_INTERPOLATION',ground_min:c.values.ground_min,inflight_gear_down_min:c.values.inflight_gear_down_min,cooling_trace:{...c.lookup_trace,fields:keep.map(([k])=>k),node:prune(n)}};
+ }
+ return {...result,status:'NO_EXACT_PRINTED_COOLING_CELL'};
+}

@@ -1,5 +1,5 @@
 // QRH PI offline training, not dispatch / real aircraft. No certification.
-import {createPerformance} from './performance.mjs';
+import {createPerformance} from './performance.mjs?v=097';
 const check=(x,s)=>{if(!x)throw new RangeError(s)};
 const finite=Number.isFinite;
 const tag={simulation_only:true,approved:false,independent_human_review:false,limits_checked:false};

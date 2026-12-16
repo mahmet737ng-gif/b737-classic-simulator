@@ -1,5 +1,5 @@
 // QRH Rev.06, training only. Standalone chart calculations, NOT operational data.
-import {createPerformance} from './performance.mjs';
+import {createPerformance} from './performance.mjs?v=097';
 const requireValue=(ok,code)=>{if(!ok)throw new RangeError(code)};
 const variants=['737-500@18500','737-300W@20000','737-400@22000','737-500@20000','737-300@20000','737-300@22000','737-300W@22000','737-500W@18500'];
 const brakePages=[398,442,508,572,618,672,730,788];
