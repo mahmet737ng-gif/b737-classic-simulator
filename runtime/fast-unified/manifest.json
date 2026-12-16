@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "27c367c6c4da04e5785cce128d6c5a5320e1cfb7",
+  "sourceCommit": "79c627f35da5b99ec77ca496dbac1e90c003c5d4",
   "mainBefore": 333,
   "mainAfter": 107,
   "overheadBefore": 62,
@@ -8,11 +8,11 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "21242fb03d6ce631c9d5023cc98a2deff4b1f5766a8b1e063a12bbe795ec7829"
+      "sha256": "6ba3fe4fe1718230f74d115bddd67f91320fca125b1caf9c67e0dda796f79306"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
-      "sha256": "d879d35a2ab6e798b9cd527115240be0903098ea837c2f340d862d2557683085"
+      "sha256": "cac217fdd4e76f8452f00bc162738624b7fc30af5a7357f252b1fe58b781a3f8"
     },
     {
       "path": "engine/cb/desktop-bundle-ead9dd67de883c75.js",
@@ -47,8 +47,8 @@
       "sha256": "8b08647124142f06adcbfecea7fe7dd3ed74f40fbb9fa452c014fdec1f4dbb6e"
     },
     {
-      "path": "engine/config/desktop-bundle-1c37fc52d365cdbe.js",
-      "sha256": "1c37fc52d365cdbeca7da6b04bd50002704b972d245fddf89a1488426a066512"
+      "path": "engine/config/desktop-bundle-32d9849ef25ef1fb.js",
+      "sha256": "32d9849ef25ef1fbbc116ac148ce8eca30c102dd687555919462beefb91c2780"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-350663f725d4bf01.js",
@@ -227,8 +227,8 @@
       "sha256": "e3582212a6c56083d95311f82d4866cf4e2501d554eefd9ff2486f972bfbcd72"
     },
     {
-      "path": "engine/interaction/desktop-bundle-66bacb95ba246e4e.js",
-      "sha256": "66bacb95ba246e4ea9b0ca247430aca8a919cb936e09b1ca630bb5963adcbd2f"
+      "path": "engine/interaction/desktop-bundle-d883706ec081c633.js",
+      "sha256": "d883706ec081c633a1f0c507670d83dcda917092a1f9d5603c202510546e1c93"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-9534396766a42893.js",
