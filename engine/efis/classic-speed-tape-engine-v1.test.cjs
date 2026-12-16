@@ -169,7 +169,7 @@ let stopped=E.initialState();
 stopped=apply(stopped,{type:'ADC',valid:true,casKt:0,timeMs:250});
 R.draw(ctx,E.view(stopped));
 assert.equal(calls.filter(c=>c[0]==='fillText'&&c[1]==='45').length,1);
-assert.ok(calls.some(c=>c[0]==='strokeRect'),'magnified fixed 45 window');
+assert.ok(calls.some((c,i)=>c[0]==='moveTo'&&c[1]===91&&c[2]===357.5&&calls[i+1]?.[0]==='lineTo'&&calls[i+1]?.[1]===199&&calls[i+3]?.[0]==='lineTo'&&calls[i+3]?.[1]===213&&calls[i+3]?.[2]===391&&calls[i+7]?.[0]==='closePath'&&calls[i+8]?.[0]==='fill'&&calls[i+9]?.[0]==='stroke'),'magnified fixed 45 opaque outlined pointer window');
 assert.ok(!calls.some(c=>c[0]==='fillText'&&c[1]==='40'),'no 40-label collision');
 calls.length=0;
 let trainingDisplay=E.initialState();
