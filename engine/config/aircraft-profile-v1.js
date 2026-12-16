@@ -150,7 +150,7 @@
     let groundFieldElevationFt = Number.isFinite(options.fieldElevationFt)
       ? options.fieldElevationFt : null;
     function makeInitialState() {
-      let fresh=engine.initial();
+      let fresh=selected.id==='CPCS'?engine.initial({livePower:options.livePower===true}):engine.initial();
       if (groundFieldElevationFt===null) return fresh;
       for (const [key,value] of [
         ['airplaneAltitudeFt',groundFieldElevationFt],

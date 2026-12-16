@@ -58,9 +58,12 @@ test('Bleed, isolation, recirc and detector circuits have separate downstream ef
  s.inputs.wingBodyTestHeld=true;pull(cb,'P6-4|CPCS|D4');A.equal(P.derive(s).lamps.wingBodyOverheatL,false);A.equal(s.inputs.wingBodyTestHeld,true);
 });
 test('CPCS automatic loss transfers to standby; independent manual DC remains available',()=>{
- const cb=setup(),s=C.initial();pull(cb,'P6-4|CPCS|F1');
+ const cb=setup(),B=require('../engine/systems/classic-bus-consumer-engine-v1');
+ let s=C.initial({livePower:true});
+ const sample=()=>s=C.apply(s,{type:'POWER_SAMPLE',feeds:C.samplePower({pressurization:'CPCS',buses:B.defineBuses(E.evaluate(E.initialState()))},cb)});
+ sample();pull(cb,'P6-4|CPCS|F1');sample();
  let r=C.derive(s);A.equal(r.operatingMode,'STBY');A.equal(r.outflow.actuationAvailable,true);
- pull(cb,'P6-4|CPCS|F4');A.equal(C.derive(s).outflow.actuationAvailable,false);
+ pull(cb,'P6-4|CPCS|F4');sample();A.equal(C.derive(s).outflow.actuationAvailable,false);
  const manual=C.apply(s,{type:'MODE',value:'MAN_DC'});A.equal(C.derive(manual).outflow.actuationAvailable,true);
 });
 test('DCPCS loses one controller without losing the other; manual CB stops actual valve travel',()=>{

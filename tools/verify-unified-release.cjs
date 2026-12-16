@@ -14,6 +14,11 @@ const bundles=[
  'engine/instruments/desktop-bundle-3c2a43159f0a9d87.js',
  'engine/systems/desktop-bundle-1c26f618d23f066a.js'
 ];
+const cpcsBundles=[
+ 'engine/config/desktop-bundle-0934f674ee3ca2e3.js',
+ 'panel-mosaic-lab/cockpit/desktop-bundle-df37b59c14eedab3.js',
+ 'panel-mosaic-lab/cockpit/desktop-bundle-1891e53d326736e6.js'
+];
 const COLD='panel-mosaic-lab/cockpit/cold-dark-release.json';
 function coldAssets(raw){
  const data=JSON.parse(raw.toString('utf8'));
@@ -39,7 +44,7 @@ function stamp(sha,root=ROOT){
  }
  if(!html.includes('peerBuild:"'+sha+'"')||!html.includes('P2P_ROOM_V4'))throw Error('Incorrect P2P protocol release');
  if(!html.includes('name="unified-cold-dark-fix" content="CDK-20261215-02"'))throw Error('Missing cold-dark build marker');
- assets.push(...peers,...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
+ assets.push(...peers,...cpcsBundles,...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
  const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
  fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify(proof,null,2)+'\n');
  console.log('Stamped '+sha+' and '+assets.length+' final deployed files');return proof;
@@ -58,7 +63,7 @@ async function verify(url,sha,expectedManifestHash,fetcher=globalThis.fetch){
  if(digest(raw)!==expectedManifestHash)throw Error('CDN is not serving the exact built release manifest');
  const proof=JSON.parse(raw.toString('utf8'));
  if(proof.schema!=='UNIFIED_RELEASE_PROOF_V1'||proof.mainCommit!==sha)throw Error('Wrong release commit');
- const expected=[ENTRY,ALIAS,...bundles,...peers];
+ const expected=[ENTRY,ALIAS,...bundles,...peers,...cpcsBundles];
  expected.push(...coldAssets(await read(COLD)).filter(p=>!expected.includes(p)));
  if(JSON.stringify(proof.assets?.map(a=>a.path))!==JSON.stringify(expected))throw Error('Invalid asset list');
  for(const a of proof.assets){

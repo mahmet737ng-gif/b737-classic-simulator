@@ -167,6 +167,9 @@ jobs:
           node --test panel-mosaic-lab/cockpit/sixpack-live-unified.test.cjs tests/cold-dark-avionics-power-v1.test.cjs
           node panel-mosaic-lab/cockpit/lights.test.cjs
           node tests/aircraft-profile-v1.test.cjs
+          node tests/cpcs-v5.test.cjs
+          node tests/cpcs-live-power-v1.test.cjs
+          node tests/cabin-pressure-plant-v1.test.cjs
           node tests/isn-electrical-pack-v1.test.cjs
           node tests/isn-engine-apu-v1.test.cjs
           node tests/isn-start-sequence-v1.test.cjs

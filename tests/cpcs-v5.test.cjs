@@ -65,19 +65,18 @@ test('QRH uncontrollable branch requires MAN AC',()=>{const s=clinic();s.send(fa
 test('QRH observation accepts UNKNOWN explicitly',()=>{const s=clinic();s.send(fault('autoControllerFailed'));const d=s.send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:null});assert.equal(d.checklist.branch,'ASSESS')});
 test('QRH observation rejects fabricated values',()=>{assert.throws(()=>clinic().send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:'yes'}),/Invalid/)});
 console.log('TOTAL',n,'CPCS v5 tests passing');
-// Regression: transient uninitialized CPCS CB availability must not latch AUTO FAIL.
-test('CPCS cold-start CB initialization does not latch, later confirmed loss does',()=>{
- const original=globalThis.B737UnifiedCB;
- try{
-  let available=false;globalThis.B737UnifiedCB={available:()=>available};
-  let s=CPCS.initial();s=CPCS.apply(s,{type:'ADVANCE',ms:1000});s=CPCS.apply(s,{type:'ADVANCE',ms:2000});
-  assert.equal(CPCS.derive(s).lamps.autoFail,false);
-  assert.equal(CPCS.derive(s).operatingMode,'AUTO');
-  available=true;s=CPCS.apply(s,{type:'ADVANCE',ms:1000});
-  available=false;s=CPCS.apply(s,{type:'ADVANCE',ms:1000});s=CPCS.apply(s,{type:'ADVANCE',ms:1000});
-  assert.equal(CPCS.derive(s).lamps.autoFail,true);
-  assert.equal(CPCS.derive(s).operatingMode,'STBY');
- }finally{if(original===undefined)delete globalThis.B737UnifiedCB;else globalThis.B737UnifiedCB=original;}
+// Live CPCS has no implicit dependency on mutable CB globals.
+test('uninitialized CB cannot arm CPCS; known loss after power does',()=>{
+ const feeds=value=>Object.fromEntries(Object.keys(CPCS.FEEDS).map(k=>[k,value]));
+ let s=CPCS.initial({livePower:true});
+ const feed=v=>s=CPCS.apply(s,{type:'POWER_SAMPLE',feeds:feeds(v)});
+ feed(null);s=CPCS.apply(s,{type:'ADVANCE',ms:2000});feed(false);
+ assert.equal(CPCS.derive(s).controller.lifecycle,'UNPOWERED');
+ assert.equal(CPCS.derive(s).lamps.autoFail,false);
+ feed(true);assert.equal(CPCS.derive(s).controller.lifecycle,'NORMAL');
+ feed(null);assert.equal(CPCS.derive(s).lamps.autoFail,false);
+ feed(false);assert.equal(CPCS.derive(s).lamps.autoFail,true);
+ assert.equal(CPCS.derive(s).operatingMode,'STBY');
 });
 
 test('cold startup AC absence does not latch AUTO FAIL',()=>{const d=run([put('acPowerAvailable',false),{type:'ADVANCE',ms:100},put('acPowerAvailable',true),{type:'ADVANCE',ms:100}]);assert.equal(d.lamps.autoFail,false);assert.equal(d.operatingMode,'AUTO');});

@@ -20,14 +20,58 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   console.log('LIVE_BOOT_EVIDENCE '+JSON.stringify({mode,ready,wallMs:Date.now()-started,evidence,errors:errors.slice(0,25),failed:failed.slice(0,40)}));
   await page.screenshot({path:'live-unified-'+mode+'.png'});
   assert.ok(ready,'Published cockpit did not reach actual welcome setup readiness');
+  // Exercise actual cockpit profile and ground-state controls; no mocked
+  // controller, synthetic electrical observation, or early selector reset.
+  await page.locator('#unifiedWelcome input[name="pressurization"][value="CPCS"]').check();
+  const requested={fresh:'COLD_DARK',warm:'READY_FOR_START',mobile:'READY_FOR_TAKEOFF'}[mode];
+  const ground=page.locator('#welcomeGroundState');
+  if(await ground.count()&&await ground.evaluate(e=>e.tagName==='SELECT'&&[...e.options].some(o=>o.value===requested&&!o.disabled))){
+   await page.locator('#flightPreset').selectOption('RUNWAY_READY');
+   await ground.selectOption(requested);
+  }else if(mode==='fresh'&&await page.locator('#welcomeColdDark').count()){
+   await page.locator('#welcomeColdDark').check();
+  }
   const start=Date.now();
   await page.locator('#unifiedWelcomeStart').click({timeout:15000});
   let entered=false;
   try{await page.waitForFunction(()=>document.documentElement.dataset.unifiedWelcome==='entered'&&document.querySelector('#unifiedWelcome')?.hidden===true,null,{timeout:60000});entered=true;}catch{}
   const afterStart=await page.evaluate(()=>({gate:window.B737UnifiedWelcomeGateV2?.snapshot?.(),status:document.querySelector('#unifiedWelcomeStatus')?.textContent,error:document.querySelector('#unifiedWelcomeError')?.textContent,scenario:window.B737UnifiedFlightScenarioV1?.getState?.()?.preset,coldDark:window.B737ColdDarkGeneralPresetV1?.getStatus?.(),entry:document.documentElement.dataset.unifiedWelcome}));
   console.log('LIVE_ENTRY_EVIDENCE '+JSON.stringify({mode,entered,afterStartMs:Date.now()-start,totalMs:Date.now()-started,afterStart,errors:errors.slice(0,25),failed:failed.slice(0,40)}));
-  await page.screenshot({path:'live-unified-'+mode+'-entry.png'});await ctx.close();
   assert.ok(entered,'Published cockpit failed to enter after START ('+mode+')');
+  await page.waitForFunction(()=>window.B737PressurizationIntegration?.getSelected()==='CPCS'&&
+   ['NORMAL','UNPOWERED'].includes(window.B737PressurizationIntegration.read('CPCS').controller.lifecycle),null,{timeout:30000});
+  const initialCpcs=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
+  assert.equal(initialCpcs.selectedMode,'AUTO');assert.equal(initialCpcs.operatingMode,'AUTO');
+  assert.equal(initialCpcs.lamps.autoFail,false);assert.equal(initialCpcs.lamps.standby,false);
+  assert.equal(initialCpcs.controller.autoFailureLatched,false);
+  assert.equal(afterStart.scenario,requested,'Requested AGS must really load');
+  if(initialCpcs.controller.lifecycle!=='NORMAL'){
+   await page.evaluate(()=>{
+    const oh=document.getElementById('overheadFrame').contentWindow;
+    oh.B737GuardOwner18.set('battery-master','ON',false);
+    oh.B737OverheadLights.setScenario({groundPowerAttached:true});
+   });
+   await page.waitForFunction(()=>{const e=window.B737ISNCockpitV1.getElectricalState();return e.config.batterySwitch&&e.config.groundPowerAttached},null,{timeout:15000});
+   await page.evaluate(()=>document.getElementById('overheadFrame').contentWindow.B737OverheadToggles.setScenarioSwitch('ground-power','ON'));
+  }
+  await page.waitForFunction(()=>window.B737PressurizationIntegration.read('CPCS').controller.lifecycle==='NORMAL',null,{timeout:15000});
+  const before=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
+  assert.equal(before.lamps.autoFail,false);assert.equal(before.controller.autoFailureLatched,false);
+  await page.evaluate(()=>window.B737UnifiedAdvancedInstructorV1.setFailure('air.autoFail',true));
+  await page.waitForFunction(()=>window.B737PressurizationIntegration.read('CPCS').lamps.autoFail===true&&
+   window.B737SixPackLiveV1.snapshot().reasons['FO.AIR COND'].some(x=>(typeof x==='string'?x:x.id)==='PRESS:CPCS:AUTO_FAIL'),null,{timeout:10000});
+  const failure=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
+  assert.equal(failure.operatingMode,'STBY');assert.equal(failure.selectedMode,'AUTO');
+  const recovered=await page.evaluate(()=>{
+   const p=window.B737PressurizationIntegration;window.B737UnifiedAdvancedInstructorV1.setFailure('air.autoFail',false);
+   const stillLatched=p.read('CPCS').lamps.autoFail;
+   p.dispatch('CPCS',{type:'MODE',value:'STBY'});p.dispatch('CPCS',{type:'MODE',value:'AUTO'});
+   return {stillLatched,output:p.read('CPCS')};
+  });
+  assert.equal(recovered.stillLatched,true);assert.equal(recovered.output.operatingMode,'AUTO');
+  assert.equal(recovered.output.lamps.autoFail,false);assert.equal(recovered.output.lamps.standby,false);
+  console.log('LIVE_CPCS_EVIDENCE '+JSON.stringify({mode,requested,actualPreset:afterStart.scenario,initial:initialCpcs.controller,powered:before.controller,failure:failure.controller,recovered:recovered.output.controller}));
+  await page.screenshot({path:'live-unified-'+mode+'-entry.png'});await ctx.close();
  }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
