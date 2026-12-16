@@ -214,7 +214,7 @@ try{
   if(m.power!==true)return deactivated('MCP_NOT_POWERED');
   if(m.controls?.atArm!==true)return deactivated('AT_NOT_ARMED');
   const fmc=m.modes?.thrust==='FMC_SPD'&&m.modes?.vertical==='VNAV'&&m.fmcGuidance?.vertical===true;
-  if(m.togaActive||(m.modes?.vertical==='LVL_CHG'&&m.capture?.pitch!=='ALT_ACQ')||(m.modes?.thrust!=='SPEED'&&!fmc))return deactivated('AT_SPEED_NOT_ENGAGED');
+  if(m.togaActive||m.earlyTakeoffThrustInhibit||(m.modes?.vertical==='LVL_CHG'&&m.capture?.pitch!=='ALT_ACQ')||(m.modes?.thrust!=='SPEED'&&!fmc))return deactivated('AT_SPEED_NOT_ENGAGED');
   const requested=fmc?m.fmcGuidance.targetKt:Speed?.targetIas(m,flight);
   const target=Number.isFinite(m.speedLimit?.effectiveCommandKt)&&Math.abs(m.speedLimit.selectedCasKt-requested)<1?m.speedLimit.effectiveCommandKt:requested;
   if(!finite(target,80,450))return deactivated('IAS_MACH_TARGET_UNAVAILABLE');
@@ -263,6 +263,7 @@ try{
  return Object.freeze({VERSION,initial,step,holdN1,throttleForN1,resolveN1Limit,n1Feedback});
 });
 
+
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
@@ -280,7 +281,7 @@ try{
  let state=Servo.initial(),last=0,manualOverride=false,overrideUntil=0,errors=[],lastCommands={};
  const clone=x=>JSON.parse(JSON.stringify(x));
  function activeMode(m){
-  return m?.power===true&&m.controls?.atArm===true&&!m.togaActive&&(m.modes?.vertical!=='LVL_CHG'||m.capture?.pitch==='ALT_ACQ')&&(m.modes?.thrust==='SPEED'||m.modes?.thrust==='FMC_SPD'&&m.fmcGuidance?.vertical===true);
+  return m?.power===true&&m.controls?.atArm===true&&!m.togaActive&&!m.earlyTakeoffThrustInhibit&&(m.modes?.vertical!=='LVL_CHG'||m.capture?.pitch==='ALT_ACQ')&&(m.modes?.thrust==='SPEED'||m.modes?.thrust==='FMC_SPD'&&m.fmcGuidance?.vertical===true);
  }
  function getSources(){
   const mcp=win.B737McpAFDSBridgeV1?.getOutput?.()||null;
@@ -323,11 +324,9 @@ try{
  // N1 and RETARD share the same engine owner but never the speed servo.
  function levelChange(src,dt){
   const m=src.mcp,phase=m?.modes?.thrust==='RETARD'?'DESCENT':'CLIMB';
-  if(m?.power!==true||m.controls?.atArm!==true||m.togaActive||m.dualApproach?.retard||
+  if(m?.power!==true||m.controls?.atArm!==true||m.togaActive||m.earlyTakeoffThrustInhibit||m.dualApproach?.retard||
     !['N1','RETARD'].includes(m.modes?.thrust)||src.paused||manualOverride)return;
   if(phase==='DESCENT'&&m.modes?.vertical!=='LVL_CHG'&&m.modes?.vertical!=='VNAV')return;
-  if(phase==='CLIMB'&&m.modes?.vertical==='LVL_CHG'&&
-   Number.isFinite(m.flight?.secondsSinceLiftoff)&&m.flight.secondsSinceLiftoff<150)return;
   const commands=[];
   for(const [engine,e] of Object.entries(src.engines)){
    if(!e.running)continue;
@@ -348,7 +347,7 @@ try{
   last=now;
   const src=getSources();
   if(now>=overrideUntil)manualOverride=false;
-  if(!activeMode(src.mcp))lastCommands={};
+  if(!activeMode(src.mcp)||manualOverride||src.paused)lastCommands={};
   try{
    const limits=Object.keys(src.engines).filter(id=>src.engines[id].running).map(id=>Servo.resolveN1Limit(win,'CLB',id).pct);
    state=Servo.step(state,{dtSec:dt,mcp:src.mcp,flight:src.flight,
@@ -358,7 +357,7 @@ try{
     if(typeof src.owner?.autoThrottleCommand!=='function'){
      state={...state,active:false,reason:'ISN18_THROTTLE_INTERFACE_MISSING',commands:[]};
     }else for(const command of state.commands){
-     if(Math.abs(command.throttle-(lastCommands[command.engine]??-1))<.008)continue;
+     if(Math.abs(command.throttle-(lastCommands[command.engine]??-1))<.008&&Math.abs(command.throttle-(src.engines[command.engine]?.throttle??-1))<.008)continue;
      const result=src.owner.autoThrottleCommand({
       engine:command.engine,value:command.throttle,controller:Servo.VERSION});
      if(result?.accepted!==true){
@@ -390,7 +389,7 @@ try{
  win.addEventListener('b737:manual-engine-throttle',manualIntervention);
  const publicApi=Object.freeze({
   getState:()=>clone(state),getDiagnostics:()=>({version:VERSION,manualOverride,errors:[...errors]}),
-  tickForTest:tick,resetManualOverride:()=>{manualOverride=false;},
+  tickForTest:tick,resetManualOverride:()=>{manualOverride=false;overrideUntil=0;lastCommands={};},
   version:VERSION
  });
  win.B737UnifiedAutothrottleV1=publicApi;
@@ -400,6 +399,7 @@ try{
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',boot,{once:true});
  else boot();
 })(window);
+
 
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;

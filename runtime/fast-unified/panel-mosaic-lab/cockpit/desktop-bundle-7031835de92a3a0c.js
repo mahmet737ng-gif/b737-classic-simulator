@@ -1207,7 +1207,7 @@ try{
  const Servo=()=>win.B737AutothrottleSpeedServoV1;
  if(!T){win.console?.warn('TOGA CH4 core unavailable');return;}
  const doc=win.document;
- let state=T.initial(),lastMs=0,lastFlightElapsed=null,lastFma='',lastThrust='',lastStatus='',errors=[];
+ let state=T.initial(),lastMs=0,lastFlightElapsed=null,lastThrust='',lastStatus='',errors=[];
  let thrustFeedback='NOT_REQUESTED';
  const getFlight=()=>win.B737UnifiedFlightScenarioV1;
  const mcp=()=>win.B737McpAFDSBridgeV1?.getOutput?.();
@@ -1233,6 +1233,9 @@ try{
    fdLeft:c.fd?.left===true,fdRight:c.fd?.right===true,
    allowFdAutoEngage:f?.airborne===true&&Number.isFinite(f?.radioAltitudeFt)&&f.radioAltitudeFt<2000,
    atArmed:c.atArm===true,
+   atGaArmed:m?.landing?.gaArmed===true||f?.airborne===true&&f.radioAltitudeFt<2000&&f.vsFpm<0,
+   sinceTouchdownSec:Number.isFinite(m?.landing?.touchdownSec)&&Number.isFinite(f?.elapsedSec)?
+    Math.max(0,f.elapsedSec-m.landing.touchdownSec):null,
    apChannels:m?.dualApproach?.coupled===true?2:/^(?:CMD|CWS)_[AB]$/.test(m?.modes?.autopilot||'')?1:0,
    autopilotEngaged:/^(?:CMD|CWS)_[AB]$/.test(m?.modes?.autopilot||''),
    engine1Running:light?undefined:engineRunning(1),engine2Running:light?undefined:engineRunning(2),
@@ -1247,10 +1250,10 @@ try{
    // No digitized AFM N1 target exists. The reduced-GA-achieved gate is
    // explicitly a training approximation based on the observed same-ECU
    // throttle and N1; never an actual aircraft's reduced GA criterion.
-   reducedGaN1Reached:engines&&['engine1','engine2'].some(id=>
-    engines[id]?.running&&Number.isFinite(engines[id]?.n1Percent)&&
-    Number.isFinite(engines[id]?.throttle)&&
-    (engines[id].throttle>=.82||f?.vsFpm>=1000&&f?.vsFpm<=2000)&&engines[id].n1Percent>=80)
+   reducedGaN1Reached:engines&&Object.values(engines).some(e=>e?.running===true)&&
+    Object.values(engines).filter(e=>e?.running===true).every(e=>
+     Number.isFinite(e.n1Percent)&&Number.isFinite(e.throttle)&&
+     (e.throttle>=.82||f?.vsFpm>=1000&&f?.vsFpm<=2000)&&e.n1Percent>=80)
   };
  }
  function banner(message,error=false){
@@ -1259,32 +1262,16 @@ try{
  }
  function publishFma(){
   if(!active())return;
-  const status={phase:state.phase,atMode:state.atMode,targetSpeedKt:state.targetSpeedKt};
+  // Single authoritative FMA projection from MCP Core. The old independent
+  // per-seat TOGA observations could resurrect stale thrust after mode exit.
+  const status={phase:state.phase,atMode:state.atMode,targetSpeedKt:state.targetSpeedKt,
+   fdAutoPopUp:state.fdAutoPopUp,rollMode:state.rollMode};
   const sig=JSON.stringify(status);
   if(lastStatus!==sig){
    lastStatus=sig;win.B737McpAFDSBridgeV1?.updateTogaStatus?.(status);
   }
-  const m=mcp();
-  if(m?.power!==true)return;
-  const fm=T.fma(state);
-  if(state.phase==='GA'&&m?.modes?.lateral==='HDG_SEL')fm.roll='HDG SEL';
-  else if(state.phase==='GA'&&m?.modes?.lateral==='LNAV')fm.roll='LNAV';
-  else if(state.phase==='GA'&&m?.capture?.roll==='VOR_LOC')fm.roll='VOR/LOC';
-  const fingerprint=JSON.stringify([fm,m.power,m.controls?.fd,state.fdAutoPopUp]);
-  if(lastFma===fingerprint)return;
-  lastFma=fingerprint;
-  for(const seat of ['CAPT','FO']){
-   win.dispatchEvent(new CustomEvent('b737:fma-fcc-observation',{detail:{
-    schema:'B737_FMA_FCC_OBSERVATION_V1',confirmed:true,seat,
-    source:'SIMULATED_FCC',evidence:{togaModeConfirmed:true},
-    fields:{at:{active:fm.at},pitch:{active:fm.pitch},
-     roll:{active:fm.roll},
-     afds:{active:fm.afds==='CMD'||state.phase==='GA'||state.fdAutoPopUp===true||
-      m.controls?.fd?.[seat==='CAPT'?'left':'right']===true?
-      fm.afds:''}}
-   }}));
-  }
  }
+
  function thrust(){
   const fm=T.fma(state);
   if(!['TAKEOFF_LIMIT','CLIMB_LIMIT','GA_REDUCED','GA_FULL'].includes(fm.thrust))return;
@@ -1344,12 +1331,15 @@ try{
   // forever merely because no periodic full-ECU poll ran in between.
   const before=state.phase==='GA'?T.advance(state,c,0):state;
   const next=T.press(before,c);
-  if(next===state||next.reason===state.reason&&next.phase===state.phase){
+  const accepted=next.phase!==was||next.presses>state.presses||
+   was==='TO'&&next.atMode==='N1'&&state.atMode!==next.atMode;
+  if(!accepted){
    banner('TO/GA BLOCKED · '+next.reason,true);return state;
   }
   state=next;
   if((state.phase==='GA'&&was!=='GA')||(state.phase==='TO'&&was==='OFF')){
-   const acknowledged=win.B737McpAFDSBridgeV1?.beginToga?.(next.afdsMode==='CMD',next.singleEngine===true,next.phase);
+   const acknowledged=win.B737McpAFDSBridgeV1?.beginToga?.(next.afdsMode==='CMD',next.singleEngine===true,next.phase,{
+    atMode:next.atMode,targetSpeedKt:next.targetSpeedKt,fdAutoPopUp:next.fdAutoPopUp,rollMode:next.rollMode});
    if(acknowledged?.togaActive!==true||acknowledged.togaPhase!==next.phase){state=T.initial();banner('TO/GA BLOCKED · MCP DID NOT ACKNOWLEDGE',true);return state;}
   }
   if(state.phase==='OFF'){banner('TO/GA BLOCKED · '+state.reason,true);return state;}
@@ -1364,7 +1354,7 @@ try{
   }
   if(state.apDisengage===true){
    win.B737McpAFDSBridgeV1?.disconnectConfirmed?.({
-    reason:'TOGA_BELOW_2000_RA',confirmed:true,source:'SIMULATED_FCC'
+    reason:c.touchedDown?'DUAL_AP_TOGA_AFTER_TOUCHDOWN':'TOGA_BELOW_2000_RA',confirmed:true,source:'SIMULATED_FCC'
    });
   }
   publishFma();thrust();
@@ -1392,46 +1382,41 @@ try{
  win.addEventListener('b737:engine-indications-live-v2',()=>{
   if(!active())return;
   const next=T.advance(state,context(),0);
-  if(next.singleEngine!==state.singleEngine||next.targetSpeedKt!==state.targetSpeedKt){
+  if(next.singleEngine!==state.singleEngine||next.targetSpeedKt!==state.targetSpeedKt||next.atMode!==state.atMode){
    if(next.singleEngine!==state.singleEngine)
     win.B737McpAFDSBridgeV1?.updateTogaEngine?.(next.singleEngine===true);
-   state=next;lastFma='';publishFma();
+   state=next;publishFma();
    win.dispatchEvent(new CustomEvent('b737:toga-mode',{detail:{...state,source:'ENGINE_FEEDBACK'}}));
   }
  });
- function releaseToga(){
+ function releaseToga(notifyCore=true){
   if(state.phase==='OFF')return;
-  state=T.initial();lastFlightElapsed=null;lastFma='';lastThrust='';lastStatus='';thrustFeedback='NOT_REQUESTED';
-  win.B737McpAFDSBridgeV1?.releaseToga?.();
+  state=T.initial();lastFlightElapsed=null;lastThrust='';lastStatus='';thrustFeedback='NOT_REQUESTED';
+  if(notifyCore)win.B737McpAFDSBridgeV1?.releaseToga?.();
   win.dispatchEvent(new CustomEvent('b737:toga-mode',{detail:{...state,source:'FCC_RELEASE'}}));
   win.dispatchEvent(new CustomEvent('b737:fma-fcc-clear'));
  }
  win.addEventListener('b737:flight-scenario-stopped',releaseToga);
  win.addEventListener('b737:flight-scenario-loaded',releaseToga);
- // Above 400ft RA selecting another pitch mode terminates TO/GA. Below
- // 400ft only turning BOTH FD OFF may terminate the protected phase.
- win.addEventListener('b737:mcp-button-request',e=>{
-  const id=e.detail?.id;
-  if(state.phase==='TO'&&id==='N1'&&
-     (scenario()?.radioAltitudeFt??0)>=400&&mcp()?.modes?.thrust==='N1'){
-   const next=T.selectN1(state,context());
-   if(next.n1SelectedAfterArm===true){
-    state=next;lastFma='';publishFma();thrust();
-    win.dispatchEvent(new CustomEvent('b737:toga-mode',{detail:{...state,source:'MCP_N1'}}));
-   }else banner('N1 NOT SELECTED · '+next.reason,true);
-   return;
-  }
-  if(!active()||(scenario()?.radioAltitudeFt??0)<400)return;
-  if(/^CMD_[AB]$/.test(id)&&mcp()?.modes?.autopilot===id){
-   releaseToga();return;
-  }
-  if(['VNAV','LVL_CHG','ALT_HLD','VS'].includes(id)&&mcp()?.modes?.vertical===id)releaseToga();
- });
- win.addEventListener('b737:mcp-hardware-change',e=>{
+ // All mode exits are decided by MCP Core. Immediately reconcile the
+ // TOGA controller on committed state, before the next timer or ECU tick.
+ win.addEventListener('b737:mcp-afds-state',e=>{
   if(!active())return;
-  if(!['FD_LEFT','FD_RIGHT'].includes(e.detail?.id))return;
-  const controls=mcp()?.controls?.fd;
-  if(controls?.left===false&&controls?.right===false&&!mcp()?.modes?.autopilot)releaseToga();
+  const m=e.detail;
+  if(m?.togaActive!==true||m.power!==true){releaseToga(false);return;}
+  if(m.controls?.atArm===false&&state.atMode!==''){
+   state={...state,atMode:'',thrustDemand:'NONE',throttleFraction:0,gaFullReady:false};
+   lastStatus='';return;
+  }
+  if(m.controls?.atArm===true&&m.togaAtMode==='ARM'&&state.atMode===''){
+   state={...state,atMode:'ARM',thrustDemand:'ARM',throttleFraction:0};lastStatus='';
+  }
+  // Core accepts only qualified ARM -> N1 reselect. The live controller
+  // then consumes that decision exactly once, with its same ECU context.
+  if(state.phase==='TO'&&state.atMode==='ARM'&&m.modes?.thrust==='N1'){
+   const next=T.selectN1(state,context());
+   if(next.n1SelectedAfterArm){state=next;lastStatus='';publishFma();thrust();}
+  }
  });
  const api=Object.freeze({getState:()=>({...state}),press,tickForTest:tick,
   getDiagnostics:()=>({version:T.VERSION,errors:errors.slice(-12),
@@ -1439,6 +1424,7 @@ try{
  win.B737UnifiedTOGACh4V1=api;
  if(typeof win.setInterval==='function')win.setInterval(tick,150);
 })(window);
+
 
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;

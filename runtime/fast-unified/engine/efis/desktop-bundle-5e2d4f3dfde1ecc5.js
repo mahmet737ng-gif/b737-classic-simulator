@@ -773,16 +773,19 @@ try{
   if(output.power!==true)return state;
   const m=output.modes||{},ctrl=output.controls||{};
   const at=ctrl.atArm===true;
-  const automaticSpeed=['ALT_HLD','VS'].includes(m.vertical)||
-   output.capture?.pitch==='G/S'||output.capture?.pitch==='ALT_HOLD';
-  state.at.active=at?(output.dualApproach?.retard===true?'RETARD':automaticSpeed?'MCP SPD':
-   sourceMode(m.thrust,{N1:'N1',SPEED:'MCP SPD',FMC_SPD:'FMC SPD',RETARD:'RETARD',ARM:'ARM',GA:'GA',THR_HLD:'THR HLD'})||'ARM'):'';
+  // Annunciate the actual thrust owner, never infer A/T SPEED merely
+  // from a pitch mode (SPEED may be deselected to ARM).
+  state.at.active=at?(sourceMode(m.thrust,{N1:'N1',SPEED:'MCP SPD',FMC_SPD:'FMC SPD',RETARD:'RETARD',ARM:'ARM',GA:'GA',THR_HLD:'THR HLD'})||'ARM'):'';
   state.at.origin=ORIGIN.MCP;
   state.pitch.active=sourceMode(output.capture?.pitch,
    {ALT_ACQ:'ALT ACQ',ALT_HOLD:'ALT HOLD','G/S':'G/S',FLARE:'FLARE'})||
    (m.vertical==='VNAV'&&output.fmcGuidance?.vertical===true?output.fmcGuidance.mode||'':sourceMode(m.vertical,{LVL_CHG:'MCP SPD',ALT_HLD:'ALT HOLD',VS:'V/S'}));
   state.roll.active=sourceMode(output.capture?.roll,{VOR_LOC:'VOR/LOC'})||
    sourceMode(m.lateral,{HDG_SEL:'HDG SEL',LNAV:output.fmcGuidance?.lateral===false?'':'LNAV'});
+  if(output.togaActive===true){
+   state.pitch.active='TO/GA';
+   if(!state.roll.active&&output.togaRollDefault==='HDG_SEL')state.roll.active='HDG SEL';
+  }
   state.pitch.armed=output.dualApproach?.flareArmed===true&&
     output.dualApproach.flareEngaged!==true?'FLARE':output.armed?.pitch==='G/S'?'G/S':
    output.armed?.pitch==='V/S'?'V/S':'';
@@ -793,7 +796,7 @@ try{
   const cmd=m.autopilot==='CMD_A'||m.autopilot==='CMD_B';
   const cws=m.autopilot==='CWS_A'||m.autopilot==='CWS_B';
   state.afds.active=cmd?'CMD':
-   ctrl.fd?.[seat==='CAPT'?'left':'right']===true?'FD':'';
+   (ctrl.fd?.[seat==='CAPT'?'left':'right']===true||output.togaActive&&output.togaFdAutoPopUp===true)?'FD':'';
   state.afds.origin=ORIGIN.MCP;
   if(cmd||cws){
    const axes=cwsAxes(output);
@@ -876,6 +879,9 @@ try{
   const base=fromMcp(output,seat);
   if(base===null)return null;
   if(output.power!==true)return base;
+  // Legacy TOGA FCC observation packets are no longer a second FMA
+  // owner. Core publishes TOGA pitch/roll/thrust with the same revision.
+  if(output.togaActive===true||observation?.evidence?.togaModeConfirmed===true)return base;
   const state=withFcc(base,observation,seat);
   if(observation){
    // Capturing a selected command cancels only its own CWS axis.
@@ -895,6 +901,7 @@ try{
  return Object.freeze({VERSION,FIELDS,MODES,ARMED,ORIGIN,blank,normalized,
   fromMcp,cwsAxes,applyCwsStatus,withFcc,project,color});
 });
+
 
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;

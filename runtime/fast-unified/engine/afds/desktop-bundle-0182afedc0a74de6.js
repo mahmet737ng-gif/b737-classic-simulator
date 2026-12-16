@@ -36,7 +36,11 @@ try{
    reasons:[],status:'INACTIVE',altAcquireConfirmed:false,altitudeHoldConfirmed:false};
   if(flight?.schema!=='B737_FLIGHT_SCENARIO_STATE_V1'||mcp?.power!==true)
    return {...out,status:'NO_ACTIVE_POWERED_FLIGHT_SOURCE'};
-  const m=mcp.modes||{},a=mcp.axisControl||{},v=mcp.values||{};
+  const m=mcp.modes||{},a=mcp.axisControl||{},v={...(mcp.values||{})};
+  // ALT ACQ uses its latched acquisition target until the MCP core
+  // authorizes a >100 ft cancellation. A single detent must not silently
+  // redirect the plant and invalidate the still-annunciated capture.
+  if(mcp.capture?.pitch==='ALT_ACQ'&&valid(mcp.altAcquireReferenceFt))v.altitude=mcp.altAcquireReferenceFt;
   const active=/^(?:CMD|CWS)_[AB]$/.test(m.autopilot||'');
   const cmd=active&&(m.autopilot.startsWith('CMD_'));
   const pAxis=active?a.pitch:null,rAxis=active?a.roll:null;
@@ -144,7 +148,7 @@ try{
    out.pitchValid=true;
   }else if(pitchMode==='ALT_HLD'||mcp.capture?.pitch==='ALT_HOLD'){
    if(!valid(out.state.altitudeHoldFt))
-    out.state.altitudeHoldFt=mcp.capture?.pitch==='ALT_HOLD'&&valid(v.altitude)?
+    out.state.altitudeHoldFt=valid(mcp.altHoldReferenceFt)?mcp.altHoldReferenceFt:mcp.capture?.pitch==='ALT_HOLD'&&valid(v.altitude)?
      v.altitude:flight.altitudeFt;
    out.actions.push({type:'ALTITUDE',value:out.state.altitudeHoldFt});
    out.pitchCommandDeg=pitchForVs(altitudeVs(out.state.altitudeHoldFt));
@@ -194,7 +198,14 @@ try{
   }else if(mcp.capture?.pitch==='ALT_ACQ'&&valid(v.altitude)){
    acquireAltitude(v.altitude);
   }else if(active)out.reasons.push('PITCH_MODE_CWS_OR_NO_COMMAND');
-  if(nav?.togaActive===true){
+  if(nav?.togaActive===true&&mcp.togaActive!==false){
+   // During a dual A/P GA, capture is conditional on the same trim readiness
+   // used by the MCP interlock. Never command ALT ACQ while pitch is locked.
+   const gaAcquiring=cmd&&mcp.togaPhase==='GA'&&flight.radioAltitudeFt>=400&&
+    (!mcp.togaDual||mcp.flight?.gaSingleChannelTrimReady===true)&&acquireAltitude(v.altitude);
+   if(gaAcquiring){
+    out.actions=out.actions.filter(a=>['HEADING','BANK_LIMIT','ALT_ACQ','ALTITUDE'].includes(a.type));
+   }else{
    // Go-around pitch remains commanded while a separately selected roll
    // mode can replace track-hold above 400ft per FCOM 4.20.24-26.
    const rollSelected=!!m.lateral;
@@ -213,6 +224,7 @@ try{
     out.actions.push({type:'PITCH',value:clamp(nav.togaPitchDeg??15,-10,15)});
     if(!rollSelected&&Number.isFinite(nav.togaTrackDeg))
      out.actions.push({type:'HEADING',value:norm(nav.togaTrackDeg)});
+   }
    }
   }
   // Independent axes: an active pitch mode never authorizes a roll cue,
@@ -247,6 +259,7 @@ try{
  }
  return Object.freeze({VERSION,createState,evaluate});
 });
+
 
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
@@ -544,10 +557,11 @@ try{
   const at=ctx.atArmed===true;
   const altitude=safe(ctx.radioAltitudeFt,Infinity),postTouchdown=ctx.touchedDown===true;
   const canGA=(airborne&&altitude<2000&&ctx.isTakeoffMode!==true)||
-   (postTouchdown&&safe(ctx.sinceTouchdownSec,Infinity)<=2);
+   (postTouchdown&&safe(ctx.sinceTouchdownSec,Infinity)<2);
   if(!airborne&&ctx.groundReady!==true&&!postTouchdown)return {...previous,reason:'GROUND_TAKEOFF_NOT_ARMED'};
   if(airborne&&!canGA)return {...previous,reason:'GA_NOT_AVAILABLE'};
   const phase=airborne||postTouchdown?'GA':'TO';
+  const atEngage=at&&(phase==='TO'||ctx.atGaArmed!==false&&(!postTouchdown||safe(ctx.sinceTouchdownSec,Infinity)<2));
   const autoPop=phase==='TO'?eligibleTakeoffFdPopUp(ctx):
    ctx.allowFdAutoEngage===true&&altitude<2000;
   // Pressing TO/GA on the runway is permitted with BOTH FD switches OFF.
@@ -566,21 +580,22 @@ try{
    takeoffIncrementKt:increment,previousIasKt:target,
    fdPitchDeg:phase==='TO'?(target<60?-10:15):single?13:15,
    fdRollTrackDeg:safe(ctx.groundTrackDeg,0),
-   thrustDemand:at&&engines>0?(phase==='TO'?'TAKEOFF_LIMIT':'GA_REDUCED'):'NONE',
-   atMode:at&&engines>0?(phase==='TO'?'N1':'GA'):'',
+   thrustDemand:atEngage&&engines>0?(phase==='TO'?'TAKEOFF_LIMIT':'GA_REDUCED'):'NONE',
+   atMode:atEngage&&engines>0?(phase==='TO'?'N1':'GA'):'',
    pitchMode:'TO/GA',rollMode:phase==='TO'&&ctx.takeoffRollHdGSel===true?'HDG SEL':'',
    afdsMode:dual?'CMD':'FD',apDisengage:(ctx.apChannels??0)>0&&!dual,
    targetSpeedKt:phase==='TO'?(single?Math.max(safe(ctx.v2Kt,v2),v2):v2+increment):
     single?Math.max(safe(ctx.v2Kt,0),approachTarget):approachTarget,
    atLimit:phase==='TO'?'TO':'G/A',singleEngine:single,gaFullReady:false,
    // First GA press is reduced GA; first TO press selects FMC takeoff N1.
-   throttleFraction:at&&engines>0?(phase==='TO'?1:.86):0,
+   throttleFraction:atEngage&&engines>0?(phase==='TO'?1:.86):0,
    reason:phase==='TO'?'TAKEOFF_FD':'GO_AROUND_FD'};
  }
  function press(previous,ctx={}){
   if(previous.phase==='TO'&&previous.presses>=1&&previous.atMode)return {...previous,reason:'TAKEOFF_ALREADY_ACTIVE'};
   if(previous.phase!=='GA'||previous.presses<1)return engage(previous,ctx);
-  if(ctx.atArmed!==true||engineCount(ctx)<1)return {...previous,reason:'GA_AUTOTHROTTLE_NOT_AVAILABLE'};
+  if(ctx.atArmed!==true||engineCount(ctx)<1||previous.atMode!=='GA')return {...previous,reason:'GA_AUTOTHROTTLE_NOT_AVAILABLE'};
+  if(previous.presses>=2)return {...previous,reason:'FULL_GA_ALREADY_ACTIVE'};
   if(previous.gaFullReady!==true)return {...previous,reason:'WAIT_REDUCED_GA_N1'};
   return {...previous,presses:2,thrustDemand:'GA_FULL',throttleFraction:1,
    reason:'FULL_GO_AROUND_N1'};
@@ -616,7 +631,9 @@ try{
      reason:'ENGINE_FAILURE_DURING_TAKEOFF'};
    }
   }
-  if(ctx.atArmed===false||observedEngines===0){next.atMode='';next.thrustDemand='NONE';next.throttleFraction=0;}
+  if(ctx.atArmed===false||observedEngines===0){next.atMode='';next.thrustDemand='NONE';next.throttleFraction=0;next.gaFullReady=false;}
+  // Re-arming a disconnected A/T must not restore stale TO/GA thrust.
+  if(ctx.atArmed===true&&next.atMode===''&&observedEngines!==0){next.atMode='ARM';next.thrustDemand='ARM';}
   if(previous.phase==='TO'){
    // Fixed ground-roll cue, then a predictive IAS director after positive
    // climb is established. MCP V2 stays the speed reference for this mode.
@@ -659,7 +676,7 @@ try{
   }
   if(previous.phase==='GA'){
    // Reduced GA has to be achieved before a second TOGA press can ask full N1.
-   next.gaFullReady=ctx.reducedGaN1Reached===true||previous.gaFullReady;
+   next.gaFullReady=next.atMode==='GA'&&(ctx.reducedGaN1Reached===true||previous.gaFullReady);
    if(!next.singleEngine&&ctx.airborne===true){
     next.climbQualifiedSec=safe(ctx.vsFpm,0)>=1000?previous.climbQualifiedSec+dtSec:0;
     next.speedGuidanceActive=previous.speedGuidanceActive||next.climbQualifiedSec>=.75;
@@ -695,6 +712,7 @@ try{
  return Object.freeze({VERSION,FCOM_TAKEOFF_INCREMENT_KT,eligibleTakeoffFdPopUp,
   initial,engage,press,advance,selectN1,fma});
 });
+
 
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
