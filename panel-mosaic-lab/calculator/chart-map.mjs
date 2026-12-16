@@ -69,22 +69,38 @@ export function originalChart(trace,{onlyPage,training=false}={}){
   }
  }else return null;
  if(marks.some(x=>!x)||!safe(crop,marks))return null;
- return {page,crop,marks,title,value};
+ return {page,crop,marks,title,value,name:k};
 }
-export function chartSpecs(data){
- const tables=data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
+export function lookupChart(trace,page,atlas){
+ const map=atlas?.[page]?.[trace.name];
+ if(!map)return null;
+ const cells=sourceCells(trace.node).filter(c=>c.page===page);
+ const marks=cells.map(c=>{
+  const boxes=map[JSON.stringify([...trace.axes.map(a=>c.coords[a]),...c.values])];
+  if(!boxes)return null;
+  const center=b=>[b[0]+b[2]/2,b[1]+b[3]/2],target=center(boxes.at(-1)),a=center(boxes[0]),b=center(boxes[boxes.length-2]);
+  return {page,boxes,from:[a[0],target[1]],to:boxes.length>2?[target[0],Math.min(a[1],b[1])]:target,target,label:c.values.map(num).join(' / ')};
+ });
+ if(!marks.length||marks.some(m=>!m))return null;
+ return {page,name:trace.name,title:'Read the '+trace.name.replaceAll('_',' ')+' table',marks};
+}
+export function lookupTraces(data){
+ return data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
+}
+export function chartSpecs(data,anchors){
+ const tables=lookupTraces(data);
  const traces=[...tables,...(data.cooling_trace?[data.cooling_trace]:[])];
  const specs=[];
  for(const t of traces){
   for(const p of new Set(sourceCells(t.node).map(c=>c.page).filter(Number.isInteger))){
-   const spec=originalChart(t,{onlyPage:p,training:data.status==='TRAINING_INTERPOLATION'});
+   const spec=originalChart(t,{onlyPage:p,training:data.status==='TRAINING_INTERPOLATION'})??lookupChart(t,p,anchors);
    if(spec){
     if(t.name==='brake_reference'&&typeof data.reference_million_ft_lb==='number')spec.value='Reference energy: '+num(data.reference_million_ft_lb)+' M ft·lb per brake';
     if(/^brake_(two|none)_/.test(t.name)&&typeof data.adjusted_million_ft_lb==='number')spec.value='Adjusted energy: '+num(data.adjusted_million_ft_lb)+' M ft·lb per brake';
     if(t.name==='brake_cooling_a'&&typeof data.total_million_ft_lb==='number')spec.input='Total energy entering this table: '+num(data.total_million_ft_lb)+' M ft·lb per brake';
     specs.push(spec);
    }
-   else if(!specs.some(x=>x.page===p&&!x.crop))specs.push({page:p,title:'Source page · '+t.name.replaceAll('_',' ')});
+   else if(!specs.some(x=>x.page===p&&plateKey(x.name)===plateKey(t.name)))specs.push({page:p,title:'Source chart · '+t.name.replaceAll('_',' '),name:t.name});
   }
  }
  for(const p of data.pages??[data.pdf_page]){
@@ -103,5 +119,40 @@ export function landingChart(map,data,inputs={}){
  const keys=active.map(([k])=>k==='reverse'?(inputs.reversers===1?'one':'none'):k);
  const boxes=[row.label,...keys.map(k=>row.cells[k]).filter(Boolean)];
  const values=active.map(([k,v],i)=>(i>0&&v<0?'− '+num(-v):i>0?'+ '+num(v):num(v))).join(' ');
- return {page:data.pdf_page,crop:entry.crop,title:'Read the landing distance row',value:values+' = '+num(data.distance_ft)+' ft',marks:[{boxes,from:[row.label[0]+row.label[2],row.y],to:[boxes.at(-1)[0]+boxes.at(-1)[2],row.y],target,label:'Highlighted cells: reference distance and applied corrections'}]};
+ return {page:data.pdf_page,crop:entry.crop,name:'landing',title:'Read the landing distance row',value:values+' = '+num(data.distance_ft)+' ft',marks:[{boxes,from:[row.label[0]+row.label[2],row.y],to:[boxes.at(-1)[0]+boxes.at(-1)[2],row.y],target,label:'Highlighted cells: reference distance and applied corrections'}]};
+}
+
+export function plateKey(name='',operation='',surface=''){
+ if(name==='landing'||operation.startsWith('landing:'))return 'land-'+surface.toLowerCase();
+ if(name==='brake_reference')return 'brake-reference';
+ if(name==='brake_cooling_a')return 'cool-a';
+ if(name==='brake_cooling_b')return 'cool-b';
+ if(name.startsWith('brake_two_'))return 'brake-two';
+ if(name.startsWith('brake_none_'))return 'brake-none';
+ if(name.startsWith('n1_'))return 'n1';
+ if(name.startsWith('bleed_'))return 'bleed';
+ if(name.startsWith('drift_time')||name.startsWith('drift_fuel')||operation==='driftTime')return 'drift-time';
+ if(name.includes('air_nm'))return 'drift-air';
+ if(name.startsWith('gear_reference'))return 'gear-reference';
+ if(name.startsWith('gear_adjust'))return 'gear-adjust';
+ if(name.startsWith('gear_descent'))return 'gear-descent';
+ if(name.startsWith('aeo_holding'))return 'aeo-holding';
+ if(name.startsWith('aeo_descent'))return 'aeo-descent';
+ if(name.startsWith('trim_')||operation==='trim')return 'trim';
+ if(name.includes('obstacle')||operation==='pmcObstacle')return 'pmc-obstacle';
+ if(operation==='pmcWeight')return 'pmc-weight';
+ if(operation==='pmcSpeed')return 'pmc-speed';
+ if(name.startsWith('max_assumed'))return 'assumed-max';
+ if(name.startsWith('assumed_n1_delta'))return 'assumed-delta';
+ return 'chart';
+}
+
+export function selectPlate(index,spec,operation,surface){
+ const set=index?.pages?.[spec.page];
+ if(!set)return null;
+ const id=plateKey(spec.name,operation,surface);
+ const fits=(asset)=>asset&&(!spec.marks||safe(asset.box,spec.marks));
+ const plate=fits(set[id])?set[id]:fits(set.chart)?set.chart:null;
+ if(!plate)return null;
+ return {plate,header:id.startsWith('land-')&&plate===set[id]?set['land-header']:null};
 }

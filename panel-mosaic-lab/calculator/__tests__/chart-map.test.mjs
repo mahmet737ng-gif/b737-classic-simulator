@@ -32,3 +32,20 @@ test('normal landing uses the matched row on the original page; unmapped rows ne
  assert.equal(landingChart(map,{...d,id:'unknown'},{reversers:1}),null);
  assert.deepEqual(chartSpecs({pages:[549]}),[{page:549,title:'Source page'}]);
 });
+
+test('source plate selection loads only the related landing category and uses the original column heading', async ()=>{
+ const {selectPlate}=await import('../chart-map.mjs');
+ const chosen={file:'549-land-dry.webp',box:[0,170,396,230]};
+ const header={file:'549-land-header.webp',box:[0,56,396,170]};
+ const index={pages:{549:{'land-dry':chosen,'land-header':header,chart:{file:'549-chart.webp',box:[0,56,396,500]}}}};
+ const spec={page:549,name:'landing',marks:[{boxes:[[150,200,10,7]]}]};
+ assert.deepEqual(selectPlate(index,spec,'landing:normal','Dry'),{plate:chosen,header});
+ assert.equal(selectPlate(index,{...spec,marks:[{boxes:[[150,250,10,7]]}]},'landing:normal','Dry').plate.file,'549-chart.webp');
+});
+test('N1 cell mapping requires matching page, axis values, and printed output',async ()=>{
+ const {lookupChart}=await import('../chart-map.mjs');
+ const map=JSON.parse(gunzipSync(readFileSync(new URL('../lookup-anchors.json.gz',import.meta.url))));
+ const trace={name:'n1_CLB',axes:['alt_ft','tat_c'],node:cell(371,{alt_ft:0,tat_c:50},[88.9])};
+ assert.equal(lookupChart(trace,371,map).marks[0].label,'88.9');
+ assert.equal(lookupChart({...trace,node:cell(371,{alt_ft:0,tat_c:50},[88.8])},371,map),null);
+});
