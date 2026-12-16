@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "a159bdc0405e958c902271c1b3992972c7cada4d",
+  "sourceCommit": "f90d18ead05184491e8231b203fcc278f86895bb",
   "mainBefore": 333,
   "mainAfter": 107,
   "overheadBefore": 62,
@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "395bb45866530e660aa4de84a32fae96116534283d80ed870d1c655864729afa"
+      "sha256": "a63a4ceef15f4c24285d393848a36fbc753abb84ee54a17865b933f371848a90"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
@@ -159,8 +159,8 @@
       "sha256": "5e2d4f3dfde1ecc59d7b3d5864a465c326622f2801df68b852a37f72d1f1674c"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-5db4117e839416ef.js",
-      "sha256": "5db4117e839416ef5518cb305d836f93b034917c40376c6b93a80502ba4bb695"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-2241d084f020a410.js",
+      "sha256": "2241d084f020a41088595f9b49ad4f1ab77a0f3d3b192a2c9d391ccd30565c6e"
     },
     {
       "path": "efis-display-lab/desktop-bundle-d98e6f1d2a33c62b.js",
@@ -1216,7 +1216,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js",
-      "sha256": "c2a3cf0393b297388e76b6ce059b6ffd8925606a921f78198a3e32e083db68e2"
+      "sha256": "ac700551537df146c9a3ff9a5fc60c49f98020a7134356287beec919b1a3e231"
     },
     {
       "path": "panel-mosaic-lab/cockpit/eadi-fma-fcom-v2.js",
@@ -1913,6 +1913,14 @@
       "sha256": "a6476b58d6fe3c881247eea0bd2570deea67e525c109ba3d28ce1cae3fd7b99e",
       "copies": [
         "panel-mosaic-lab/cockpit/isn-cockpit.js"
+      ],
+      "scope": "full module"
+    },
+    "panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js": {
+      "sha256": "ac700551537df146c9a3ff9a5fc60c49f98020a7134356287beec919b1a3e231",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-2241d084f020a410.js",
+        "panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js"
       ],
       "scope": "full module"
     }

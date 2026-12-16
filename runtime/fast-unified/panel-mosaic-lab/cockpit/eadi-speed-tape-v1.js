@@ -10,7 +10,7 @@
  if(root?.document){root.B737UnifiedSpeedTapeV1=api;api.bind(root);}
 })(typeof window==='object'?window:null,function(){
  'use strict';
- const VERSION='EADI-SPEED-TAPE-0012';
+ const VERSION='EADI-SPEED-TAPE-0013';
  const COLOR=Object.freeze({white:'#f4f4f3',green:'#16bf62',magenta:'#dc36df',
   yellow:'#dfc53c',red:'#d44747',black:'#000000'});
  const WIDTH=900,HEIGHT=720,TAPE={left:57,right:256,top:172,bottom:612,axis:199,centerY:391,pxPerKt:5.2};
@@ -95,15 +95,14 @@
   ctx.lineTo(x+w,y+10);ctx.fillStyle='#eef1f4';ctx.fill();
   ctx.fillStyle='#07090b';ctx.beginPath();ctx.moveTo(x+w-3,y-6);ctx.lineTo(x+w+8,y);
   ctx.lineTo(x+w-3,y+6);ctx.fill();
-  // Individual scrolling units; never rerender the whole three-digit number
-  // as a single flashing value. Fractional CAS governs the roll.
-  const floor=Math.floor(ias),fraction=ias-floor;
+  // Magnified CAS is a single integer display. No adjacent drum digits.
+  // Floor, rather than round, so 199.99 remains 199 until CAS reaches 200.
+  const value=String(Math.floor(ias)).padStart(3,'0');
   ctx.beginPath();ctx.rect(x+75,y-31,31,62);ctx.clip();
-  text(ctx,String(floor%10),x+101,y+fraction*38,COLOR.white,37,'right');
-  text(ctx,String((floor+1)%10),x+101,y+(fraction-1)*38,COLOR.white,37,'right');
+  text(ctx,value.slice(-1),x+101,y,COLOR.white,37,'right');
   ctx.restore();
   ctx.save();ctx.beginPath();ctx.rect(x+4,y-31,75,62);ctx.clip();
-  text(ctx,String(Math.floor(ias/10)).padStart(2,'0'),x+74,y,COLOR.white,37,'right');
+  text(ctx,value.slice(0,-1),x+74,y,COLOR.white,37,'right');
   ctx.restore();
  }
  // Magnified 45-kt low speed default: a fixed window, not rolling digits.
@@ -117,24 +116,14 @@
   ctx.beginPath();ctx.rect(x+3,top+2,edge-x-5,bottom-top-4);ctx.clip();
   if(view.lowSpeedDefault)write('45',edge-7,y,COLOR.white,41,'right');
   else{
-   const speed=Math.max(0,view.casKt);
-   const model=globalThis.B737MechanicalNumberWheelsV1;
-   const frames=model?.frames(speed,3)??[100,10,1].map(magnitude=>{
-    const x=speed/magnitude,whole=Math.floor(x),digit=whole%10;
-    const lower=x-whole,phase=magnitude===1?lower:
-     Math.max(0,Math.min(1,(lower-.82)/.18));
-    return {digit,previous:(digit+9)%10,next:(digit+1)%10,fraction:phase};
-   });
-   // Three independent vertical drums. The two most significant digits
-   // roll only on carry; ones follow continuous fractional IAS.
+   // Render only the current integer; the surrounding tape still moves
+   // continuously with fractional CAS. No early tens/hundreds carry.
+   const value=String(Math.floor(view.casKt)).padStart(3,'0');
    const centers=[edge-53,edge-29,edge-7];
    for(let i=0;i<3;i++){
-    const f=frames[i],x=centers[i];
+    const x=centers[i];
     ctx.save();ctx.beginPath();ctx.rect(x-12,y-31,25,62);ctx.clip();
-    // Positive IAS change advances the wheel image DOWN; upcoming digit
-    // approaches from ABOVE. Lower numbers return UP on deceleration.
-    for(const [j,digit]of [[1,f.previous],[0,f.digit],[-1,f.next]])
-     write(String(digit),x+10,y+(j+f.fraction)*34,COLOR.white,37,'right');
+    write(value[i],x+10,y,COLOR.white,37,'right');
     ctx.restore();
    }
   }
