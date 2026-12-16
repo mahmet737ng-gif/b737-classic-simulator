@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "a0a6d805026aa765883a48543b624c7c5ce5958a",
+  "sourceCommit": "ee9f24fe4621e6f8de72eb17158a13b84bea0b61",
   "mainBefore": 332,
   "mainAfter": 106,
   "overheadBefore": 62,
@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "1eeddb18f7eb77470d56fa48cc73d376edfcdf548db2ce7b09a0f7501c1bfb79"
+      "sha256": "996e7bc65c76c8974932b0761cc695f856e46c394c4758e606387fac95adfc26"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
@@ -187,8 +187,8 @@
       "sha256": "bd096fac52d41337731e6da7a281b863bed86179303325d0e57dbe7d504594a6"
     },
     {
-      "path": "engine/instruments/desktop-bundle-77088214f1ac3501.js",
-      "sha256": "77088214f1ac350141d6b06cb1e368656375bc0a809e2c77c3af5ec456603c6d"
+      "path": "engine/instruments/desktop-bundle-a83024189ec64b3c.js",
+      "sha256": "a83024189ec64b3c7a87fa11e60f5a11d51c1466dabdd0c8a9c015d02ec43c68"
     },
     {
       "path": "panel-mosaic-lab/cockpit/desktop-bundle-0790fcb1fae73539.js",
