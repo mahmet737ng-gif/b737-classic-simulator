@@ -9,6 +9,7 @@ const modules=[
  'engine/afds/autothrottle-speed-servo-v1.js','engine/afds/fma-mode-engine-v1.js',
  'panel-mosaic-lab/cockpit/mcp-afds-bridge-v1.js','panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js',
  'panel-mosaic-lab/cockpit/toga-unified-ch4-v1.js','panel-mosaic-lab/cockpit/autothrottle-unified-v1.js',
+ 'panel-mosaic-lab/cockpit/lvlchg-thrust-servo-ch4-v1.js',
  'panel-mosaic-lab/cockpit/isn-cockpit.js'
 ];
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');

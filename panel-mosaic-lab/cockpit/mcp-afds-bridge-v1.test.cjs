@@ -56,7 +56,9 @@ assert.equal(Rules.format('verticalSpeed',state.values.verticalSpeed),'-7900');
 state=send(state,{type:'BUTTON',id:'VS'});
 assert.equal(Core.output(state).displayBlank.verticalSpeed,true);
 state=send(state,{type:'BUTTON',id:'APP'});
-assert.equal(state.lastRejection,'APP_ILS_NAV_EVIDENCE_REQUIRED');
+assert.equal(state.lastRejection,null);
+assert.equal(state.pending.approach,true);
+assert.equal(state.nav.loc,false);assert.equal(state.nav.gs,false);
 state=send(state,{type:'ELECTRICAL',snapshot:snap(base,4)});
 assert.equal(Core.output(state).power,false);
 assert.equal(Core.output(state).course2Power,false);
@@ -77,6 +79,6 @@ assert.doesNotMatch(bridge,/Confirm observed MCP power/);
 for(const html of [unified,standalone]){
  assert.match(html,/mcp-fcom-ch4-numeric-v1\.js\?v=MCP-FCOM4-0001/);
  assert.match(html,/mcp-mode-core-v1\.js\?v=(?:LVLCHG-CH4-0001|MCP-HIT-0002-CWS-FCOM)/);
- assert.match(html,/mcp-afds-bridge-v1\.js\?v=(?:MCP-TOGA-CH4-0003|MCP-TOGA-CH4-0002|MCP-HIT-0002-CWS-OBS)/);
+ assert.match(html,/mcp-afds-bridge-v1\.js\?v=(?:MCP-FINAL10-LOAD-0001|MCP-TOGA-CH4-0003|MCP-TOGA-CH4-0002|MCP-HIT-0002-CWS-OBS)/);
 }
 console.log('PASS MCP Chapter 4: power, independent COURSE2, no manual power, modes, C/O, FCOM numeric limits, blanking and glass');

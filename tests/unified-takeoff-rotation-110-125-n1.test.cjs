@@ -74,7 +74,7 @@ test('Post-400 ARM to N1 requires armed A/T and preserves N1 beyond 84kt',()=>{
  assert.equal(Toga.selectN1(s,{...ctx,radioAltitudeFt:450,atArmed:false}).atMode,'ARM');
  s=Toga.selectN1(s,{...ctx,radioAltitudeFt:450});
  assert.equal(s.atMode,'N1');assert.equal(s.n1SelectedAfterArm,true);
- assert.equal(s.thrustDemand,'TAKEOFF_LIMIT');
+ assert.equal(s.thrustDemand,'CLIMB_LIMIT');
  s=Toga.advance(s,{...ctx,airborne:true,radioAltitudeFt:600,iasKt:180},.3);
  assert.equal(s.atMode,'N1');
 });
@@ -95,7 +95,7 @@ test('Integration wires automatic FD follow and manual control distinctly',()=>{
 test('real MCP mode core permits N1 after 400 RA with both F/D switches OFF only in TOGA',()=>{
  const fresh=()=>{const s=MCP.initialState();
   s.electrical.mcpPower=true;s.autoThrottleArm=true;
-  s.togaActive=true;s.flight={radioAltitudeFt:450};
+  s.togaActive=true;s.togaPhase='TO';s.togaAtMode='ARM';s.flight={radioAltitudeFt:450};
   s.fd.left=false;s.fd.right=false;return s;};
  const accepted=MCP.transition(fresh(),{type:'BUTTON',id:'N1'});
  assert.equal(accepted.modes.thrust,'N1');

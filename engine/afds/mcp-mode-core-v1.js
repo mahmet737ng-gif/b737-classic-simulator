@@ -622,8 +622,8 @@ function transition(state,action){
  }
  if(id==="LNAV"||id==="VNAV"){
   const g=s.fmcGuidance;
-  if(id==='LNAV'&&s.modes.lateral!=='LNAV'&&!(g?g.lateral&&g.lnavEngage:s.evidence.fmcRouteReady===true))return rejected(s,'LNAV_CAPTURE_CRITERIA_NOT_MET');
-  if(id==='VNAV'&&s.modes.vertical!=='VNAV'&&!(g?g.vertical&&g.vnavEngage:s.evidence.fmcRouteReady===true))return rejected(s,'VNAV_PROFILE_OR_RA_REQUIRED');
+  if(id==='LNAV'&&s.modes.lateral!=='LNAV'&&!(g?g.lateral&&g.lnavEngage:s.evidence.fmcRouteReady===true))return rejected(s,g?'LNAV_CAPTURE_CRITERIA_NOT_MET':'FMC_ROUTE_EVIDENCE_REQUIRED');
+  if(id==='VNAV'&&s.modes.vertical!=='VNAV'&&!(g?g.vertical&&g.vnavEngage:s.evidence.fmcRouteReady===true))return rejected(s,g?'VNAV_PROFILE_OR_RA_REQUIRED':'FMC_ROUTE_EVIDENCE_REQUIRED');
  }
  if(id==="VOR_LOC"){
   if(s.pending.approach&&s.nav.loc&&s.nav.gs)
