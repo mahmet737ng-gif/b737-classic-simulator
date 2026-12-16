@@ -6,8 +6,10 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  try{
+ const caseFailures=[];
  for(const mode of ['fresh','warm','mobile']){
   const ctx=await browser.newContext(mode==='mobile'?{viewport:{width:412,height:915},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{viewport:{width:1600,height:900}});
+  try{
   const page=await ctx.newPage(),errors=[],failed=[];
   page.on('pageerror',e=>errors.push(String(e.stack||e.message).slice(0,1200)));
   page.on('requestfailed',r=>failed.push([new URL(r.url()).pathname,r.failure()?.errorText]));
@@ -46,13 +48,23 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   assert.equal(initialCpcs.controller.autoFailureLatched,false);
   assert.equal(afterStart.scenario,requested,'Requested AGS must really load');
   assert.equal(initialCpcs.controller.lifecycle,mode==='fresh'?'UNPOWERED':'NORMAL','AGS must start with the correct CPCS power state');
+  console.log('LIVE_CPCS_INITIAL '+JSON.stringify({mode,requested,actualPreset:afterStart.scenario,controller:initialCpcs.controller,lamps:initialCpcs.lamps,selectedMode:initialCpcs.selectedMode,operatingMode:initialCpcs.operatingMode}));
   if(mode==='fresh'){
    await page.evaluate(()=>{
-    const oh=document.getElementById('overheadFrame').contentWindow;
-    oh.B737GuardOwner18.set('battery-master','ON',false);
-    oh.B737OverheadLights.setScenario({groundPowerAttached:true});
+    document.getElementById('overheadFrame').contentWindow.B737GuardOwner18.set('battery-master','ON',false);
    });
-   await page.waitForFunction(()=>{const e=window.B737ISNCockpitV1.getElectricalState();return e.config.batterySwitch&&e.config.groundPowerAttached},null,{timeout:15000});
+   await page.waitForFunction(()=>window.B737ISNCockpitV1.getElectricalState().config.batterySwitch===true,null,{timeout:15000});
+   const battery=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
+   assert.equal(battery.lamps.autoFail,false);assert.equal(battery.controller.autoFailureLatched,false);
+   console.log('LIVE_CPCS_BATTERY '+JSON.stringify(battery.controller));
+   await page.evaluate(()=>{
+    const oh=document.getElementById('overheadFrame').contentWindow;
+    oh.B737OverheadLights.setScenario({groundPowerAttached:true});
+    // Scenario context alone does not change the bridge's switch signature.
+    // Ask the existing bridge to resend context, as its normal startup handshake does.
+    oh.postMessage({type:'b737:cockpit-command',action:'crew-sync-request',source:'LIVE_CPCS_SMOKE'},location.origin);
+   });
+   await page.waitForFunction(()=>window.B737ISNCockpitV1.getElectricalState().config.groundPowerAttached===true,null,{timeout:15000});
    await page.evaluate(()=>document.getElementById('overheadFrame').contentWindow.B737OverheadToggles.setScenarioSwitch('ground-power','ON'));
   }
   await page.waitForFunction(()=>window.B737PressurizationIntegration.read('CPCS').controller.lifecycle==='NORMAL',null,{timeout:15000});
@@ -108,7 +120,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(refreshed.lamps.autoFail,false);assert.equal(refreshed.controller.autoFailureLatched,false);
    console.log('LIVE_CPCS_REFRESH '+JSON.stringify(refreshed.controller));
   }
-  await ctx.close();
+  }catch(error){caseFailures.push({mode,error:String(error.stack||error)});console.error('LIVE_CPCS_CASE_FAILURE '+JSON.stringify(caseFailures.at(-1)));}finally{await ctx.close();}
  }
+ assert.equal(caseFailures.length,0,'Live CPCS and welcome cases failed: '+JSON.stringify(caseFailures));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
