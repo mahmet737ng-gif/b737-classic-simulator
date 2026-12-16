@@ -137,6 +137,7 @@ for(const [id,asset] of Object.entries(art)){
  }
 }
 add(artIndex);
+const afdsSourceProof=require('./verify-afds-release.cjs').verify(root,filesToPublish);
 const entries=[...filesToPublish];
 const totalBytes=entries.reduce((sum,[,data])=>sum+Buffer.byteLength(data),0);
 if(totalBytes>20*1024*1024)throw Error('Unified boot release exceeds the 20 MiB package budget');
@@ -150,7 +151,7 @@ const files=entries.map(([filename,content])=>({path:filename,sha256:crypto.crea
 const manifest={schema:'b737-unified-fast-runtime/1',sourceCommit:sha,
  mainBefore:compiled.before,mainAfter:compiled.after,
  overheadBefore:compiled.overhead.before,overheadAfter:compiled.overhead.after,
- files};
+ files,afdsSourceProof};
 fs.writeFileSync(path.join(target,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
 console.log(JSON.stringify({sha,main:[compiled.before,compiled.after],
  overhead:[compiled.overhead.before,compiled.overhead.after],files:files.length,

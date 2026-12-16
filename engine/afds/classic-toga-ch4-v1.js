@@ -158,7 +158,7 @@
     const after=elapsed-next.liftoffSec;
     // Unified instructor schedule: THR HLD -> ARM at 400 ft AGL; N1
     // may then be explicitly reselected from the real MCP pushbutton.
-    if(ra>=400&&next.atMode==='THR HLD'){next.atMode='ARM';next.thrustDemand='ARM';}
+    if(ra>=400&&after>=18&&next.atMode==='THR HLD'){next.atMode='ARM';next.thrustDemand='ARM';}
     if(ctx.autopilotEngaged===true&&ra>=400){
      next={...next,afdsMode:'CMD',pitchMode:'MCP SPD',
       rollMode:ctx.otherRollMode||next.rollMode,reason:'CMD_AFTER_TAKEOFF'};
@@ -168,7 +168,15 @@
   if(previous.phase==='GA'){
    // Reduced GA has to be achieved before a second TOGA press can ask full N1.
    next.gaFullReady=ctx.reducedGaN1Reached===true||previous.gaFullReady;
-   next.fdPitchDeg=next.singleEngine?13:15;
+   if(!next.singleEngine&&ctx.airborne===true){
+    next.climbQualifiedSec=safe(ctx.vsFpm,0)>=1000?previous.climbQualifiedSec+dtSec:0;
+    next.speedGuidanceActive=previous.speedGuidanceActive||next.climbQualifiedSec>=.75;
+    if(next.speedGuidanceActive){
+     if(finite(ctx.maneuverSpeedKt))next.targetSpeedKt=ctx.maneuverSpeedKt;
+     const cue=speedPitch({...previous,targetSpeedKt:next.targetSpeedKt},ctx,dtSec);
+     next.fdPitchDeg=cue.pitch;next.previousIasKt=ias;
+    }else next.fdPitchDeg=15;
+   }else next.fdPitchDeg=next.singleEngine?13:15;
    if(next.singleEngine){
     const v2=safe(ctx.v2Kt,0);
     const selected=safe(ctx.selectedSpeedKt,next.targetSpeedKt);
@@ -185,7 +193,7 @@
   if(ctx.atArmed!==true||engineCount(ctx)<1)
    return {...previous,reason:'N1_REQUIRES_ARMED_RUNNING_ENGINE'};
   if(previous.atMode!=='ARM')return {...previous,reason:'WAIT_THR_HLD_TO_ARM'};
-  return {...previous,atMode:'N1',thrustDemand:'TAKEOFF_LIMIT',
+  return {...previous,atMode:'N1',thrustDemand:'CLIMB_LIMIT',
    throttleFraction:1,n1SelectedAfterArm:true,reason:'N1_SELECTED_AFTER_400_RA'};
  }
  function fma(s){

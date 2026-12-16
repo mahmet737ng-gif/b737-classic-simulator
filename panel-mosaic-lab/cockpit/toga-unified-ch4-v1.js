@@ -5,9 +5,10 @@
  */
 (function(win){'use strict';
  const T=win.B737ClassicTogaCH4V1;
+ const Servo=()=>win.B737AutothrottleSpeedServoV1;
  if(!T){win.console?.warn('TOGA CH4 core unavailable');return;}
  const doc=win.document;
- let state=T.initial(),lastMs=0,lastFma='',lastThrust='',errors=[];
+ let state=T.initial(),lastMs=0,lastFlightElapsed=null,lastFma='',lastThrust='',lastStatus='',errors=[];
  let thrustFeedback='NOT_REQUESTED';
  const getFlight=()=>win.B737UnifiedFlightScenarioV1;
  const mcp=()=>win.B737McpAFDSBridgeV1?.getOutput?.();
@@ -23,6 +24,8 @@
    // retains the FCOM V2+20 default for reference/profile tests.
    takeoffSpeedIncrementKt:15,
    vsFpm:f?.vsFpm,pitchDeg:f?.pitchDeg,
+   // Owner's existing flap maneuvering targets, TRAINING values, not an AFM table.
+   maneuverSpeedKt:({0:220,1:195,2:185,5:175,10:170,15:165,25:155,30:145,40:135})[f?.flapLever],
    massKg:f?.massKg,flapActualDeg:f?.flapActual,
    availableN1Percent:f?.propulsion?.n1Equivalent??null,
    sinceLiftoffSec:state.liftoffSec===null?0:
@@ -48,7 +51,7 @@
    reducedGaN1Reached:engines&&['engine1','engine2'].some(id=>
     engines[id]?.running&&Number.isFinite(engines[id]?.n1Percent)&&
     Number.isFinite(engines[id]?.throttle)&&
-    engines[id].throttle>=.82&&engines[id].n1Percent>=80)
+    (engines[id].throttle>=.82||f?.vsFpm>=1000&&f?.vsFpm<=2000)&&engines[id].n1Percent>=80)
   };
  }
  function banner(message,error=false){
@@ -57,6 +60,11 @@
  }
  function publishFma(){
   if(!active())return;
+  const status={phase:state.phase,atMode:state.atMode,targetSpeedKt:state.targetSpeedKt};
+  const sig=JSON.stringify(status);
+  if(lastStatus!==sig){
+   lastStatus=sig;win.B737McpAFDSBridgeV1?.updateTogaStatus?.(status);
+  }
   const m=mcp();
   if(m?.power!==true)return;
   const fm=T.fma(state);
@@ -80,21 +88,38 @@
  }
  function thrust(){
   const fm=T.fma(state);
-  if(!['TAKEOFF_LIMIT','GA_REDUCED','GA_FULL'].includes(fm.thrust))return;
+  if(!['TAKEOFF_LIMIT','CLIMB_LIMIT','GA_REDUCED','GA_FULL'].includes(fm.thrust))return;
+  const m=mcp();
+  if(!m?.togaActive||m.controls?.atArm!==true||m.power!==true||
+    m.modes?.thrust!==(state.phase==='TO'?'N1':'GA')||getFlight()?.getDiagnostics?.()?.paused===true)return;
+  if(win.B737UnifiedAutothrottleV1?.getDiagnostics?.()?.manualOverride===true)return;
+  const servo=Servo();if(!servo)return;
+  const phase=fm.thrust==='CLIMB_LIMIT'?'CLB':state.phase==='TO'?'TO':'GA';
+  const engines=owner()?.getPropulsionSnapshot?.()?.engines;
   const finger=state.phase+':'+state.presses+':'+state.throttleFraction+':'+state.n1SelectedAfterArm;
-  if(lastThrust===finger)return;
+  // Closed-loop N1 tracking continues until mode changes; never latch a stale command.
   const result=[];let attempts=0,reason='NO_RUNNING_ENGINE';
   for(const n of [1,2]){
    if(!engineRunning(n))continue;
    attempts++;
    try{
-    const r=owner()?.togaThrottleCommand?.({engine:'engine'+n,
-     value:state.throttleFraction,controller:'B737_TOGA_CH4_TRAINING',
+    const id='engine'+n,e=engines?.[id];
+    const limit=servo.resolveN1Limit(win,phase,id);
+    // Reduced GA starts from a training lever target; once a positive climb
+    // is established, regulate towards 1500 fpm below full N1.
+    const vs=scenario()?.vsFpm;
+    const demand=fm.thrust==='GA_REDUCED'?
+     Math.min(servo.throttleForN1(limit.pct),Number.isFinite(vs)&&vs>500&&Number.isFinite(e?.throttle)?
+      Math.max(.25,Math.min(1,e.throttle+Math.max(-.025,Math.min(.025,(1500-vs)*.000025)))):.86):
+     servo.n1Feedback(e,limit.pct,.15);
+    if(demand===null){reason='N1_FEEDBACK_UNAVAILABLE';continue;}
+    const r=owner()?.togaThrottleCommand?.({engine:id,
+     value:demand,controller:'B737_TOGA_CH4_TRAINING',
      phase:state.phase});
     if(r?.accepted){
      result.push(n);
      doc.dispatchEvent(new CustomEvent('b737:throttle-state',{detail:{
-      engine:n,percent:state.throttleFraction*100,source:'CH4_TOGA',visualOnly:true}}));
+      engine:n,percent:demand*100,source:'CH4_TOGA',visualOnly:true}}));
     }else reason=r?.reason||'THROTTLE_OWNER_NOT_READY';
    }catch(e){reason=String(e?.message||e);}
   }
@@ -111,9 +136,10 @@
  }
  function press(source='INSTRUCTOR'){
   const flight=getFlight(),f=flight?.getState?.();
-  if(!flight?.getDiagnostics?.()?.active||!f){
+  if(!flight?.getDiagnostics?.()?.active||flight?.getDiagnostics?.()?.paused===true||!f){
    banner('TO/GA BLOCKED · LOAD AN ACTIVE FLIGHT SCENARIO',true);return state;
   }
+  if(mcp()?.power!==true){banner('TO/GA BLOCKED · MCP NOT POWERED',true);return state;}
   const c=context(),was=state.phase;
   // Check the current engine snapshot on the SECOND GA push: do not block
   // forever merely because no periodic full-ECU poll ran in between.
@@ -123,15 +149,17 @@
    banner('TO/GA BLOCKED · '+next.reason,true);return state;
   }
   state=next;
-  if((state.phase==='GA'&&was!=='GA')||(state.phase==='TO'&&was==='OFF'))
-   win.B737McpAFDSBridgeV1?.beginToga?.(next.afdsMode==='CMD',next.singleEngine===true,next.phase);
+  if((state.phase==='GA'&&was!=='GA')||(state.phase==='TO'&&was==='OFF')){
+   const acknowledged=win.B737McpAFDSBridgeV1?.beginToga?.(next.afdsMode==='CMD',next.singleEngine===true,next.phase);
+   if(acknowledged?.togaActive!==true||acknowledged.togaPhase!==next.phase){state=T.initial();banner('TO/GA BLOCKED · MCP DID NOT ACKNOWLEDGE',true);return state;}
+  }
   if(state.phase==='OFF'){banner('TO/GA BLOCKED · '+state.reason,true);return state;}
   if((was==='OFF'||was==='TO')&&state.phase==='TO'&&f.phase==='GROUND_READY'){
    // FD TO/GA may engage with unavailable A/T, but a training takeoff ROLL
    // cannot accelerate under imaginary thrust while both engines are OFF.
    if(c.atArmed===true&&(c.engine1Running===true||c.engine2Running===true)){
     try{flight.command({type:'TAKEOFF_ROLL'});}catch(e){
-     state=T.initial();banner('TO/GA BLOCKED · '+String(e.message||e),true);return state;
+     releaseToga();banner('TO/GA BLOCKED · '+String(e.message||e),true);return state;
     }
    }else banner('TO/GA FD MODE · A/T ARMED AND RUNNING ENGINE REQUIRED FOR POWERED GROUND ROLL',true);
   }
@@ -148,8 +176,12 @@
  }
  function tick(){
   const flight=getFlight(),current=flight?.getState?.();
-  if(active()&&current){
-   const ms=performance.now(),dt=lastMs?Math.min(.35,Math.max(0,(ms-lastMs)/1000)):0;
+  if(active()&&current&&flight?.getDiagnostics?.()?.active===true){
+   if(mcp()?.togaActive!==true||mcp()?.power!==true){releaseToga();return;}
+   if(flight?.getDiagnostics?.()?.paused===true){lastMs=performance.now();return;}
+   const ms=performance.now(),dt=Number.isFinite(current.elapsedSec)&&Number.isFinite(lastFlightElapsed)?
+    Math.min(10,Math.max(0,current.elapsedSec-lastFlightElapsed)):lastMs?Math.min(.35,Math.max(0,(ms-lastMs)/1000)):0;
+   lastFlightElapsed=current.elapsedSec;
    const next=T.advance(state,context(true),dt);
    state=next;publishFma();thrust();
    lastMs=ms;
@@ -170,7 +202,8 @@
  });
  function releaseToga(){
   if(state.phase==='OFF')return;
-  state=T.initial();lastFma='';lastThrust='';thrustFeedback='NOT_REQUESTED';
+  state=T.initial();lastFlightElapsed=null;lastFma='';lastThrust='';lastStatus='';thrustFeedback='NOT_REQUESTED';
+  win.B737McpAFDSBridgeV1?.releaseToga?.();
   win.dispatchEvent(new CustomEvent('b737:toga-mode',{detail:{...state,source:'FCC_RELEASE'}}));
   win.dispatchEvent(new CustomEvent('b737:fma-fcc-clear'));
  }
@@ -193,13 +226,13 @@
   if(/^CMD_[AB]$/.test(id)&&mcp()?.modes?.autopilot===id){
    releaseToga();return;
   }
-  if(['VNAV','LVL_CHG','ALT_HLD','VS'].includes(id))releaseToga();
+  if(['VNAV','LVL_CHG','ALT_HLD','VS'].includes(id)&&mcp()?.modes?.vertical===id)releaseToga();
  });
  win.addEventListener('b737:mcp-hardware-change',e=>{
   if(!active())return;
   if(!['FD_LEFT','FD_RIGHT'].includes(e.detail?.id))return;
   const controls=mcp()?.controls?.fd;
-  if(state.phase==='GA'&&controls?.left===false&&controls?.right===false)releaseToga();
+  if(controls?.left===false&&controls?.right===false&&!mcp()?.modes?.autopilot)releaseToga();
  });
  const api=Object.freeze({getState:()=>({...state}),press,tickForTest:tick,
   getDiagnostics:()=>({version:T.VERSION,errors:errors.slice(-12),

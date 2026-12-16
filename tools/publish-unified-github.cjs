@@ -147,6 +147,8 @@ function publish(){
   require('./flight-performance/overlay.cjs').install({bytes});
   require('./pages-startup/overlay.cjs').install({bytes});
   installColdDark({bytes});
+  const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
+  console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));
   bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||w.dataset.stage==='setup'){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<12000||link)return;link=document.createElement('a');link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
   // Give static startup requests the same content identity whether issued
   // by <link preload> or a later dynamic script element. Never alias APIs,
@@ -192,7 +194,7 @@ function publish(){
   const alias=path.join(OUT,'panel-mosaic-lab','unified','index.html');
   fs.mkdirSync(path.dirname(alias),{recursive:true});
   fs.writeFileSync(alias,'<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../cockpit/"><title>Unified Standalone</title></head><body><a href="../cockpit/">Open Unified</a></body></html>');
-  fs.writeFileSync(path.join(OUT,COCKPIT,'github-release.json'),JSON.stringify({commit:RELEASE,sourceCommit:manifest.sourceCommit,mode:'GITHUB_ONLY',privateRoom:'P2P_ROOM_V4',peerBuild,privateNavdata:false,verifiedFiles:bytes.size},null,2)+'\n');
+  fs.writeFileSync(path.join(OUT,COCKPIT,'github-release.json'),JSON.stringify({commit:RELEASE,sourceCommit:manifest.sourceCommit,mode:'GITHUB_ONLY',privateRoom:'P2P_ROOM_V4',peerBuild,privateNavdata:false,verifiedFiles:bytes.size,afdsSourceCommit:peerBuild,afdsSourceProof},null,2)+'\n');
   // Validate all local resource URLs on the three primary documents.
   for(const relative of [entry,COCKPIT+'overhead-stage.html',COCKPIT+'cdu-stage.html']){
    const html=fs.readFileSync(path.join(OUT,relative),'utf8'),doc=new URL(PROJECT+relative,'https://static.invalid');

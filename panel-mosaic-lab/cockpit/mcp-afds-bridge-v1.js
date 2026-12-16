@@ -180,16 +180,24 @@ function hardwareCommand(e){
  // FCOM 4.20.16: engaging CMD after the FD-only takeoff at >=400ft
  // terminates TO/GA; pitch automatically becomes LVL CHG / MCP SPD,
  // with HDG SEL roll retained unless the crew has selected another mode.
- if((t?.phase==='TO'||t?.phase==='GA')&&/^CMD_[AB]$/.test(id)&&f?.airborne===true&&
+ if(t?.phase==='TO'&&/^CMD_[AB]$/.test(id)&&f?.airborne===true&&
     Number.isFinite(f.radioAltitudeFt)&&f.radioAltitudeFt>=400){
   state=Core.transition(state,{type:'BUTTON',id});
   if(state.modes.autopilot===id){
-   if(state.modes.vertical!=='LVL_CHG')
+   if(state.modes.vertical!=='LVL_CHG'){
+    // Takeoff CMD transition retains the FCC speed target (V2+profile).
+    const target=Math.round(t.targetSpeedKt);
+    if(Number.isFinite(target)&&target>=110&&target<=340){
+     state=Core.transition(state,{type:'VALUE',id:'speed',value:target});
+     state.modes.thrust='SPEED'; // preserve target during atomic transition
+    }
     state=Core.transition(state,{type:'BUTTON',id:'LVL_CHG'});
+   }
    if(!state.modes.lateral)state=Core.transition(state,{type:'BUTTON',id:'HDG_SEL'});
   }
   project();notify();return Core.output(state);
  }
+ if(id==='LNAV'||id==='VNAV')window.B737UnifiedFccFlightV1?.refreshFmcGuidance?.();
  refreshSecondApproachChannel(id);
  return send({type:"BUTTON",id});
 }
@@ -296,7 +304,24 @@ function applyFinal10Preset({speedKt,headingMag,courseMag,altitudeFt}={}){
  }
  return {accepted:true,output:Core.output(state)};
 }
+// Ground preset uses the same AFDS transitions as knob/paddle actions.
+function applyGroundPreset({speedKt,headingMag,altitudeFt,atArm=false}={}){
+ electrical();
+ let out=Core.output(state);
+ if(out.power!==true)return {accepted:false,reason:'MCP_NOT_POWERED',feed:out.feedStatus};
+ const heading=(Math.round(headingMag)%360+360)%360;
+ const targets={speed:Math.round(speedKt),heading,courseL:heading,courseR:heading,altitude:Math.round(altitudeFt/100)*100};
+ if(!Object.values(targets).every(Number.isFinite))return {accepted:false,reason:'INVALID_GROUND_TARGETS'};
+ for(const [id,value] of Object.entries(targets)){
+  if(out.values[id]!==value){out=send({type:'VALUE',id,value});if(out.values[id]!==value)return {accepted:false,reason:out.rejection||'VALUE_NOT_ACKNOWLEDGED',step:id};}
+ }
+ for(const side of ['left','right'])if(out.controls.fd[side]!==true)out=send({type:'FD',side,on:true});
+ if(out.controls.atArm!==atArm)out=send({type:'AT_ARM',armed:atArm});
+ const accepted=out.power===true&&out.controls.fd.left===true&&out.controls.fd.right===true&&out.controls.atArm===atArm&&Object.entries(targets).every(([id,v])=>out.values[id]===v);
+ return {accepted,reason:accepted?null:out.rejection||'PADDLE_NOT_ACKNOWLEDGED',output:out};
+}
 window.B737McpAFDSBridgeV1=Object.freeze({
+ applyGroundPreset,
  getState:()=>JSON.parse(JSON.stringify(state)),
  getOutput:()=>Core.output(state),
  applyFinal10Preset,
@@ -317,13 +342,25 @@ window.B737McpAFDSBridgeV1=Object.freeze({
  observePower:()=>Core.output(state), // compatibility: read-only, no manual power injection
  setEvidence:(key,value)=>send({type:"EVIDENCE",key,value}),
  observeFlight:sample=>send({type:"FLIGHT_OBSERVATION",sample}),
+ observeFmcGuidance:sample=>send({type:'FMC_GUIDANCE',sample}),
  observeAltitudeCapture:sample=>send({type:"FCC_ALTITUDE_CAPTURE",...sample}),
  beginToga:(dualApGA,singleEngine,phase)=>send({type:'TOGA_ENGAGED',confirmed:true,
   source:'SIMULATED_FCC',phase,dualApGA:dualApGA===true,singleEngine:singleEngine===true}),
+ updateTogaStatus:sample=>send({type:'TOGA_STATUS',confirmed:true,source:'SIMULATED_FCC',...sample}),
+ releaseToga:()=>send({type:'TOGA_RELEASE',confirmed:true,source:'SIMULATED_FCC'}),
  updateTogaEngine:singleEngine=>send({type:'TOGA_ENGINE_STATUS',confirmed:true,
   source:'SIMULATED_FCC',singleEngine:singleEngine===true}),
- disconnectConfirmed:sample=>send({type:"AP_DISENGAGE_CONFIRMED",...sample}),
+ disconnectConfirmed:sample=>{
+  const before=Core.output(state);
+  if(!before.modes.autopilot&&sample?.confirmed===true&&sample?.reason==="CONTROL_WHEEL_AP_DISCONNECT"&&sample?.source==="COCKPIT_HARDWARE"){
+   window.B737AFDSAnnunciatorUnifiedV1?.acknowledge?.("AP");return before;
+  }
+  return send({type:"AP_DISENGAGE_CONFIRMED",...sample});
+ },
+ disconnectAutothrottle:()=>{const before=Core.output(state);if(!before.controls.atArm){window.B737AFDSAnnunciatorUnifiedV1?.acknowledge?.("AT");return before;}return send({type:"AT_ARM",armed:false});},
  press:requestMode,
- reset:()=>send({type:"RESET"})
+ applyCrewControl:(type,id,value)=>{if(type==='mcpValue')return send({type:'VALUE',id,value});if(type==='mcpHardware'){if(['FD_LEFT','FD_RIGHT','AT_ARM','VS_WHEEL','CO','SPD_INTV','ALT_INTV'].includes(id)){hardwareCommand({detail:{id,value,method:'crew'}});return Core.output(state);}window.B737McpHardwareV1?.setState(id,value);return true;}return false;},
+
+ reset:()=>{window.dispatchEvent(new CustomEvent("b737:afds-owner-reset"));send({type:"RESET"});lastElectrical="";electrical();return Core.output(state);}
 });
 })();

@@ -11,6 +11,7 @@
 })(typeof globalThis!=='undefined'?globalThis:null,function(){
  'use strict';
  const VERSION='B737_AT_SPEED_SERVO_0001';
+ const Speed=globalThis.B737McpFCOMCh4NumericV1||(typeof module==='object'&&typeof require==='function'?require('./mcp-fcom-ch4-numeric-v1.js'):null);
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const finite=(x,a,b)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b;
  const ENGINES=['engine1','engine2'];
@@ -22,6 +23,24 @@
  }
  function throttleForN1(n1){
   return Math.pow(clamp((n1-IDLE_N1)/(FULL_N1-IDLE_N1),0,1),1/1.12);
+ }
+ function resolveN1Limit(root,phase,engine){
+  const n=engine==='engine2'?2:1;
+  const packet=root.B737PerformanceEngineV07?.coupledLimits?.(phase);
+  const rec=root.B737ManualN1LiveV1?.getState?.()?.[n];
+  if(packet?.valid===true&&finite(packet.atLimitPct,32,120))
+   return {pct:packet.atLimitPct,source:'PERFORMANCE'};
+  if(rec?.automaticSource==='FMC'&&finite(rec.automaticPct,32,120))
+   return {pct:rec.automaticPct,source:'FMC'};
+  // No chart for this profile: explicitly marked training estimate, never
+  // a manual N1 reference (pulling that knob must NOT change A/T).
+  const fallback=phase==='TO'||phase==='GA'?97:92;
+  return {pct:fallback,source:'TRAINING_ESTIMATE'};
+ }
+ function n1Feedback(engine,limit,dt=.2){
+  if(!finite(engine?.n1Percent,0,120)||!finite(engine?.throttle,0,1)||!finite(limit,32,120))return null;
+  const err=limit-engine.n1Percent;
+  return clamp(engine.throttle+clamp(err*.025*dt,-.22*dt,.22*dt),0,1);
  }
  function initial(){
   return {schema:VERSION,active:false,reason:'NOT_ACTIVE',integral:0,throttle:0,
@@ -37,9 +56,11 @@
   const deactivated=(reason)=>{out.reason=reason;out.integral=0;return out;};
   if(m.power!==true)return deactivated('MCP_NOT_POWERED');
   if(m.controls?.atArm!==true)return deactivated('AT_NOT_ARMED');
-  if(m.modes?.thrust!=='SPEED')return deactivated('AT_SPEED_NOT_ENGAGED');
-  if(m.speedDisplayMode!=='IAS'||m.displayBlank?.speed===true)return deactivated('IAS_TARGET_UNAVAILABLE');
-  if(!finite(m.values?.speed,80,450))return deactivated('INVALID_SELECTED_IAS');
+  const fmc=m.modes?.thrust==='FMC_SPD'&&m.modes?.vertical==='VNAV'&&m.fmcGuidance?.vertical===true;
+  if(m.togaActive||(m.modes?.vertical==='LVL_CHG'&&m.capture?.pitch!=='ALT_ACQ')||(m.modes?.thrust!=='SPEED'&&!fmc))return deactivated('AT_SPEED_NOT_ENGAGED');
+  const requested=fmc?m.fmcGuidance.targetKt:Speed?.targetIas(m,flight);
+  const target=Number.isFinite(m.speedLimit?.effectiveCommandKt)&&Math.abs(m.speedLimit.selectedCasKt-requested)<1?m.speedLimit.effectiveCommandKt:requested;
+  if(!finite(target,80,450))return deactivated('IAS_MACH_TARGET_UNAVAILABLE');
   if(flight.airborne===false)return deactivated('ON_GROUND_SPEED_SERVO_INHIBITED');
   if(input.inhibited===true)return deactivated('MANUAL_OVERRIDE');
   if(input.paused===true)return deactivated('SCENARIO_PAUSED');
@@ -47,7 +68,7 @@
    return deactivated('MEASURED_AIRSPEED_UNAVAILABLE');
   const running=ENGINES.filter(id=>engines[id]?.running===true&&
    finite(engines[id]?.n1Percent,0,120)&&finite(engines[id]?.throttle,0,1));
-  out.targetKt=m.values.speed;out.iasKt=flight.iasKt;out.errorKt=out.targetKt-out.iasKt;
+  out.targetKt=target;out.iasKt=flight.iasKt;out.errorKt=out.targetKt-out.iasKt;
   out.engineCount=running.length;
   if(!running.length)return deactivated('NO_RUNNING_ENGINES');
   const fresh=previous.active===true&&previous.engineCount===running.length;
@@ -66,20 +87,21 @@
   }
   // Anti-windup: integrate only where the N1 range permits correction,
   // or when the error would move the demand back into the permitted range.
+  const limit=finite(input.n1LimitPct,IDLE_N1,120)?input.n1LimitPct:92;
   const unsaturated=feedforward+kp*out.errorKt+ki*integral;
-  const wouldWindup=unsaturated>92&&out.errorKt>0||unsaturated<IDLE_N1&&out.errorKt<0;
+  const wouldWindup=unsaturated>limit&&out.errorKt>0||unsaturated<IDLE_N1&&out.errorKt<0;
   if(!wouldWindup)integral=clamp(integral+dt*out.errorKt,-300,300);
-  const n1=clamp(feedforward+kp*out.errorKt+ki*integral,IDLE_N1,92);
+  const n1=clamp(feedforward+kp*out.errorKt+ki*integral,IDLE_N1,limit);
   const required=throttleForN1(n1);
   const measured=running.reduce((sum,id)=>sum+engines[id].throttle,0)/running.length;
   const baseline=fresh?previous.throttle:measured;
   // Training motorized-thrust-lever rate limit; engine N1 then follows
   // the independent ISN-18 response dynamics.
-  const command=clamp(required,baseline-.22*dt,baseline+.22*dt);
+  const command=Math.min(throttleForN1(limit),clamp(required,baseline-.22*dt,baseline+.22*dt));
   out.active=true;out.reason=running.length<2?'AT_SPEED_SINGLE_ENGINE_TRAINING':'AT_SPEED_ACTIVE';
   out.integral=integral;out.throttle=clamp(command,0,1);out.demandN1=n1;
   out.commands=running.map(engine=>({engine,throttle:out.throttle}));
   return out;
  }
- return Object.freeze({VERSION,initial,step,holdN1,throttleForN1});
+ return Object.freeze({VERSION,initial,step,holdN1,throttleForN1,resolveN1Limit,n1Feedback});
 });

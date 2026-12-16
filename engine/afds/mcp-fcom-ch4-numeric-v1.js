@@ -24,6 +24,35 @@
  const INITIAL=Object.freeze({courseL:261,courseR:261,speed:110,
   machHundredths:60,heading:134,altitude:10000,verticalSpeed:0});
  function finite(v){return typeof v==='number'&&Number.isFinite(v)}
+ // ISA pressure + compressible subsonic pitot relation (CAS approximates
+ // indicated airspeed in the training plant). No temperature/TAS shortcut.
+ const A0_KT=661.4788;
+ function pressureRatio(altFt){
+  if(!finite(altFt)||altFt< -2000||altFt>65000)return null;
+  const h=altFt*.3048;
+  return h<=11000?Math.pow(1-2.25576956e-5*h,5.2558797):
+   .2233609*Math.exp(-(h-11000)/6341.62);
+ }
+ const impact=m=>Math.pow(1+.2*m*m,3.5)-1;
+ function machToCas(mach,altFt){
+  const p=pressureRatio(altFt);
+  return p!==null&&finite(mach)&&mach>=0&&mach<1?
+   A0_KT*Math.sqrt(5*(Math.pow(1+p*impact(mach),2/7)-1)):null;
+ }
+ function casToMach(cas,altFt){
+  const p=pressureRatio(altFt);
+  return p!==null&&finite(cas)&&cas>=0&&cas< A0_KT?
+   Math.sqrt(5*(Math.pow(1+impact(cas/A0_KT)/p,2/7)-1)):null;
+ }
+ function targetIas(mcp,flight){
+  if(mcp?.displayBlank?.speed===true)return null;
+  const alt=flight?.pressureAltitudeFt??flight?.altitudeFt;
+  if(mcp?.speedDisplayMode==='MACH'){
+   const hundredths=mcp.values?.machHundredths;
+   return valid('machHundredths',hundredths)?machToCas(hundredths/100,alt):null;
+  }
+  return finite(mcp?.values?.speed)?mcp.values.speed:null;
+ }
  function normalize(id,value){
   const spec=SPECS[id];if(!spec||!finite(value))return null;
   if(id==='courseL'||id==='courseR'||id==='heading')return ((Math.round(value)%360)+360)%360;
@@ -69,6 +98,6 @@
    String(Math.abs(v)).padStart(4,'0');
   return String(v).padStart(SPECS[id].slots,'0');
  }
- return Object.freeze({VERSION:'MCP-FCOM4-0001',SPECS,INITIAL,normalize,valid,step,format,
+ return Object.freeze({VERSION:'MCP-FCOM4-0001',SPECS,INITIAL,normalize,valid,step,format,machToCas,casToMach,targetIas,
   maxSpeed:{kias:340,machHundredths:82,source:'FCOM 11.40.44 maximum default; verify effectivity Vmo/Mmo'}});
 });

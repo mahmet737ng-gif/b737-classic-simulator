@@ -15,6 +15,7 @@
  const AltCapture=(typeof globalThis==='object'?globalThis.B737AltitudeCaptureTrainingV1:null)||
   (typeof module==='object'&&typeof require==='function'?
    require('../flight/altitude-capture-training-v1.js'):null);
+ const Speed=globalThis.B737McpFCOMCh4NumericV1||(typeof module==='object'&&typeof require==='function'?require('./mcp-fcom-ch4-numeric-v1.js'):null);
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const norm=x=>((x%360)+360)%360;
  const delta=(from,to)=>((to-from+540)%360)-180;
@@ -55,11 +56,12 @@
   const fdCommand=fn=>fn===true&&mcp.flightDirectorBarsRetracted!==true;
   const bankLimit=[10,15,20,25,30].includes(mcp.bankAngleLimit)?mcp.bankAngleLimit:20;
   const direction=m.lateral;
+  const lnavBank=nav?.hold?.active===true?20:25,independentBank=15;
   const speedForPitch=valid(flight.tasKt)?flight.tasKt:flight.iasKt;
   const pitchForVs=vs=>Laws?.pitchForVs(vs,speedForPitch)??clamp(
    2+Math.atan2(vs*.3048/60,Math.max(speedForPitch*.514444,35))*180/Math.PI,-10,15);
-  const bankForHeading=trueTarget=>Laws?.bankForHeading(flight.trueHeadingDeg,trueTarget,bankLimit)??
-   clamp(delta(flight.trueHeadingDeg,trueTarget)*.65,-bankLimit,bankLimit);
+  const bankForHeading=(trueTarget,limit=bankLimit)=>Laws?.bankForHeading(flight.trueHeadingDeg,trueTarget,limit)??
+   clamp(delta(flight.trueHeadingDeg,trueTarget)*.65,-limit,limit);
   const altitudeVs=alt=>Laws?.altitudeVs(flight.altitudeFt,alt)??
    clamp((alt-flight.altitudeFt)*2,-2500,2500);
   function acquireAltitude(selected){
@@ -93,6 +95,7 @@
   if(rAxis==='CWS'){
    if(!valid(out.state.cwsHeadingDeg))out.state.cwsHeadingDeg=flight.trueHeadingDeg;
    out.actions.push({type:'HEADING',value:norm(out.state.cwsHeadingDeg)});
+   out.actions.push({type:'BANK_LIMIT',value:30});
    out.rollCommandDeg=0;out.rollValid=true;
   }else if(direction==='HDG_SEL'&&valid(v.heading)){
    // MCP selector and EHSI bug are MAGNETIC. The flight plant uses TRUE
@@ -107,12 +110,14 @@
   }else if(direction==='LNAV'){
    if(nav?.fmcTrackValid===true&&valid(nav.trackDeg)){
     out.actions.push({type:'HEADING',value:norm(nav.trackDeg)});
-    out.rollCommandDeg=bankForHeading(nav.trackDeg);
+    out.actions.push({type:'BANK_LIMIT',value:lnavBank});
+    out.rollCommandDeg=bankForHeading(nav.trackDeg,lnavBank);
     out.rollValid=true;
    }else out.reasons.push('LNAV_ACTIVE_LEG_TRACK_NOT_VERIFIED');
   }else if(direction==='VOR_LOC'||mcp.capture?.roll==='VOR_LOC'){
    if(nav?.courseTrackValid===true&&valid(nav.courseDeg)){
     out.actions.push({type:'HEADING',value:norm(nav.courseDeg)});
+    out.actions.push({type:'BANK_LIMIT',value:bankLimit});
     out.rollCommandDeg=bankForHeading(nav.courseDeg);
     out.rollValid=true;
    }else out.reasons.push('VOR_LOC_CAPTURE_SOURCE_UNVERIFIED');
@@ -150,23 +155,35 @@
     }
    }
   }else if(pitchMode==='LVL_CHG'){
-   if(valid(v.speed)&&valid(v.altitude)&&mcp.speedDisplayMode==='IAS'){
-    const climb=Math.sign(v.altitude-flight.altitudeFt);
-    const iasError=v.speed-flight.iasKt;
-    // LVL CHG regulates IAS with pitch. A climb clearance must not
-    // accidentally turn into descent merely because target IAS is high.
-    const climbRate=climb>0?clamp(1700-iasError*12,0,2400):
-     climb<0?clamp(-1700-iasError*12,-2400,0):0;
-    out.actions.push({type:'SPEED',value:v.speed});
+   const requested=Speed?.targetIas(mcp,flight);
+   const target=valid(mcp.speedLimit?.effectiveCommandKt)&&Math.abs(mcp.speedLimit.selectedCasKt-requested)<1?mcp.speedLimit.effectiveCommandKt:requested;
+   if(valid(target)&&valid(v.altitude)&&valid(flight.iasKt)&&valid(flight.altitudeFt)){
+    const direction=Math.sign(v.altitude-flight.altitudeFt);
+    const p=flight.propulsion;
+    const velocity=Math.max((flight.tasKt??flight.iasKt)*.514444,35);
+    // Excess power at current thrust and drag sets the equilibrium V/S for
+    // constant speed. Speed error and acceleration adjust pitch around it.
+    // Gains/fallback are training-only, not published Boeing FCC gains.
+    const available=valid(p?.thrustN)&&valid(p?.dragN)&&valid(p?.massKg)&&p.massKg>0?
+     (p.thrustN-p.dragN)*velocity/(p.massKg*9.80665)*60/.3048:
+     direction*(Math.abs(flight.vsFpm||0)>300?Math.abs(flight.vsFpm):1500);
+    const error=flight.iasKt-target;
+    const accel=valid(p?.accelerationKtSec)?clamp(p.accelerationKtSec,-6,5):0;
+    const correction=error*90+accel*80;
+    const raw=available+correction;
+    const rate=direction>0?clamp(raw,0,5000):direction<0?clamp(raw,-5000,0):0;
+    out.actions.push({type:'SPEED',value:clamp(target,0,450)});
     if(!acquireAltitude(v.altitude)){
-     out.actions.push({type:'VS',value:climbRate});
-     out.pitchCommandDeg=pitchForVs(climbRate);
+     out.actions.push({type:'VS',value:rate});
+     out.pitchCommandDeg=pitchForVs(rate);
     }
     out.pitchValid=true;
-   }else out.reasons.push('LVL_CHG_VALID_IAS_AND_ALTITUDE_REQUIRED');
+   }else out.reasons.push('LVL_CHG_VALID_IAS_MACH_AND_ALTITUDE_REQUIRED');
   }else if(pitchMode==='VNAV'){
-   if(nav?.fmcVerticalValid===true&&valid(nav.vsFpm)){
-    out.actions.push({type:'VS',value:clamp(nav.vsFpm,-5000,5000)});
+   if(nav?.fmcVerticalValid===true&&valid(nav.vsFpm)&&valid(nav.targetKt)){
+    if(valid(nav.targetKt))out.actions.push({type:'SPEED',value:nav.targetKt});
+    if(valid(nav.targetAltitudeFt)&&Math.abs(nav.targetAltitudeFt-flight.altitudeFt)<=80)out.actions.push({type:'ALTITUDE',value:nav.targetAltitudeFt});
+    else out.actions.push({type:'VS',value:clamp(nav.vsFpm,-5000,5000)});
     out.pitchCommandDeg=pitchForVs(clamp(nav.vsFpm,-5000,5000));
     out.pitchValid=true;
    }else out.reasons.push('VNAV_FMC_VERTICAL_PROFILE_UNVERIFIED');
@@ -182,7 +199,8 @@
    if(!rollSelected){
     out.rollValid=true;
     out.rollCommandDeg=Number.isFinite(nav.togaTrackDeg)?
-     bankForHeading(nav.togaTrackDeg):0;
+     bankForHeading(nav.togaTrackDeg,independentBank):0;
+    out.actions.push({type:'BANK_LIMIT',value:independentBank});
    }
    if(active){
     out.actions=out.actions.filter(a=>!['VS','ALTITUDE','ALT_ACQ','PITCH'].includes(a.type)&&
