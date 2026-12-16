@@ -1,8 +1,9 @@
+import {createOriginalChart} from './original-chart.mjs?v=098';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
 const labels={cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
  mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',temperature_c:'Temperature (°C)',isa_delta_c:'ISA deviation (°C)',reference_million_ft_lb:'Reference energy (M ft·lb / brake)',million_ft_lb:'Energy (M ft·lb / brake)',adjusted_million_ft_lb:'Adjusted energy (M ft·lb / brake)',total_million_ft_lb:'Total energy (M ft·lb / brake)',residual_million_ft_lb:'Residual energy (M ft·lb / brake)',taxi_miles:'Taxi distance (mi)',taxi_million_ft_lb:'Taxi energy (M ft·lb / brake)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (percentage points)',base_n1_pct:'Base N1 (%)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',time_min:'Time (min)',ground_min:'Ground cooling (min)',inflight_min:'In-flight cooling (min)',trim_units:'Trim (units)',base_units:'Base trim (units)',delta_units:'Weight correction (trim units)',delta_kg:'Weight correction (kg)',kg:'Weight (kg)',cg_mac_pct:'CG (% MAC)',headwind_kt:'Headwind (kt)',downhill_pct:'Downhill slope (%)',above_chart_speed_kt:'Above chart reference (kt)',air_nm:'Air distance (NM)',normal_limit_kg:'Normal obstacle limit (kg)',brake_reference:'Reference brake energy',pmc_obstacle:'PMC OFF obstacle table',reference:'Reference landing distance',approach_speed:'Approach speed correction',profile:'Landing profile'};
-const titles={landing:'از جدول مرجع تا مسافت نهایی',brake:'از انرژی مرجع تا وضعیت خنک‌کاری',n1:'از N1 پایه تا اعمال اصلاحات',taxi:'از انرژی اصلاح‌شده تا انرژی کل',trim:'از تریم پایه تا اصلاح وزن',drift:'از ورودی‌ها تا خروجی جدول Drift Down',driftTime:'از مسافت هوایی تا زمان',gear:'از ورودی‌ها تا سقف پرواز با چرخ باز'};
-const statusText={TRAINING_INTERPOLATION:'درون‌یابی آموزشی بین دو سلول چاپ‌شده؛ نه زمان چاپ‌شده یا توصیهٔ عملیاتی',PRINTED_CELL:'سلول چاپ‌شدهٔ جدول',NO_SPECIAL_PROCEDURE_TABLE:'بازهٔ «بدون رویهٔ ویژه» در جدول',FUSE_PLUG_MELT_ZONE:'بازهٔ Fuse Plug Melt در جدول',CAUTION:'بازهٔ Caution در جدول',COOLING_SOURCE_NOT_AVAILABLE:'منبع خنک‌کاری برای این انتخاب موجود نیست',NO_EXACT_PRINTED_COOLING_CELL:'عدد دقیق چاپ‌شده برای این انرژی نیست؛ این حالت زمان درون‌یابی‌شده نمی‌دهد.',NO_PRINTED_VALUE:'سلول چاپ‌شده موجود نیست؛ نتیجه‌ای ساخته نشد.',NO_PRINTED_COOLING_VALUE:'سلول چاپ‌شدهٔ قابل استفاده پیدا نشد.'};
+const titles={landing:'Landing distance',brake:'Brake energy and cooling',n1:'N1 and corrections',taxi:'Total brake energy',trim:'Stabilizer trim',drift:'Drift down',driftTime:'Drift down time',gear:'Gear-down altitude capability'};
+const statusText={TRAINING_INTERPOLATION:'Training interpolation, not a published time',PRINTED_CELL:'Published cell',NO_SPECIAL_PROCEDURE_TABLE:'No special procedure range',FUSE_PLUG_MELT_ZONE:'Fuse plug melt range',CAUTION:'Caution range',COOLING_SOURCE_NOT_AVAILABLE:'No source chart for this configuration',NO_EXACT_PRINTED_COOLING_CELL:'No exact printed cell in this mode.',NO_PRINTED_VALUE:'No printed cell.',NO_PRINTED_COOLING_VALUE:'No usable printed cell.'};
 const f=x=>typeof x==='number'?new Intl.NumberFormat('en-US',{maximumSignificantDigits:9,useGrouping:true}).format(x):typeof x==='boolean'?(x?'Yes':'No'):String(x);
 const label=x=>labels[x]??x.replaceAll('_',' ');
 const shown=(key,value)=>key==='reverse'?({two:'Two reversers',none:'No reverse'}[value]??f(value)):key==='event'&&value==='rto'?'RTO':key==='cooling_method'?({training:'Training interpolation',printed:'Printed cells only'}[value]??f(value)):f(value);
@@ -32,17 +33,17 @@ function showLookup(trace,{blocked=false}={}){
  const {node,fields,axes}=trace;
  const fragment=document.createDocumentFragment();
  fragment.append(sourceTable([...axes.map(label),...fields.map(label),'PDF'],cells(node).map(c=>({hot:true,cells:[...axes.map(a=>f(c.coords[a])),...c.values.map(f),f(c.page)]}))));
- if(blocked){fragment.append(el('p','سلول‌های دو سرِ بازه فقط برای ردگیری نشان داده شده‌اند. از آن‌ها زمان خنک‌کاری تولید نشده است.','p-note'));return fragment}
+ if(blocked){fragment.append(el('p','Boundary cells shown for reference. No cooling time calculated.','p-note'));return fragment}
  const walk=n=>{
   if(n.kind==='cell')return;
   if(n.kind==='bin'){fragment.append(line(label(n.axis)+': '+f(n.input)+' → '+f(n.x)+' (published bin)'));walk(n.child);return}
   walk(n.lower);walk(n.upper);
   const a=topValues(n.lower),b=topValues(n.upper),eq=el('div',null,'p-math');
-  eq.append(el('h4','درون‌یابی: '+label(n.axis)),...fields.map((k,i)=>line(label(k)+' = '+f(a[i])+' + ('+f(b[i])+' − '+f(a[i])+') × (('+f(n.x)+' − '+f(n.lo)+') / ('+f(n.hi)+' − '+f(n.lo)+')) = '+f(n.values[i]))));
+  eq.append(el('h4','Interpolation: '+label(n.axis)),...fields.map((k,i)=>line(label(k)+' = '+f(a[i])+' + ('+f(b[i])+' − '+f(a[i])+') × (('+f(n.x)+' − '+f(n.lo)+') / ('+f(n.hi)+' − '+f(n.lo)+')) = '+f(n.values[i]))));
   eq.append(plot(n,n.axis,fields[0],0));fragment.append(eq)
  };
  walk(node);
- if(node.kind==='cell')fragment.append(el('p','سلول دقیق جدول؛ بدون درون‌یابی.','p-note'));
+ if(node.kind==='cell')fragment.append(el('p','Exact table cell.','p-note'));
  return fragment
 }
 function landingTable(r,d,x){
@@ -66,57 +67,58 @@ export function renderProof(root,data,ctx){
  const {inputs,operation,variant,landing,gaPairs}=ctx;
  const mode=operation.split(':')[0];const steps=el('div',null,'p-steps');
  const pages=data.pages||[data.pdf_page].filter(Boolean);
- const header=el('header',null,'p-banner');header.append(el('span','UNIFIED  /  QRH VISUAL WALKTHROUGH','p-kicker'),el('h2',titles[mode]||'مسیر محاسبه و سلول‌های منبع'),el('p',ctx.title+' · '+variant.replace('@',' / ')+' · FLYSEPEHRAN QRH Rev.06'));
- const input=el('section',null,'p-input');input.append(el('h3','ورودی‌ها'),chips({...inputs,...(landing?{profile:[landing.condition,landing.surface,landing.braking,landing.vref].join(' · ')}:{})}));
+ const header=el('header',null,'p-banner');header.append(el('span','UNIFIED  /  QRH VISUAL WALKTHROUGH','p-kicker'),el('h2',titles[mode]||'Calculation trace'),el('p',ctx.title+' · '+variant.replace('@',' / ')+' · FLYSEPEHRAN QRH Rev.06'));
+ const input=el('section',null,'p-input');input.append(el('h3','Inputs'),chips({...inputs,...(landing?{profile:[landing.condition,landing.surface,landing.braking,landing.vref].join(' · ')}:{})}));
  let index=0;
  function step(title,...content){const item=el('section',null,'p-step');const h=el('div',null,'p-step-title');h.append(el('span',String(++index),'p-index'),el('h3',title));item.append(h,...content.filter(Boolean));steps.append(item)}
  const ts=data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
  let headline={};
  if(landing){
-  step('ردیف مرجع انتخاب‌شده',chips({profile:[data.condition,data.surface,data.braking,data.vref].join(' · '),pdf_page:data.pdf_page}));
-  step('اصلاحات جدول و جای‌گذاری اعداد',landingTable(landing,data,inputs));
-  step('جمع مسافت مرجع و اصلاحات',sumRecord(data.terms_ft,data.distance_ft,'ft'),line(f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'));
+  step('Selected reference row',chips({profile:[data.condition,data.surface,data.braking,data.vref].join(' · '),pdf_page:data.pdf_page}));
+  step('Apply corrections',landingTable(landing,data,inputs));
+  step('Add the distance corrections',sumRecord(data.terms_ft,data.distance_ft,'ft'),line(f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'));
   headline={distance_ft:data.distance_ft,distance_m:data.distance_m};
  }else{
   if(operation==='n1:GA'&&inputs.temperature_type==='OAT'){
    const x=inputs.temperature_c,i=gaPairs.findIndex(row=>row[0]>=x);
    const upper=gaPairs[i],lower=upper?.[0]===x?null:gaPairs[i-1];
-   if(upper)step('تبدیل OAT به TAT پیش از خواندن N1',showLookup({name:'GA temperature conversion',axes:['oat_c'],fields:['tat_c'],node:lower?{kind:'between',axis:'oat_c',x,lo:lower[0],hi:upper[0],values:[data.tat_c],lower:{kind:'cell',coords:{oat_c:lower[0]},values:[lower[1]],page:'—'},upper:{kind:'cell',coords:{oat_c:upper[0]},values:[upper[1]],page:'—'}}:{kind:'cell',coords:{oat_c:x},values:[data.tat_c],page:'—'}}));
+   if(upper)step('Convert OAT to TAT',showLookup({name:'GA temperature conversion',axes:['oat_c'],fields:['tat_c'],node:lower?{kind:'between',axis:'oat_c',x,lo:lower[0],hi:upper[0],values:[data.tat_c],lower:{kind:'cell',coords:{oat_c:lower[0]},values:[lower[1]],page:'—'},upper:{kind:'cell',coords:{oat_c:upper[0]},values:[upper[1]],page:'—'}}:{kind:'cell',coords:{oat_c:x},values:[data.tat_c],page:'—'}}));
   }
-  for(const t of ts)step('جدول · '+label(t.name),showLookup(t));
+  for(const t of ts)step('Table · '+label(t.name),showLookup(t));
   if(mode==='n1'){
    const c=data.corrections??{};
-   step('اعمال اصلاحات به N1 پایه',chips({base_n1_pct:data.base_n1_pct,...c,schedule:data.schedule}),sumRecord({base:data.base_n1_pct,...c},data.n1_pct,'%'));
+   step('Apply corrections to base N1',chips({base_n1_pct:data.base_n1_pct,...c,schedule:data.schedule}),sumRecord({base:data.base_n1_pct,...c},data.n1_pct,'%'));
    headline={n1_pct:data.n1_pct};
   }else if(mode==='brake'||mode==='taxi'){
    const {adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb,total_million_ft_lb}=data;
    const parts={adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb};
-   step('افزودن انرژی تاکسی و انرژی باقی‌مانده',line(f(inputs.taxi_miles)+' mi × 1 M ft·lb / mi = '+f(taxi_million_ft_lb)+' M ft·lb'),chips(parts),sumRecord(parts,total_million_ft_lb,'M ft·lb / brake'));
+   step('Add taxi and residual energy',line(f(inputs.taxi_miles)+' mi × 1 M ft·lb / mi = '+f(taxi_million_ft_lb)+' M ft·lb'),chips(parts),sumRecord(parts,total_million_ft_lb,'M ft·lb / brake'));
    headline={total_million_ft_lb};
    if(mode==='brake'){
     const z=data.cooling_source;
     const displayed=Object.fromEntries(Object.entries(data).filter(([k,v])=>k.endsWith('_min')&&typeof v==='number'));
     const blocked=!['PRINTED_CELL','TRAINING_INTERPOLATION'].includes(data.status);
     const appendix=z?chips({category:inputs.category,no_special_procedure_max:z.no_special_energy_max,caution_range:z.caution_energy?.map(f).join(' → '),fuse_plug_melt_min:z.fuse_energy_min,pdf_page:z.pdf_page,printed_folio:z.printed_folio}):null;
-    step('بررسی جدول زمان خنک‌کاری',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',statusText[data.status]??data.status,'p-note'));
+    step('Read the cooling table',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',statusText[data.status]??data.status,'p-note'));
     Object.assign(headline,displayed,{status:statusText[data.status]??data.status});
    }
   }else if(mode==='trim'){
    const base=ts[0]?topValues(ts[0].node)[0]:undefined;
-   step('اعمال اصلاح وزن به تریم پایه',chips({base_units:base,delta_units:data.delta_units}),sumRecord({base,weight:data.delta_units},data.trim_units,'units'));
+   step('Apply the weight correction',chips({base_units:base,delta_units:data.delta_units}),sumRecord({base,weight:data.delta_units},data.trim_units,'units'));
    headline={trim_units:data.trim_units};
   }else if(mode==='pmcWeight'||mode==='pmcSpeed'){
    const r=data.delta_kg??data.delta_kt;
    if(r){
-    step('ردیف و اصلاحات چاپ‌شده',sourceTable(['Printed row (1-based)','Correction','Value'],Object.entries(r).map(([k,v])=>({hot:true,cells:[f(data.row+1),label(k),f(v)+' '+(mode==='pmcWeight'?'kg':'kt')]}))));
+    step('Printed corrections',sourceTable(['Printed row (1-based)','Correction','Value'],Object.entries(r).map(([k,v])=>({hot:true,cells:[f(data.row+1),label(k),f(v)+' '+(mode==='pmcWeight'?'kg':'kt')]}))));
     headline=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,f(v)+' '+(mode==='pmcWeight'?'kg':'kt')]));
    }else headline={status:statusText[data.status]??data.status};
   }else if(mode==='pmcObstacle')headline={delta_kg:data.delta_kg};
   else if(mode==='driftTime')headline={time_min:data.time_min};
   else headline=data.values??{};
  }
- if(data.source_normalizations?.length)step('ثبت نحوهٔ خواندن مقدار چاپ‌شده',...data.source_normalizations.map(r=>chips(r)));
- const end=el('section',null,'p-outcome');end.append(el('h3','نتیجه'),chips(headline));
- const foot=el('p',[pages.length?'صفحات PDF: '+pages.join(', '):'', 'بازسازی از سلول‌های دادهٔ منبع؛ نه تصویر سند اصلی. فقط برای آموزش با شبیه‌ساز.'].filter(Boolean).join(' · '),'p-foot');
- root.replaceChildren(header,input,steps,end,foot);root.hidden=false;
+ if(data.source_normalizations?.length)step('Source transcription notes',...data.source_normalizations.map(r=>chips(r)));
+ const end=el('section',null,'p-outcome');end.append(el('h3','Result'),chips(headline));
+ const foot=el('p',[pages.length?'PDF pages: '+pages.join(', '):'', 'Training only. Calculation details are reconstructed; Original QRH above shows the source.'].filter(Boolean).join(' · '),'p-foot');
+ const details=el("details",null,"qrh-original");details.append(el("summary","Calculation details"),input,steps,foot);
+ root.replaceChildren(header,end,createOriginalChart(data,ctx),details);root.hidden=false;
 }

@@ -228,7 +228,7 @@ jobs:
       - name: Verify web runtime compilation, revisions and cache freshness
         run: |
           node --test tests/unified-web-build.test.cjs tests/unified-runtime-performance-v2.test.cjs desktop/runtime-bundle.test.cjs desktop/avionics-scheduling.test.cjs desktop/render-efficiency.test.cjs desktop/startup-gate.test.cjs
-          node --test panel-mosaic-lab/calculator/__tests__/proof.test.mjs
+          node --test panel-mosaic-lab/calculator/__tests__/*.test.mjs
           node tools/build-unified-web.cjs
       - name: Validate 24-bus Test Lab standalone web entry
         run: |
@@ -280,6 +280,14 @@ jobs:
           node tools/nonpropulsion-audio/test-controls.cjs
           npm install --prefix "$RUNNER_TEMP/unified-peerjs" --no-save --ignore-scripts --no-audit --no-fund peerjs@1.5.5 mqtt@5.10.4
           UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/mqtt/dist/mqtt.min.js" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/peerjs/dist/peerjs.min.js" node tools/publish-unified-github.cjs
+      - name: Bundle pinned local QRH PDF renderer
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qrh-pdf" --no-save --ignore-scripts --no-audit --no-fund --omit=optional pdfjs-dist@5.4.624
+          src="$RUNNER_TEMP/qrh-pdf/node_modules/pdfjs-dist"
+          dest="web-dist/panel-mosaic-lab/calculator/pdf-renderer"
+          mkdir -p "$dest"
+          cp "$src/build/pdf.min.mjs" "$src/build/pdf.worker.min.mjs" "$dest/"
+          cp "$src/LICENSE" "$dest/LICENSE"
       - name: Remove unreferenced archive files from Pages artifact only
         run: |
           node --check tools/prune-pages-artifact.cjs
