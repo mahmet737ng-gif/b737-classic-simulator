@@ -12,7 +12,7 @@ const modules=[
  'panel-mosaic-lab/cockpit/lvlchg-thrust-servo-ch4-v1.js',
  'panel-mosaic-lab/cockpit/isn-cockpit.js',
  // EADI CAS presentation must also be current in the pinned Pages bundle.
- 'panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js',
+ 'panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js','engine/efis/classic-speed-tape-engine-v1.js',
  // CPCS must use the live electrical/CB bridge in both published entry paths.
  'engine/systems/cpcs-v5.js','engine/systems/cabin-pressure-plant-v1.js','engine/config/aircraft-profile-v1.js',
  'panel-mosaic-lab/cockpit/aircraft-settings.js','panel-mosaic-lab/cockpit/sixpack-live-integration-v1.js'
