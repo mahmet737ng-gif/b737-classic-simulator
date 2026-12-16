@@ -19,3 +19,33 @@ body{background:radial-gradient(ellipse at top,#f9fcff 8%,#edf2f7 65%);color:var
 /* Fit the original chart and its overlay to the viewport until the user opts into zoom. */
 @media(max-width:600px){.qrh-scroll.zoom .qrh-sheet{width:clamp(670px,170vw,1050px)}}
 .qrh-sheet img{width:100%;height:100%;display:block;position:absolute;inset:0}.qrh-scroll>.qrh-sheet+.qrh-sheet{border-top:1px dashed #aec3d9}
+/* Guided walk-through: blue source cards, numbered steps, yellow answers. */
+.proof-link{display:inline-flex;justify-content:center;align-items:center;width:auto;min-height:44px;background:#144b7b;color:#fff;letter-spacing:normal;cursor:pointer}
+.proof-link:hover,.proof-link:focus-visible{background:#23679b;color:#fff}
+.qrh-walkthrough{margin:0;padding:clamp(8px,2.4vw,25px);border:0;background:#fff}
+.qrh-walkthrough[hidden]{display:none}
+.qrh-walkthrough .p-input,.qrh-walkthrough .p-outcome{margin:12px 0!important}
+.qrh-walkthrough .p-input{background:#edf5fc}
+.qrh-pages{gap:0}
+.qrh-pages .qrh-step{background:linear-gradient(145deg,#edf6fe,#fff 70%);border:1px solid #8eabc8;padding:clamp(8px,2.3vw,20px)}
+.qrh-step .p-step-title{margin-bottom:8px;flex-wrap:wrap}
+.qrh-step .p-step-title h4{font-size:clamp(15px,2.35vw,22px);margin:0!important;flex:1}
+.qrh-source-page{margin-inline-start:auto;border-radius:4px;padding:3px 6px;background:#e5eff9;font-size:11px;font-weight:800;white-space:nowrap;color:#204e76}
+.qrh-progress{font-size:13px;color:#294a69;padding:2px 3px}
+.qrh-walkthrough[aria-busy=true] .qrh-progress::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;border:2px solid #c5d8e9;border-right-color:#174d7b;border-radius:50%;vertical-align:-2px;animation:qrh-spin .7s linear infinite}
+@keyframes qrh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.qrh-walkthrough[aria-busy=true] .qrh-progress::before{animation:none}}
+.qrh-lead{padding:8px 10px;border-radius:6px;background:#fff1b7;color:#412927;font-size:clamp(12px,1.8vw,15px);font-weight:690;margin:7px 0!important}
+.qrh-legend,.qrh-unmapped{font-size:13px;color:#294a69}
+.qrh-unmapped{border-left:3px solid #c98326;padding:7px 9px;background:#fff6e3}
+.qrh-path{fill:none;stroke-width:1;stroke-dasharray:1.75 1.15;opacity:.82}
+.qrh-cell-hit{fill:#fff03688;stroke:#ad2019;stroke-width:.8}
+.qrh-active-cell{fill:#f4c127bb;stroke:#a5191c;stroke-width:1.6}
+.qrh-terms{display:flex;flex-wrap:wrap;gap:6px}
+.qrh-term{width:auto;min-height:38px;border:1px solid #a9c1d9;background:#fff;color:#17446d;border-radius:6px;padding:5px 8px;letter-spacing:normal;font-size:12px;font-weight:750}
+.qrh-term[aria-pressed=true]{background:#ffedab;border-color:#ad2019;color:#751b1f}
+.qrh-term-detail{margin:8px 0 0!important;padding:7px 9px;background:#fff4c9;border-left:3px solid #a5191c;color:#5e231b;font-size:13px;font-weight:700}
+.qrh-work{margin:8px 0 0}
+.qrh-work h5{margin:0;font-size:14px;color:#173b5b}
+.qrh-walkthrough .p-outcome{margin-top:20px!important}
+@media print{.qrh-zoom,.qrh-progress,.qrh-legend:has(+.qrh-terms){display:none}.qrh-scroll.zoom .qrh-sheet{width:100%;max-width:950px}.qrh-walkthrough .qrh-step{break-inside:avoid}}

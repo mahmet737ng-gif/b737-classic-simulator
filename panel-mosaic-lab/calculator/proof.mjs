@@ -1,7 +1,8 @@
-import {createOriginalChart} from './original-chart.mjs?v=099';
+import {createOriginalChart} from './original-chart.mjs?v=101';
+import {signedSum} from './walkthrough.mjs?v=101';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
 const labels={cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
- mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',temperature_c:'Temperature (°C)',isa_delta_c:'ISA deviation (°C)',reference_million_ft_lb:'Reference energy (M ft·lb / brake)',million_ft_lb:'Energy (M ft·lb / brake)',adjusted_million_ft_lb:'Adjusted energy (M ft·lb / brake)',total_million_ft_lb:'Total energy (M ft·lb / brake)',residual_million_ft_lb:'Residual energy (M ft·lb / brake)',taxi_miles:'Taxi distance (mi)',taxi_million_ft_lb:'Taxi energy (M ft·lb / brake)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (percentage points)',base_n1_pct:'Base N1 (%)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',time_min:'Time (min)',ground_min:'Ground cooling (min)',inflight_min:'In-flight cooling (min)',trim_units:'Trim (units)',base_units:'Base trim (units)',delta_units:'Weight correction (trim units)',delta_kg:'Weight correction (kg)',kg:'Weight (kg)',cg_mac_pct:'CG (% MAC)',headwind_kt:'Headwind (kt)',downhill_pct:'Downhill slope (%)',above_chart_speed_kt:'Above chart reference (kt)',air_nm:'Air distance (NM)',normal_limit_kg:'Normal obstacle limit (kg)',brake_reference:'Reference brake energy',pmc_obstacle:'PMC OFF obstacle table',reference:'Reference landing distance',approach_speed:'Approach speed correction',profile:'Landing profile'};
+ mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',temperature_c:'Temperature (°C)',isa_delta_c:'ISA deviation (°C)',reference_million_ft_lb:'Reference energy (M ft·lb / brake)',million_ft_lb:'Energy (M ft·lb / brake)',adjusted_million_ft_lb:'Adjusted energy (M ft·lb / brake)',total_million_ft_lb:'Total energy (M ft·lb / brake)',residual_million_ft_lb:'Residual energy (M ft·lb / brake)',taxi_miles:'Taxi distance (mi)',taxi_million_ft_lb:'Taxi energy (M ft·lb / brake)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (percentage points)',base_n1_pct:'Base N1 (%)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',time_min:'Time (min)',ground_min:'Ground cooling (min)',inflight_min:'In-flight cooling (min)',trim_units:'Trim (units)',base_units:'Base trim (units)',delta_units:'Weight correction (trim units)',delta_kg:'Weight correction (kg)',kg:'Weight (kg)',cg_mac_pct:'CG (% MAC)',headwind_kt:'Headwind (kt)',downhill_pct:'Downhill slope (%)',above_chart_speed_kt:'Above chart reference (kt)',air_nm:'Air distance (NM)',normal_limit_kg:'Normal obstacle limit (kg)',brake_reference:'Reference brake energy',pmc_obstacle:'PMC OFF obstacle table',reference:'Reference landing distance',approach_speed:'Approach speed correction',profile:'Landing profile',fuel_kg:'Fuel (kg)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',temperature_type:'Temperature source'};
 const titles={landing:'Landing distance',brake:'Brake energy and cooling',n1:'N1 and corrections',taxi:'Total brake energy',trim:'Stabilizer trim',drift:'Drift down',driftTime:'Drift down time',gear:'Gear-down altitude capability'};
 const statusText={TRAINING_INTERPOLATION:'Training interpolation, not a published time',PRINTED_CELL:'Published cell',NO_SPECIAL_PROCEDURE_TABLE:'No special procedure range',FUSE_PLUG_MELT_ZONE:'Fuse plug melt range',CAUTION:'Caution range',COOLING_SOURCE_NOT_AVAILABLE:'No source chart for this configuration',NO_EXACT_PRINTED_COOLING_CELL:'No exact printed cell in this mode.',NO_PRINTED_VALUE:'No printed cell.',NO_PRINTED_COOLING_VALUE:'No usable printed cell.'};
 const f=x=>typeof x==='number'?new Intl.NumberFormat('en-US',{maximumSignificantDigits:9,useGrouping:true}).format(x):typeof x==='boolean'?(x?'Yes':'No'):String(x);
@@ -63,7 +64,7 @@ function landingTable(r,d,x){
  return sourceTable(['Chart component','Substitution','Distance (ft)'],Object.entries(d.terms_ft).map(([k,v])=>({hot:k==='reference'||v!==0,cells:[label(k),coeff[k],f(v)]})))
 }
 function sumRecord(record,result,unit){const vs=Object.values(record);return line(vs.map((v,i)=>i===0?f(v):v<0?'− '+f(-v):'+ '+f(v)).join(' ')+' = '+f(result)+' '+unit)}
-export function renderProof(root,data,ctx){
+export function renderProof(root,data,ctx,onReady){
  const {inputs,operation,variant,landing,gaPairs}=ctx;
  const mode=operation.split(':')[0];const steps=el('div',null,'p-steps');
  const pages=data.pages||[data.pdf_page].filter(Boolean);
@@ -72,22 +73,31 @@ export function renderProof(root,data,ctx){
  let index=0;
  function step(title,...content){const item=el('section',null,'p-step');const h=el('div',null,'p-step-title');h.append(el('span',String(++index),'p-index'),el('h3',title));item.append(h,...content.filter(Boolean));steps.append(item)}
  const ts=data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
- let headline={};
+ let headline={};const pre=[],post=[];
  if(landing){
   step('Selected reference row',chips({profile:[data.condition,data.surface,data.braking,data.vref].join(' · '),pdf_page:data.pdf_page}));
   step('Apply corrections',landingTable(landing,data,inputs));
   step('Add the distance corrections',sumRecord(data.terms_ft,data.distance_ft,'ft'),line(f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'));
+  post.push({title:'Add the distance corrections',lines:[
+   signedSum(Object.values(data.terms_ft).filter((v,i)=>i===0||v!==0))+' = '+f(data.distance_ft)+' ft',
+   f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'
+  ]});
   headline={distance_ft:data.distance_ft,distance_m:data.distance_m};
  }else{
   if(operation==='n1:GA'&&inputs.temperature_type==='OAT'){
    const x=inputs.temperature_c,i=gaPairs.findIndex(row=>row[0]>=x);
    const upper=gaPairs[i],lower=upper?.[0]===x?null:gaPairs[i-1];
+   if(upper)pre.push({title:'Convert OAT to TAT',lines:[lower?f(lower[1])+' + (('+f(x)+' − '+f(lower[0])+') ÷ ('+f(upper[0])+' − '+f(lower[0])+')) × ('+f(upper[1])+' − '+f(lower[1])+') = '+f(data.tat_c)+' °C TAT':f(x)+' °C OAT → '+f(data.tat_c)+' °C TAT']});
    if(upper)step('Convert OAT to TAT',showLookup({name:'GA temperature conversion',axes:['oat_c'],fields:['tat_c'],node:lower?{kind:'between',axis:'oat_c',x,lo:lower[0],hi:upper[0],values:[data.tat_c],lower:{kind:'cell',coords:{oat_c:lower[0]},values:[lower[1]],page:'—'},upper:{kind:'cell',coords:{oat_c:upper[0]},values:[upper[1]],page:'—'}}:{kind:'cell',coords:{oat_c:x},values:[data.tat_c],page:'—'}}));
   }
   for(const t of ts)step('Table · '+label(t.name),showLookup(t));
   if(mode==='n1'){
    const c=data.corrections??{};
    step('Apply corrections to base N1',chips({base_n1_pct:data.base_n1_pct,...c,schedule:data.schedule}),sumRecord({base:data.base_n1_pct,...c},data.n1_pct,'%'));
+   post.push({title:'Apply corrections to base N1',lines:[
+    ...Object.entries(c).map(([k,v])=>label(k)+': '+f(v)+' points'),
+    signedSum([data.base_n1_pct,...Object.values(c)])+' = '+f(data.n1_pct)+'% N1'
+   ]});
    headline={n1_pct:data.n1_pct};
   }else if(mode==='brake'||mode==='taxi'){
    const {adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb,total_million_ft_lb}=data;
@@ -100,25 +110,43 @@ export function renderProof(root,data,ctx){
     const blocked=!['PRINTED_CELL','TRAINING_INTERPOLATION'].includes(data.status);
     const appendix=z?chips({category:inputs.category,no_special_procedure_max:z.no_special_energy_max,caution_range:z.caution_energy?.map(f).join(' → '),fuse_plug_melt_min:z.fuse_energy_min,pdf_page:z.pdf_page,printed_folio:z.printed_folio}):null;
     step('Read the cooling table',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',statusText[data.status]??data.status,'p-note'));
-    Object.assign(headline,displayed,{status:statusText[data.status]??data.status});
+    if(blocked)post.push({title:'Cooling time not calculated',lines:[statusText[data.status]??data.status]});
+    headline=Object.keys(displayed).length?{...displayed,status:statusText[data.status]??data.status}:{status:statusText[data.status]??data.status};
+   }else{
+    post.push({title:'Add taxi and residual energy',lines:[
+     f(inputs.taxi_miles)+' mi × 1 M ft·lb/mi = '+f(taxi_million_ft_lb)+' M ft·lb',
+     signedSum(Object.values(parts))+' = '+f(total_million_ft_lb)+' M ft·lb per brake'
+    ]});
    }
   }else if(mode==='trim'){
    const base=ts[0]?topValues(ts[0].node)[0]:undefined;
    step('Apply the weight correction',chips({base_units:base,delta_units:data.delta_units}),sumRecord({base,weight:data.delta_units},data.trim_units,'units'));
+   post.push({title:'Apply the weight correction',lines:[signedSum([base,data.delta_units])+' = '+f(data.trim_units)+' trim units']});
    headline={trim_units:data.trim_units};
   }else if(mode==='pmcWeight'||mode==='pmcSpeed'){
    const r=data.delta_kg??data.delta_kt;
    if(r){
     step('Printed corrections',sourceTable(['Printed row (1-based)','Correction','Value'],Object.entries(r).map(([k,v])=>({hot:true,cells:[f(data.row+1),label(k),f(v)+' '+(mode==='pmcWeight'?'kg':'kt')]}))));
     headline=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,f(v)+' '+(mode==='pmcWeight'?'kg':'kt')]));
+    post.push({title:'Read the published corrections',lines:Object.entries(headline).map(([k,v])=>label(k)+': '+v)});
    }else headline={status:statusText[data.status]??data.status};
   }else if(mode==='pmcObstacle')headline={delta_kg:data.delta_kg};
   else if(mode==='driftTime')headline={time_min:data.time_min};
   else headline=data.values??{};
  }
  if(data.source_normalizations?.length)step('Source transcription notes',...data.source_normalizations.map(r=>chips(r)));
- const end=el('section',null,'p-outcome');end.append(el('h3','Result'),chips(headline));
- const foot=el('p',[pages.length?'PDF pages: '+pages.join(', '):'', 'Training only. Calculation details are reconstructed; Original QRH above shows the source.'].filter(Boolean).join(' · '),'p-foot');
- const details=el("details",null,"qrh-original");details.append(el("summary","Calculation details"),input,steps,foot);
- root.replaceChildren(header,end,createOriginalChart(data,ctx),details);root.hidden=false;
+ if(!Object.keys(headline).length)headline=Object.fromEntries(Object.entries(data).filter(([k,v])=>/(_nm|_kg|_kt|_min|_ft|_c|_pct)$/.test(k)&&typeof v==='number'));
+ const end=el('section',null,'p-outcome');
+ end.append(el('h3','Final result'),chips(headline));
+
+ end.append(el('p','Simulator training only. Not for flight operations.','p-note'));
+ const foot=el('p',[pages.length?'PDF pages: '+pages.join(', '):'', 'Training only. Tables below list the operands used by the calculator.'].filter(Boolean).join(' · '),'p-foot');
+ const details=el("details",null,"qrh-original");details.append(el("summary","Calculation details"),steps,foot);
+ const walkthrough=createOriginalChart(data,ctx,{intro:input,outcome:end,pre,post,onReady});
+ root.replaceChildren(header,walkthrough,details);
+ return ()=>{
+  root.hidden=false;
+  walkthrough.openWalkthrough();
+  root.scrollIntoView({block:'start'});
+ };
 }

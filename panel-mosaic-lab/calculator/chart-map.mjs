@@ -1,5 +1,5 @@
 /* Each anchor is in original QRH PDF points, with the origin at top left.
-   No raster from the manual is distributed. Never draw guessed coordinates. */
+   Published assets are source chart excerpts only. Never draw guessed coordinates. */
 const refPages=new Set([397,571,787]), twoPages=new Set([398,572,788]);
 const coolA={
  398:[44,168,370,247,197,241,74.9,[166.8,190.3,213.9,237.5,261.1]],
@@ -40,7 +40,7 @@ export function originalChart(trace,{onlyPage,training=false}={}){
    const w=wts.indexOf(mass_kg),t=temps.indexOf(oat_c),s=speeds.indexOf(corrected_kias),a=alts.indexOf(alt_ft);
    if(Math.min(w,t,s,a)<0)return null;
    const x=95.6+17.67*(s*3+a),y=132.2+8.8*(w*5+t);
-   return {page,boxes:[box(46.7,149.8+w*44,18,8),box(76.6,y,10,8),box(113.3+53*s,106,16,8),box(x,123.8,13,8),box(x,y,16,8)],from:[82,y],to:[x,128],target:[x,y],label:num(c.values[0])+' M ft·lb'};
+   return {page,boxes:[box(46.7,149.8+w*44,18,8),box(76.6,y,10,8),box(113.3+53*s,106,16,8),box(x,123.8,13,8),box(x,y,16,8)],from:[82,y],to:[x,128],target:[x,y],label:num(c.values[0])+' M ft·lb', guides:[[[46.7,149.8+w*44],[60.8,149.8+w*44],[60.8,y],[76.6,y]],[[113.3+53*s,106],[x,114.3],[x,123.8]]]};
   });
  }else if(/^brake_(two|none)_/.test(k)){
   const two=k.startsWith('brake_two_'),i=evs.indexOf(k.split('_').slice(2).join('_'));
@@ -95,13 +95,19 @@ export function chartSpecs(data,anchors){
   for(const p of new Set(sourceCells(t.node).map(c=>c.page).filter(Number.isInteger))){
    const spec=originalChart(t,{onlyPage:p,training:data.status==='TRAINING_INTERPOLATION'})??lookupChart(t,p,anchors);
    if(spec){
+    spec.trace=t;
     if(t.name==='brake_reference'&&typeof data.reference_million_ft_lb==='number')spec.value='Reference energy: '+num(data.reference_million_ft_lb)+' M ft·lb per brake';
     if(/^brake_(two|none)_/.test(t.name)&&typeof data.adjusted_million_ft_lb==='number')spec.value='Adjusted energy: '+num(data.adjusted_million_ft_lb)+' M ft·lb per brake';
     if(t.name==='brake_cooling_a'&&typeof data.total_million_ft_lb==='number')spec.input='Total energy entering this table: '+num(data.total_million_ft_lb)+' M ft·lb per brake';
     specs.push(spec);
    }
-   else if(!specs.some(x=>x.page===p&&plateKey(x.name)===plateKey(t.name)))specs.push({page:p,title:'Source chart · '+t.name.replaceAll('_',' '),name:t.name});
+   else if(!specs.some(x=>x.page===p&&plateKey(x.name)===plateKey(t.name)))specs.push({page:p,title:'Source chart · '+t.name.replaceAll('_',' '),name:t.name,trace:t});
   }
+ }
+ const coolingPage=data.cooling_source?.pdf_page;
+ if(Number.isInteger(coolingPage)&&!specs.some(x=>x.name==='brake_cooling_a'||x.name==='brake_cooling_b')){
+  const name=data.cooling_source.category==='B'?'brake_cooling_b':'brake_cooling_a';
+  specs.push({page:coolingPage,name,title:'Read the cooling table'});
  }
  for(const p of data.pages??[data.pdf_page]){
   if(Number.isInteger(p)&&!specs.some(x=>x.page===p))specs.push({page:p,title:'Source page'});
@@ -117,9 +123,10 @@ export function landingChart(map,data,inputs={}){
  const active=Object.entries(data.terms_ft).filter(([k,v])=>k==='reference'||v!==0);
  const ref=row.cells.reference,target=[ref[0]+ref[2]/2,row.y];
  const keys=active.map(([k])=>k==='reverse'?(inputs.reversers===1?'one':'none'):k);
- const boxes=[row.label,...keys.map(k=>row.cells[k]).filter(Boolean)];
+ if(keys.some(k=>!row.cells[k]))return null;
+ const boxes=[row.label,...keys.map(k=>row.cells[k])];
  const values=active.map(([k,v],i)=>(i>0&&v<0?'− '+num(-v):i>0?'+ '+num(v):num(v))).join(' ');
- return {page:data.pdf_page,crop:entry.crop,name:'landing',title:'Read the landing distance row',value:values+' = '+num(data.distance_ft)+' ft',marks:[{boxes,from:[row.label[0]+row.label[2],row.y],to:[boxes.at(-1)[0]+boxes.at(-1)[2],row.y],target,label:'Highlighted cells: reference distance and applied corrections'}]};
+ return {page:data.pdf_page,crop:entry.crop,name:'landing',terms:active.map(([id,value],i)=>({id,value,box:boxes[i+1]})),title:'Read the landing distance row',value:values+' = '+num(data.distance_ft)+' ft',marks:[{boxes,from:[row.label[0]+row.label[2],row.y],to:[boxes.at(-1)[0]+boxes.at(-1)[2],row.y],target,label:'Highlighted cells: reference distance and applied corrections'}]};
 }
 
 export function plateKey(name='',operation='',surface=''){

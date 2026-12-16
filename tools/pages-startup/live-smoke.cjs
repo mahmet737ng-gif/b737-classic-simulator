@@ -61,8 +61,12 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
     await calc.locator('[name='+name+']').fill(String(value));
    }
    await calc.locator('#calculate').click();
+   assert.equal(await calc.locator('#proof').isVisible(),false,'walkthrough must be explicitly opened');
+   await calc.getByRole('button',{name:'View calculation path'}).click();
    await calc.locator('#original-chart .qrh-markup').first().waitFor({timeout:15000});
-   assert.match(await calc.locator('#original-chart .qrh-answer').first().innerText(),/3,385 ft/);
+   assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/= 3,385 ft/);
+   await calc.locator('#original-chart .qrh-term').nth(1).click();
+   assert.equal(await calc.locator('#original-chart .qrh-active-cell').getAttribute('data-term'),'1');
    const chart=calc.locator('#original-chart .qrh-scroll').first();
    const fit=()=>chart.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,left:e.scrollLeft,marks:e.querySelectorAll('.qrh-cell-hit').length}));
    const fitted=await fit();
@@ -75,6 +79,21 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const reset=await fit();
    assert.ok(reset.scroll<=reset.width+1&&reset.left===0,'Fit chart must restore every column and clear horizontal offset');
    console.log('LIVE_UNIFIED_CALCULATOR_MOBILE_CHART_FIT '+JSON.stringify({resultFt:3385,fitted,zoomed,reset}));
+   await calc.locator('#operation').selectOption('brake');
+   for(const [name,value] of Object.entries({mass_kg:55000,corrected_kias:80,alt_ft:4000,oat_c:15,taxi_miles:0,residual_million_ft_lb:0})){
+    await calc.locator('[name='+name+']').fill(String(value));
+   }
+   await calc.locator('[name=cooling_method]').selectOption('training');
+   await calc.locator('#calculate').click();
+   await calc.getByRole('button',{name:'View calculation path'}).click();
+   await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
+   assert.equal(await calc.locator('#original-chart .qrh-markup').count(),3,'reference, adjustment and cooling need independent marked crops');
+   assert.match(await calc.locator('#original-chart').innerText(),/10 → 19 min.*12 → 32 min/s);
+   assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
+   assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
+   await calc.locator('[name=cooling_method]').selectOption('printed');
+   assert.equal(await calc.locator('#proof').isVisible(),false,'stale walkthrough must clear when inputs change');
+   console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
   }
