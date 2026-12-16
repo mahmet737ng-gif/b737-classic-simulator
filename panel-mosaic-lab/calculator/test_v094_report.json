@@ -1,0 +1,42 @@
+{
+  "checks": 13883,
+  "failures": 0,
+  "normal_rows": 480,
+  "non_normal_rows": 1216,
+  "source_reread_rows": 1696,
+  "unreviewed_rows": 0,
+  "blocked_autobrake_rows": 200,
+  "groups": {
+    "normal": 480,
+    "all_flaps_up": 72,
+    "antiskid_inop": 72,
+    "jammed": 72,
+    "le_transit": 72,
+    "hyd_a": 216,
+    "hyd_b": 32,
+    "manual_reversion": 32,
+    "engine_inop": 72,
+    "stabilizer_trim": 72,
+    "te_asym": 216,
+    "te_disagree": 216,
+    "te_flaps_up": 72
+  },
+  "variant_coverage": {
+    "normal": 8,
+    "all_flaps_up": 8,
+    "antiskid_inop": 8,
+    "jammed": 8,
+    "le_transit": 8,
+    "hyd_a": 8,
+    "hyd_b": 8,
+    "manual_reversion": 8,
+    "engine_inop": 8,
+    "stabilizer_trim": 8,
+    "te_asym": 8,
+    "te_disagree": 8,
+    "te_flaps_up": 8
+  },
+  "simulation_only": true,
+  "independent_human_review": false,
+  "limits_checked": false
+}

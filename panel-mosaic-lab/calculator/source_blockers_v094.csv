@@ -1,0 +1,8 @@
+﻿prior_yellow_row,calculation,source,required_evidence
+1,Recommended Maneuvering Speeds,QRH p422–428 (737-300W@20000 general section),Dedicated maneuvering speed table not present in this section; exact applicable QRH table or applicability statement required. No cross-rating substitute.
+2,Maximum Continuous N1 – Initial,"QRH p510, 674, 732","Three 33,000 ft / TAT +15°C source cells printed 958; verified correction required. No 95.8 conversion enabled."
+3,Maximum Continuous N1 – Engine Out,"QRH p402, 446, 511, 576, 622, 675, 733, 792","Low-thrust variants: 18,000 ft, 240 KIAS, TAT -30°C printed 83.4 (five cells). 22K variants: 27,000 ft, 240 KIAS, TAT +10°C printed 97.7 (three cells). Suspect values withheld; exact source correction required."
+24,Brake Cooling – Category B,"QRH p508, PI.32.13","Category B: no values printed for energy 8–10 or 20–21 (open intervals), boundary BTI 7.6 belongs to both zones. Need official interpolation/rounding and boundary guidance, plus quick turnaround limitations."
+32,PMC OFF Takeoff N1 – Packs OFF,"QRH p521, PI.34.2","737-400@22000, packs OFF, -50°C / 6000 ft: source prints 95.5; earlier dataset 85.5. No substitution; source conflict requires confirmation."
+35,PMC OFF Speed Correction,"QRH p410, 584, 800 (500 family); p684, 742 (300/22K)","Blank V1(MCG), V1 and VR adjustments in upper altitude bands (>3000 ft for 500 family; upper 5000-ft band for 300/22K). Need stated interpretation/correction; blanks not zero."
+38,Assumed Temperature N1,"QRH p482–483, 530",Table 3 missing adjustment at differences below 10°C and other OAT/difference combinations; Table 2 also ragged. Source-approved domain/algorithm required. No extrapolation.
