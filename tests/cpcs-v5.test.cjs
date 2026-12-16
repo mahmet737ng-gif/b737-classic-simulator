@@ -22,7 +22,7 @@ test('manual switch does not control outflow while AUTO',()=>{const d=run([sw('C
 test('manual AC motor fault inhibits MAN AC but not MAN DC',()=>{let d=run([mode('MAN_AC'),fault('manualAcMotorFailed'),sw('CLOSE')]);assert.equal(d.outflow.actuationAvailable,false);d=run([mode('MAN_DC'),fault('manualAcMotorFailed'),sw('CLOSE')]);assert.equal(d.outflow.actuationAvailable,true)});
 test('DC motor failure inhibits STBY',()=>{const d=run([mode('STBY'),fault('dcMotorFailed')]);assert.equal(d.outflow.actuationAvailable,false)});
 test('DC motor failure inhibits manual DC',()=>{const d=run([mode('MAN_DC'),fault('dcMotorFailed')]);assert.equal(d.outflow.actuationAvailable,false)});
-test('AC power loss lights AUTO FAIL and selects standby automatically',()=>{const d=run([put('acPowerAvailable',false)]);assert.equal(d.operatingMode,'STBY');assert.equal(d.lamps.autoFail,true);assert.equal(d.lamps.standby,true)});
+test('AC power loss lights AUTO FAIL and selects standby automatically',()=>{const d=run([{type:'ADVANCE',ms:100},put('acPowerAvailable',false)]);assert.equal(d.operatingMode,'STBY');assert.equal(d.lamps.autoFail,true);assert.equal(d.lamps.standby,true)});
 test('AUTO selector stays AUTO following automatic standby transfer',()=>{const d=run([fault('autoControllerFailed')]);assert.equal(d.selectedMode,'AUTO');assert.equal(d.operatingMode,'STBY')});
 test('AUTO failure clears AUTO FAIL when selecting STBY',()=>{const d=run([fault('autoControllerFailed'),mode('STBY')]);assert.equal(d.lamps.autoFail,false);assert.equal(d.lamps.standby,true)});
 test('AUTO failure persists when reselecting AUTO with active fault',()=>{const d=run([fault('autoControllerFailed'),mode('STBY'),mode('AUTO')]);assert.equal(d.lamps.autoFail,true)});
@@ -59,7 +59,7 @@ test('ground auto FLT has no DCPCS N1 N2 threshold',()=>{const d=run([fs('FLT')]
 test('reset restores independent default',()=>{const s=clinic();s.send(fault('autoControllerFailed'));const d=s.send({type:'RESET'});assert.equal(d.cpcs.operatingMode,'AUTO');assert.equal(d.commands,0)});
 test('replay deterministic output',()=>{const seq=[fs('FLT'),put('onGround',false),fault('autoControllerFailed'),mode('STBY')];assert.deepEqual(clinic().replay(seq).cpcs,clinic().replay(seq).cpcs)});
 test('QRH not active before failure',()=>assert.equal(clinic().render().checklist.active,false));
-test('QRH activates on AUTO FAIL and persists after STBY selected',()=>{const s=clinic();s.send(put('acPowerAvailable',false));const d=s.send(mode('STBY'));assert.equal(d.checklist.active,true);assert.equal(d.checklist.steps[0].done,true)});
+test('QRH activates on AUTO FAIL and persists after STBY selected',()=>{const s=clinic();s.send({type:'ADVANCE',ms:100});s.send(put('acPowerAvailable',false));const d=s.send(mode('STBY'));assert.equal(d.checklist.active,true);assert.equal(d.checklist.steps[0].done,true)});
 test('QRH standby branch requires cabin altitude review and controllable observation',()=>{const s=clinic();s.send(fault('autoControllerFailed'));s.send(mode('STBY'));s.send({type:'ALTITUDE',key:'standbyCabinAltitudeFt',value:500});let d=s.send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:true});assert.equal(d.checklist.complete,true);assert.equal(d.checklist.branch,'STBY_CONTROLLABLE')});
 test('QRH uncontrollable branch requires MAN AC',()=>{const s=clinic();s.send(fault('autoControllerFailed'));s.send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:false});assert.equal(s.render().checklist.branch,'STBY_NOT_CONTROLLABLE');assert.equal(s.send(mode('MAN_AC')).checklist.branch,'MAN_AC_MONITOR')});
 test('QRH observation accepts UNKNOWN explicitly',()=>{const s=clinic();s.send(fault('autoControllerFailed'));const d=s.send({type:'CHECKLIST_OBSERVATION',key:'cabinControllable',value:null});assert.equal(d.checklist.branch,'ASSESS')});
@@ -79,3 +79,5 @@ test('CPCS cold-start CB initialization does not latch, later confirmed loss doe
   assert.equal(CPCS.derive(s).operatingMode,'STBY');
  }finally{if(original===undefined)delete globalThis.B737UnifiedCB;else globalThis.B737UnifiedCB=original;}
 });
+
+test('cold startup AC absence does not latch AUTO FAIL',()=>{const d=run([put('acPowerAvailable',false),{type:'ADVANCE',ms:100},put('acPowerAvailable',true),{type:'ADVANCE',ms:100}]);assert.equal(d.lamps.autoFail,false);assert.equal(d.operatingMode,'AUTO');});

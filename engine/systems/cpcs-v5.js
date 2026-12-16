@@ -18,7 +18,7 @@
  case 'VALVE_SWITCH':if(!['OPEN','CLOSE','NEUTRAL'].includes(command.value))throw Error('Invalid outflow switch');s.valveSwitch=command.value;break;
  case 'CABIN_RATE':if(!['DECR','INDEX','INCR'].includes(command.value))throw Error('Invalid cabin rate');s.cabinRate=command.value;break;
  case 'ALTITUDE':if(!['flightAltitudeFt','landingAltitudeFt','standbyCabinAltitudeFt'].includes(command.key)||!validNumber(command.value))throw Error('Invalid altitude setting');s.settings[command.key]=command.value;break;
- case 'INPUT':if(!own(INPUT_TYPES,command.key)||typeof command.value!==INPUT_TYPES[command.key]||(INPUT_TYPES[command.key]==='number'&&!validNumber(command.value)))throw Error('Invalid sourced sensor');s.inputs[command.key]=command.value;if(command.key==='acPowerAvailable'&&command.value===true)s.autoAcEverAvailable=true;break;
+ case 'INPUT':if(!own(INPUT_TYPES,command.key)||typeof command.value!==INPUT_TYPES[command.key]||(INPUT_TYPES[command.key]==='number'&&!validNumber(command.value)))throw Error('Invalid sourced sensor');s.inputs[command.key]=command.value;break;
  case 'FAULT':if(!FAULTS.includes(command.id)||typeof command.active!=='boolean'||command.instructor!==true)throw Error('Instructor-only CPCS fault');s.faults[command.id]=command.active;break;
  case 'ADVANCE':if(!Number.isInteger(command.ms)||command.ms<0||command.ms>600000)throw Error('Invalid elapsed time');s.clockMs+=command.ms;break;
  default:throw Error('Unknown CPCS command '+command.type);
@@ -26,7 +26,8 @@
  // Wait out short CB initialization gaps before recording a real AUTO FAIL.
  const cb=globalThis.B737UnifiedCB;
  const cbAC=cb?.available('press.autoAC'),cbDC=cb?.available('press.autoDC');
- if(cbAC===true&&cbDC===true)s.autoCbEverAvailable=true;
+ if(command.type==='ADVANCE'&&command.ms>0&&s.inputs.acPowerAvailable&&cbAC!==false&&cbDC!==false)s.autoAcEverAvailable=true;
+ if(s.autoAcEverAvailable&&cbAC===true&&cbDC===true)s.autoCbEverAvailable=true;
  // A de-energized cold-start circuit is not a failure of an operating controller.
  const cbLoss=(s.autoCbEverAvailable===true||!s.inputs.onGround)&&(cbAC===false||cbDC===false);
  if(cbLoss&&s.autoCbLossSinceMs===null)s.autoCbLossSinceMs=s.clockMs;
