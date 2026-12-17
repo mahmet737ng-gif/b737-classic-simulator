@@ -91,7 +91,30 @@ try{
   }
   const remaining=fuelKg-burn,reserve=o.reservesKg,warnings=complete?[...(remaining<900?["INSUFFICIENT FUEL"]:[]),...(f(reserve)&&remaining<reserve?["USING RSV FUEL"]:[])]:[],destination=complete&&!advisory?{...records.at(-1),ident:dest,distanceNm:total}:null;
   if(complete)markers.ed=marker("E/D",total,endFt);
-  return {...base,quality:advisory?"UNABLE":"TRAINING_ESTIMATE",reason:advisory?"ALTITUDE_CONSTRAINT_UNREACHABLE":cap<crz-1?"UNABLE_CRZ_ALT":complete?"DATA_BACKED_TRAINING_APPROXIMATION":"PARTIAL_ROUTE",advisory,conflicts,ready:!advisory,complete:complete&&!advisory,waypoints:records,profile:samples,phaseSpeeds,active:records[0]??null,next:records[1]??null,destination,maxAltitudeFt:peak,cruiseReached:peak>=crz-1,achievableCruiseAltitudeFt:cap,tripAltitudeFt:complete&&o.computeTrip!==false?provider?.tripAltitude(total,startFt,endFt)??null:null,topOfClimb:markers.tc??null,topOfDescent:markers.td??null,endOfDescent:markers.ed??null,altitudeChange:markers.tc??markers.td??null,topOfDescentNm:markers.td?.distanceNm??null,requiredFuelKg:complete&&!advisory?burn:null,remainingFuelRawKg:complete&&!advisory?remaining:null,fuelAtDestinationKg:destination?.fuelKg??null,reserveWarnings:advisory?[]:warnings,reserveWarning:advisory?null:warnings[0]??null,guidance:{...guide,topOfDescentNm:markers.td?.distanceNm??null},fuelSources:[...fuelSources],assumptions:[...(provider?.provenance?.assumptions??["GENERIC_TRAINING_MODEL"]),...(o.assumedDestinationAltitude?["DEST_ALT_ASSUMED"]:[]),...(legs.some(l=>l.estimated)?["ESTIMATED_CONDITIONAL_GEOMETRY"]:[])]};
+  // Advisory STEP CLIMB using the same solver, no second performance engine.
+  // Never synthesize maximum altitude where the selected variant lacks data.
+  let stepForecast=null;
+  const step=o.stepAltitudeFt;
+  if(f(step)&&step>crz&&step<=37000&&provider?.native===true&&complete&&!advisory&&!o.rtaActive&&f(markers.td?.distanceNm)&&markers.td.distanceNm>=100){
+   const initial=startFt>=crz-100&&startFt<=crz+100?[{distanceNm:0,altitudeFt:startFt,elapsedSec:0,fuelKg}]:[];
+   const candidates=[...initial,...samples.filter(s=>s.phase==='CRUISE')].filter(s=>s.distanceNm<=markers.td.distanceNm-100);
+   const candidate=candidates.find(s=>{const mass=gw-(fuelKg-s.fuelKg),lim=provider.altitudeLimits(mass).maximumOperatingAltitudeFt;return f(lim)&&lim>=step;});
+   if(candidate){
+    const travelled=candidate.distanceNm,i=dist.findIndex((v,j)=>j>0&&v>travelled+1e-6);
+    const startPoint=positionAtDistance(o.startPoint,legs,travelled);
+    if(i>0&&coord(startPoint)){
+     const manual=o.stepWind&&f(o.stepWind.from)&&f(o.stepWind.kt)&&o.stepWind.from>=0&&o.stepWind.from<=360&&o.stepWind.kt>=0&&o.stepWind.kt<=250?o.stepWind:null;
+     const tail=legs.slice(i-1).map((l,j)=>({...l,segmentNm:j===0?dist[i]-travelled:l.segmentNm,...(manual?{cruiseWind:manual}:{})}));
+     const mass=gw-(fuelKg-candidate.fuelKg),etaMs=f(nowMs)?nowMs+candidate.elapsedSec*1000:null;
+     const result=solve({...o,legs:tail,startPoint,startFt:candidate.altitudeFt,crz:step,gw:mass,fuelKg:candidate.fuelKg,nowMs:etaMs,onGround:false,stepAltitudeFt:null,computeTrip:false,...(manual?{windFromDeg:manual.from,windKt:manual.kt}:{})});
+     if(result?.quality==='TRAINING_ESTIMATE'&&result.complete&&result.cruiseReached&&f(result.fuelAtDestinationKg)&&f(result.requiredFuelKg)){
+      const altSeconds=candidate.elapsedSec+(result.profile.at(-1)?.elapsedSec??0),baseCost=burn+ci*12*seconds/3600,stepCost=fuelKg-candidate.fuelKg+result.requiredFuelKg+ci*12*altSeconds/3600;
+      if(baseCost>0)stepForecast={quality:'TRAINING_ESTIMATE',source:'SAME_TRAJECTORY_SOLVER_STEP_CLIMB',altitudeFt:step,distanceNm:travelled,eta:utc(etaMs),etaMs,fuelAtDestinationKg:result.fuelAtDestinationKg,savingsPct:(baseCost-stepCost)/baseCost*100};
+     }
+    }
+   }
+  }
+  return {...base,quality:advisory?"UNABLE":"TRAINING_ESTIMATE",reason:advisory?"ALTITUDE_CONSTRAINT_UNREACHABLE":cap<crz-1?"UNABLE_CRZ_ALT":complete?"DATA_BACKED_TRAINING_APPROXIMATION":"PARTIAL_ROUTE",advisory,conflicts,ready:!advisory,complete:complete&&!advisory,waypoints:records,profile:samples,phaseSpeeds,active:records[0]??null,next:records[1]??null,destination,maxAltitudeFt:peak,cruiseReached:peak>=crz-1,achievableCruiseAltitudeFt:cap,tripAltitudeFt:complete&&o.computeTrip!==false?provider?.tripAltitude(total,startFt,endFt)??null:null,topOfClimb:markers.tc??null,topOfDescent:markers.td??null,endOfDescent:markers.ed??null,altitudeChange:markers.tc??markers.td??null,topOfDescentNm:markers.td?.distanceNm??null,requiredFuelKg:complete&&!advisory?burn:null,remainingFuelRawKg:complete&&!advisory?remaining:null,fuelAtDestinationKg:destination?.fuelKg??null,stepForecast,reserveWarnings:advisory?[]:warnings,reserveWarning:advisory?null:warnings[0]??null,guidance:{...guide,topOfDescentNm:markers.td?.distanceNm??null},fuelSources:[...fuelSources],assumptions:[...(provider?.provenance?.assumptions??["GENERIC_TRAINING_MODEL"]),...(o.assumedDestinationAltitude?["DEST_ALT_ASSUMED"]:[]),...(legs.some(l=>l.estimated)?["ESTIMATED_CONDITIONAL_GEOMETRY"]:[])]};
  }
  function sessionKey(s){if(s?.routeActivated!==true)return null;const p=root.B737AircraftProfileStore?.get?.()||{};return JSON.stringify([s.routeRevision??0,Object.entries(s.active||{}).sort(([a],[b])=>a.localeCompare(b)),p.aircraftModel??null,p.engineVariant??null]);}
  let preview=null;
@@ -242,10 +265,13 @@ try{
   const range=Math.max(190,Math.min(rangeCas,casAtMach(.70,ft)));
   const fast=Math.max(range,Math.min(320,casAtMach(.80,ft)));
   const econ=clamp(range+(fast-range)*d.ci/200+Math.max(0,wind)*.07-Math.max(0,-wind)*.035,range,Math.max(range,fast));
-  let target=manual!==null?Math.min(manual,340,casAtMach(.82,ft)):clamp(econ,b.min,b.max);
+  const lrc=phase==='CRUISE'&&a.CRZ_MODE==='LRC'&&manual===null;
+  const lrcData=lrc?globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt})?.lrc(ft,d.gw):null;
+  if(lrc&&!finite(lrcData?.iasKt))return null;
+  let target=manual!==null?Math.min(manual,340,casAtMach(.82,ft)):lrc?clamp(lrcData.iasKt,b.min,b.max):clamp(econ,b.min,b.max);
   const cap=speedCap(a,phase,ft,leg);
   target=Math.min(target,cap);
-  return {targetKt:Math.round(target),limitKt:finite(cap)?cap:null,source:manual!==null?'MANUAL':'ECON_TRAINING',bounds:b,wind};
+  return {targetKt:Math.round(target),limitKt:finite(cap)?cap:null,source:manual!==null?'MANUAL':lrc?'LRC':'ECON_TRAINING',bounds:b,wind};
  }
  const forecastCache=new WeakMap();
  function conditionalFix(prev,l,prevFt,d,conditions,provider){
@@ -297,7 +323,8 @@ try{
   const terminal=legs.at(-1),runwayHeight=/^RW(?:Y)?\d{2}[LRC]?$/i.test(terminal?.ident||'')?api.limits(terminal.constraint):null;
   const endFt=complete&&runwayHeight&&runwayHeight.lo===runwayHeight.hi&&Math.abs(runwayHeight.lo-(elevation??runwayHeight.lo))<=150?runwayHeight.lo:elevation??0;
   const descentWinds=[1,2,3].map(n=>{const h=alt(a['DESC_ALT'+n])?.ft,w=/^(\d{1,3})\/(\d{1,3})$/.exec(String(a['DESC_WIND'+n]||''));return finite(h)&&w&&+w[1]<=360&&+w[2]<=250?{altitudeFt:h,from:+w[1]%360,kt:+w[2]}:null;}).filter(Boolean);
-  const value=api.solve({descentWinds,legs,startPoint:frame,startFt:frame.altitudeFt,endFt,crz:d.crz,gw:d.gw,fuelKg:d.fuelKg,ci:d.ci,isa:d.isa,windFromDeg:d.windFromDeg,windKt:d.windKt,transitionAltitudeFt:d.transitionAltitudeFt,nowMs:conditions.utcMs,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,engines:conditions.engines,computeTrip:frame.airborne===false,complete,reservesKg:d.res*1000,onGround:frame.airborne===false,assumedDestinationAltitude:elevation===undefined,
+  const stepWind=/^(\d{1,3})\/(\d{1,3})$/.exec(a.CRZ_STEP_WIND||'');
+  const value=api.solve({stepAltitudeFt:alt(a.CRZ_STEP)?.ft??null,rtaActive:!!(a.RTA_WPT&&a.RTA_TIME),stepWind:stepWind?{from:+stepWind[1]%360,kt:+stepWind[2]}:null,descentWinds,legs,startPoint:frame,startFt:frame.altitudeFt,endFt,crz:d.crz,gw:d.gw,fuelKg:d.fuelKg,ci:d.ci,isa:d.isa,windFromDeg:d.windFromDeg,windKt:d.windKt,transitionAltitudeFt:d.transitionAltitudeFt,nowMs:conditions.utcMs,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,engines:conditions.engines,computeTrip:frame.airborne===false,complete,reservesKg:d.res*1000,onGround:frame.airborne===false,assumedDestinationAltitude:elevation===undefined,
    speedAt:(phase,ft,course,weight,restriction)=>phaseSpeed(a,{...d,gw:weight},phase,ft,course,{speed:restriction?.speed})})??empty;
   if(stopReason)value.routeStopReason=stopReason;forecastCache.set(plan,{key,value});return value;
  }
