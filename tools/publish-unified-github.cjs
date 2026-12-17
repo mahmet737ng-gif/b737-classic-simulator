@@ -108,7 +108,7 @@ function installLocalNavdata(bytes){
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>void setupLocal(),{once:true});else void setupLocal();
  `;
  change(" if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>root.setTimeout(connect,0),{once:true});else root.setTimeout(connect,0);",ui);
- if(/root\\.fetch\\(/.test(js)||!js.includes('PRIVATE_BROWSER_AIRAC_2611'))throw Error('Local NAV DATA still has a network dependency');
+ if(js.includes('root.fetch(')||!js.includes('PRIVATE_BROWSER_AIRAC_2611'))throw Error('Local NAV DATA still has a network dependency');
  new Function(js);
  bytes.set(file,Buffer.from(js));
 }
