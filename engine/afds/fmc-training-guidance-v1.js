@@ -167,7 +167,7 @@
   const a=plan.performance,d=perfInputs(a,conditions.fuelKg),api=globalThis.B737TrajectoryPredictorV1;
   const empty={quality:'UNAVAILABLE',ready:false,reason:!api?'TRAJECTORY_ENGINE_NOT_LOADED':!d.ready?'PERF_INIT_REQUIRED':!coord(frame)||!finite(frame.altitudeFt)?'POSITION_OR_ALTITUDE_REQUIRED':'ROUTE_GEOMETRY_REQUIRED',waypoints:[],destination:null};
   if(!d.ready||!coord(frame)||!finite(frame.altitudeFt)||!api)return empty;
-  const selected=globalThis.B737AircraftProfileStore?.get?.(),key=JSON.stringify([index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),Math.round(d.fuelKg/10),Math.floor((conditions.utcMs??0)/1000),conditions.engines,selected?.aircraftModel,selected?.engineVariant,conditions.variation]);
+  const selected=globalThis.B737AircraftProfileStore?.get?.(),key=JSON.stringify([index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),Math.round(d.fuelKg/10),Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,selected?.aircraftModel,selected?.engineVariant,conditions.variation]);
   const cached=forecastCache.get(plan);if(cached?.key===key)return cached.value;
   const provider=globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt,engines:conditions.engines});
   let prev=frame,prevFt=frame.altitudeFt,complete=true,stopReason=null;const legs=[];
@@ -190,6 +190,17 @@
   }else {complete=false;stopReason=stopReason??'DESTINATION_COORDINATES_REQUIRED';}
   const airport=globalThis.B737FlightScenarioCoreV1?.AIRPORTS?.[plan.dest];
   const elevation=[plan.destinationPoint?.elevationFt,airport?.elevationFt,airport?.elevation,airport?.altitudeFt].find(finite);
+  if(conditions.engines===0)return {...empty,reason:'ALL_ENGINES_INOPERATIVE'};
+  if(conditions.engines===1){
+   const eo=globalThis.B737QrhOeiV1,side=conditions.failedSide,total=complete?legs.reduce((s,l)=>s+l.segmentNm,0):null;
+   const wind=finite(total)&&total>0?legs.reduce((s,l)=>s+l.segmentNm*d.windKt*Math.cos(delta(l.courseTrueDeg,d.windFromDeg)*Math.PI/180),0)/total:null;
+   const result=eo?.evaluate(eo.runtimeContext(side,{massKg:d.gw,isa:d.isa,altitudeFt:frame.altitudeFt,verticalSpeedFpm:frame.vsFpm,iasKt:frame.iasKt,groundNm:total,headwindKt:wind}));
+   const trip=result?.trip,etaMs=finite(trip?.timeMin)&&finite(conditions.utcMs)?conditions.utcMs+trip.timeMin*60000:null;
+   const remaining=finite(trip?.fuelKg)?d.fuelKg-trip.fuelKg:null;
+   const value={...empty,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,quality:'QRH_OEI_ADVISORY',reason:result?.quality==='QRH_SOURCE_ADVISORY'?'ENGINE_OUT_QRH_ADVISORY':'QRH_ENGINE_OUT_UNAVAILABLE',engineOut:result??null,complete:complete&&!!trip,
+    fuelAtDestinationKg:finite(remaining)?remaining:null,destination:complete&&trip?{ident:plan.dest,distanceNm:total,etaMs,eta:finite(etaMs)?new Date(etaMs).toISOString().slice(11,16).replace(':','')+'Z':null,fuelKg:remaining}:null};
+   forecastCache.set(plan,{key,value});return value;
+  }
   const terminal=legs.at(-1),runwayHeight=/^RW(?:Y)?\d{2}[LRC]?$/i.test(terminal?.ident||'')?api.limits(terminal.constraint):null;
   const endFt=complete&&runwayHeight&&runwayHeight.lo===runwayHeight.hi&&Math.abs(runwayHeight.lo-(elevation??runwayHeight.lo))<=150?runwayHeight.lo:elevation??0;
   const descentWinds=[1,2,3].map(n=>{const h=alt(a['DESC_ALT'+n])?.ft,w=/^(\d{1,3})\/(\d{1,3})$/.exec(String(a['DESC_WIND'+n]||''));return finite(h)&&w&&+w[1]<=360&&+w[2]<=250?{altitudeFt:h,from:+w[1]%360,kt:+w[2]}:null;}).filter(Boolean);
@@ -228,6 +239,7 @@
  }
 
  function vertical(plan,leg,frame,mcp,index,remaining,liveFuel,conditions={}){
+  if(conditions.engines===1||conditions.engines===0)return {valid:false,engage:false,reason:conditions.engines===1?'ENGINE_OUT_ADVISORY_MANUAL_VERTICAL_MODE':'ALL_ENGINES_INOPERATIVE'};
   const a=plan.performance,crz=alt(a.CRZ_ALT),m=mcp?.values?.altitude,now=frame.altitudeFt;
   const numeric=x=>/^\d+(?:\.\d+)?$/.test(String(x??'').split('/')[0])?Number(String(x).split('/')[0]):null;
   const z=numeric(a.ZFW),gw=numeric(a.GW_CG),fuel=finite(liveFuel)&&liveFuel>=0?liveFuel/1000:numeric(a.FUEL);

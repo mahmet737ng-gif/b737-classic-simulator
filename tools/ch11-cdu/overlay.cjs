@@ -20,6 +20,8 @@ function install({bytes,root}){
  const tele='panel-mosaic-lab/cockpit/cdu-fmc-telemetry-v1.js';
  let projection=bytes.get(tele).toString('utf8');
  projection=once(projection,'predictions:data.value.predictions,trainingPerformance:data.value.trainingPerformance,rta:data.value.rta,','predictions:data.value.predictions,trainingPerformance:data.value.trainingPerformance,flightPhase:data.value.flightPhase,rta:data.value.rta,');
+ projection=once(projection,"'PROG2'","'PROG2','ENG_OUT','CRZ','CRZ_LRC','DES','DES_FORECAST'");
+ projection=once(projection,'trainingPerformance:data.value.trainingPerformance,flightPhase:','trainingPerformance:data.value.trainingPerformance,engineOut:data.value.engineOut,flightPhase:');
  new Function(projection);bytes.set(tele,Buffer.from(projection));
 }
 module.exports={install};
