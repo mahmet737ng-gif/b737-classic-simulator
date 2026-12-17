@@ -40,6 +40,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   const afterStart=await page.evaluate(()=>({gate:window.B737UnifiedWelcomeGateV2?.snapshot?.(),status:document.querySelector('#unifiedWelcomeStatus')?.textContent,error:document.querySelector('#unifiedWelcomeError')?.textContent,scenario:window.B737UnifiedFlightScenarioV1?.getState?.()?.preset,coldDark:window.B737ColdDarkGeneralPresetV1?.getStatus?.(),entry:document.documentElement.dataset.unifiedWelcome}));
   console.log('LIVE_ENTRY_EVIDENCE '+JSON.stringify({mode,entered,afterStartMs:Date.now()-start,totalMs:Date.now()-started,afterStart,errors:errors.slice(0,25),failed:failed.slice(0,40)}));
   assert.ok(entered,'Published cockpit failed to enter after START ('+mode+')');
+  if(mode==='warm')await require('./fmc-browser-qa.cjs').verifyFmcBrowser(page);
   if(mode==='mobile'){
    const bar=page.locator('header.unified-minimal-header .header-settings');
    const retired='#procedureTrainerOpen,#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
