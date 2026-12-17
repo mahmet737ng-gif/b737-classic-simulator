@@ -72,3 +72,19 @@ test('No-op reselect does not erase the route',()=>{
  assert.equal(r.changed,false);assert.equal(r.clearedRoute,false);
  assert.equal(r.state.active.ORIGIN,'OIII');assert.equal(r.state.scratch,'TEXT');
 });
+
+test('2612 accepts trusted private data, never calendar metadata or untrusted imports',()=>{
+ const empty=bank.initial();
+ assert.equal(bank.status(empty,'2026-12-17').pendingCurrentCycle,'2612');
+ assert.equal(bank.status(empty,'2026-12-17').currentCycleInstalled,false);
+ assert.throws(()=>bank.install(empty,pkg('2612'),()=>false),/VERIFICATION_FAILED/);
+ assert.throws(()=>bank.install(empty,{...pkg('2612'),legEncodingValidated:false},trust),/UNVALIDATED/);
+ const installed=bank.install(empty,pkg('2612'),trust);
+ assert.equal(installed.activeCycle,null);
+ assert.equal(bank.status(installed,'2026-12-17').currentCycleInstalled,true);
+ assert.equal(bank.status(installed,'2026-12-17').pendingCurrentCycle,null);
+ assert.throws(()=>bank.activate(installed,'2612',{onGround:false,utcDay:'2026-12-17'}),/IN_FLIGHT/);
+ const active=bank.activate(installed,'2612',{onGround:true,utcDay:'2026-12-17'}).state;
+ assert.equal(bank.ident(active).ACTIVE.value,'NOV26DEC23/26');
+ assert.equal(bank.status(active,'2026-12-17').activeStatus,'ACTIVE_IN_DATE');
+});
