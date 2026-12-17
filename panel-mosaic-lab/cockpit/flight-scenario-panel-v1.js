@@ -133,6 +133,8 @@
    try{ra?.publish(topic,ralt);}catch(e){producerErrors.RADIO_ALTIMETER=String(e);}
   const gps=producer('GPS');
   const pos={lat:state.lat,lon:state.lon,gsKt:state.gsKt,trackDeg:state.trueTrackDeg,
+   fixValid:Number.isFinite(state.lat)&&Math.abs(state.lat)<=90&&Number.isFinite(state.lon)&&Math.abs(state.lon)<=180,
+   verticalSpeedFpm:state.vsFpm,windFromDeg:state.windFromDeg,windKt:state.windKt,
    source:'FLIGHT_SCENARIO_V1_TRAINING'};
   for(const topic of ['navigation.gps1','navigation.gps2'])
    try{gps?.publish(topic,pos);}catch(e){producerErrors.GPS=String(e);}

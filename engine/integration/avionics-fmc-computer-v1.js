@@ -117,6 +117,7 @@
   const performance=current&&forecast&&forecast.origin===data.route.origin&&forecast.dest===data.route.dest&&
    forecast.routeRevision===(session.routeRevision??0)?forecast:null;
   const ground=inputs['aircraft.airground'];
+  const systems=Object.fromEntries(['antiice.state','environment.tat','pneumatics.state','cb.observations','navigation.database','performance.database','propulsion.engine1','propulsion.engine2'].map(t=>[t,inputs[t]]));
   const scenario=host?.B737UnifiedFlightScenarioV1;
   const frame=scenario?.getDiagnostics?.()?.active===true?scenario.getState?.():null;
   const scenarioPhase=frame?.phase??null;
@@ -158,7 +159,7 @@
    reason:training?'EXECUTED_TRAINING_GUIDANCE':ready?'INPUT_EVIDENCE_READY_NO_ACTUATOR_AUTHORITY':'SOURCE_OR_ROUTE_NOT_VERIFIED'};
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
    radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
-   route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,
+   route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,
    guidance:data.guidance,trainingPerformance:performance,engineOut,flightPhase,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){

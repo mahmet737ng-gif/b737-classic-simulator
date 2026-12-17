@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const Net=require('../avionics-data-network-v1.js'),Fmc=require('../../integration/avionics-fmc-computer-v1.js'),
  Sensor=require('../../integration/avionics-sensor-ingress-v2.js');
-function mount(){
+function mount(extra={}){
  const events=new Map(),root={
   B737AvionicsDataNetworkV1:Net,B737AvionicsFmcComputerV1:Fmc,B737AvionicsSensorIngressV2:Sensor,
   console:{warn(){},error(x){throw Error(x)}},
@@ -33,6 +33,7 @@ function mount(){
   B737AircraftProfileStore:{get:()=>({aircraftFamily:'B737-300-500',pressurization:'CPCS',engineInstruments:'EIS'})}
  };
  class CustomEvent{constructor(type,{detail}={}){this.type=type;this.detail=detail;}}
+ Object.assign(root,extra);
  const src=fs.readFileSync(path.join(__dirname,'../../../panel-mosaic-lab/cockpit/avionics-network-runtime-v1.js'),'utf8');
  vm.runInNewContext(src,{window:root,CustomEvent},{timeout:2000});
  return root;
@@ -99,4 +100,35 @@ test('Unified samples the ECU once per health tick and reports diagnostics on de
  assert.equal(samples,2);
  assert.equal(diagnostics.schema,'B737_AVIONICS_NETWORK_V1');
  assert.equal(diagnostics.stale,0);
+});
+
+test('existing anti-ice controls, TAT source and CB observations reach the FMC without inventing valve feedback',()=>{
+ const w=mount({
+  document:{readyState:'complete',addEventListener(){},getElementById(id){return id==='overheadFrame'?{contentWindow:{B737OverheadToggles:{getState:()=>({'engine-anti-ice-1':'ON','engine-anti-ice-2':'OFF','wing-anti-ice':'ON'})}}}:null;}},
+  B737TATProbeUnifiedV1:{getOutput:()=>({heaterPower:true})},
+  B737UnifiedCB:{report:()=>({revision:2,variant:'CPCS',total:100,mappedBreakers:10,open:[{id:'P18'}],unmapped:[],model:'TRAINER'})},
+  B737UnifiedDuctPressureNeedles:{getState:()=>({lastLive:{L:24,R:32}})}
+ });
+ const n=w.B737UnifiedAvionicsNetworkV1;
+ assert.deepEqual(n.getSignal('antiice.state').value.switches,{engine1:true,engine2:false,wing:true});
+ assert.equal(n.getSignal('antiice.state').value.feedbackVerified,false);
+ assert.equal(n.getSignal('cb.observations').quality,'VALID');
+ assert.deepEqual(n.getSignal('pneumatics.state').value.ductPressurePsi,{L:24,R:32});
+ const adc=n.connectExternal('ADC');
+ adc.publish('airdata.adc1',{casKt:200,tatC:-12});
+ n.refresh();
+ assert.equal(n.getSignal('environment.tat').value.tatC,-12);
+ assert.equal(n.getFmcInputs().systems['environment.tat'].quality,'VALID');
+});
+test('database adapters report actual bank and partial performance evidence, not fabricated coverage',()=>{
+ const w=mount({
+  B737CDUAiracStatusBridgeV1:{status:()=>({ACTIVE:null,INACTIVE:null,currentCalendarCycle:'2612',importRequired:true})},
+  B737AircraftProfileStore:{get:()=>({aircraftModel:'737-300'})},
+  B737TrajectoryPerformanceV2:{make:()=>({model:'737-300',rating:20000,source:'TRAINING_PROXY',native:false})}
+ });
+ const n=w.B737UnifiedAvionicsNetworkV1;
+ assert.equal(n.getSignal('navigation.database').quality,'UNKNOWN');
+ assert.equal(n.getSignal('navigation.database').value.currentCycle,'2612');
+ assert.equal(n.getSignal('performance.database').quality,'UNKNOWN');
+ assert.equal(n.getSignal('performance.database').value.complete,false);
 });

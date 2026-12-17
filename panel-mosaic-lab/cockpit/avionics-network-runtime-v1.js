@@ -179,17 +179,79 @@
  function pneumatics(){
   const start=root.B737ISNCockpitV1?.getStartState?.();
   const bleed=start?.bleed;
+  const duct=root.B737UnifiedDuctPressureNeedles?.getState?.()?.lastLive;
+  const pressure=Number.isFinite(duct?.L)&&Number.isFinite(duct?.R)?{L:duct.L,R:duct.R}:null;
   if(bleed&&typeof bleed==='object')send('PNEUMATICS','pneumatics.state',{
-   bleedValveObservations:bleed,ductPressurePsi:null,
-   ductPressureVerified:false,source:'ISN_START_CHAIN_DISCRETES'},'TRAINING_SCENARIO');
+   bleedValveObservations:bleed,ductPressurePsi:pressure,
+   ductPressureVerified:false,source:pressure?'ISN_AND_DUCT_PRESSURE_TRAINING_MODEL':'ISN_START_CHAIN_DISCRETES'},'TRAINING_SCENARIO');
+ }
+ function publishEvidence(owner,topic,value,quality,origin,reason=null){
+  // Do not steal ownership from an explicitly connected external source.
+  if(connectedExternal.has(owner))return;
+  try{return getOwner(owner).publish(topic,value,{quality,origin,reason});}
+  catch(e){faults.push({owner,topic,error:String(e.message||e)});if(faults.length>32)faults.shift();return null;}
+ }
+ function overheadAntiIce(){
+  let toggles;
+  try{toggles=root.document?.getElementById?.('overheadFrame')?.contentWindow?.B737OverheadToggles?.getState?.();}
+  catch(_){}
+  const read=id=>{const v=toggles?.[id];return v==='ON'?true:v==='OFF'?false:null;};
+  return {engine1:read('engine-anti-ice-1'),engine2:read('engine-anti-ice-2'),wing:read('wing-anti-ice')};
  }
  function antiice(){
   const heat=root.B737WindowHeatUnifiedV1?.getOutput?.();
   const tat=root.B737TATProbeUnifiedV1?.getOutput?.();
-  if(!heat&&!tat)return;
+  const sw=overheadAntiIce();
+  if(!heat&&!tat&&Object.values(sw).every(v=>v===null))return;
   send('ANTIICE','antiice.state',{windowHeat:heat||null,
-   tatProbeHeater:tat||null,engineAntiIce:null,wingAntiIce:null,
-   completeness:'PARTIAL_WINDOW_HEAT_AND_TAT_ONLY'},'TRAINING_SCENARIO');
+   tatProbeHeater:tat||null,engineAntiIce:{engine1:sw.engine1,engine2:sw.engine2},
+   wingAntiIce:sw.wing,switches:sw,feedbackVerified:false,
+   semantics:'SWITCH_SELECTION_NOT_VALVE_POSITION',
+   completeness:Object.values(sw).every(v=>v!==null)&&heat&&tat?'SWITCHES_AND_PROBE_CONNECTED':'PARTIAL_SOURCE_EVIDENCE'},'TRAINING_SCENARIO');
+ }
+ function tatTemperature(sample){
+  const adc=['airdata.adc1','airdata.adc2'].map(t=>network.read(t)).find(r=>r.quality==='VALID'&&Number.isFinite(r.value?.tatC));
+  if(adc){publishEvidence('TAT','environment.tat',{tatC:adc.value.tatC,source:adc.topic,heater:root.B737TATProbeUnifiedV1?.getOutput?.()??null},'VALID',adc.origin);return;}
+  const a=sample.ecu()?.aircraft,scenario=sample.scenario();
+  const heater=root.B737TATProbeUnifiedV1?.getOutput?.()??null;
+  // A stationary ground SAT is a valid training TAT approximation. In flight
+  // use the modeled ADC Mach and current ECU OAT as SAT, never heater state.
+  const air=['airdata.adc1','airdata.adc2'].map(t=>network.read(t)).find(r=>r.quality==='VALID'&&Number.isFinite(r.value?.mach));
+  const ground=typeof scenario?.airborne==='boolean'?!scenario.airborne:a?.onGround;
+  const mach=air?.value?.mach??(ground===true&&a?.iasKt===0?0:null);
+  const sat=air?.value?.satC??a?.oatC;
+  if(Number.isFinite(sat)&&Number.isFinite(mach)){
+   const tatC=(sat+273.15)*(1+0.2*mach*mach)-273.15;
+   if(tatC>=-100&&tatC<=100){publishEvidence('TAT','environment.tat',{tatC,satC:sat,mach,heater,source:'IDEAL_RAM_RISE_TRAINING_MODEL',measured:false},'VALID','TRAINING_SCENARIO');return;}
+  }
+  if(heater||a)publishEvidence('TAT','environment.tat',{tatC:null,heater},'UNKNOWN','TRAINING_SCENARIO','TEMPERATURE_SOURCE_UNAVAILABLE');
+ }
+ function circuitBreakers(){
+  const report=root.B737UnifiedCB?.report?.();
+  if(!report)return;
+  // Only compact state; the full catalogue remains with its existing owner.
+  const value={revision:report.revision,variant:report.variant,total:report.total,mappedBreakers:report.mappedBreakers,
+   open:report.open,unmappedCount:report.unmapped?.length??null,model:report.model};
+  publishEvidence('CB','cb.observations',value,report.error?'INVALID':'VALID','LIVE_SYSTEM',report.error??null);
+ }
+ let perfCache=null;
+ function databases(){
+  const status=root.B737CDUAiracStatusBridgeV1?.status?.();
+  if(status){
+   const value={active:status.ACTIVE??null,inactive:status.INACTIVE??null,currentCycle:status.currentCalendarCycle,
+    currentCycleInstalled:status.currentCycleInstalled===true,calendarOnly:status.importRequired===true};
+   publishEvidence('NAVDB','navigation.database',value,status.ACTIVE?.quality==='VALID'?'VALID':'UNKNOWN','REFERENCE_DATABASE',status.ACTIVE?.quality==='VALID'?null:'NO_VERIFIED_ACTIVE_BANK');
+  }
+  const api=root.B737TrajectoryPerformanceV2,profile=snapshotFns.profile();
+  if(api?.make&&profile?.aircraftModel){
+   const model=profile.aircraftModel,rating=root.B737PerformanceEngineV07?.selectedRating?.(model)??null,key=JSON.stringify([model,rating]);
+   if(perfCache?.api!==api||perfCache?.key!==key){
+    const p=api.make({model,...(rating===null?{}:{rating})});
+    perfCache={api,key,value:{model:p.model,rating:p.rating,source:p.source,native:p.native===true,provenance:p.provenance,
+     coverage:'TRAJECTORY_SUBSET_ONLY',qrhOeiAvailable:!!root.B737QrhOeiV1,complete:false}};
+   }
+   publishEvidence('PERFDB','performance.database',perfCache.value,'UNKNOWN','REFERENCE_DATABASE','FULL_VARIANT_COVERAGE_NOT_VERIFIED');
+  }
  }
  function profile(){
   const s=snapshotFns.profile();
@@ -200,7 +262,7 @@
   const time=new Date();
   send('CLOCK','clock.utc',{isoUtc:time.toISOString(),epochMs:time.valueOf()},'LIVE_SYSTEM');
  }
- const adapters=[electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,profile,clock];
+ const adapters=[electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,tatTemperature,circuitBreakers,databases,profile,clock];
  // One consistent set of observed values per poll; each getter copies a
  // large simulation snapshot, so avoid refetching it for each topic.
  function once(get){
@@ -268,14 +330,15 @@
   ingestSensorFrame(packet){if(!sensorIngress)throw Error('SENSOR_INGRESS_MODULE_NOT_LOADED');
    return sensorIngress.ingest(packet);},
   getSensorIngressDiagnostics:()=>sensorIngress?.diagnostics()||{configured:false,error:'MODULE_MISSING'},
-  supportedSources:Object.freeze({LIVE:['ELECTRICAL','IRS','MCP','AFDS','AUTOTHROTTLE','FMC_FEEDS','CDU','ENGINE','FUEL','FLIGHT_CONTEXT','APU','HYDRAULICS','PNEUMATICS','ANTIICE','AIRGROUND','PROFILE','CLOCK'],
-   AWAITING_SIGNAL:['ADC','GPS','VHF_NAV','DME','TAT','NAVDB','PERFDB','ACARS','CB'],
+  supportedSources:Object.freeze({LIVE:['ELECTRICAL','IRS','MCP','AFDS','AUTOTHROTTLE','FMC_FEEDS','CDU','ENGINE','FUEL','FLIGHT_CONTEXT','APU','HYDRAULICS','PNEUMATICS','ANTIICE','AIRGROUND','PROFILE','CLOCK','TAT','CB'],
+   CONDITIONAL:['ADC','GPS','VHF_NAV','DME','ILS','RADIO_ALTIMETER','NAVDB','PERFDB'],
+   AWAITING_SIGNAL:['ACARS','ADF'],
    SENSOR_INGRESS_READY:['ADC','GPS','VHF_NAV','DME']})
  });
  // Old FMC/IRS frontend and driver remain the authoritative writers.
  // Consume existing change events, with a 250ms health poll for non-event sources.
  for(const event of ['b737:irs-trainer-state','b737:mcp-afds-state','b737:isn-start-indications',
-  'b737:fmc-systems-state','b737:aircraft-profile-change','b737:bus-consumer-snapshot','b737:efis-preset-change']){
+  'b737:cb-state-change','b737:tat-probe-output','b737:fmc-systems-state','b737:aircraft-profile-change','b737:bus-consumer-snapshot','b737:efis-preset-change']){
   root.addEventListener(event,scheduleRefresh);
  }
  root.addEventListener('b737:cockpit-mounted',refresh);
