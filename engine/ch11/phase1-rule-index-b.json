@@ -535,8 +535,12 @@
         },
         {
           "id": "UNRELIABLE-RADIO-REJECT-1080",
-          "page": null,
-          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED",
+          "sourcePages": [
+            1498
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "MANUAL-RADIO-UPDATES",
@@ -580,28 +584,51 @@
         },
         {
           "id": "MAP-SHIFT-2D-SAFETY",
-          "page": null,
-          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED",
+          "sourcePages": [
+            1499
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "EHSI-MAP-CROSSCHECK",
-          "page": null,
-          "status": "EXTRACTED_NOT_IMPLEMENTED"
+          "page": 1499,
+          "status": "EXTRACTED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1499
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "POS-REF-DISPLAYS-FMC-POS",
-          "page": null,
-          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED",
+          "sourcePages": [
+            1499
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "ANP-FROM-SENSOR-QUALITY",
-          "page": null,
-          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED",
+          "sourcePages": [
+            1499
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "ANP-INDICATIONS",
-          "page": null,
-          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED",
+          "sourcePages": [
+            1499,
+            1500,
+            1501,
+            1502
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         }
       ]
     },
@@ -856,48 +883,84 @@
         },
         {
           "id": "ROUTE-MOD-WHITE",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "ROUTE-OFFSET-MAGENTA-DOTDASH",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "ROUTE-MISSED-APP-CYAN",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "VNAV-CLIMB-CRUISE-DESCENT",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "VNAV-ALTITUDE-BELOW-CRZ",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "VNAV-PREDICTED-SMALL-FONT",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "VNAV-CONSTRAINT-LARGE-FONT",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "VNAV-SPEED-RESTRICTION-VARIANT",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "VNAV-ALTITUDE-SUFFIX-A-B",
-          "page": null,
-          "status": "REQUIREMENT_ONLY"
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY",
+          "sourcePages": [
+            1512
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         }
       ]
     },
@@ -1644,123 +1707,220 @@
       "rules": [
         {
           "id": "TC-001",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-002",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-003",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1491,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1491,
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-004",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-005",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-006",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-007",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-008",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-009",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-010",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-011",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-012",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-013",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-014",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-015",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-016",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1514,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-017",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-018",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-019",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-020",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-021",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-022",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513,
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-023",
-          "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "page": 1513,
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "sourcePages": [
+            1513,
+            1514
+          ],
+          "referenceGrade": "DIRECT_PDF_TEXT_MATCH"
         },
         {
           "id": "TC-024",
           "page": null,
-          "status": "DESIGNED_NOT_IMPLEMENTED"
+          "status": "DESIGNED_NOT_IMPLEMENTED",
+          "referenceGrade": "PROJECT_SAFETY_POLICY_NOT_FCOM_RULE",
+          "sourcePages": []
         }
       ]
     },
@@ -2179,6 +2339,6 @@
   ],
   "totals": {
     "rules": 424,
-    "mapped": 385
+    "mapped": 423
   }
 }

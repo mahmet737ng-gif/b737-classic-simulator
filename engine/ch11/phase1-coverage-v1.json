@@ -5,11 +5,12 @@
   "totals": {
     "physicalPages": 409,
     "ruleRecords": 933,
-    "mappedRuleRecords": 894,
-    "pagesWithRuleRefs": 112,
-    "pagesWithoutRuleRefs": 297,
-    "unmappedRules": 39,
-    "existingLayoutStates": 37
+    "mappedRuleRecords": 932,
+    "pagesWithRuleRefs": 117,
+    "pagesWithoutRuleRefs": 292,
+    "unmappedRules": 0,
+    "existingLayoutStates": 37,
+    "projectPolicyRecords": 1
   },
   "sections": [
     {
@@ -35,7 +36,7 @@
     {
       "id": "11.31",
       "total": 52,
-      "withRuleRefs": 39
+      "withRuleRefs": 44
     },
     {
       "id": "11.32",
@@ -924,6 +925,10 @@
         {
           "file": "functional-contract.v2.json",
           "id": "FMS_TRANSACTION_TERMS"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-003"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
@@ -1074,6 +1079,10 @@
         {
           "file": "nav-position-excerpt-2020.rules.v1.json",
           "id": "VOR-BEARING-25NM-LIMIT"
+        },
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "UNRELIABLE-RADIO-REJECT-1080"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
@@ -1116,6 +1125,26 @@
         {
           "file": "nav-position-excerpt-2020.rules.v1.json",
           "id": "POST-TAKEOFF-MAP-SHIFT"
+        },
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "MAP-SHIFT-2D-SAFETY"
+        },
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "EHSI-MAP-CROSSCHECK"
+        },
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "POS-REF-DISPLAYS-FMC-POS"
+        },
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "ANP-FROM-SENSOR-QUALITY"
+        },
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "ANP-INDICATIONS"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
@@ -1126,7 +1155,12 @@
       "folio": "11.31.11",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "ANP-INDICATIONS"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
       "manualReview": "OPEN"
     },
@@ -1135,7 +1169,12 @@
       "folio": "11.31.12",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "ANP-INDICATIONS"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
       "manualReview": "OPEN"
     },
@@ -1144,7 +1183,12 @@
       "folio": "11.31.13",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "nav-position-excerpt-2020.rules.v1.json",
+          "id": "ANP-INDICATIONS"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
       "manualReview": "OPEN"
     },
@@ -1445,6 +1489,42 @@
         {
           "file": "functional-contract.v2.json",
           "id": "FMS_VNAV"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "ROUTE-MOD-WHITE"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "ROUTE-OFFSET-MAGENTA-DOTDASH"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "ROUTE-MISSED-APP-CYAN"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "VNAV-CLIMB-CRUISE-DESCENT"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "VNAV-ALTITUDE-BELOW-CRZ"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "VNAV-PREDICTED-SMALL-FONT"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "VNAV-CONSTRAINT-LARGE-FONT"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "VNAV-SPEED-RESTRICTION-VARIANT"
+        },
+        {
+          "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+          "id": "VNAV-ALTITUDE-SUFFIX-A-B"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
@@ -1455,7 +1535,48 @@
       "folio": "11.31.24",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-001"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-003"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-013"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-017"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-018"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-019"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-020"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-021"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-022"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-023"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
       "manualReview": "OPEN"
     },
@@ -1464,7 +1585,68 @@
       "folio": "11.31.25",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-002"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-004"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-005"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-006"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-007"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-008"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-009"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-010"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-011"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-012"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-014"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-015"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-016"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-022"
+        },
+        {
+          "file": "vnav-takeoff-climb-2022.rules.v1.json",
+          "id": "TC-023"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
       "manualReview": "OPEN"
     },
@@ -7444,164 +7626,7 @@
       "manualReview": "OPEN"
     }
   ],
-  "unmapped": [
-    {
-      "file": "nav-position-excerpt-2020.rules.v1.json",
-      "id": "UNRELIABLE-RADIO-REJECT-1080"
-    },
-    {
-      "file": "nav-position-excerpt-2020.rules.v1.json",
-      "id": "MAP-SHIFT-2D-SAFETY"
-    },
-    {
-      "file": "nav-position-excerpt-2020.rules.v1.json",
-      "id": "EHSI-MAP-CROSSCHECK"
-    },
-    {
-      "file": "nav-position-excerpt-2020.rules.v1.json",
-      "id": "POS-REF-DISPLAYS-FMC-POS"
-    },
-    {
-      "file": "nav-position-excerpt-2020.rules.v1.json",
-      "id": "ANP-FROM-SENSOR-QUALITY"
-    },
-    {
-      "file": "nav-position-excerpt-2020.rules.v1.json",
-      "id": "ANP-INDICATIONS"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "ROUTE-MOD-WHITE"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "ROUTE-OFFSET-MAGENTA-DOTDASH"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "ROUTE-MISSED-APP-CYAN"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "VNAV-CLIMB-CRUISE-DESCENT"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "VNAV-ALTITUDE-BELOW-CRZ"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "VNAV-PREDICTED-SMALL-FONT"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "VNAV-CONSTRAINT-LARGE-FONT"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "VNAV-SPEED-RESTRICTION-VARIANT"
-    },
-    {
-      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
-      "id": "VNAV-ALTITUDE-SUFFIX-A-B"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-001"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-002"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-003"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-004"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-005"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-006"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-007"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-008"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-009"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-010"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-011"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-012"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-013"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-014"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-015"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-016"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-017"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-018"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-019"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-020"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-021"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-022"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-023"
-    },
-    {
-      "file": "vnav-takeoff-climb-2022.rules.v1.json",
-      "id": "TC-024"
-    }
-  ],
+  "unmapped": [],
   "reviewedTextDecisions": [
     {
       "family": "PERF_INIT",
@@ -7642,6 +7667,13 @@
       ],
       "trueSubpageRequired": "PERF_LIMITS 2/2; not an alternate arrangement",
       "knownSourceGap": "V6 source currently declares PERF INIT 1/1; do not mark page fully implemented"
+    }
+  ],
+  "projectPolicyRecords": [
+    {
+      "file": "vnav-takeoff-climb-2022.rules.v1.json",
+      "id": "TC-024",
+      "reason": "Project implementation safety guard, not an FCOM claim; no false folio."
     }
   ]
 }
