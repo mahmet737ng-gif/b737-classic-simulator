@@ -6,6 +6,7 @@ const modules=[
  'engine/afds/mcp-fcom-ch4-numeric-v1.js','engine/afds/mcp-mode-core-v1.js',
  'engine/afds/fcc-flight-guidance-v1.js','engine/afds/classic-toga-ch4-v1.js',
  'engine/afds/fmc-training-guidance-v1.js',
+ 'engine/fmc/trajectory-performance-v2.js','engine/fmc/trajectory-predictor-v1.js',
  'engine/afds/autothrottle-speed-servo-v1.js','engine/afds/fma-mode-engine-v1.js',
  'panel-mosaic-lab/cockpit/mcp-afds-bridge-v1.js','panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js',
  'panel-mosaic-lab/cockpit/toga-unified-ch4-v1.js','panel-mosaic-lab/cockpit/autothrottle-unified-v1.js',

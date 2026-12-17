@@ -1,0 +1,848 @@
+{
+  "schema": "B737_CH11_SINGLE_ARRANGEMENT_BASELINE_V1",
+  "aircraft": "EP-FSI training baseline; installation effectivity not proven",
+  "policy": {
+    "oneLayoutPerLogicalPage": true,
+    "preserveOperationalStates": true,
+    "noAlternativeLayoutMerging": true,
+    "displayOwner": "cdu-standalone-v6/data/page-definitions.json",
+    "status": "PROVISIONAL_NOT_VISUALLY_CERTIFIED"
+  },
+  "pages": [
+    {
+      "id": "INDEX",
+      "family": "INDEX",
+      "layoutId": "V6/INDEX",
+      "sourceFolio": "11.40.6",
+      "sourcePdfPage": 1558,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "MENU",
+      "family": "MENU",
+      "layoutId": "V6/MENU",
+      "sourceFolio": "11.40.70",
+      "sourcePdfPage": 1622,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": [
+        {
+          "type": "LABEL_OVER_12_COLUMNS",
+          "key": "L2",
+          "chars": 13
+        }
+      ]
+    },
+    {
+      "id": "IDENT",
+      "family": "IDENT",
+      "layoutId": "V6/IDENT",
+      "sourceFolio": "11.40.8-9",
+      "sourcePdfPage": 1560,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "POS_INIT",
+      "family": "POS_INIT",
+      "layoutId": "V6/POS_INIT",
+      "sourceFolio": "11.40.11-13",
+      "sourcePdfPage": 1563,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L2",
+          "field": "REF_AIRPORT"
+        },
+        {
+          "lsk": "L3",
+          "field": "GATE"
+        },
+        {
+          "lsk": "R4",
+          "field": "IRS_POS"
+        },
+        {
+          "lsk": "R5",
+          "field": "IRS_HDG"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "POS_REF",
+      "family": "POS_REF",
+      "layoutId": "V6/POS_REF",
+      "sourceFolio": "11.40.13",
+      "sourcePdfPage": 1565,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "RTE",
+      "family": "RTE",
+      "layoutId": "V6/RTE",
+      "sourceFolio": "11.40.21",
+      "sourcePdfPage": 1573,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "ORIGIN"
+        },
+        {
+          "lsk": "R1",
+          "field": "DEST"
+        },
+        {
+          "lsk": "L2",
+          "field": "CO_ROUTE"
+        },
+        {
+          "lsk": "R2",
+          "field": "FLIGHT"
+        },
+        {
+          "lsk": "L3",
+          "field": "RUNWAY"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "FLIGHT_PLAN",
+      "family": "RTE",
+      "layoutId": "V6/FLIGHT_PLAN",
+      "sourceFolio": "11.40.21",
+      "sourcePdfPage": 1573,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "VIA1"
+        },
+        {
+          "lsk": "R1",
+          "field": "TO1"
+        },
+        {
+          "lsk": "L2",
+          "field": "VIA2"
+        },
+        {
+          "lsk": "R2",
+          "field": "TO2"
+        },
+        {
+          "lsk": "L3",
+          "field": "VIA3"
+        },
+        {
+          "lsk": "R3",
+          "field": "TO3"
+        },
+        {
+          "lsk": "L4",
+          "field": "VIA4"
+        },
+        {
+          "lsk": "R4",
+          "field": "TO4"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "ACTIVATE",
+      "family": "RTE",
+      "layoutId": "V6/ACTIVATE",
+      "sourceFolio": "11.40.21",
+      "sourcePdfPage": 1573,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "DEP_ARR",
+      "family": "DEP_ARR",
+      "layoutId": "V6/DEP_ARR",
+      "sourceFolio": "11.40.32",
+      "sourcePdfPage": 1584,
+      "layoutGrade": "FCOM_LAYOUT_AUDITED",
+      "behaviorGrade": "PARTIAL",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "DEPARTURES",
+      "family": "DEPARTURES",
+      "layoutId": "V6/DEPARTURES",
+      "sourceFolio": "11.40.34",
+      "sourcePdfPage": 1586,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L2",
+          "field": "RUNWAY"
+        },
+        {
+          "lsk": "R2",
+          "field": "SID"
+        },
+        {
+          "lsk": "L3",
+          "field": "DEP_TRANS"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "ARRIVALS",
+      "family": "ARRIVALS",
+      "layoutId": "V6/ARRIVALS",
+      "sourceFolio": "11.43.19",
+      "sourcePdfPage": 1773,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L2",
+          "field": "STAR"
+        },
+        {
+          "lsk": "R2",
+          "field": "APP"
+        },
+        {
+          "lsk": "L3",
+          "field": "ARR_TRANS"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "PERF_INIT",
+      "family": "PERF_INIT",
+      "layoutId": "V6/PERF_INIT",
+      "sourceFolio": "11.40.37",
+      "sourcePdfPage": 1589,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "GW_CG"
+        },
+        {
+          "lsk": "R1",
+          "field": "CRZ_ALT"
+        },
+        {
+          "lsk": "L2",
+          "field": "FUEL"
+        },
+        {
+          "lsk": "R2",
+          "field": "CRZ_WIND"
+        },
+        {
+          "lsk": "L3",
+          "field": "ZFW"
+        },
+        {
+          "lsk": "R3",
+          "field": "ISA_DEV"
+        },
+        {
+          "lsk": "L4",
+          "field": "RESERVES"
+        },
+        {
+          "lsk": "R4",
+          "field": "TC_OAT"
+        },
+        {
+          "lsk": "L5",
+          "field": "CI"
+        },
+        {
+          "lsk": "R5",
+          "field": "TRANS_ALT"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "N1_LIMIT",
+      "family": "N1_LIMIT",
+      "layoutId": "V6/N1_LIMIT",
+      "sourceFolio": "11.40.46",
+      "sourcePdfPage": 1598,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "SEL_TEMP"
+        },
+        {
+          "lsk": "L2",
+          "field": "TO_DERATE"
+        },
+        {
+          "lsk": "R2",
+          "field": "CLB_DERATE"
+        }
+      ],
+      "issues": [
+        {
+          "type": "LITERAL_OVER_12_COLUMNS",
+          "key": "R1",
+          "chars": 14
+        }
+      ]
+    },
+    {
+      "id": "TAKEOFF",
+      "family": "TAKEOFF",
+      "layoutId": "V6/TAKEOFF",
+      "sourceFolio": "11.40.52",
+      "sourcePdfPage": 1604,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "OAT"
+        },
+        {
+          "lsk": "R1",
+          "field": "V1"
+        },
+        {
+          "lsk": "L2",
+          "field": "SEL_TEMP"
+        },
+        {
+          "lsk": "R2",
+          "field": "VR"
+        },
+        {
+          "lsk": "R3",
+          "field": "V2"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "LEGS",
+      "family": "LEGS",
+      "layoutId": "V6/LEGS",
+      "sourceFolio": "11.41.9",
+      "sourcePdfPage": 1633,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "WPT1"
+        },
+        {
+          "lsk": "R1",
+          "field": "WPT1_CONSTRAINT"
+        },
+        {
+          "lsk": "L2",
+          "field": "WPT2"
+        },
+        {
+          "lsk": "R2",
+          "field": "WPT2_CONSTRAINT"
+        },
+        {
+          "lsk": "L3",
+          "field": "WPT3"
+        },
+        {
+          "lsk": "R3",
+          "field": "WPT3_CONSTRAINT"
+        },
+        {
+          "lsk": "L4",
+          "field": "WPT4"
+        },
+        {
+          "lsk": "R4",
+          "field": "WPT4_CONSTRAINT"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "PROG",
+      "family": "PROG",
+      "layoutId": "V6/PROG",
+      "sourceFolio": "11.41.15",
+      "sourcePdfPage": 1639,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "PROG2",
+      "family": "PROG",
+      "layoutId": "V6/PROG2",
+      "sourceFolio": "11.41.21",
+      "sourcePdfPage": 1645,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "CLB",
+      "family": "CLB",
+      "layoutId": "V6/CLB",
+      "sourceFolio": "11.41.3",
+      "sourcePdfPage": 1627,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "CRZ_ALT"
+        },
+        {
+          "lsk": "R1",
+          "field": "CLB_SPEED"
+        },
+        {
+          "lsk": "L2",
+          "field": "CLB_REST"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "CLB_MAX_RATE",
+      "family": "CLB",
+      "layoutId": "V6/CLB_MAX_RATE",
+      "sourceFolio": "11.41.3",
+      "sourcePdfPage": 1627,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "CLB_MAX_ANGLE",
+      "family": "CLB",
+      "layoutId": "V6/CLB_MAX_ANGLE",
+      "sourceFolio": "11.41.3",
+      "sourcePdfPage": 1627,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "CRZ",
+      "family": "CRZ",
+      "layoutId": "V6/CRZ",
+      "sourceFolio": "11.42.29",
+      "sourcePdfPage": 1703,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "CRZ_ALT"
+        },
+        {
+          "lsk": "L2",
+          "field": "CRZ_SPEED"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "CRZ_LRC",
+      "family": "CRZ",
+      "layoutId": "V6/CRZ_LRC",
+      "sourceFolio": "11.42.29",
+      "sourcePdfPage": 1703,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "CRZ_ALT"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "ENG_OUT",
+      "family": "ENG_OUT",
+      "layoutId": "V6/ENG_OUT",
+      "sourceFolio": "11.42.36",
+      "sourcePdfPage": 1710,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "DES",
+      "family": "DES",
+      "layoutId": "V6/DES",
+      "sourceFolio": "11.43.2",
+      "sourcePdfPage": 1756,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "DES_SPEED"
+        },
+        {
+          "lsk": "L2",
+          "field": "DES_REST"
+        },
+        {
+          "lsk": "L3",
+          "field": "DES_WIND"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "DES_FORECAST",
+      "family": "DES_FORECAST",
+      "layoutId": "V6/DES_FORECAST",
+      "sourceFolio": "11.43.15",
+      "sourcePdfPage": 1769,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "TRANS_LVL"
+        },
+        {
+          "lsk": "R1",
+          "field": "QNH"
+        },
+        {
+          "lsk": "L2",
+          "field": "DESC_WIND1"
+        },
+        {
+          "lsk": "R2",
+          "field": "DESC_ALT1"
+        },
+        {
+          "lsk": "L3",
+          "field": "DESC_WIND2"
+        },
+        {
+          "lsk": "R3",
+          "field": "DESC_ALT2"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "DES_RESTR",
+      "family": "DES_RESTR",
+      "layoutId": "V6/DES_RESTR",
+      "sourceFolio": "11.43.2",
+      "sourcePdfPage": 1756,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "DES_REST_SPEED"
+        },
+        {
+          "lsk": "R1",
+          "field": "DES_REST_ALT"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "APP_REF",
+      "family": "APP_REF",
+      "layoutId": "V6/APP_REF",
+      "sourceFolio": "11.43.27",
+      "sourcePdfPage": 1781,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "LANDING_WEIGHT"
+        },
+        {
+          "lsk": "R1",
+          "field": "VREF15"
+        },
+        {
+          "lsk": "R2",
+          "field": "VREF30"
+        },
+        {
+          "lsk": "L3",
+          "field": "APP_RUNWAY"
+        },
+        {
+          "lsk": "R3",
+          "field": "VREF40"
+        },
+        {
+          "lsk": "R4",
+          "field": "APP_CRS"
+        }
+      ],
+      "issues": [
+        {
+          "type": "LABEL_OVER_12_COLUMNS",
+          "key": "R1",
+          "chars": 13
+        },
+        {
+          "type": "LITERAL_OVER_12_COLUMNS",
+          "key": "L2",
+          "chars": 14
+        },
+        {
+          "type": "LABEL_OVER_12_COLUMNS",
+          "key": "R2",
+          "chars": 13
+        },
+        {
+          "type": "LABEL_OVER_12_COLUMNS",
+          "key": "R3",
+          "chars": 13
+        },
+        {
+          "type": "LITERAL_OVER_12_COLUMNS",
+          "key": "L4",
+          "chars": 13
+        }
+      ]
+    },
+    {
+      "id": "HOLD",
+      "family": "HOLD",
+      "layoutId": "V6/HOLD",
+      "sourceFolio": "11.43.31",
+      "sourcePdfPage": 1785,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "HOLD_AT"
+        },
+        {
+          "lsk": "L2",
+          "field": "HOLD_INBD"
+        },
+        {
+          "lsk": "R2",
+          "field": "TURN_DIR"
+        },
+        {
+          "lsk": "L3",
+          "field": "HOLD_TIME"
+        },
+        {
+          "lsk": "R3",
+          "field": "HOLD_DIST"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "FIX",
+      "family": "FIX",
+      "layoutId": "V6/FIX",
+      "sourceFolio": "11.42.77",
+      "sourcePdfPage": 1751,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "FIX"
+        },
+        {
+          "lsk": "L2",
+          "field": "RAD_DIS1"
+        },
+        {
+          "lsk": "L3",
+          "field": "RAD_DIS2"
+        },
+        {
+          "lsk": "L4",
+          "field": "RAD_DIS3"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "RTE_DATA",
+      "family": "RTE_DATA",
+      "layoutId": "V6/RTE_DATA",
+      "sourceFolio": "11.42.43",
+      "sourcePdfPage": 1717,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": [
+        {
+          "type": "LABEL_OVER_12_COLUMNS",
+          "key": "L5",
+          "chars": 13
+        }
+      ]
+    },
+    {
+      "id": "NAV_DATA",
+      "family": "NAV_DATA",
+      "layoutId": "V6/NAV_DATA",
+      "sourceFolio": "11.42.59",
+      "sourcePdfPage": 1733,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "NAVAID"
+        },
+        {
+          "lsk": "L2",
+          "field": "VOR_FREQ"
+        },
+        {
+          "lsk": "R2",
+          "field": "NAV_CLASS"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "SUPP_NAV",
+      "family": "SUPP_NAV",
+      "layoutId": "V6/SUPP_NAV",
+      "sourceFolio": "11.42.66",
+      "sourcePdfPage": 1740,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "SUPP_IDENT"
+        },
+        {
+          "lsk": "L2",
+          "field": "SUPP_POS"
+        },
+        {
+          "lsk": "R2",
+          "field": "SUPP_CLASS"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "id": "NAV_OPTIONS",
+      "family": "NAV_OPTIONS",
+      "layoutId": "V6/NAV_OPTIONS",
+      "sourceFolio": "11.42.73",
+      "sourcePdfPage": 1747,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "OFFSET",
+      "family": "OFFSET",
+      "layoutId": "V6/OFFSET",
+      "sourceFolio": "11.42.26",
+      "sourcePdfPage": 1700,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [
+        {
+          "lsk": "L1",
+          "field": "OFFSET"
+        }
+      ],
+      "issues": [
+        {
+          "type": "LITERAL_OVER_12_COLUMNS",
+          "key": "R1",
+          "chars": 13
+        }
+      ]
+    },
+    {
+      "id": "MESSAGES",
+      "family": "MESSAGES",
+      "layoutId": "V6/MESSAGES",
+      "sourceFolio": "11.60.1",
+      "sourcePdfPage": 1801,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "MSG_RECALL",
+      "family": "MESSAGES",
+      "layoutId": "V6/MSG_RECALL",
+      "sourceFolio": "11.60.1",
+      "sourcePdfPage": 1801,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    },
+    {
+      "id": "POS_SHIFT",
+      "family": "POS_SHIFT",
+      "layoutId": "V6/POS_SHIFT",
+      "sourceFolio": "11.42.47",
+      "sourcePdfPage": 1721,
+      "layoutGrade": "SOURCE_NOT_VERIFIED",
+      "behaviorGrade": "UNVERIFIED",
+      "fields": [],
+      "issues": []
+    }
+  ],
+  "unresolved": [
+    "Complete private PDF visual review",
+    "FCOM effectivity and actual FMC software version",
+    "Additional genuine pages and subpages not in current V6 registry"
+  ]
+}
