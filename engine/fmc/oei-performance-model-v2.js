@@ -25,12 +25,12 @@
   if(!rows.length)return null;
   const a=rows.slice().sort((p,q)=>p[key]-q[key]);
   if(a.length===1)return {...a[0],extended:x!==a[0][key]};
-  let j=a.findIndex(p=>p[key]>=x);if(j<=0)j=1;else if(j<0)j=a.length-1;
+  let j=a.findIndex(p=>p[key]>=x);if(j<0)j=a.length-1;else if(j===0)j=1;
   const p=a[j-1],q=a[j],t=C((x-p[key])/(q[key]-p[key]||1),-1.5,2.5);
   return {...Object.fromEntries(fields.map(k=>[k,lerp(p[k],q[k],t)])),[key]:x,pages:unique([...(p.pages||[]),...(q.pages||[])]),extended:x<a[0][key]||x>a.at(-1)[key]};
  }
  function create({tables,core,reviewed,oeiLrcCapability}){
-  const byVariant=new Map(),cache=new Map();
+  const byVariant=new Map(),cache=new Map(),nearbyCache=new Map(),profileCache=new Map();
   for(const [id,t]of Object.entries(tables||{})){
    if(t.name!=='oei_driftdown')continue;
    const rows=t.records.filter(validRow).map(r=>({startKg:r[0],isa:r[1],levelKg:r[2],speedKt:r[3],altitudeFt:r[4],pages:[r.at(-2)]}));
@@ -43,17 +43,21 @@
    byVariant.set(t.variant,bank);
   }
   function database(){return {schema:'B737_OEI_DERIVED_DATABASE_V2',parameters:params,sourcePolicy:'QRH_SAME_VARIANT_ONLY; AFM_4.11_AND_FPPM_METHOD_ONLY; NO_NET_PATH_CERTIFICATION',variants:[...byVariant.values()].map(b=>({variant:b.variant,driftNodes:b.rows.length,levelMassRangeKg:[Math.min(...b.rows.map(r=>r.levelKg)),Math.max(...b.rows.map(r=>r.levelKg))],isaNodes:b.groups.map(g=>g.isa),sourcePages:b.sourcePages,sourceTableCounts:Object.fromEntries(Object.entries(b.tables).map(([k,t])=>[k,t.records.length]))}))};}
-  function lookup(bank,name,x){
-   try{const r=core.lookup(bank.variant,name,x);return {...r,method:'QRH_INTERPOLATED'};}catch(e){if(!(e instanceof RangeError))throw e;}
+  function lookup(bank,name,x,{forceDerived=false}={}){
+   if(!forceDerived)try{const r=core.lookup(bank.variant,name,x);return {...r,method:'QRH_INTERPOLATED'};}catch(e){if(!(e instanceof RangeError))throw e;}
    const t=bank.tables[name];if(!t?.records.length)return null;
    // Inverse-distance interpolation of closest valid same-variant cells.
    // Used only for gaps or extrapolation; no damaged printed cell is restored.
-   const scales={mass_kg:4000,alt_ft:4000,isa_delta_c:5,tat_c:10,kias:20},dist=r=>t.axes.reduce((a,k,i)=>a+Math.pow((x[k]-r[i])/(scales[k]||1),2),0);
+   const scales={mass_kg:4000,alt_ft:4000,isa_delta_c:5,tat_c:10,kias:20};
+   const bins={mass_kg:50,alt_ft:100,isa_delta_c:.1,tat_c:.2,kias:1};
+   const input=Object.fromEntries(t.axes.map(k=>[k,Math.round(x[k]/(bins[k]||1))*(bins[k]||1)]));
+   const key=JSON.stringify([bank.variant,name,forceDerived,input]);if(nearbyCache.has(key))return nearbyCache.get(key);
+   const dist=r=>t.axes.reduce((a,k,i)=>a+Math.pow((input[k]-r[i])/(scales[k]||1),2),0);
    const nearby=t.records.map(r=>({r,d:dist(r)})).filter(v=>f(v.d)).sort((a,b)=>a.d-b.d).slice(0,4);
    if(!nearby.length)return null;
    const w=nearby.map(v=>1/Math.max(.00001,v.d)),sum=w.reduce((a,b)=>a+b,0);
    const values=Object.fromEntries(t.fields.map((k,i)=>[k,nearby.reduce((a,v,j)=>a+v.r[t.axes.length+i]*w[j],0)/sum]));
-   return {values,pages:unique(nearby.map(v=>v.r.at(-2))),method:'DERIVED_NEARBY_VALID_CELLS'};
+   const result={values,pages:unique(nearby.map(v=>v.r.at(-2))),method:'DERIVED_NEARBY_VALID_CELLS'};if(nearbyCache.size>1200)nearbyCache.clear();nearbyCache.set(key,result);return result;
   }
   function anchor(bank,mass,isa,mode='levelKg'){
    const groups=bank.groups.map(g=>{const r=line(g.rows,mass,mode,['startKg','levelKg','speedKt','altitudeFt']);return {...r,isa:g.isa};});
@@ -67,7 +71,7 @@
    const inp={alt_ft:h,tat_c:at.tatC,engines:1,packs:'AUTO',engine_ai:!!(engineAI||wingAI),wing_ai:!!wingAI,...(initial?{mach:.74}:{kias:ias})};
    let ret=null;try{const r=reviewed.n1(bank.variant,mode,inp);ret={n1Pct:r.n1_pct,pages:r.pages,method:'QRH_MCT'};}catch(e){if(!(e instanceof RangeError))throw e;}
    if(!ret){
-    const base=lookup(bank,'n1_'+mode,{alt_ft:h,tat_c:at.tatC,...(initial?{}:{kias:ias})});
+    const base=lookup(bank,'n1_'+mode,{alt_ft:h,tat_c:at.tatC,...(initial?{}:{kias:ias})},{forceDerived:true});
     if(base){const correction=engineAI||wingAI?lookup(bank,'bleed_'+mode+'_'+(wingAI?'engine_wing_ai':'engine_ai'),{alt_ft:h}):null;
      ret={n1Pct:C(base.values.n1_pct+(correction?.values.delta_n1_pct??0),70,105),pages:unique([...base.pages,...(correction?.pages||[])]),method:'DERIVED_MCT_SCHEDULE'};
     }
@@ -115,12 +119,14 @@
    const fuel=l?.values?.ff_kg_h_eng,ln=l?.values?.n1_pct;
    const fuelKgHr=f(fuel)&&f(ln)&&power(ln)>.01?Math.max(0,fuel*C(.3+.7*power(n1)/power(ln),.12,2.1)):null;
    return {schema:'B737_OEI_POINT_V2',quality:'QRH_CALIBRATED_MODEL',variant:x.variant,failedSide:x.side,altitudeFt:h,massKg:mass,isa,iasKt:ias,mach:p.mach,tasKt:p.tasKt,densityRatio:p.densityRatio,velocityMps:p.v,
-    driftSpeedKt:planned.speedKt,plannedLevelOffFt:C(planned.altitudeFt-penalty,-1000,37000),plannedLevelOffMassKg:planned.levelKg,instantaneous100FpmAltitudeFt:refH,antiIcePenaltyProxyFt:penalty,
+    driftSpeedKt:planned.speedKt,plannedLevelOffFt:C(planned.altitudeFt-penalty,-1000,37000),plannedLevelOffMassKg:planned.levelKg,instantaneous100FpmAltitudeFt:refH,referenceSpeedKt:speed,antiIcePenaltyProxyFt:penalty,
     mctN1Pct:localMct.n1Pct,n1Pct:n1,mctThrustN:mctThrust,thrustN:thrust,dragN:p.drag,signedExcessFpm:C(signed,-12000,12000),mctExcessFpm:C(mctSigned,-12000,12000),fuelFlowKgHr:fuelKgHr,apuFuelKgHr:x.apuRunning===true?params.apuKgHr:0,
     sourcePages:unique([...ref.pages,...planned.pages,...referenceMct.pages,...localMct.pages,...(l?.pages||[]),...(cap?.pages||[])]).sort((a,b)=>a-b),
     provenance:{anchor:ref.extended||planned.extended?'DERIVED_EXTENSION':'INTERPOLATED_QRH_ANCHOR',mct:localMct.method,lrc:l?.method??'UNAVAILABLE',antiIce:engineAI?'LRC_PENALTY_AS_DRIFT_PROXY':'OFF',packs:x.packCount!=null||x.packs?'MODELED_PACK_CORRECTION':'ONE_PACK_ASSUMPTION',configuration:'EXISTING_SIMULATOR_DRAG_POLAR',certification:'SIMULATION_ONLY'}};
   }
   function profile(x){
+   const key=JSON.stringify([x.variant,x.side,Math.round(x.massKg/100),Math.round(x.altitudeFt/200),Math.round(x.isa*10),Math.round((x.iasKt??0)/2),Math.round((x.headwindKt??0)/2),x.engineAI,x.wingAI,x.packs,x.packCount,x.highPack,x.apuRunning,Math.round((x.flapActual??0)*10),Math.round((x.gearExtension??0)*100),Math.round(x.bankDeg??0)]);
+   if(profileCache.has(key))return profileCache.get(key);
    const first=point(x);if(!first)return null;
    let h=x.altitudeFt,m=x.massKg,t=0,airNm=0,groundNm=0,burn=0,reason='TIME_LIMIT',rows=[];
    const target=Math.min(h,first.plannedLevelOffFt),wind=f(x.headwindKt)?C(x.headwindKt,-150,150):0;
@@ -135,7 +141,8 @@
     h=Math.max(target,h+rate*dt/60);t+=dt;airNm+=p.tasKt*dt/3600;groundNm+=Math.max(0,p.tasKt-wind)*dt/3600;
     const kg=flow*dt/3600;burn+=kg;m-=kg;if(m<30000){reason='OUTSIDE_MODEL_MASS';break;}
    }
-   return {schema:'B737_OEI_PROFILE_V2',quality:'QRH_CALIBRATED_MODEL',variant:x.variant,failedSide:x.side,sourcePages:first.sourcePages,reason,targetAltitudeFt:target,finalAltitudeFt:h,elapsedSec:t,airNm,groundNm,fuelBurnKg:burn,rows,simulationOnly:true,notNetObstaclePath:true};
+   const result={schema:'B737_OEI_PROFILE_V2',quality:'QRH_CALIBRATED_MODEL',variant:x.variant,failedSide:x.side,sourcePages:first.sourcePages,reason,targetAltitudeFt:target,finalAltitudeFt:h,elapsedSec:t,airNm,groundNm,fuelBurnKg:burn,rows,simulationOnly:true,notNetObstaclePath:true};
+   if(profileCache.size>=24)profileCache.delete(profileCache.keys().next().value);profileCache.set(key,result);return result;
   }
   return Object.freeze({database,point,profile});
  }

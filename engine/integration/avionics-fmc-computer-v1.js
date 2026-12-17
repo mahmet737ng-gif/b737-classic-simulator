@@ -132,7 +132,7 @@
   // ENGINE OUT predictions are independent from a route; no real failure is manufactured by CDU selection.
   const eo=host?.B737QrhOeiV1,prop=host?.B737ISNCockpitV1?.getPropulsionSnapshot?.(),actualSide=eo?.failedSide(prop,onGround===false)??null;
   const eoInput=eo?.flightInputs(session,frame,network);
-  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,eo.evaluate(eo.runtimeContext(side,eoInput))])),routePrediction:current&&actualSide?forecast?.engineOut??null:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
+  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,(()=>{const context=eo.runtimeContext(side,eoInput),r=eo.evaluate(context);return {...r,continuousPoint:eo.point(context)};})()])),routePrediction:current&&actualSide?forecast?.engineOut??null:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
   const descentMode=mcp?.value?.verticalMode;
   const evidence={power:operational,onGround,scenarioPhase,
    togaTakeoff:toga?.phase==='TO'&&toga.presses>0,

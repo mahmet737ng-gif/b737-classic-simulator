@@ -74,14 +74,15 @@
  function engineOutView(s){
   const data=s.fmcPageInputs?.engineOut,side=s.engineOutSide,chosen=side==='LT'||side==='RT';
   const r=chosen?data?.options?.[side]:null,cruise=s.engineOutSchedule==='LRC';
-  const speed=cruise?r?.lrc?.speedKt:r?.drift?.speedKt,n1=r?.mct?.n1Pct;
-  const max=cruise?r?.capability?.maxAltitudeFt:r?.drift?.levelOffAltitudeFt;
+  const p=r?.continuousPoint;
+  const speed=cruise?r?.lrc?.speedKt??p?.driftSpeedKt:r?.drift?.speedKt??p?.driftSpeedKt,n1=r?.mct?.n1Pct??p?.mctN1Pct;
+  const max=cruise?r?.capability?.maxAltitudeFt??p?.instantaneous100FpmAltitudeFt:r?.drift?.levelOffAltitudeFt??p?.plannedLevelOffFt;
   const trip=data?.actualSide===side?data.routePrediction?.trip:null;
   const title=chosen?'MOD ENG OUT CRZ':'CRZ';
   const rows=[
    pair('CRZ ALT',entered(s,'CRZ_ALT'),chosen?'MAX ALT':'',finite(max)?fl(max):''),
    pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',chosen&&r?.phase?'':'',''),
-   pair(chosen?'CON N1':'',finite(n1)?n1.toFixed(1):'','',''),
+   pair(chosen?(finite(r?.mct?.n1Pct)?'CON N1':'CON N1 EST'):'',finite(n1)?n1.toFixed(1):'','',''),
    {...pair('','<LT ENG OUT','','RT ENG OUT>'),reverseL:side==='LT',reverseR:side==='RT'},
    pair('',chosen&&cruise?'<ECON':'','',''),
    pair('',chosen&&!cruise?'<LRC':'','','ERASE>')

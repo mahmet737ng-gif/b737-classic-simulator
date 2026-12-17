@@ -23,9 +23,8 @@ test('seven independent source surfaces, symmetric and signed high-altitude perf
 });
 test('source residual climb, weight/temperature/bleed and wind sensitivity',()=>{
  const x={...base,variant:'737-300@20000'},p=api.point(x);
- const ref=api.point({...x,altitudeFt:p.instantaneous100FpmAltitudeFt,iasKt:p.driftSpeedKt});
- // Drift-down start speed and level-off-weight schedule need not coincide.
- assert.ok(Math.abs(ref.mctExcessFpm-100)<200,JSON.stringify(ref));
+ const ref=api.point({...x,altitudeFt:p.instantaneous100FpmAltitudeFt,iasKt:p.referenceSpeedKt});
+ assert.ok(Math.abs(ref.mctExcessFpm-100)<.01,JSON.stringify(ref));
  assert.ok(api.point({...x,massKg:60000}).instantaneous100FpmAltitudeFt<p.instantaneous100FpmAltitudeFt);
  assert.ok(api.point({...x,isa:20}).instantaneous100FpmAltitudeFt<p.instantaneous100FpmAltitudeFt);
  assert.ok(api.point({...x,engineAI:true}).instantaneous100FpmAltitudeFt<p.instantaneous100FpmAltitudeFt);
@@ -41,4 +40,12 @@ test('actual plant reads same continuous surface on either running engine',()=>{
   const r=plant.step(s,.1,{valid:true,engines:eng,gearExtension:0,oeiContext:x,ratedThrustLbf:20000}).propulsion;
   assert.equal(r.oeiPerformance.quality,'QRH_CALIBRATED_MODEL');assert.ok(r.signedExcessFpm<0);assert.equal(r.oeiPerformance.failedSide,side);
  }
+});
+
+test('heavy extension follows upper mass cells rather than extrapolating the light end',()=>{
+ const x={...base,variant:'737-300@20000'};
+ const a=api.point({...x,massKg:61000}),b=api.point({...x,massKg:65000}),c=api.point({...x,massKg:69000});
+ assert.ok(a.instantaneous100FpmAltitudeFt>b.instantaneous100FpmAltitudeFt);
+ assert.ok(b.instantaneous100FpmAltitudeFt>c.instantaneous100FpmAltitudeFt);
+ assert.equal(c.provenance.anchor,'DERIVED_EXTENSION');
 });

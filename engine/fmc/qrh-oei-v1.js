@@ -82,7 +82,7 @@
   const adc=read('airdata.adc1')??read('airdata.adc2'),ctx=read('flightcontext.state'),fuel=read('fuel.quantity');
   const p=session?.active??{},altitudeFt=[adc?.pressureAltitudeFt,frame?.altitudeFt,ctx?.pressureAltitudeFt].find(finite);
   const perf=root?.B737FmcTrainingGuidanceV1?.perfInputs?.(p,finite(fuel?.totalKg)?fuel.totalKg:null);
-  const massKg=[perf?.gw,frame?.massKg,ctx?.massKg].find(finite);
+  const massKg=[perf?.gw,frame?.massKg,ctx?.massKg].find(finite),massSource=finite(perf?.gw)?'FMC_GW_OR_ZFW_PLUS_FUEL':finite(frame?.massKg)?'SCENARIO_MASS':'ECU_MASS';
   const iasKt=[adc?.casKt,frame?.iasKt,ctx?.iasKt].find(finite),entered=String(p.ISA_DEV??'').trim();
   const std=finite(altitudeFt)?15-1.9812*Math.min(altitudeFt,36089)/1000:null;
   let isa=null,temperatureSource=null;
@@ -94,7 +94,7 @@
   const mach=[adc?.mach,air?.mach].find(finite);
   const t=read('environment.tat');let tatC=[t?.tatC,t?.temperatureC].find(finite),tatSource=finite(tatC)?'OBSERVED_TAT':null;
   if(!finite(tatC)&&finite(std)&&finite(isa)&&finite(mach)){tatC=(std+isa+273.15)*(1+.2*mach*mach)-273.15;tatSource='TRAINING_IDEAL_TAT_FROM_SAT_MACH';}
-  return {massKg,isa,temperatureSource,altitudeFt,iasKt,mach,tatC,tatSource,verticalSpeedFpm:frame?.vsFpm??frame?.verticalSpeedFpm};
+  return {massKg,massSource,isa,temperatureSource,altitudeFt,iasKt,mach,tatC,tatSource,verticalSpeedFpm:frame?.vsFpm??frame?.verticalSpeedFpm};
  }
  function point(x){return installed?.point(x)??null;}
  function profile(x){return installed?.profile(x)??null;}
