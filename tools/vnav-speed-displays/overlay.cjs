@@ -13,7 +13,7 @@ function adapt(source){
  source=replaceOnce(source,"const fmc=snapshot?.['fmc.computed']?.value;","const fmc=snapshot?.['fmc.computed']?.value;\n      const vnavTarget=window.B737ClassicSpeedTapeEngineV1?.vnavCommandCasKt(\n        window.B737McpAFDSBridgeV1?.getOutput?.())??null;");
  source=replaceOnce(source,'const selectedCas=mcp?.powered===true','const selectedCas=vnavTarget??(mcp?.powered===true');
  source=replaceOnce(source,"mcp.speedDisplayMode==='IAS'?mcp.selectedSpeedKt:null):null;","mcp.speedDisplayMode==='IAS'?mcp.selectedSpeedKt:null):null);");
- return replaceOnce(source,'orangeBugs:Number.isFinite(selectedCas)?','orangeBugs:asiPowered&&!adcInvalid&&Number.isFinite(selectedCas)?');
+ return replaceOnce(source,'orangeBugs:Number.isFinite(selectedCas)?','orangeBugs:Number.isFinite(selectedCas)&&(vnavTarget===null||asiPowered)?');
 }
 function install(bytes){
  let owners=0;

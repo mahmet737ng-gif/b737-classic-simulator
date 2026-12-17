@@ -76,6 +76,7 @@ const runAnalog=source=>{
  handlers['b737:mcp-afds-state']();verify(220);
  networkMcp={...networkMcp,speedDisplayMode:'MACH',selectedMachHundredths:74};
  handlers['b737:mcp-afds-state']();verify(270);
+ actual=mode(291);networkMcp={...networkMcp,speedBlank:true};
  power=false;
  handlers['b737:mcp-afds-state']();verify(null);
 };
@@ -88,7 +89,7 @@ test('post-ColdDark Pages overlay preserves pinned code and standalone current o
  const legacy=canonical.replace(/^      const vnavTarget=.*\n.*getOutput.*\n/m,'')
   .replace('const selectedCas=vnavTarget??(mcp','const selectedCas=mcp')
   .replace("mcp.speedDisplayMode==='IAS'?mcp.selectedSpeedKt:null):null);","mcp.speedDisplayMode==='IAS'?mcp.selectedSpeedKt:null):null;")
-  .replace('orangeBugs:asiPowered&&!adcInvalid&&Number.isFinite(selectedCas)?','orangeBugs:Number.isFinite(selectedCas)?');
+  .replace('orangeBugs:Number.isFinite(selectedCas)&&(vnavTarget===null||asiPowered)?','orangeBugs:Number.isFinite(selectedCas)?');
  const prefix='/* PINNED MOBILE/COLD & DARK */\n/* ./instrument-lab/unified.js?v=pinned */\ntry{\n';
  const tail='\n}catch(error){queueMicrotask(()=>{throw error});}\n/* unrelated */';
  const bundle='panel-mosaic-lab/cockpit/desktop-bundle-aa.js';

@@ -156,7 +156,7 @@
           rdmiNoPower,headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),
           bearingFlag:rdmiNoPower||(!Number.isFinite(chosen1)&&!Number.isFinite(chosen2)),
           adfInop:rdmiNoPower,
-          orangeBugs:asiPowered&&!adcInvalid&&Number.isFinite(selectedCas)?[selectedCas,selectedCas]:[null,null],
+          orangeBugs:Number.isFinite(selectedCas)&&(vnavTarget===null||asiPowered)?[selectedCas,selectedCas]:[null,null],
           ias:adc?.casKt??live?.indicatedSpeedKt??speedsForStation?.airspeedKts??0,
           limit:speedsForStation?.vmoMmoKts??base.limit,
           altitude,
