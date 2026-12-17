@@ -43,8 +43,8 @@ test('reviewed No Reverse / Autobrake 3 cell is 14.6 M ft·lb and is usable in t
 test('BTI 6.3 makes one labelled simulation decision, highlights overlap and never yields minutes',()=>{
  const r=readCoolingBTI(tables,zones,v,6.3),specs=chartSpecs(r);
  assert.deepEqual(r.printed_zone_matches,['CAUTION','FUSE_PLUG_MELT_ZONE']);
- assert.equal(r.decision_basis,'SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE');
- assert.equal(r.status,'FUSE_PLUG_MELT_ZONE');
+ assert.equal(r.decision_basis,'SIMULATOR_CAUTION_AT_BTI_BOUNDARY');
+ assert.equal(r.status,'CAUTION');
  assert.equal(r.possible_statuses,undefined);
  assert.equal(r.ground_min,undefined); assert.equal(specs.length,1);
  assert.equal(specs[0].marks.length,2);
@@ -64,4 +64,26 @@ test('proof stops at unsupported adjustment or the suspect original reference wi
  assert.equal(sourceGap20(v,'oeiCapability',{mass_kg:64000,isa_delta_c:20},new RangeError('OUT_OF_RANGE:isa_delta_c')).values,undefined);
  assert.equal(sourceGap20(v,'n1:MCT_OEI',{},new RangeError('WITHHELD')).source_stops[0].page,622);
  assert.equal(sourceGap20('737-300@22000','n1:MCT_OEI',{},new RangeError('WITHHELD')),null);
+});
+test('20K BTI and adjusted-energy zones display the corresponding QRH actions, never a computed time',()=>{
+ const exact=readCoolingBTI(tables,zones,v,6.3),lower=readCoolingBTI(tables,zones,v,6.2),upper=readCoolingBTI(tables,zones,v,6.4);
+ const cautionEnergy=calculateBrakeChain(core,audit,zones,v,{...x,taxi_miles:9,residual_million_ft_lb:0});
+ const fuseEnergy=calculateBrakeChain(core,audit,zones,v,{...x,taxi_miles:14,residual_million_ft_lb:0});
+ for(const r of [exact,lower,cautionEnergy,upper,fuseEnergy]){
+  assert.equal(r.zone_actions.pdf_page,618);
+  assert.equal(r.zone_actions.printed_folio,'PI-QRH.51.13');
+  assert.equal(r.ground_min,undefined);
+  assert.equal(r.inflight_gear_down_min,undefined);
+ }
+ for(const r of [exact,lower,cautionEnergy]){
+  assert.equal(r.zone_actions.label,'Caution');
+  assert.match(r.zone_actions.lines.join(' '),/one hour.*7 minutes/);
+ }
+ for(const r of [upper,fuseEnergy]){
+  assert.equal(r.zone_actions.label,'Fuse Plug Melt Zone');
+  assert.match(r.zone_actions.lines.join(' '),/runway immediately.*parking brake.*one hour.*12 minutes/);
+ }
+ assert.equal(chartSpecs(cautionEnergy).find(s=>s.name==='brake_cooling_a').marks.length,1);
+ assert.equal(chartSpecs(fuseEnergy).find(s=>s.name==='brake_cooling_a').marks.length,1);
+ assert.equal(readCoolingBTI(tables,zones,v,3.2).ground_min,32);
 });

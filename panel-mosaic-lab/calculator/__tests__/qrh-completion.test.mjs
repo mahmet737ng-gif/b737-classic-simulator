@@ -46,8 +46,8 @@ test('BTI times remain printed-only; only 300/20K applies a simulator tie-break 
   assert.equal(exact.inflight_gear_down_min,3);
   assert.equal(readCoolingBTI(tables,zones,variant,4.0).ground_min,undefined);
   const boundary=readCoolingBTI(tables,zones,variant,6.3),is20K=variant==='737-300@20000';
-  assert.equal(boundary.status,is20K?'FUSE_PLUG_MELT_ZONE':'AMBIGUOUS_PRINTED_BTI_BOUNDARY');
-  assert.equal(boundary.decision_basis,is20K?'SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE':undefined);
+  assert.equal(boundary.status,is20K?'CAUTION':'AMBIGUOUS_PRINTED_BTI_BOUNDARY');
+  assert.equal(boundary.decision_basis,is20K?'SIMULATOR_CAUTION_AT_BTI_BOUNDARY':undefined);
   assert.equal(boundary.inflight_gear_down_min,undefined);
   assert.equal(boundary.ground_min,undefined);
   assert.equal(readCoolingBTI(tables,zones,variant,6.2).status,'CAUTION');

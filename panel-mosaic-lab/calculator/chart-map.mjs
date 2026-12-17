@@ -44,6 +44,10 @@ function blockedChart(s){
   const m=ref617(s.coords,'Suspect printed cell · no verified result');
   if(m)spec.marks=[m];
  }
+ if(s.page===618&&s.energyZone){
+  const [x,w,label]=zone618[s.energyZone];
+  spec.marks=[bti618(x,label,{w,y:279})];
+ }
  if(s.page===618&&(s.btiBoundary||s.btiStatus)){
   spec.marks=(s.btiBoundary?['CAUTION','FUSE_PLUG_MELT_ZONE']:[s.btiStatus]).map(n=>{
    const [x,w,label]=zone618[n];

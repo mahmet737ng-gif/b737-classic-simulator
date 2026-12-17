@@ -20,13 +20,31 @@ export function extendCooling(batch,qrhHash){
  }
  return {tables,zones};
 }
+// English checklist wording follows QRH Rev.06 PDF 618, PI-QRH.51.13.
+// The one-hour and gear-extension notes are procedures, not computed cooling times.
+const zoneActions20={
+ CAUTION:{
+  label:'Caution',
+  lines:['Wheel fuse plugs may melt.','Delay takeoff and inspect after one hour.','If the overheat occurs after takeoff, extend the landing gear promptly for at least 7 minutes.'],
+ },
+ FUSE_PLUG_MELT_ZONE:{
+  label:'Fuse Plug Melt Zone',
+  lines:['Clear the runway immediately.','Do not set the parking brake unless necessary.','For one hour, do not approach the landing gear or attempt to taxi.','The tires, wheels and brakes may need replacement.','If the overheat occurs after takeoff, extend the landing gear promptly for at least 12 minutes.'],
+ },
+};
+function zoneResult(base,variant,status,entry){
+ const z=base.cooling_source,note=zoneActions20[status];
+ if(variant!=='737-300@20000'||z?.pdf_page!==618||z.category!=='A'||!note)return {...base,status};
+ return {...base,status,zone_actions:{pdf_page:z.pdf_page,printed_folio:z.printed_folio,...note},
+   ...(entry==='energy'?{source_stops:[{name:'brake_cooling_a',page:z.pdf_page,energyZone:status,title:note.label+' · adjusted energy'}]}:{})};
+}
 export function readCooling(core,zones,variant,category,energy,method){
  const source=zones[variant+'/'+category];
  if(!source)return {status:'COOLING_SOURCE_NOT_AVAILABLE'};
  const common={cooling_source:{...source,category}};
  if(energy<=source.no_special_energy_max)return {...common,status:'NO_SPECIAL_PROCEDURE_TABLE'};
- if(energy>=source.fuse_energy_min)return {...common,status:'FUSE_PLUG_MELT_ZONE'};
- if(energy>=source.caution_energy[0]&&energy<=source.caution_energy[1])return {...common,status:'CAUTION'};
+ if(energy>=source.fuse_energy_min)return zoneResult(common,variant,'FUSE_PLUG_MELT_ZONE','energy');
+ if(energy>=source.caution_energy[0]&&energy<=source.caution_energy[1])return zoneResult(common,variant,'CAUTION','energy');
  let c;
  try{c=core.lookup(variant,'brake_cooling_'+category.toLowerCase(),{adjusted_million_ft_lb:energy},{trace:true});}
  catch(e){if(e instanceof RangeError)return {...common,status:'NO_PRINTED_VALUE'};throw e}
@@ -44,7 +62,7 @@ export function readCooling(core,zones,variant,category,energy,method){
 }
 
 /** Strict printed-cell Category A lookup from the brake temperature indicator.
- * The QRH overlaps at 6.3; report the overlap instead of selecting a zone. */
+ * The QRH overlaps at 6.3; for 300/20K only, training treats the boundary as Caution. */
 export function readCoolingBTI(tables,zones,variant,bti){
  if(!Number.isFinite(bti)||bti<0)throw new RangeError('INVALID_BRAKE_TEMPERATURE_INDICATOR');
  const z=zones[variant+'/A'],table=tables[variant+'/brake_cooling_a'];
@@ -56,13 +74,13 @@ export function readCoolingBTI(tables,zones,variant,bti){
   const source_stops=[{name:'brake_cooling_bti_a',page:z.pdf_page,btiBoundary:true,title:'BTI '+bti+' is printed in both zones'}];
   const printed_zone_matches=['CAUTION','FUSE_PLUG_MELT_ZONE'];
   // Calculator policy for this simulator/variant, not a QRH precedence claim.
-  if(variant==='737-300@20000'&&z.pdf_page===618)return {...base,
-    status:'FUSE_PLUG_MELT_ZONE',decision_basis:'SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE',printed_zone_matches,
-    source_stops:source_stops.map(s=>({...s,selectedZone:'FUSE_PLUG_MELT_ZONE'}))};
+  if(variant==='737-300@20000'&&z.pdf_page===618)return zoneResult({...base,
+    decision_basis:'SIMULATOR_CAUTION_AT_BTI_BOUNDARY',printed_zone_matches,
+    source_stops:source_stops.map(s=>({...s,selectedZone:'CAUTION'}))},variant,'CAUTION','bti');
   return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY',possible_statuses:printed_zone_matches,source_stops};
  }
- if(bti>=z.fuse_bti_min)return {...base,status:'FUSE_PLUG_MELT_ZONE',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'FUSE_PLUG_MELT_ZONE',title:'Fuse plug melt range'}]};
- if(bti>=lo&&bti<=hi)return {...base,status:'CAUTION',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'CAUTION',title:'Caution range'}]};
+ if(bti>=z.fuse_bti_min)return zoneResult({...base,source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'FUSE_PLUG_MELT_ZONE',title:'Fuse plug melt range'}]},variant,'FUSE_PLUG_MELT_ZONE','bti');
+ if(bti>=lo&&bti<=hi)return zoneResult({...base,source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'CAUTION',title:'Caution range'}]},variant,'CAUTION','bti');
  const row=table.records.find(r=>r[3]===bti);
  if(!row)return {...base,status:'NO_EXACT_PRINTED_COOLING_CELL'};
  const [matching_energy_column,ground_min,inflight_gear_down_min]=row;

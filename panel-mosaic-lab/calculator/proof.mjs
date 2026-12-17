@@ -1,4 +1,4 @@
-import {createOriginalChart} from './original-chart.mjs?v=106';
+import {createOriginalChart} from './original-chart.mjs?v=107';
 import {signedSum} from './walkthrough.mjs?v=101';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
 const labels={bti:'Brake temperature indicator (index, not °C)',possible_statuses:'Printed zones',anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
@@ -114,7 +114,7 @@ export function renderProof(root,data,ctx,onReady){
     const blocked=!['PRINTED_CELL','TRAINING_INTERPOLATION'].includes(data.status);
     const appendix=z?chips({category:data.category??inputs.category,no_special_procedure_max:z.no_special_energy_max,caution_range:z.caution_energy?.map(f).join(' → '),fuse_plug_melt_min:z.fuse_energy_min,pdf_page:z.pdf_page,printed_folio:z.printed_folio}):null;
     step('Read the cooling table',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',statusText[data.status]??data.status,'p-note'));
-    if(blocked)post.push({title:'Cooling time not calculated',lines:[statusText[data.status]??data.status]});
+    if(blocked&&!data.zone_actions)post.push({title:'Cooling time not calculated',lines:[statusText[data.status]??data.status]});
     headline=Object.keys(displayed).length?{...displayed,status:statusText[data.status]??data.status}:{status:statusText[data.status]??data.status};
    }else{
     post.push({title:'Add taxi and residual energy',lines:[
@@ -125,10 +125,9 @@ export function renderProof(root,data,ctx,onReady){
   }else if(mode==='coolBti'){
    headline={...data,status:statusText[data.status]??data.status};
    headline=Object.fromEntries(['bti','ground_min','inflight_gear_down_min','possible_statuses','status'].filter(k=>Object.hasOwn(headline,k)).map(k=>[k,headline[k]]));
-   if(data.decision_basis==='SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE'){
-    headline.status='Fuse Plug Melt Zone (simulator rule)';
-    post.push({title:'Resolve the printed overlap for training',lines:['The QRH includes 6.3 in both zones. The simulator selects the more restrictive printed zone, Fuse Plug Melt.','No precedence or numeric cooling time is specified by the QRH.']});
-   }else post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':data.possible_statuses?'Caution and Fuse Plug Melt both include 6.3 in print. BTI alone does not distinguish them; no time is reported.':headline.status]});
+   if(data.decision_basis==='SIMULATOR_CAUTION_AT_BTI_BOUNDARY'){
+    post.push({title:'Resolve the printed overlap for training',lines:['The QRH includes 6.3 in both zones. This trainer treats exactly 6.3 as Caution.']});
+   }else if(!data.zone_actions)post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':data.possible_statuses?'Caution and Fuse Plug Melt both include 6.3 in print. BTI alone does not distinguish them; no time is reported.':headline.status]});
   }else if(mode==='driftRange'){
    headline={air_nm:data.air_nm,fuel_kg:data.fuel_kg,time_min:data.time_min};
    post.push({title:'Combine the driftdown and level-off cruise lookup',lines:['Air distance: '+f(data.air_nm)+' NM','Fuel including APU: '+f(data.fuel_kg)+' kg','Time: '+f(data.time_min)+' min']});
@@ -151,6 +150,10 @@ export function renderProof(root,data,ctx,onReady){
   }else if(mode==='pmcObstacle')headline={delta_kg:data.delta_kg};
   else if(mode==='driftTime')headline={time_min:data.time_min};
   else headline=data.values??{};
+ }
+ if(data.zone_actions){
+  headline={status:data.zone_actions.label};
+  post.push({title:'QRH actions · '+data.zone_actions.printed_folio+' (PDF '+data.zone_actions.pdf_page+')',lines:data.zone_actions.lines});
  }
  if(data.withheld_fields?.length)post.push({title:'Only verified fields shown',lines:['Withheld: '+data.withheld_fields.map(label).join(', ')+'.']});
  if(data.source_normalizations?.length)step('Source transcription notes',...data.source_normalizations.map(r=>chips(r)));

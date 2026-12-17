@@ -1,6 +1,6 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=106';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=107';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
-import {sourceHash} from './brake-cooling.mjs?v=106';
+import {sourceHash} from './brake-cooling.mjs?v=107';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n};
@@ -187,7 +187,7 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
    const selection=selectPlate(atlas,spec,op,surface);
    const key=[spec.name??'',selection?.plate?.file??spec.page].join('|');
    if(seen.has(key))continue;seen.add(key);
-   const title=names[spec.name]??spec.title.replace(/^\d+\. /,'');
+   const title=(spec.blocked?spec.title:names[spec.name]??spec.title).replace(/^\d+\. /,'');
    const card=addCard(title,spec.page);
    if(selection){
     if(spec.marks)marked++;else unmapped++;
