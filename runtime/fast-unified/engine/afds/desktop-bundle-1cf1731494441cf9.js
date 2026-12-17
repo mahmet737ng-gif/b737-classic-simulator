@@ -826,7 +826,7 @@ try{
 }catch(error){queueMicrotask(()=>{throw error});}
 ;await 0;
 ;
-/* ./flight-scenario-panel-v1.js?v=GENERAL-SETUP-TABS-0001&amp;aero=ACTUAL-TE-0001&amp;alt=ACQ-0001&amp;ils=SHI-CH4-0004&amp;trainer=TOGA-145-FD-N1-110-125-0001 */
+/* ./flight-scenario-panel-v1.js?v=AVIONICS-PROVIDERS-20261217&amp;aero=ACTUAL-TE-0001&amp;alt=ACQ-0001&amp;ils=SHI-CH4-0004&amp;trainer=TOGA-145-FD-N1-110-125-0001 */
 try{
 /* Unified Flight Scenario Lab v1. Optional instructor feed; no panel DOM overrides. */
 (function(win){
@@ -963,6 +963,8 @@ try{
    try{ra?.publish(topic,ralt);}catch(e){producerErrors.RADIO_ALTIMETER=String(e);}
   const gps=producer('GPS');
   const pos={lat:state.lat,lon:state.lon,gsKt:state.gsKt,trackDeg:state.trueTrackDeg,
+   fixValid:Number.isFinite(state.lat)&&Math.abs(state.lat)<=90&&Number.isFinite(state.lon)&&Math.abs(state.lon)<=180,
+   verticalSpeedFpm:state.vsFpm,windFromDeg:state.windFromDeg,windKt:state.windKt,
    source:'FLIGHT_SCENARIO_V1_TRAINING'};
   for(const topic of ['navigation.gps1','navigation.gps2'])
    try{gps?.publish(topic,pos);}catch(e){producerErrors.GPS=String(e);}
