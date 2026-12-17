@@ -111,6 +111,14 @@ function installLocalNavdata(bytes){
  if(js.includes('root.fetch(')||!js.includes('PRIVATE_BROWSER_AIRAC_2611'))throw Error('Local NAV DATA still has a network dependency');
  new Function(js);
  bytes.set(file,Buffer.from(js));
+ // The legacy workspace intentionally hides the old instructor NAV DATA
+ // shortcut. Do not hide the distinct browser-local AIRAC import control.
+ const workspace=COCKPIT+'desktop-bundle-c0721da98ea446b1.js';
+ const script=bytes.get(workspace).toString('utf8');
+ const marker="if(node===b||node.id==='flightScenarioHeader'||node.id==='inspectorToggle'||node.id==='aircraftSettingsOpen')return;";
+ const updated=exact(script,marker,marker.replace("if(node===b","if(node.id==='localNavdataOpen'||node===b"));
+ new Function(updated);
+ bytes.set(workspace,Buffer.from(updated));
 }
 function localPaths(html){
  return html.replace(/(\b(?:src|href)=["'])\/(?!\/)(?=(?:panel-mosaic-lab|cdu-standalone-v6|assets|engine|audio|audio-lab|cb-panel-lab|efis-display-lab|flight-controls-panel)\/)/g,'$1'+PROJECT);
