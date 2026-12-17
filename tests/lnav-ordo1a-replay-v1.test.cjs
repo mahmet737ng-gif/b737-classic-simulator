@@ -69,3 +69,26 @@ test('published HDG remains a heading while published TRK receives wind correcti
  assert.equal(heading.steeringHeadingDeg,314.5);
  assert.ok(Math.abs(track.steeringHeadingDeg-heading.steeringHeadingDeg)>3);
 });
+test('CMD LNAV + VNAV stay coupled during the right turn despite optimistic straight-chord altitude timing',()=>{
+ require('../engine/fmc/trajectory-performance-v2.js');
+ require('../engine/fmc/trajectory-predictor-v1.js');
+ const m={...mode,values:{altitude:24000},modes:{...mode.modes,vertical:'VNAV'}};
+ const perf={...rte,active:{...rte.active,GW_CG:'54/20',FUEL:'5',CI:'50',RESERVES:'2',CRZ_ALT:'FL240',CLB_SPEED:'291',CRZ_SPEED:'310'}};
+ const source=src(),nav=Fmc.create();let fcc=Fcc.createState(),f={...seed(),altitudeFt:3715,radioAltitudeFt:460};
+ const thrust={valid:true,engines:[{running:true,n1Percent:90},{running:true,n1Percent:90}],gearExtension:0};
+ let advisory=false,end=false,maxBelow=0;
+ for(let i=0;i<1400;i++){
+  const n=nav.evaluate(perf,source,f,m,{...cond,engines:2,n1Ready:true,fuelKg:5000,utcMs:i*250});
+  assert.equal(n.fmcTrackValid,true);
+  assert.equal(n.fmcVerticalValid,true,JSON.stringify({active:n.activeIdent,alt:f.altitudeFt,reason:n.verticalReason}));
+  assert.equal(n.targetKt,f.altitudeFt<10000?250:291);
+  if(f.altitudeFt<10000)maxBelow=Math.max(maxBelow,f.iasKt);
+  if(n.activeIdent==='ORDOB'){end=true;break;}
+  advisory ||= n.verticalReason==='TURN_ALTITUDE_FORECAST_LIMITED';
+  const g=Fcc.evaluate(fcc,m,f,n);fcc=g.state;
+  for(const a of g.actions)f=Flight.command(f,{...a,source:'FCC_CMD'});
+  f=Flight.step(f,.25,thrust);
+ }
+ assert.ok(advisory&&end&&f.altitudeFt>=9000&&f.iasKt>=287);
+ assert.ok(maxBelow<250.5);
+});

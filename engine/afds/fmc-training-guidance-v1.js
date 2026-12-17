@@ -295,9 +295,15 @@
   if(!ready)return {valid:false,engage:false,reason:frame.airborne!==true||!finite(frame.radioAltitudeFt)||frame.radioAltitudeFt<400?'VNAV_RADIO_ALTITUDE_INHIBIT':'PERF_INIT_REQUIRED'};
   const forecast=conditions.forecast??routeForecast(plan,index,frame,{...conditions,fuelKg:liveFuel}),g=forecast?.guidance;
   const d=perfInputs(a,liveFuel),track=coord(leg)?bearing(vec(frame,leg)):frame.trueHeadingDeg;
-  // A future-leg forecast conflict is advisory during a valid current climb.
+  // A future minimum is advisory during a valid current climb. When the
+  // active SID fix is reached via a directed turn, the predictor's straight
+  // chord can also underestimate time available to its lower-only crossing.
+  // Keep the advisory during that turn without dropping VNAV or relaxing any
+  // upper/exact constraint. The altitude estimate itself remains unqualified.
+  const turnMinimum=conditions.directedTurn===true&&leg.kind==='SID'&&leg.altitude?.restriction==='A';
   const activeClimbValid=g?.phase==='CLIMB'&&forecast?.reason==='ALTITUDE_CONSTRAINT_UNREACHABLE'&&
-   Array.isArray(forecast.conflicts)&&forecast.conflicts.length>0&&forecast.conflicts.every(c=>c.index>=1)&&
+   Array.isArray(forecast.conflicts)&&forecast.conflicts.length>0&&forecast.conflicts.every(c=>c.index>=1||
+    turnMinimum&&c.index===0&&c.ident===leg.ident&&c.minFt===leg.altitude.ft)&&
    finite(g.nextMaximumFt)&&g.nextMaximumFt>now&&m>now&&finite(g.profileGradientFtNm)&&g.profileGradientFtNm>0;
   if(!g||!(forecast.quality==='TRAINING_ESTIMATE'||forecast.reason==='ABOVE_DESCENT_PATH'&&g.recoverable||activeClimbValid)){
    if(leg.hold){const selected=phaseSpeed(a,d,'CRUISE',now,track,leg);if(selected)return {valid:true,engage:true,phase:'LEVEL',targetKt:selected.targetKt,targetAltitudeFt:now,vsFpm:0,mode:'VNAV PTH',thrust:'FMC SPD',guidanceSource:'HOLD_LEVEL'};}
@@ -334,7 +340,7 @@
    vs=clamp((commanded-now)*2,-800,800);}
   return {valid:finite(vs),engage:finite(vs),phase,targetKt,speedSource:rta?'RTA_TRAINING':g.source,rta,targetAltitudeFt:commanded,vsFpm:vs,
    mode:phase==='CLIMB'&&Math.abs(commanded-now)>100?'VNAV SPD':'VNAV PTH',thrust:phase==='CRUISE'||phase==='LEVEL'||Math.abs(commanded-now)<=100?'FMC SPD':phase==='CLIMB'?(conditions.n1Ready===true?'N1':'ARM'):(conditions.idle===true?'ARM':'RETARD'),
-   todNm:g.topOfDescentNm??forecast.topOfDescentNm??null,pathAltitudeFt:g.descentPathFt,verticalDeviationFt:g.verticalDeviationFt,guidanceSource:g.source,reason:reason??(activeClimbValid?'FUTURE_ALTITUDE_CONSTRAINT_UNREACHABLE':null)};
+   todNm:g.topOfDescentNm??forecast.topOfDescentNm??null,pathAltitudeFt:g.descentPathFt,verticalDeviationFt:g.verticalDeviationFt,guidanceSource:g.source,reason:reason??(activeClimbValid?(turnMinimum?'TURN_ALTITUDE_FORECAST_LIMITED':'FUTURE_ALTITUDE_CONSTRAINT_UNREACHABLE'):null)};
  }
  // Approximate simulator racetrack; no certified holding performance model.
  function holdGeometry(fix,course,gs,altitude,bank=20){
@@ -536,7 +542,7 @@ function followHold(points,step,frame,gs){
     }
    }
    const forecast=routeForecast(plan,index,frame,conditions);
-   const v=vertical(plan,leg,frame,mcp,index,remaining??0,conditions.fuelKg,{...conditions,wasDescending,forecast});
+   const v=vertical(plan,leg,frame,mcp,index,remaining??0,conditions.fuelKg,{...conditions,wasDescending,forecast,directedTurn:directed?.index===index&&directed.turning===true});
    const metrics=holdStats(plan,index,frame,conditions,holding),nextHold=plan.legs.slice(index).find(l=>l.hold);
    if(v.valid&&nextHold?.hold){const h=nextHold.hold,best=metrics[h.key]?.bestKt,target=h.speed??best,eta=metrics[h.key]?.eta;const close=holdStatus||leg===nextHold&&finite(remaining)&&finite(frame.gsKt)&&remaining/frame.gsKt*60<=3;if(close&&finite(target)){v.targetKt=Math.min(target,speedCap(plan.performance,v.phase==='LEVEL'?'CRUISE':v.phase,frame.altitudeFt,leg));}}
    if(holdStatus&&v.valid){const holdAltitude=finite(mcp?.values?.altitude)?mcp.values.altitude:frame.altitudeFt;v.targetAltitudeFt=holdAltitude;v.vsFpm=clamp((holdAltitude-frame.altitudeFt)*2,-1200,1200);v.mode='VNAV PTH';v.thrust='FMC SPD';}
