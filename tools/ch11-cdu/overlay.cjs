@@ -15,5 +15,9 @@ function install({bytes,root}){
  if(!re.test(html))throw Error('Pinned CDU route script not found');
  html=html.replace(re,m=>'<script src="engine/ch11-performance-pages-v1.js?v=CH11-FORECAST-20261217"></script>'+m);
  bytes.set(stage,Buffer.from(html));
+ const tele='panel-mosaic-lab/cockpit/cdu-fmc-telemetry-v1.js';
+ let projection=bytes.get(tele).toString('utf8');
+ projection=once(projection,'predictions:data.value.predictions,trainingPerformance:data.value.trainingPerformance,rta:data.value.rta,','predictions:data.value.predictions,trainingPerformance:data.value.trainingPerformance,flightPhase:data.value.flightPhase,rta:data.value.rta,');
+ new Function(projection);bytes.set(tele,Buffer.from(projection));
 }
 module.exports={install};

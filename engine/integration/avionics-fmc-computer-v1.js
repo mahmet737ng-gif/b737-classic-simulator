@@ -87,6 +87,7 @@
   if(!active||!data.route.legsVerified||data.route.discontinuitiesUnknown)issues.push('ROUTE_LEGS_NOT_AUDITED');
   const velocity=operational&&fix&&Number.isFinite(fix.value.trackDeg)&&Number.isFinite(fix.value.gsKt)?fix.value:null;
   const motion=velocity?{trueTrackDeg:velocity.trackDeg,gsKt:velocity.gsKt,
+   verticalSpeedFpm:Number.isFinite(fix.value.verticalSpeedFpm)?fix.value.verticalSpeedFpm:null,
    windFromDeg:velocity.windFromDeg??null,windKt:velocity.windKt??null,source:fix.topic}:null;
   const mcp=inputs['mcp.state'];data.mcp=valid(mcp)?{altitudeFt:mcp.value.altitudeFt??null,
     selectedSpeedKt:mcp.value.selectedSpeedKt??null,source:mcp.origin}:{quality:'UNKNOWN'};

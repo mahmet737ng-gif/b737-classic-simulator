@@ -11,7 +11,43 @@
  function wind(v){const m=/^(\d{1,3})\/(\d{1,3})$/.exec(String(v));return m&&+m[1]<=360&&+m[2]<=250?{from:+m[1]%360,kt:+m[2]}:null;}
  const fl=n=>n===null?'':n%100===0?'FL'+String(n/100).padStart(3,'0'):String(n);
  const wd=w=>w?String(w.from).padStart(3,'0')+'°/'+String(w.kt).padStart(2,'0'):'';
+ function validForecast(s){
+  const p=s.fmcPageInputs?.trainingPerformance;
+  if(s.routeActivated!==true||p?.quality!=='TRAINING_ESTIMATE'||p.origin!==s.active?.ORIGIN||p.dest!==s.active?.DEST||p.routeRevision!==(s.routeRevision??0)||Object.keys(s.pending||{}).length)return null;
+  return p;
+ }
+ const whole=n=>finite(n)?String(Math.round(n)):'';
+ function stamp(p){return p&&finite(p.distanceNm)?[p.eta,Math.round(p.distanceNm)+'NM'].filter(Boolean).join('/') :'';}
+ function constraintRecord(p){
+  return p?.waypoints?.find(w=>/^([0-9]{2,3}|-{2,4})\/([0-9]{3,5}|FL[0-9]{2,3})[AB]?$/.test(w.constraint||''))??null;
+ }
+ function desView(s){
+  const p=validForecast(s),v=p?.guidance,f=s.fmcPageInputs||{},phase=f.flightPhase?.phase??v?.phase;
+  const active=phase==='DESCENT'||phase==='APPROACH',mod=['DES_SPEED','DES_REST','DES_WPT_ALT'].some(k=>has(s.pending,k));
+  const next=constraintRecord(p),speed=entered(s,'DES_SPEED'),rest=entered(s,'DES_REST')||'250/10000';
+  const dev=active&&finite(v?.verticalDeviationFt)?Math.round(Math.abs(v.verticalDeviationFt))+(v.verticalDeviationFt>=0?'HI':'LO'):'';
+  const override=entered(s,'DES_WPT_ALT'),[id,h]=override.split('/');const candidates=override?p?.waypoints?.filter(w=>w.ident===id)||[]:[];
+  const w=override?(candidates.length===1?candidates[0]:null):next,alt=override?altitude(h):next?altitude((next.constraint||'').split('/')[1].replace(/[AB]$/,'')):null;
+  const ref=w&&alt!==null?w.ident+'/'+(alt>=18000?fl(alt):String(alt)):'';
+  const gs=f.motion?.gsKt,vs=f.motion?.verticalSpeedFpm,now=f.airData?.pressureAltitudeFt;
+  const angle=finite(gs)&&gs>0&&finite(vs)?Math.atan2(-vs,gs*6076.11549/60)*180/Math.PI:null;
+  const bearing=w&&finite(w.distanceNm)&&w.distanceNm>0&&finite(now)&&alt!==null?Math.atan2(now-alt,w.distanceNm*6076.11549)*180/Math.PI:null;
+  const req=finite(bearing)&&finite(gs)&&gs>0?Math.tan(bearing*Math.PI/180)*gs*6076.11549/60:null;
+  const angles=[angle,bearing].map(x=>finite(x)?x.toFixed(1):'---').concat(finite(req)?whole(req):'----').join(' ');
+  const target=active&&next?next:p?.topOfDescent;
+  const title=(mod?'MOD ':active?'ACT ':'')+(speed?(/^\./.test(speed)?'M'+speed:speed+'KT'):'ECON')+' PATH DES';
+  const rows=[
+   pair('E/D ALT',whole(p?.endOfDescent?.altitudeFt),active&&next?'AT '+next.ident:'',active&&next?next.constraint:''),
+   pair('TGT SPD',speed||(finite(p?.phaseSpeeds?.DESCENT)?whole(p.phaseSpeeds.DESCENT):''),target?'TO '+(active&&next?next.ident:'T/D'):'',stamp(target)),
+   pair('SPD REST',rest,'WPT/ALT',ref||'-----/-----'),
+   pair(active?'VERT DEV':'',dev,ref?'FPA V/B V/S':'',ref?angles:''),
+   pair('',speed?'<ECON':'','',''),
+   pair('','<FORECAST','',mod?'ERASE>':active&&f.rta?'RTA>':'')
+  ];
+  return {title,number:1,count:1,rows};
+ }
  function view(s){
+  if(s.page==='DES')return desView(s);
   if(s.page!=='DES_FORECAST')return null;
   const mod=keys.some(k=>has(s.pending,k)&&s.pending[k]!==s.active?.[k]);
   const p=s.fmcPageInputs?.trainingPerformance;
@@ -36,6 +72,25 @@
  function invoke(s,pages,key,core){
   // EXEC validation applies even after leaving the forecast page.
   if(key==='EXEC'&&keys.some(k=>has(s.pending,k)))return !normalize(s,core);
+  if(s.page==='DES'&&/^LSK_[LR][1-6]$/.test(key)){
+   const input=String(s.scratch||'').trim().toUpperCase();
+   if(key==='LSK_L2'){core.field(s,{field:'DES_SPEED',format:'IASMACH'});return true;}
+   if(key==='LSK_L3'){core.field(s,{field:'DES_REST',format:'CONSTRAINT'});return true;}
+   if(key==='LSK_L5'){put(s,'DES_SPEED','');s.scratch='';s.message='';return true;}
+   if(key==='LSK_L6'){core.choose(s,pages,'DES_FORECAST');return true;}
+   if(key==='LSK_R3'){
+    if(!input){s.scratch=entered(s,'DES_WPT_ALT')||desView(s).rows[2].valueR.replace('-----/-----','');return true;}
+    if(input==='DELETE'){put(s,'DES_WPT_ALT','');s.scratch='';s.message='';return true;}
+    const m=/^([A-Z0-9]{1,6})\/(FL\d{2,3}|\d{3,5})$/.exec(input),p=validForecast(s);
+    if(!m||altitude(m[2])===null||p?.waypoints?.filter(w=>w.ident===m[1]).length!==1){core.addMessage(s,'INVALID ENTRY');return true;}
+    put(s,'DES_WPT_ALT',input);s.scratch='';s.message='';return true;
+   }
+   if(key==='LSK_R6'){
+    const fields=['DES_SPEED','DES_REST','DES_WPT_ALT'];if(fields.some(k=>has(s.pending,k))){for(const k of fields)delete s.pending[k];s.scratch='';s.message='';return true;}
+    if(s.fmcPageInputs?.rta){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
+   }
+   core.addMessage(s,'KEY INACTIVE');return true;
+  }
   if(s.page!=='DES_FORECAST'||!/^LSK_[LR][1-6]$/.test(key))return false;
   const input=String(s.scratch||'').trim().toUpperCase(),row=Number(key.at(-1)),left=key[4]==='L';
   if(key==='LSK_L6'){core.choose(s,pages,'DES');return true;}
