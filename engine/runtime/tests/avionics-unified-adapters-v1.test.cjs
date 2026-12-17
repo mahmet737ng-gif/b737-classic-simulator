@@ -1,7 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const Net=require('../avionics-data-network-v1.js'),Fmc=require('../../integration/avionics-fmc-computer-v1.js'),
- Sensor=require('../../integration/avionics-sensor-ingress-v2.js');
+ Sensor=require('../../integration/avionics-sensor-ingress-v2.js'),
+ Pneumatic=require('../../systems/pneumatics-v6.js'),Duct=require('../../systems/duct-pressure-live-v1.js'),OEI=require('../../fmc/qrh-oei-v1.js');
 function mount(extra={}){
  const events=new Map(),root={
   B737AvionicsDataNetworkV1:Net,B737AvionicsFmcComputerV1:Fmc,B737AvionicsSensorIngressV2:Sensor,
@@ -14,12 +15,13 @@ function mount(extra={}){
    getState:()=>({state:{electrical:{schema:'B737_ELECTRICAL_V7_RESULT',revision:10,bus:{dc1:true}},
     pumps:{'fuel.main1FwdPump':{run:true,lowPressure:false}}}}),
    getStartState:()=>({bleed:{apuBleedValveOpen:false}}),
+   getPneumaticOutput:()=>Pneumatic.derive(Pneumatic.initial()),
    getECUState:()=>({aircraft:{pressureAltitudeFt:3500,oatC:24,iasKt:180,massKg:58000,onGround:true},
     fuel:{tanksKg:{main1:2000,main2:2300,center:900}},
     apu:{phase:'OFF',rpmPct:0,egtC:22,generator:{ready:false}},
     hydraulics:{systemA:{pressurePsi:0},systemB:{pressurePsi:0}},
-    engines:{engine1:{n1Percent:22,n2Percent:60,egtC:410,fuelFlowKgHr:700,oil:{pressurePsi:15}},
-     engine2:{n1Percent:0,n2Percent:0,egtC:20,fuelFlowKgHr:0,oil:{pressurePsi:0}}}})},
+    engines:{engine1:{phase:'RUNNING',actualFuelFlowKgHr:700,n1Percent:22,n2Percent:60,egtC:410,fuelFlowKgHr:700,oil:{pressurePsi:15}},
+     engine2:{phase:'OFF',actualFuelFlowKgHr:0,n1Percent:0,n2Percent:0,egtC:20,fuelFlowKgHr:0,oil:{pressurePsi:0}}}})},
   B737IRSTrainerUnified:{getState:()=>({units:{
    L:{mode:'NAV',phase:'NAV_READY',powered:true,positionValid:true,position:{lat:35.6,lon:51.3},gsKt:50,trueTrackDeg:123,trueHeadingDeg:123},
    R:{mode:'ALIGN',phase:'ALIGNING',powered:true,positionValid:false,position:null}},
@@ -27,6 +29,7 @@ function mount(extra={}){
   B737McpAFDSBridgeV1:{getOutput:()=>({schema:'B737_MCP_AFDS_OUTPUT_V1',power:null,powerEvidence:'UNVERIFIED',
    controls:{atArm:false,fd:{left:false,right:false}},values:{altitude:31000,speed:250,heading:123,verticalSpeed:0},
    modes:{lateral:null,vertical:null,thrust:null,autopilot:null}})},
+  B737UnifiedAutothrottleV1:{getState:()=>({active:false,commands:[]})},
   B737FmcSystemsBridgeV1:{getState:()=>({power:{FMC1:{feed:'UNKNOWN'},FMC2:{feed:'UNKNOWN'},
     CDU_CAPT:{feed:'UNKNOWN'},CDU_FO:{feed:'UNKNOWN'}},
     route:{origin:'OIII',dest:'OIMM',active:true,legsVerified:false,discontinuitiesUnknown:true}})},
@@ -102,7 +105,7 @@ test('Unified samples the ECU once per health tick and reports diagnostics on de
  assert.equal(diagnostics.stale,0);
 });
 
-test('existing anti-ice controls, TAT source and CB observations reach the FMC without inventing valve feedback',()=>{
+test('unconnected valve feedback stays unknown despite overhead ON, TAT and CB outputs remain independent',()=>{
  const w=mount({
   document:{readyState:'complete',addEventListener(){},getElementById(id){return id==='overheadFrame'?{contentWindow:{B737OverheadToggles:{getState:()=>({'engine-anti-ice-1':'ON','engine-anti-ice-2':'OFF','wing-anti-ice':'ON'})}}}:null;}},
   B737TATProbeUnifiedV1:{getOutput:()=>({heaterPower:true})},
@@ -110,7 +113,9 @@ test('existing anti-ice controls, TAT source and CB observations reach the FMC w
   B737UnifiedDuctPressureNeedles:{getState:()=>({lastLive:{L:24,R:32}})}
  });
  const n=w.B737UnifiedAvionicsNetworkV1;
- assert.deepEqual(n.getSignal('antiice.state').value.switches,{engine1:true,engine2:false,wing:true});
+ assert.deepEqual(n.getSignal('antiice.state').value.engineAntiIce,{engine1:null,engine2:null});
+ assert.equal(n.getSignal('antiice.state').value.wingAntiIce,null);
+ assert.equal(n.getSignal('antiice.state').value.switches,undefined);
  assert.equal(n.getSignal('antiice.state').value.feedbackVerified,false);
  assert.equal(n.getSignal('cb.observations').quality,'VALID');
  assert.deepEqual(n.getSignal('pneumatics.state').value.ductPressurePsi,{L:24,R:32});
@@ -131,4 +136,60 @@ test('database adapters report actual bank and partial performance evidence, not
  assert.equal(n.getSignal('navigation.database').value.currentCycle,'2612');
  assert.equal(n.getSignal('performance.database').quality,'UNKNOWN');
  assert.equal(n.getSignal('performance.database').value.complete,false);
+});
+
+test('same pneumatic engine owns actual TAI feedback, failed valves, CB loss and duct loads',()=>{
+ const old=globalThis.B737UnifiedCB;let pulled=null;
+ globalThis.B737UnifiedCB={available:id=>id!==pulled,gate:(id,v)=>id!==pulled&&v};
+ try{
+  let state=Pneumatic.initial();
+  const control=(key,value)=>{state=Pneumatic.apply(state,{type:'CONTROL',key,value});};
+  const sensor=(key,value)=>{state=Pneumatic.apply(state,{type:'SENSOR',key,value});};
+  const fault=(id,active)=>{state=Pneumatic.apply(state,{type:'FAULT',id,active,instructor:true});};
+  sensor('antiIceControlPower',true);
+  control('engineAntiIce1','ON');control('engineAntiIce2','OFF');control('wingAntiIce','ON');
+  let out=Pneumatic.derive(state);
+  assert.equal(out.antiIce.engine1.active,true);
+  assert.equal(out.antiIce.wing.active,true);
+  fault('cowl1StuckClosed',true);fault('cowl2StuckOpen',true);
+  fault('wingLStuckClosed',true);fault('packLValveFailed',true);
+  const w=mount(),n=w.B737UnifiedAvionicsNetworkV1;
+  w.B737ISNCockpitV1.getPneumaticOutput=()=>Pneumatic.derive(state);
+  n.refresh();
+  const a=n.getFmcInputs().systems['antiice.state'].value;
+  assert.equal(a.engineAntiIce.engine1,false,'switch ON, actual valve failed closed');
+  assert.equal(a.engineAntiIce.engine2,true,'switch OFF, actual valve stuck open');
+  assert.equal(a.wingAntiIce,null,'asymmetric wing heating is not both on or both off');
+  assert.equal(a.thermalFeedback.wing.L.active,false);
+  assert.equal(a.thermalFeedback.wing.R.active,true);
+  assert.equal(n.getSignal('pneumatics.state').value.pack.L.operational,false);
+  const q=OEI.config('RT',n);
+  assert.equal(q.engineAI,false);assert.equal(q.wingAI,null);assert.equal(q.packs,null);
+  assert.equal(OEI.config('LT',n).engineAI,true);
+  out=Pneumatic.derive(state);
+  const pressure=Duct.project({ecu:{engines:{engine1:{phase:'RUNNING',n1Percent:50},engine2:{phase:'RUNNING',n1Percent:50}}},
+   bleed:out.bleed,pack:out.pack,antiIce:out.antiIce,controls:{'engine-anti-ice-1':'ON','pack-l':'AUTO'}});
+  assert.equal(pressure.loads.L.engineTAI,0);
+  assert.ok(pressure.loads.R.engineTAI>0);
+  assert.equal(pressure.loads.L.pack,0);
+  assert.equal(pressure.loads.L.wingTAI,0);
+  fault('cowl1StuckClosed',false);pulled='antiice.cowl1';n.refresh();
+  assert.equal(n.getSignal('antiice.state').value.engineAntiIce.engine1,null,'loss of actuator supply is not proof of valve position');
+  sensor('engine1Running',false);n.refresh();
+  assert.equal(n.getSignal('antiice.state').value.engineAntiIce.engine1,false,'no compressor air');
+  w.B737ISNCockpitV1.getPneumaticOutput=()=>null;n.refresh();
+  assert.equal(OEI.config('RT',n).engineAI,null,'missing owner must not retain old feedback');
+  assert.equal(n.getSignal('pneumatics.state').quality,'UNKNOWN');
+ }finally{if(old===undefined)delete globalThis.B737UnifiedCB;else globalThis.B737UnifiedCB=old;}
+});
+test('switches alone cannot synthesize duct load; A/T arm cannot simulate actuator activity',()=>{
+ const d=Duct.project({ecu:{engines:{engine1:{phase:'RUNNING',n1Percent:50},engine2:{phase:'RUNNING',n1Percent:50}}},
+  bleed:{engine1ValveOpen:true,engine2ValveOpen:true},controls:{'engine-anti-ice-1':'ON','pack-l':'HIGH'},antiIce:{engine1:'ON',wing:'ON'}});
+ assert.equal(d.loads.L.engineTAI,0);assert.equal(d.loads.L.pack,0);
+ assert.ok(d.unknownLoads.includes('COWL_TAI_L'));assert.equal(d.quality,'PARTIAL_LOAD_MODEL');
+ const w=mount(),n=w.B737UnifiedAvionicsNetworkV1;
+ const old=w.B737McpAFDSBridgeV1.getOutput;w.B737McpAFDSBridgeV1.getOutput=()=>{const x=old();x.controls.atArm=true;return x;};
+ n.refresh();assert.equal(n.getSignal('autothrottle.state').value.active,false);
+ assert.equal(n.getSignal('autothrottle.state').value.armed,undefined);
+ assert.equal(n.getSignal('propulsion.engine2').value.running,false);
 });

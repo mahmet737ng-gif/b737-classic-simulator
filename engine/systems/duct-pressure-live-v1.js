@@ -21,7 +21,6 @@
   maxNeedleAccelerationPsiPerSec2:70,
   needleNaturalFrequencyRadPerSec:3.5
  });
- const switchOn=value=>value===true||String(value||'').trim().toUpperCase()==='ON';
  function enginePressure(engine,open){
   if(open!==true||!engine||engine.phase!=='RUNNING'||!finite(engine.n1Percent))return 0;
   const n=clamp(engine.n1Percent,0,105);
@@ -31,16 +30,14 @@
   if(n<55)return 32+(n-28)*(10/27);
   return 42;
  }
- function determinePack(side,controls,pack){
-  const key=side==='L'?'pack-l':'pack-r';
-  const selected=controls?.[key]||controls?.['pack'+side]||pack?.[side]?.selectedMode||'OFF';
-  const trip=pack?.[side]?.tripOff===true||pack?.[side]?.operational===false;
-  const flow=pack?.[side]?.flow;
-  const effective=selected==='OFF'||trip?'OFF':selected==='HIGH'||flow==='HIGH'||flow==='APU_HIGH'?'HIGH':'AUTO';
-  return {selected,effective,equivalentPsi:effective==='HIGH'?SETTINGS.packHighEquivalentPsi:
-   effective==='AUTO'?SETTINGS.packAutoEquivalentPsi:0};
+ function determinePack(side,_unusedControls,pack){
+  const p=pack?.[side];
+  const effective=p?.operational===false?'OFF':p?.operational===true?
+   (['HIGH','APU_HIGH'].includes(p.flow)?'HIGH':p.flow==='NORMAL'?'AUTO':null):null;
+  return {effective,equivalentPsi:effective==='HIGH'?SETTINGS.packHighEquivalentPsi:
+   effective==='AUTO'?SETTINGS.packAutoEquivalentPsi:effective==='OFF'?0:null};
  }
- function project({ecu,bleed,controls={},pack=null,antiIce=null,starterValves=null,
+ function project({ecu,bleed,pack=null,antiIce=null,starterValves=null,
   sensors=null,gaugePowered=true}={}){
   if(!ecu?.engines||!bleed)throw Error('ECU engines and actual pneumatic valve state required');
   const e1=enginePressure(ecu.engines.engine1,bleed.engine1ValveOpen);
@@ -54,12 +51,11 @@
   const apu=apuValveOpen?35:0;
   // External cart input is an existing discrete; 30 PSI is training-only.
   const ground=bleed.externalAirAttached===true?SETTINGS.groundAirNominalPsi:0;
-  const packs={L:determinePack('L',controls,pack),R:determinePack('R',controls,pack)};
-  const engineTai={
-   L:switchOn(antiIce?.engine1??controls['engine-anti-ice-1']),
-   R:switchOn(antiIce?.engine2??controls['engine-anti-ice-2'])
-  };
-  const wingTai=switchOn(antiIce?.wing??controls['wing-anti-ice']);
+  const packs={L:determinePack('L',null,pack),R:determinePack('R',null,pack)};
+  const actual=v=>typeof v?.active==='boolean'?v.active:null;
+  const feedback=antiIce?.schema==='B737_PNEUMATIC_TAI_TRAINING_V1'?antiIce:null;
+  const engineTai={L:actual(feedback?.engine1),R:actual(feedback?.engine2)};
+  const wingTai={L:actual(feedback?.wing?.L),R:actual(feedback?.wing?.R)};
   const starts={
    L:starterValves?.L===true||starterValves?.engine1===true,
    R:starterValves?.R===true||starterValves?.engine2===true
@@ -71,10 +67,10 @@
    const engine=side==='L'?e1:e2;
    const localSource=side==='L'?Math.max(e1,apu):Math.max(e2,ground);
    loads[side]={
-    pack:packs[side].equivalentPsi,
+    pack:packs[side].equivalentPsi??0,
     starter:starts[side]?SETTINGS.starterEquivalentPsi:0,
-    wingTAI:wingTai?SETTINGS.wingTaiEquivalentPsi:0,
-    engineTAI:engine>0&&engineTai[side]?SETTINGS.engineTaiEquivalentPsi:0,
+    wingTAI:wingTai[side]===true?SETTINGS.wingTaiEquivalentPsi:0,
+    engineTAI:engine>0&&engineTai[side]===true?SETTINGS.engineTaiEquivalentPsi:0,
     sourcePsi:localSource
    };
    loads[side].total=loads[side].pack+loads[side].starter+
@@ -97,9 +93,10 @@
    L=L>0?Math.max(0,L-Math.min(SETTINGS.oneSourceMaxSagPsi,loads.L.total)):0;
    R=R>0?Math.max(0,R-Math.min(SETTINGS.oneSourceMaxSagPsi,loads.R.total)):0;
   }
-  const out={L:Math.round(clamp(L,0,100)*10)/10,
+  const unknownLoads=['L','R'].flatMap(side=>[...(packs[side].effective===null?['PACK_'+side]:[]),...(engineTai[side]===null?['COWL_TAI_'+side]:[]),...(wingTai[side]===null?['WING_TAI_'+side]:[])]);
+  const out={unknownLoads,L:Math.round(clamp(L,0,100)*10)/10,
    R:Math.round(clamp(R,0,100)*10)/10,
-   source:'TRAINING_ESTIMATE',quality:'NOT_MEASURED',
+   source:'TRAINING_ESTIMATE',quality:unknownLoads.length?'PARTIAL_LOAD_MODEL':'NOT_MEASURED',
    isolationOpen:bleed.isolationOpen,
    engineSources:{L:e1,R:e2},apuSource:apu,apuValveOpen,groundSource:ground,
    packModes:{L:packs.L.effective,R:packs.R.effective},

@@ -41,8 +41,8 @@
    requests.push(new Promise((resolve,reject)=>{
     const script=document.createElement('script');
     script.async=false;
-    script.src=new URL(path,moduleBase).href+'?cb=CB-UNIFIED-0001&v='+(global==='B737ISN1318ECUTestbenchV1'?'APU-OIL4-0001-ENG-OIL-DYNAMIC-0002':global==='B737PneumaticsV6'?'AIRCON-FCOM-0001':global==='B737ISNUnifiedControlRouterV1'?'ENGINE-START-ACK-0001':global==='B737ClassicFuelSystemV1'?'ATA28-FAILURES-FUEL-0002':'ELEC-LIVE-0001');
-    if(global==='B737ISNAPUStartChainV1')script.src+='&snapshot=0001';
+    script.src=new URL(path,moduleBase).href+'?cb=CB-UNIFIED-0001&v='+(global==='B737ISN1318ECUTestbenchV1'?'APU-OIL4-0001-ENG-OIL-DYNAMIC-0002':global==='B737PneumaticsV6'?'AIRCON-FCOM-TAI-STATE-0001':global==='B737ISNUnifiedControlRouterV1'?'ENGINE-START-ACK-0001':global==='B737ClassicFuelSystemV1'?'ATA28-FAILURES-FUEL-0002':'ELEC-LIVE-0001');
+    if(global==='B737ISNAPUStartChainV1')script.src+='&snapshot=0001&feedback=0001';
     if(global==='B737ISN0912RuntimeV1'||global==='B737ISN1318ECUTestbenchV1')script.src+='&snapshot=0003';
     script.onload=resolve;
     script.onerror=()=>reject(Error('Missing integration script '+path));
@@ -290,20 +290,14 @@
   const pneumaticState=startSession.core.pneumaticState;
   const ductSensors=pneumaticState?.inputs||{};
   const pneumaticOutput=startSession.core.Pneumatics.derive(pneumaticState);
-  // OH16 anti-ice is not owned by the ECU physical-command router.
-  // Read ONLY its actual OH16 switch detents, never lamp-test states.
+  // All consumers use the evaluated pneumatic owner, never OH switch detents.
   // Starter demand uses valve feedback, not simply an ENG START GRD request.
-  const oh16=lastPhysicalPacket?.toggles||s.controls;
   const ductObserversStarted=profileStart();
   window.dispatchEvent(new CustomEvent('b737:duct-pressure-live-inputs',{detail:{
-   ecu:live,bleed:pneumaticOutput.bleed,controls:pneumaticState.controls,
+   ecu:live,bleed:pneumaticOutput.bleed,
    apuRunning:ductSensors.apuRunning===true,
-   pack:pneumaticOutput.pack,
-   antiIce:{
-    engine1:oh16?.['engine-anti-ice-1']||'OFF',
-    engine2:oh16?.['engine-anti-ice-2']||'OFF',
-    wing:oh16?.['wing-anti-ice']||'OFF'
-   },
+   pack:startSession.core.complete()?pneumaticOutput.pack:null,
+   antiIce:startSession.core.complete()?pneumaticOutput.antiIce:null,
    starterValves:{
     L:live.engines.engine1.startValveOpen===true,
     R:live.engines.engine2.startValveOpen===true
@@ -790,6 +784,8 @@
    advanceLiveBattery:(dt,inputs)=>{const b=session.advanceBattery(dt,inputs);chain.syncPower();ecu.core.refreshFuelDelivery();render();return b;},
    // Instructor/FCOM P5-10 commands use the EXISTING Pneumatics V6 owner.
    // No shadow session or duplicate annunciator plant is created.
+   getPneumaticOutput:()=>startSession.core.complete()
+    ?startSession.core.Pneumatics.derive(startSession.core.pneumaticState):null,
    getPneumaticState:()=>{
     // Hot-path snapshot excludes the expanding 500-event diagnostics log;
     // keeps only the fields required by the existing Pneumatics V6 derive.
@@ -798,12 +794,14 @@
      faults:{...p.faults},latched:{...p.latched},events:[]};
    },
    sendPneumatic:action=>{
-    if(!['SENSOR','TRIP_RESET','CONTROL'].includes(action?.type))
+    if(!['SENSOR','TRIP_RESET','CONTROL','FAULT'].includes(action?.type))
      throw Error('Unsupported pneumatic trainer command');
     if(action.type==='SENSOR'&&
        (!Object.prototype.hasOwnProperty.call(window.B737PneumaticsV6.INPUT_TYPES,action.key)||
         typeof action.value!=='boolean'))
      throw Error('Pneumatic sensor injection requires a known Boolean');
+    if(action.type==='FAULT'&&(action.instructor!==true||!window.B737PneumaticsV6.FAULTS.includes(action.id)||typeof action.active!=='boolean'))
+     throw Error('Instructor-only known pneumatic fault required');
     if(action.type==='CONTROL'&&action.key!=='aircraftFamily')
      throw Error('Only family switching is allowed through this adapter');
     startSession.core.send({type:'PNEUMATIC',action});

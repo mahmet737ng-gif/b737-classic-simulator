@@ -15,13 +15,32 @@
   return e.engine1.running?'RT':'LT';
  }
  let installed=null,bleed=null;
- if(typeof root?.addEventListener==='function')root.addEventListener('b737:duct-pressure-live-inputs',e=>{const d=e.detail;if(d?.controls&&d?.antiIce)bleed={at:Date.now(),controls:{...d.controls},antiIce:{...d.antiIce},packs:d.pack?Object.values(d.pack).map(p=>({operational:p.operational,selectedMode:p.selectedMode})):null,apuRunning:d.apuRunning};});
- function config(side){
-  if(!sides.includes(side)||!bleed||Date.now()-bleed.at>2500)return {};
-  const c=bleed.controls,a=bleed.antiIce,engine=a[side==='LT'?'engine2':'engine1'],wing=a.wing;
-  const packs=c.packL===c.packR&&['AUTO','OFF','HIGH'].includes(c.packL)?c.packL:null;
-  const observed=bleed.packs?.every(p=>typeof p.operational==='boolean')?bleed.packs:null;
-  return {packs,packCount:observed?observed.filter(p=>p.operational).length:null,highPack:observed?observed.some(p=>p.operational&&p.selectedMode==='HIGH'):null,engineAI:['ON','OFF'].includes(engine)?engine==='ON':null,wingAI:['ON','OFF'].includes(wing)?wing==='ON':null,apuRunning:typeof bleed.apuRunning==='boolean'?bleed.apuRunning:null};
+ // Event fallback is only for startup before the central avionics network exists.
+ if(typeof root?.addEventListener==='function')root.addEventListener('b737:duct-pressure-live-inputs',e=>{
+  const d=e.detail;if(d?.pack&&d?.antiIce?.schema==='B737_PNEUMATIC_TAI_TRAINING_V1'){
+   bleed={at:Date.now(),pack:d.pack,antiIce:d.antiIce,apuRunning:d.apuRunning};
+  }
+ });
+ function config(side,network=root?.B737UnifiedAvionicsNetworkV1){
+  if(!sides.includes(side))return {};
+  const b=v=>typeof v==='boolean'?v:null,read=k=>{const r=network?.read?.(k)??network?.getSignal?.(k);return r?.quality==='VALID'?r.value:null;};
+  let pack=null,engineAI=null,wingAI=null,apuRunning=null;
+  const engine=side==='LT'?'engine2':'engine1';
+  if(network){
+   const pneumatic=read('pneumatics.state'),ice=read('antiice.state'),apu=read('apu.state');
+   pack=pneumatic?.pack??null;engineAI=b(ice?.engineAntiIce?.[engine]);wingAI=b(ice?.wingAntiIce);apuRunning=b(apu?.running);
+  }else if(bleed&&Date.now()-bleed.at<=2500){
+   pack=bleed.pack;engineAI=b(bleed.antiIce[engine]?.active);wingAI=b(bleed.antiIce.wing?.active);apuRunning=b(bleed.apuRunning);
+  }
+  const channels=pack?['L','R'].map(k=>pack[k]):null;
+  const known=channels?.every(p=>typeof p?.operational==='boolean');
+  const flows=known?channels.map(p=>p.operational===false?'OFF':p.flow==='NORMAL'?'AUTO':['HIGH','APU_HIGH'].includes(p.flow)?'HIGH':null):null;
+  // Chart detents must not be inferred from controls, nor mixed actual
+  // flows silently represented by one QRH configuration.
+  const packs=flows&&flows[0]!==null&&flows[0]===flows[1]?flows[0]:null;
+  return {packs,packCount:known?channels.filter(p=>p.operational).length:null,
+   highPack:flows&&flows.every(v=>v!==null)?flows.includes('HIGH'):null,
+   engineAI,wingAI,apuRunning,packFlows:flows,configurationSource:'ACTUAL_MODELED_SYSTEM_OUTPUTS'};
  }
  function create({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl,tables}){
   if(typeof core?.lookup!=='function'||typeof reviewed?.n1!=='function')throw Error('QRH_OWNER_REQUIRED');
@@ -92,7 +111,7 @@
   else if(finite(ctx?.oatC)&&finite(std)){isa=ctx.oatC-std;temperatureSource='SIMULATED_ECU_OAT';}
   const air=finite(iasKt)&&finite(altitudeFt)&&finite(isa)?root?.B737TrajectoryPredictorV1?.air?.(iasKt,altitudeFt,isa):null;
   const mach=[adc?.mach,air?.mach].find(finite);
-  const t=read('environment.tat');let tatC=[t?.tatC,t?.temperatureC].find(finite),tatSource=finite(tatC)?'OBSERVED_TAT':null;
+  const t=read('environment.tat');let tatC=[t?.tatC,t?.temperatureC].find(finite),tatSource=finite(tatC)?(t?.source??'OBSERVED_TAT'):null;
   if(!finite(tatC)&&finite(std)&&finite(isa)&&finite(mach)){tatC=(std+isa+273.15)*(1+.2*mach*mach)-273.15;tatSource='TRAINING_IDEAL_TAT_FROM_SAT_MACH';}
   return {massKg,massSource,isa,temperatureSource,altitudeFt,iasKt,mach,tatC,tatSource,verticalSpeedFpm:frame?.vsFpm??frame?.verticalSpeedFpm};
  }
@@ -100,10 +119,10 @@
  function profile(x){return installed?.profile(x)??null;}
  function database(){return installed?.database()??null;}
  function calibration(x){return installed?.calibration(x,root?.B737TrajectoryPredictorV1?.air)??null;}
- function runtimeContext(side,overrides={}){
+ function runtimeContext(side,overrides={},network=root?.B737UnifiedAvionicsNetworkV1){
   const profile=root?.B737AircraftProfileStore?.get?.();
   const actualRating=root?.B737PerformanceEngineV07?.selectedRating?.(profile?.aircraftModel);
-  return {...config(side),variant:variant({...profile,...(finite(actualRating)?{ratingLbf:actualRating}:{})}),side,...overrides};
+  return {...config(side,network),variant:variant({...profile,...(finite(actualRating)?{ratingLbf:actualRating}:{})}),side,...overrides};
  }
  return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,flightInputs,calibration,point,profile,database,variants:[...variants]});
 });

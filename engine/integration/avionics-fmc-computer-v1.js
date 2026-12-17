@@ -92,7 +92,9 @@
   const mcp=inputs['mcp.state'];data.mcp=valid(mcp)?{altitudeFt:mcp.value.altitudeFt??null,
     selectedSpeedKt:mcp.value.selectedSpeedKt??null,source:mcp.origin}:{quality:'UNKNOWN'};
   data.autoflight={mcp:valid(mcp),afds:valid(inputs['afds.state']),
-   autothrottle:valid(inputs['autothrottle.state']),commandsIssued:false};
+   autothrottle:valid(inputs['autothrottle.state']),
+   autothrottleActive:valid(inputs['autothrottle.state'])?inputs['autothrottle.state'].value.active??null:null,
+   semantics:'MCP_AFDS_AT_FLAGS_ARE_SOURCE_AVAILABILITY_NOT_SYSTEM_ACTIVITY',commandsIssued:false};
   if(!valid(inputs['navigation.database']))issues.push('NAV_DATABASE_SOURCE_NOT_VERIFIED');
   if(!valid(inputs['performance.database']))issues.push('PERFORMANCE_DATABASE_SOURCE_NOT_VERIFIED');
   data.predictions={fuelAtDestinationKg:null,topOfDescentNm:null,optimumAltitudeFt:null,
@@ -117,7 +119,7 @@
   const performance=current&&forecast&&forecast.origin===data.route.origin&&forecast.dest===data.route.dest&&
    forecast.routeRevision===(session.routeRevision??0)?forecast:null;
   const ground=inputs['aircraft.airground'];
-  const systems=Object.fromEntries(['antiice.state','environment.tat','pneumatics.state','cb.observations','navigation.database','performance.database','propulsion.engine1','propulsion.engine2'].map(t=>[t,inputs[t]]));
+  const systems=Object.fromEntries(['antiice.state','environment.tat','pneumatics.state','cb.observations','navigation.database','performance.database','propulsion.engine1','propulsion.engine2','apu.state','hydraulics.state','fuel.pumps','autothrottle.state','afds.state'].map(t=>[t,inputs[t]]));
   const scenario=host?.B737UnifiedFlightScenarioV1;
   const frame=scenario?.getDiagnostics?.()?.active===true?scenario.getState?.():null;
   const scenarioPhase=frame?.phase??null;
@@ -131,9 +133,9 @@
   const cruiseFt=match?Number(match[2])*(match[1]?100:1):null;
   const altitude=frame?.altitudeFt??data.airData?.pressureAltitudeFt??data.trainingFlightContext?.pressureAltitudeFt,vs=frame?.vsFpm??frame?.verticalSpeedFpm;
   // ENGINE OUT predictions are independent from a route; no real failure is manufactured by CDU selection.
-  const eo=host?.B737QrhOeiV1,prop=host?.B737ISNCockpitV1?.getPropulsionSnapshot?.(),actualSide=eo?.failedSide(prop,onGround===false)??null;
+  const eo=host?.B737QrhOeiV1,prop={engines:Object.fromEntries([1,2].map(n=>['engine'+n,valid(inputs['propulsion.engine'+n])?inputs['propulsion.engine'+n].value:null]))},actualSide=eo?.failedSide(prop,onGround===false)??null;
   const eoInput=eo?.flightInputs(session,frame,network);
-  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,(()=>{const context=eo.runtimeContext(side,eoInput),r=eo.evaluate(context);return {...r,continuousPoint:eo.point(context)};})()])),routePrediction:current&&actualSide?forecast?.engineOut??null:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
+  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,(()=>{const context=eo.runtimeContext(side,eoInput,network),r=eo.evaluate(context);return {...r,continuousPoint:eo.point(context)};})()])),routePrediction:current&&actualSide?forecast?.engineOut??null:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
   const descentMode=mcp?.value?.verticalMode;
   const evidence={power:operational,onGround,scenarioPhase,
    togaTakeoff:toga?.phase==='TO'&&toga.presses>0,

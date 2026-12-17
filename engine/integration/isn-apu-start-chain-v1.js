@@ -133,6 +133,11 @@
    // LAN ATA36 p.29: isolation motor uses 115V AC TRANSFER BUS 1.
    // Do not invent actuator position without that bus. Preserve the V6
    // approved AUTO/OPEN/CLOSE computation and all physical detents.
+   // Generic trainer control supply only; the precise TAI bus assignment is
+   // not claimed. A known dead DC network cannot operate the modeled valves.
+   const taiPower=e.dc1===true||e.dc2===true?true:e.dc1===false&&e.dc2===false?false:null;
+   if(this.start.core.pneumaticState.inputs.antiIceControlPower!==taiPower)
+    this.command({type:'PNEUMATIC',action:{type:'SENSOR',key:'antiIceControlPower',value:taiPower}});
    const actuatorPowered=e.transfer1===true;
    if(this.start.core.pneumaticState.inputs.isolationAcPower!==actuatorPowered)
     this.command({type:'PNEUMATIC',action:{type:'SENSOR',
@@ -162,7 +167,7 @@
    this.guards.onGround=onGround;
    if(typeof onGround==='boolean')this.flight.onGround=onGround;
    for(const [id,key] of [['bleed-apu','apuBleed'],['bleed-eng-1','engineBleed1'],['bleed-eng-2','engineBleed2'],
-    ['pack-l','packL'],['pack-r','packR'],['isolation-valve','isolation']]){
+    ['pack-l','packL'],['pack-r','packR'],['isolation-valve','isolation'],['engine-anti-ice-1','engineAntiIce1'],['engine-anti-ice-2','engineAntiIce2'],['wing-anti-ice','wingAntiIce']]){
     if(typeof packet.toggles[id]==='string'&&packet.toggles[id]!==this.controls[id])
      this.command({type:'PNEUMATIC',action:{type:'CONTROL',key,value:packet.toggles[id]}});
    }
@@ -178,8 +183,8 @@
     this.guards.battery=value;
     this.command({type:'ELECTRICAL',action:{type:'CONTROL',key:'batterySwitch',value:value==='on'}});
    }
-   if(['bleed-apu','bleed-eng-1','bleed-eng-2','pack-l','pack-r','isolation-valve'].includes(id)){
-    const keys={'bleed-apu':'apuBleed','bleed-eng-1':'engineBleed1','bleed-eng-2':'engineBleed2','pack-l':'packL','pack-r':'packR','isolation-valve':'isolation'};
+   if(['bleed-apu','bleed-eng-1','bleed-eng-2','pack-l','pack-r','isolation-valve','engine-anti-ice-1','engine-anti-ice-2','wing-anti-ice'].includes(id)){
+    const keys={'bleed-apu':'apuBleed','bleed-eng-1':'engineBleed1','bleed-eng-2':'engineBleed2','pack-l':'packL','pack-r':'packR','isolation-valve':'isolation','engine-anti-ice-1':'engineAntiIce1','engine-anti-ice-2':'engineAntiIce2','wing-anti-ice':'wingAntiIce'};
     this.command({type:'PNEUMATIC',action:{type:'CONTROL',key:keys[id],value}});
    }
    if(id==='ignition-source')this.command({type:'IGNITION_SELECTOR',position:value.replace(' ','_')});

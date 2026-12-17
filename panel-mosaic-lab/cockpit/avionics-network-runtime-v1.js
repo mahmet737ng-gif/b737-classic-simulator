@@ -27,6 +27,7 @@
  }
  function flushRefresh(){if(refreshPending){refreshPending=false;refresh();}}
  const clone=x=>JSON.parse(JSON.stringify(x));
+ const bool=v=>typeof v==='boolean'?v:null;
  const getOwner=id=>{if(!owners.has(id))owners.set(id,network.producer(id));return owners.get(id)};
  const sensorIngress=SensorIngress?.create({getPublisher:getOwner})||null;
  const send=(owner,topic,value,origin='TRAINING_SCENARIO')=>{
@@ -102,13 +103,21 @@
    courseL:v.courseL??null,courseR:v.courseR??null,
    lateralMode:m.lateral??null,verticalMode:m.vertical??null,
    thrustMode:m.thrust??null,autopilotMode:m.autopilot??null,
+   controlSemantics:'CREW_SELECTION_NOT_OPERATIONAL_STATE',
    fdLeft:c.fd?.left===true,fdRight:c.fd?.right===true,
    atArm:c.atArm===true,axisControl:s.axisControl||null,
    armed:s.armed||{},capture:s.capture||{},pending:s.pending||{}},'TRAINING_SCENARIO');
   send('AFDS','afds.state',{lateralMode:m.lateral??null,verticalMode:m.vertical??null,autopilotMode:m.autopilot??null,
-   fdLeft:c.fd?.left??null,fdRight:c.fd?.right??null,power:s.power},'TRAINING_SCENARIO');
-  send('AUTOTHROTTLE','autothrottle.state',{armed:c.atArm===true,mode:m.thrust??null,
-   power:s.power,actuatorFeedback:'NOT_AVAILABLE'},'TRAINING_SCENARIO');
+   director1:network.read('afds.director1').quality==='VALID'?network.read('afds.director1').value:null,
+   director2:network.read('afds.director2').quality==='VALID'?network.read('afds.director2').value:null,power:s.power},'TRAINING_SCENARIO');
+  const servo=root.B737UnifiedAutothrottleV1?.getState?.();
+  const servoOwns=!s.togaActive&&!s.dualApproach?.retard&&!(m.vertical==='LVL_CHG'&&s.capture?.pitch!=='ALT_ACQ');
+  const servoActive=servoOwns?bool(servo?.active):null;
+  // ARM is crew intent; retain selected values only on the MCP topic.
+  publishEvidence('AUTOTHROTTLE','autothrottle.state',{active:servoActive,mode:m.thrust??null,
+   power:bool(s.power),reason:servo?.reason??null,actuatorFeedback:servoOwns&&servo?{commands:servo.commands??[],active:servoActive}:null,
+   source:'EXISTING_AT_SERVO'},servoActive!==null?'VALID':'UNKNOWN','TRAINING_SCENARIO',
+   servo?null:'AT_SERVO_OUTPUT_UNAVAILABLE');
  }
  function fmcFeedsAndRoute(){
   const s=snapshotFns.fmc();if(!s)return;
@@ -130,9 +139,12 @@
   if(!e?.engines)return;
   for(const n of [1,2]){
    const v=e.engines['engine'+n];if(!v||typeof v!=='object')continue;
-   send('ENGINE','propulsion.engine'+n,{phase:v.phase||null,n1Percent:v.n1Percent??null,
-    n2Percent:v.n2Percent??null,egtC:v.egtC??null,fuelFlowKgHr:v.fuelFlowKgHr??null,
-    oilPressurePsi:v.oil?.pressurePsi??null,trainingModel:true},'TRAINING_SCENARIO');
+   const running=typeof v.phase==='string'?v.phase==='RUNNING':null;
+   publishEvidence('ENGINE','propulsion.engine'+n,{phase:v.phase||null,running,n1Percent:v.n1Percent??null,
+    n2Percent:v.n2Percent??null,egtC:v.egtC??null,fuelFlowKgHr:v.actualFuelFlowKgHr??null,
+    indicatedFuelFlowKgHr:v.fuelFlowKgHr??null,fuelPathAvailable:bool(v.fuelPath?.available),
+    startValveOpen:bool(v.startValveOpen),oilPressurePsi:v.oil?.pressurePsi??null,
+    trainingModel:true},running===null?'UNKNOWN':'VALID','TRAINING_SCENARIO',running===null?'ENGINE_PHASE_UNAVAILABLE':null);
   }
   // An ECU fuel-flow indication is NOT a fuel-quantity summation signal.
   // Fuel quantity stays UNKNOWN until an authoritative summation adapter is attached.
@@ -149,15 +161,28 @@
     oatC:aircraft?.oatC??null,massKg:aircraft?.massKg??null,
     onGround:scenario?!scenario.airborne:aircraft?.onGround??null,
     source:scenario?'FLIGHT_SCENARIO_INSTRUCTOR_OVERRIDE':'ISN13_18_TRAINING_FLIGHT_CONDITIONS_NOT_ADC'},'TRAINING_SCENARIO');
-  if(ecu.apu&&typeof ecu.apu==='object')
-   send('APU','apu.state',{...ecu.apu,source:'ISN13_18_APU_TRAINING_MODEL'},'TRAINING_SCENARIO');
-  if(ecu.hydraulics&&typeof ecu.hydraulics==='object')
-   send('HYDRAULICS','hydraulics.state',{...ecu.hydraulics,
-    source:'ISN13_18_ENGINE_DRIVEN_PRESSURE_TRAINING_MODEL'},'TRAINING_SCENARIO');
-  const pumps=root.B737ISNCockpitV1?.getState?.()?.state?.pumps;
-  if(pumps&&typeof pumps==='object')
-   send('FUEL','fuel.pumps',{observations:pumps,
-    note:'INCLUDES_HYDRAULIC_PUMPS; EQUIPMENT_FEED_ASSIGNMENTS_UNVERIFIED'},'TRAINING_SCENARIO');
+  if(ecu.apu&&typeof ecu.apu==='object'){
+   const a=ecu.apu,running=typeof a.phase==='string'?a.phase==='READY':null;
+   publishEvidence('APU','apu.state',{phase:a.phase??null,running,rpmPct:a.rpmPct??null,egtC:a.egtC??null,
+    bleedValveOpen:bool(a.bleedValveOpen),generator:a.generator??null,faults:a.faults??null,oil:a.oil??null,
+    fuelFlowEstimatedKgHr:a.fuelFlowEstimatedKgHr??null,load:a.load??null,fuelPath:a.fuelPath??null,
+    source:'ISN13_18_APU_TRAINING_MODEL'},running===null?'UNKNOWN':'VALID','TRAINING_SCENARIO');
+  }
+  const pumps=sample.pack()?.state?.pumps;
+  const actualPumps=items=>Object.fromEntries(Object.entries(items??{}).map(([id,p])=>[id,{
+   operating:bool(p.operating),failed:bool(p.failed),powered:bool(p.powered),lowPressure:bool(p.lowPressure),
+   powerEvidence:p.powerEvidence??null,autoStopped:bool(p.autoStopped)}]));
+  // The isolated OH17 test lab is NOT an authoritative live aircraft model.
+  if(ecu.hydraulics){
+   send('HYDRAULICS','hydraulics.state',{...ecu.hydraulics,engineDrivenPressure:ecu.hydraulics,
+    pumps:actualPumps(Object.fromEntries(Object.entries(pumps??{}).filter(([id])=>id.startsWith('hyd.')))),
+    source:'ISN13_18_ENGINE_DRIVEN_PRESSURE_AND_EVALUATED_PUMPS',totalSystemPressureVerified:false},'TRAINING_SCENARIO');
+  }
+  const fuel=ecu.fuel?.system;
+  const fuelPumps=fuel?.pumps??Object.fromEntries(Object.entries(pumps??{}).filter(([id])=>id.startsWith('fuel.')));
+  if(Object.keys(fuelPumps).length)
+   send('FUEL','fuel.pumps',{observations:actualPumps(fuelPumps),valves:fuel?.valves??null,
+    source:fuel?'ATA28_FUEL_SYSTEM_OWNER':'ISN_EVALUATED_PUMP_OUTPUT'},'TRAINING_SCENARIO');
  }
  function fuelQuantity(sample){
   const fuel=sample.ecu()?.fuel;
@@ -176,14 +201,18 @@
     source:scenario?'FLIGHT_SCENARIO_INSTRUCTOR_OVERRIDE':'ISN13_18_TRAINING_FLIGHT_CONTEXT'},'TRAINING_SCENARIO');
   }
  }
- function pneumatics(){
-  const start=root.B737ISNCockpitV1?.getStartState?.();
-  const bleed=start?.bleed;
-  const duct=root.B737UnifiedDuctPressureNeedles?.getState?.()?.lastLive;
-  const pressure=Number.isFinite(duct?.L)&&Number.isFinite(duct?.R)?{L:duct.L,R:duct.R}:null;
-  if(bleed&&typeof bleed==='object')send('PNEUMATICS','pneumatics.state',{
-   bleedValveObservations:bleed,ductPressurePsi:pressure,
-   ductPressureVerified:false,source:pressure?'ISN_AND_DUCT_PRESSURE_TRAINING_MODEL':'ISN_START_CHAIN_DISCRETES'},'TRAINING_SCENARIO');
+ function pneumatics(sample){
+  const out=sample.pneumatic(),duct=root.B737UnifiedDuctPressureNeedles?.getState?.()?.lastLive;
+  const pressure=out&&Number.isFinite(duct?.L)&&Number.isFinite(duct?.R)?{L:duct.L,R:duct.R}:null;
+  const packs=out?.pack?Object.fromEntries(['L','R'].map(side=>{const p=out.pack[side];return [side,{
+   operational:bool(p?.operational),flow:p?.flow??null,tripOff:bool(p?.tripOff),failed:bool(p?.failed)}]})):null;
+  const bleed=out?.bleed??null;
+  publishEvidence('PNEUMATICS','pneumatics.state',{
+   bleedValveObservations:bleed,pack:packs,recircFanRunning:bool(out?.recircFanRunning),
+   ductPressurePsi:pressure,ductPressureQuality:duct?.quality??null,unknownLoads:duct?.unknownLoads??null,
+   ductPressureVerified:false,
+   source:'EXISTING_PNEUMATICS_V6_AND_DUCT_MODEL'},out?'VALID':'UNKNOWN','TRAINING_SCENARIO',
+   out?null:'PNEUMATIC_OWNER_UNAVAILABLE');
  }
  function publishEvidence(owner,topic,value,quality,origin,reason=null){
   // Do not steal ownership from an explicitly connected external source.
@@ -191,23 +220,32 @@
   try{return getOwner(owner).publish(topic,value,{quality,origin,reason});}
   catch(e){faults.push({owner,topic,error:String(e.message||e)});if(faults.length>32)faults.shift();return null;}
  }
- function overheadAntiIce(){
-  let toggles;
-  try{toggles=root.document?.getElementById?.('overheadFrame')?.contentWindow?.B737OverheadToggles?.getState?.();}
-  catch(_){}
-  const read=id=>{const v=toggles?.[id];return v==='ON'?true:v==='OFF'?false:null;};
-  return {engine1:read('engine-anti-ice-1'),engine2:read('engine-anti-ice-2'),wing:read('wing-anti-ice')};
- }
- function antiice(){
+ function antiice(sample){
   const heat=root.B737WindowHeatUnifiedV1?.getOutput?.();
   const tat=root.B737TATProbeUnifiedV1?.getOutput?.();
-  const sw=overheadAntiIce();
-  if(!heat&&!tat&&Object.values(sw).every(v=>v===null))return;
-  send('ANTIICE','antiice.state',{windowHeat:heat||null,
-   tatProbeHeater:tat||null,engineAntiIce:{engine1:sw.engine1,engine2:sw.engine2},
-   wingAntiIce:sw.wing,switches:sw,feedbackVerified:false,
-   semantics:'SWITCH_SELECTION_NOT_VALVE_POSITION',
-   completeness:Object.values(sw).every(v=>v!==null)&&heat&&tat?'SWITCHES_AND_PROBE_CONNECTED':'PARTIAL_SOURCE_EVIDENCE'},'TRAINING_SCENARIO');
+  const alpha=root.B737UnifiedAlphaVaneHeatLiveV1?.get?.();
+  const tai=sample.pneumatic()?.antiIce;
+  const feedback=tai?.schema==='B737_PNEUMATIC_TAI_TRAINING_V1'?tai:null;
+  const summary=c=>({active:bool(c?.active),valveOpen:bool(c?.valveOpen),
+   failed:bool(c?.failed),airAvailable:bool(c?.airAvailable),controlPower:bool(c?.controlPower),reason:c?.reason??null});
+  const engineAntiIce={engine1:bool(feedback?.engine1?.active),engine2:bool(feedback?.engine2?.active)};
+  const wingAntiIce=bool(feedback?.wing?.active);
+  const known=[...Object.values(engineAntiIce),wingAntiIce].every(v=>v!==null);
+  const windowHeat=heat?.channels?{channels:Object.fromEntries(Object.entries(heat.channels).map(([id,c])=>[id,{
+   heaterPower:bool(c.heaterPower),controllerPower:bool(c.controllerPower),heaterFeed:bool(c.heaterFeed),
+   temperatureC:c.temperatureC??null,warningReason:c.warningReason??null,powerInterrupted:bool(c.powerInterrupted),overheat:bool(c.overheatOn)}])),
+   aux:heat.aux?Object.fromEntries(Object.entries(heat.aux).map(([id,c])=>[id,{heaterPower:bool(c.heaterPower),temperatureC:c.temperatureC??null}])):null}:null;
+  const tatProbeHeater=tat?{heaterPower:bool(tat.heaterPower),heatVerified:bool(tat.heatVerified),
+   faults:tat.faults??null,trainingPower:bool(tat.trainingPower)}:null;
+  const alphaVaneHeat=alpha?.channels?Object.fromEntries(Object.entries(alpha.channels).map(([id,c])=>[id,{
+   heaterPower:bool(c.heaterPower),heaterCurrentDetected:bool(c.heaterCurrentDetected),failure:c.failure??null}])):null;
+  publishEvidence('ANTIICE','antiice.state',{windowHeat,tatProbeHeater,alphaVaneHeat,
+   engineAntiIce,wingAntiIce,thermalFeedback:{engine1:summary(feedback?.engine1),engine2:summary(feedback?.engine2),
+   wing:{L:summary(feedback?.wing?.L),R:summary(feedback?.wing?.R)}},
+   feedbackVerified:false,modeledFeedbackAvailable:known,semantics:'EVALUATED_SIMULATOR_SYSTEM_OUTPUT_NOT_SWITCH_POSITION',
+   source:feedback?.schema??null,limitations:feedback?.limitations??null,
+   completeness:known&&windowHeat&&tatProbeHeater?'CONNECTED_MODELED_OUTPUTS':'PARTIAL_SOURCE_EVIDENCE'},
+   feedback||windowHeat||tatProbeHeater||alphaVaneHeat?'VALID':'UNKNOWN','TRAINING_SCENARIO');
  }
  function tatTemperature(sample){
   const adc=['airdata.adc1','airdata.adc2'].map(t=>network.read(t)).find(r=>r.quality==='VALID'&&Number.isFinite(r.value?.tatC));
@@ -276,6 +314,8 @@
   refreshPending=false;
   const sample={
    ecu:once(snapshotFns.ecu),
+   pack:once(()=>root.B737ISNCockpitV1?.getState?.()),
+   pneumatic:once(()=>root.B737ISNCockpitV1?.getPneumaticOutput?.()),
    scenario:once(()=>{
     const api=root.B737UnifiedFlightScenarioV1;
     return api?.getDiagnostics?.()?.active===true?api.getState?.():null;
@@ -338,7 +378,7 @@
  // Old FMC/IRS frontend and driver remain the authoritative writers.
  // Consume existing change events, with a 250ms health poll for non-event sources.
  for(const event of ['b737:irs-trainer-state','b737:mcp-afds-state','b737:isn-start-indications',
-  'b737:cb-state-change','b737:tat-probe-output','b737:fmc-systems-state','b737:aircraft-profile-change','b737:bus-consumer-snapshot','b737:efis-preset-change']){
+  'b737:cb-state-change','b737:autothrottle-speed-state','b737:tat-probe-output','b737:fmc-systems-state','b737:aircraft-profile-change','b737:bus-consumer-snapshot','b737:efis-preset-change']){
   root.addEventListener(event,scheduleRefresh);
  }
  root.addEventListener('b737:cockpit-mounted',refresh);
