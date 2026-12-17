@@ -12,7 +12,29 @@
  const copy=x=>JSON.parse(JSON.stringify(x));
  const valid=x=>x?.quality==='VALID';
  const coord=v=>v&&Number.isFinite(v.lat)&&v.lat>=-90&&v.lat<=90&&Number.isFinite(v.lon)&&v.lon>=-180&&v.lon<=180;
- function project(network){
+ // FCOM 11.31.1–2 (PDF 1490–91), approach/go-around 1533–35.
+ // This state machine observes the trainer's actual owners; does not drive the FCC.
+ const initialPhase=()=>({phase:null,revision:0,reason:'NO_CONFIRMED_PHASE_HISTORY'});
+ function advancePhase(previous,e={}){
+  const s=previous||initialPhase();
+  if(e.power!==true)return {phase:null,revision:s.revision+(s.phase!==null?1:0),reason:'FMC_POWER_UNAVAILABLE'};
+  if(e.onGround!==true&&e.onGround!==false)return s;
+  const set=(phase,reason)=>phase===s.phase?s:{phase,revision:s.revision+1,reason};
+  if(e.reset===true||s.phase===null){
+   if(e.onGround===true&&e.scenarioPhase!=='LANDING_ROLL')return set('PREFLIGHT','POWERED_ON_GROUND');
+   return set(null,'AIRBORNE_INITIALIZATION_REQUIRES_PHASE_EVIDENCE');
+  }
+  if(s.phase==='FLIGHT_COMPLETE')return e.onGround&&e.newFlight===true?set('PREFLIGHT','NEW_FLIGHT'):s;
+  if(s.phase==='PREFLIGHT'&&e.togaTakeoff===true)return set('TAKEOFF','TOGA_SELECTED');
+  if(s.phase==='TAKEOFF'&&e.climbThrustSelected===true&&e.onGround===false)return set('CLIMB','CLIMB_THRUST_SELECTED');
+  if(s.phase==='CLIMB'&&e.topOfClimb===true&&e.onGround===false)return set('CRUISE','TOP_OF_CLIMB');
+  if(s.phase==='CRUISE'&&e.descentStarted===true&&e.onGround===false)return set('DESCENT','DESCENT_INITIATED');
+  if(s.phase==='DESCENT'&&e.approachEntry===true&&e.onGround===false)return set('APPROACH','SELECTED_APPROACH_ENTRY');
+  if((s.phase==='APPROACH'||s.phase==='DESCENT')&&e.goAround===true&&e.onGround===false)return set('CLIMB','GO_AROUND_ACTIVE_CLIMB');
+  if(['CLIMB','CRUISE','DESCENT','APPROACH','TAKEOFF'].includes(s.phase)&&e.landed===true&&e.onGround===true)return set('FLIGHT_COMPLETE','LANDING_CONFIRMED');
+  return s;
+ }
+ function project(network,phaseState=null){
   const read=t=>network.read(t),inputs=Object.fromEntries(INPUTS.map(t=>[t,read(t)]));
   const issues=[],data={};
   const pick=(arr)=>{
@@ -95,12 +117,30 @@
    forecast.routeRevision===(session.routeRevision??0)?forecast:null;
   const ground=inputs['aircraft.airground'];
   const scenario=host?.B737UnifiedFlightScenarioV1;
-  const scenarioPhase=scenario?.getDiagnostics?.()?.active===true?scenario.getState?.()?.phase??null:null;
+  const frame=scenario?.getDiagnostics?.()?.active===true?scenario.getState?.():null;
+  const scenarioPhase=frame?.phase??null;
   const onGround=valid(ground)&&typeof ground.value?.onGround==='boolean'?ground.value.onGround:null;
   const verticalPhase=current&&live.fmcVerticalValid===true?live.vertical?.phase??null:null;
   // Do not infer an FMC approach/go-around phase from altitude or a generic
   // AIRBORNE label. The source state and planned vertical phase stay distinct.
-  const flightPhase={quality:operational&&onGround!==null?'TRAINING_OBSERVATION':'UNKNOWN',
+  const toga=host?.B737UnifiedTOGACh4V1?.getState?.();
+  const crz=String(session?.active?.CRZ_ALT??'');
+  const match=/^(FL)?(\d{2,5})$/.exec(crz);
+  const cruiseFt=match?Number(match[2])*(match[1]?100:1):null;
+  const altitude=frame?.altitudeFt,vs=frame?.vsFpm??frame?.verticalSpeedFpm;
+  const descentMode=mcp?.value?.verticalMode;
+  const evidence={power:operational,onGround,scenarioPhase,
+   togaTakeoff:toga?.phase==='TO'&&toga.presses>0,
+   climbThrustSelected:toga?.n1SelectedAfterArm===true||toga?.thrustDemand==='CLIMB_LIMIT',
+   topOfClimb:current&&Number.isFinite(altitude)&&Number.isFinite(cruiseFt)&&Math.abs(altitude-cruiseFt)<=50,
+   descentStarted:current&&((verticalPhase==='DESCENT'&&Number.isFinite(vs)&&vs<0)||
+    (['LVL CHG','V/S','VS'].includes(descentMode)&&Number.isFinite(vs)&&vs<0&&Number.isFinite(mcp?.value?.altitudeFt)&&mcp.value.altitudeFt<altitude)),
+   approachEntry:current&&!!live.approachEntry&&Number.isFinite(live.approachEntry.distanceNm)&&live.approachEntry.distanceNm<=2,
+   goAround:toga?.phase==='GA'&&toga.presses>0&&Number.isFinite(frame?.radioAltitudeFt)&&frame.radioAltitudeFt<2000,
+   landed:scenarioPhase==='LANDING_ROLL'&&onGround===true,
+   newFlight:scenarioPhase==='GROUND_READY'&&onGround===true&&session?.routeActivated===true};
+  const phase=advancePhase(phaseState,evidence);
+  const flightPhase={...phase,quality:phase.phase!==null?'TRAINING_OBSERVATION':'UNKNOWN',
    onGround:operational?onGround:null,scenarioPhase:operational?scenarioPhase:null,
    verticalPhase:operational?verticalPhase:null,source:'AIRGROUND_SCENARIO_AND_FCC'};
   data.guidance={routeEvidenceReady:ready||training,canCommandAircraft:false,authority:training?'SIMULATOR_FCC_ONLY':'ADVISORY_ONLY',
@@ -118,12 +158,12 @@
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
-  const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false;
+  const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false,phaseState=initialPhase(),lastValue=null;
   function refresh(){
    if(batchDepth){dirty=true;return null;}
    if(updating)return null;
    updating=true;
-   try{const value=project(network),fingerprint=JSON.stringify(value);
+   try{const value=project(network,phaseState),fingerprint=JSON.stringify(value);phaseState={phase:value.flightPhase.phase,revision:value.flightPhase.revision,reason:value.flightPhase.reason};lastValue=value;
     if(previous!==fingerprint||network.read('fmc.computed').quality!=='VALID'){previous=fingerprint;out.publish('fmc.computed',value,{origin:'TRAINING_SCENARIO'});}
     return value;
    }finally{updating=false;}
@@ -138,7 +178,7 @@
   }
   const unsub=network.subscribe('*',msg=>{if(msg.topic!=='fmc.computed')refresh();},{replay:false});
   refresh();
-  return Object.freeze({refresh,batch,getState:()=>copy(project(network)),disconnect:unsub});
+  return Object.freeze({refresh,batch,getState:()=>copy(lastValue??project(network,phaseState)),disconnect:unsub});
  }
- return Object.freeze({INPUTS,project,connect});
+ return Object.freeze({INPUTS,project,connect,initialPhase,advancePhase});
 });
