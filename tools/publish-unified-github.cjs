@@ -24,7 +24,7 @@ function standalone(html,peerBuild='local-p2p-v4'){
  if(html.includes('ata24-review-gateway-production.up.railway.app'))throw Error('Railway redirect survived');
  return html;
 }
-// Private, owner-supplied AIRAC JSON stays on this browser/device.
+// Ship only the compiled public NavRTE source. Never access a private bank here.
 function installLocalNavdata(bytes){
  const file='engine/fmc/iran-navdata-client-v2.js';
  let js=bytes.get(file).toString('utf8');
@@ -39,87 +39,44 @@ function installLocalNavdata(bytes){
  change("   let enrouteLookup=null,enroutePromise=null;\n   function preloadEnroute(){\n    if(enrouteLookup)return Promise.resolve(true);\n    if(!enroutePromise)enroutePromise=root.fetch('/api/iran-navdata/enroute-reference',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}}).then(async response=>{if(!response.ok)throw Error('ENROUTE UNAVAILABLE');enrouteLookup=createEnrouteLookup(await response.json());return true;}).catch(()=>{enroutePromise=null;return false;});\n    return enroutePromise;\n   }","   const enrouteLookup=localLookup;\n   function preloadEnroute(){return Promise.resolve(true);}");
  change("   status('AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING');","   status('CONNECTED · AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING ONLY');");
  change("  }catch(e){status('AIRAC 2611 connection failed: '+e.message);}","  }catch(e){installed=false;shared.setConnected(false);status('AIRAC 2611 connection failed: '+e.message);}finally{connectionPending=false;}");
- const ui=`
- function database(action,value){
-  return new Promise((resolve,reject)=>{
-   if(!root.indexedDB){reject(Error('Browser storage unavailable'));return;}
-   const req=root.indexedDB.open('b737-unified-private-navdata-v1',1);
-   req.onupgradeneeded=()=>req.result.createObjectStore('banks');
-   req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Browser storage blocked'));
-   req.onsuccess=()=>{
-    const db=req.result;
-    try{
-     const tx=db.transaction('banks',action==='get'?'readonly':'readwrite'),store=tx.objectStore('banks');
-     const op=action==='get'?store.get(CYCLE):action==='put'?store.put(value,CYCLE):store.delete(CYCLE);
-     tx.oncomplete=()=>{db.close();resolve(op.result);};
-     tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||Error('Browser storage failed'));};
-    }catch(e){db.close();reject(e);}
-   };
-  });
- }
- function validateLocal(data){
-  if(data?.schema!=='UNIFIED_IRAN_NAVDATA_V2'||data.cycle!==CYCLE||data.training_only!==true||
-     !Array.isArray(data.enroute?.airports)||data.enroute.metadata?.cycle!==CYCLE)throw Error('INVALID AIRAC 2611 FILE');
-  const catalogue=createCatalog(data);
-  createEnrouteLookup(data);
-  for(const icao of ['OIII','OIFM','OIMM','OISS']){
-   const a=catalogue.airports[icao];
-   if(!a.airport.published_runways.length||['SID','STAR','APP'].some(k=>!a.kinds[k].size))throw Error('INCOMPLETE PROCEDURES '+icao);
-  }
-  return data;
- }
- async function setupLocal(){
-  const button=doc.createElement('button');button.type='button';button.id='localNavdataOpen';button.className='toolbar-button';button.textContent='NAV DATA';
-  const header=doc.querySelector('.unified-minimal-header .header-settings');
-  if(header)header.append(button);else {button.style.cssText='position:fixed;bottom:12px;right:12px;z-index:2000';doc.body.append(button);}
-  const dialog=doc.createElement('dialog');dialog.id='localNavdataDialog';dialog.style.cssText='max-width:min(420px,90vw);padding:20px;background:#102633;color:#e9f4f8;border:1px solid #6b9db0;border-radius:10px';
-  const heading=doc.createElement('h2');heading.textContent='Private NAV DATA';
-  const help=doc.createElement('p');help.textContent='Select your private Unified_Private_NAVDATA_2611.json. Stored only in this browser; never uploaded. Training reference only.';
-  const info=doc.createElement('p');info.id='localNavdataStatus';info.setAttribute('role','status');
-  const input=doc.createElement('input');input.type='file';input.accept='.json,application/json';input.setAttribute('aria-label','Private AIRAC JSON');input.disabled=true;
-  const clear=doc.createElement('button');clear.type='button';clear.textContent='Remove local NAV DATA';clear.disabled=true;
-  const close=doc.createElement('button');close.type='button';close.textContent='Close';
-  dialog.append(heading,help,info,input,doc.createElement('hr'),clear,close);doc.body.append(dialog);
-  button.onclick=()=>{if(localBank&&!installed){attempts=0;void connect();}if(!dialog.open)dialog.showModal();};
-  close.onclick=()=>dialog.close();
-  input.onchange=async()=>{
-   const f=input.files?.[0];if(!f)return;
-   input.disabled=true;clear.disabled=true;
+ const catalogPath='engine/fmc/navrte-2611-v1.json';
+ const archive=execFileSync('curl',['--fail','--silent','--show-error','--location','--retry','2','--max-time','45',
+  'https://raw.githubusercontent.com/mahmet737ng-gif/unified-navrte-2611/2ee886fa9de79e784281cfaa6f193de4877585c9/NavRTE.zip'],
+  {maxBuffer:9*1024*1024});
+ const bank=execFileSync('python3',[path.join(ROOT,'tools/public-navrte/compile.py')],
+  {input:archive,maxBuffer:4*1024*1024,stdio:['pipe','pipe','inherit']});
+ bytes.set(catalogPath,bank);
+ const identity=crypto.createHash('sha256').update(bank).digest('hex').slice(0,20);
+ change("source:'PRIVATE_BROWSER_AIRAC_2611'","source:'PUBLIC_NAVRTE_AIRAC_2611'");
+ change("FMC NOT READY - reopen NAV DATA to retry","FMC NOT READY · RELOAD UNIFIED");
+ const setup=`
+ const catalogueURL=new URL('./navrte-2611-v1.json?v=${identity}',doc.currentScript.src);
+ async function loadPublishedNavdata(){
+  status('LOADING AIRAC 2611');
+  for(let attempt=0;attempt<3;attempt++){
    try{
-    if(f.size>20*1024*1024)throw Error('FILE TOO LARGE');
-    const data=validateLocal(JSON.parse(await f.text()));
-    localBank=data;attempts=0;
-    let saved=true;try{await database('put',data);}catch(_){saved=false;}
-    await connect();
-    if(installed&&!saved)status('CONNECTED · session only; browser storage unavailable');
-   }catch(e){status('IMPORT FAILED: '+e.message);}
-   finally{input.value='';input.disabled=installed||!!localBank;clear.disabled=!localBank;}
-  };
-  clear.onclick=async()=>{
-   if(!root.confirm('Remove this device’s NAV DATA and reload Unified?'))return;
-   try{await database('delete');localBank=null;root.location.reload();}
-   catch(e){status('REMOVE FAILED: '+e.message);}
-  };
-  status('CHECKING LOCAL NAV DATA');
-  try{const saved=await database('get');if(saved){localBank=validateLocal(saved);await connect();}else status('NAV DATA NOT INSTALLED · select private AIRAC JSON');}
-  catch(e){status('NAV DATA NOT INSTALLED · select private AIRAC JSON');}
-  finally{input.disabled=!!localBank;clear.disabled=!localBank;}
+    const reply=await root.fetch(catalogueURL,{credentials:'same-origin',redirect:'error',headers:{Accept:'application/json'}});
+    if(!reply.ok)throw Error('NAV DATA HTTP '+reply.status);
+    const data=await reply.json();
+    if(data?.source_sha256!=='0d5e4158d13dcd8ce92cc05b155d17488f360981a09bdf1836ecc2110f4864a5'||
+       data?.schema!=='UNIFIED_IRAN_NAVDATA_V2'||data.cycle!==CYCLE||data.training_only!==true||
+       data.enroute?.metadata?.cycle!==CYCLE||!Array.isArray(data.enroute.airports))throw Error('INVALID PUBLIC NAV DATA');
+    localBank=data;await connect();return;
+   }catch(e){
+    if(attempt===2){status('AIRAC 2611 UNAVAILABLE: '+e.message);return;}
+    await new Promise(resolve=>root.setTimeout(resolve,300*(attempt+1)));
+   }
+  }
  }
- if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>void setupLocal(),{once:true});else void setupLocal();
+ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>void loadPublishedNavdata(),{once:true});
+ else void loadPublishedNavdata();
  `;
- change(" if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>root.setTimeout(connect,0),{once:true});else root.setTimeout(connect,0);",ui);
- if(js.includes('root.fetch(')||!js.includes('PRIVATE_BROWSER_AIRAC_2611'))throw Error('Local NAV DATA still has a network dependency');
+ change(" if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',()=>root.setTimeout(connect,0),{once:true});else root.setTimeout(connect,0);",setup);
+ if((js.match(/root\.fetch\(/g)||[]).length!==1||!js.includes('PUBLIC_NAVRTE_AIRAC_2611'))throw Error('Unexpected public NAV DATA network dependency');
  new Function(js);
  bytes.set(file,Buffer.from(js));
- // The legacy workspace intentionally hides the old instructor NAV DATA
- // shortcut. Do not hide the distinct browser-local AIRAC import control.
- const workspace=COCKPIT+'desktop-bundle-c0721da98ea446b1.js';
- const script=bytes.get(workspace).toString('utf8');
- const marker="if(node===b||node.id==='flightScenarioHeader'||node.id==='inspectorToggle'||node.id==='aircraftSettingsOpen')return;";
- const updated=exact(script,marker,marker.replace("if(node===b","if(node.id==='localNavdataOpen'||node===b"));
- new Function(updated);
- bytes.set(workspace,Buffer.from(updated));
 }
+
 function localPaths(html){
  return html.replace(/(\b(?:src|href)=["'])\/(?!\/)(?=(?:panel-mosaic-lab|cdu-standalone-v6|assets|engine|audio|audio-lab|cb-panel-lab|efis-display-lab|flight-controls-panel)\/)/g,'$1'+PROJECT);
 }
@@ -248,6 +205,10 @@ function publish(){
   require('./ch11-cdu/overlay.cjs').install({bytes,root:ROOT});
   require('./ch11-cdu/qrh-oei-build.cjs').install({bytes,root:ROOT});
   installLocalNavdata(bytes);
+  const navScript='engine/fmc/iran-navdata-client-v2.js';
+  const navRev=crypto.createHash('sha256').update(bytes.get(navScript)).digest('hex').slice(0,16);
+  bytes.set(entry,Buffer.from(bytes.get(entry).toString('utf8').replace(/(iran-navdata-client-v2\.js)(\?[^"']*)?/,(_m,file,q)=>file+(q?q+'&amp;':'?')+'navRev='+navRev)));
+
   const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
   console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));
   bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||w.dataset.stage==='setup'){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<12000||link)return;link=document.createElement('a');link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
@@ -312,4 +273,4 @@ function publish(){
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 if(require.main===module)publish();
-module.exports={standalone,localPaths,publish};
+module.exports={standalone,localPaths,publish,installLocalNavdata};
