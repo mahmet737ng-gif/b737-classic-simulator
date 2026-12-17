@@ -302,6 +302,7 @@
   if(s.navdbPending){delete s.navdbPending;delete s.navdbStage;}
  }
  function invoke(s,pages,key,core){
+  if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;
   const rte=RTE.has(s.page),legPage=s.page==='LEGS';
   if(key==='NEXT_PAGE'||key==='PREV_PAGE'){
    const change=key==='NEXT_PAGE'?1:-1;
@@ -433,6 +434,7 @@
   return {title:flight+'PROGRESS',number,count:3,rows};
  }
  function view(s){
+  const performance=root?.CDU_CH11_PERFORMANCE_PAGES?.view(s);if(performance)return performance;
   if(RTE.has(s.page))return route(s);
   if(s.page==='LEGS')return legs(s);
   if(s.page==='PROG'||s.page==='PROG2')return progress(s);
