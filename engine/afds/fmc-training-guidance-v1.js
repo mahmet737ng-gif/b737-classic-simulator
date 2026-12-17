@@ -135,10 +135,13 @@
   const range=Math.max(190,Math.min(rangeCas,casAtMach(.70,ft)));
   const fast=Math.max(range,Math.min(320,casAtMach(.80,ft)));
   const econ=clamp(range+(fast-range)*d.ci/200+Math.max(0,wind)*.07-Math.max(0,-wind)*.035,range,Math.max(range,fast));
-  let target=manual!==null?Math.min(manual,340,casAtMach(.82,ft)):clamp(econ,b.min,b.max);
+  const lrc=phase==='CRUISE'&&a.CRZ_MODE==='LRC'&&manual===null;
+  const lrcData=lrc?globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt})?.lrc(ft,d.gw):null;
+  if(lrc&&!finite(lrcData?.iasKt))return null;
+  let target=manual!==null?Math.min(manual,340,casAtMach(.82,ft)):lrc?clamp(lrcData.iasKt,b.min,b.max):clamp(econ,b.min,b.max);
   const cap=speedCap(a,phase,ft,leg);
   target=Math.min(target,cap);
-  return {targetKt:Math.round(target),limitKt:finite(cap)?cap:null,source:manual!==null?'MANUAL':'ECON_TRAINING',bounds:b,wind};
+  return {targetKt:Math.round(target),limitKt:finite(cap)?cap:null,source:manual!==null?'MANUAL':lrc?'LRC':'ECON_TRAINING',bounds:b,wind};
  }
  const forecastCache=new WeakMap();
  function conditionalFix(prev,l,prevFt,d,conditions,provider){
@@ -190,7 +193,8 @@
   const terminal=legs.at(-1),runwayHeight=/^RW(?:Y)?\d{2}[LRC]?$/i.test(terminal?.ident||'')?api.limits(terminal.constraint):null;
   const endFt=complete&&runwayHeight&&runwayHeight.lo===runwayHeight.hi&&Math.abs(runwayHeight.lo-(elevation??runwayHeight.lo))<=150?runwayHeight.lo:elevation??0;
   const descentWinds=[1,2,3].map(n=>{const h=alt(a['DESC_ALT'+n])?.ft,w=/^(\d{1,3})\/(\d{1,3})$/.exec(String(a['DESC_WIND'+n]||''));return finite(h)&&w&&+w[1]<=360&&+w[2]<=250?{altitudeFt:h,from:+w[1]%360,kt:+w[2]}:null;}).filter(Boolean);
-  const value=api.solve({descentWinds,legs,startPoint:frame,startFt:frame.altitudeFt,endFt,crz:d.crz,gw:d.gw,fuelKg:d.fuelKg,ci:d.ci,isa:d.isa,windFromDeg:d.windFromDeg,windKt:d.windKt,transitionAltitudeFt:d.transitionAltitudeFt,nowMs:conditions.utcMs,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,engines:conditions.engines,computeTrip:frame.airborne===false,complete,reservesKg:d.res*1000,onGround:frame.airborne===false,assumedDestinationAltitude:elevation===undefined,
+  const stepWind=/^(\d{1,3})\/(\d{1,3})$/.exec(a.CRZ_STEP_WIND||'');
+  const value=api.solve({stepAltitudeFt:alt(a.CRZ_STEP)?.ft??null,rtaActive:!!(a.RTA_WPT&&a.RTA_TIME),stepWind:stepWind?{from:+stepWind[1]%360,kt:+stepWind[2]}:null,descentWinds,legs,startPoint:frame,startFt:frame.altitudeFt,endFt,crz:d.crz,gw:d.gw,fuelKg:d.fuelKg,ci:d.ci,isa:d.isa,windFromDeg:d.windFromDeg,windKt:d.windKt,transitionAltitudeFt:d.transitionAltitudeFt,nowMs:conditions.utcMs,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,engines:conditions.engines,computeTrip:frame.airborne===false,complete,reservesKg:d.res*1000,onGround:frame.airborne===false,assumedDestinationAltitude:elevation===undefined,
    speedAt:(phase,ft,course,weight,restriction)=>phaseSpeed(a,{...d,gw:weight},phase,ft,course,{speed:restriction?.speed})})??empty;
   if(stopReason)value.routeStopReason=stopReason;forecastCache.set(plan,{key,value});return value;
  }

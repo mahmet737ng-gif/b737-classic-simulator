@@ -46,7 +46,33 @@
   ];
   return {title,number:1,count:1,rows};
  }
+ const cruiseKeys=['CRZ_ALT','CRZ_SPEED','CRZ_MODE','CRZ_STEP','CRZ_STEP_WIND'];
+ function stepEligible(s){
+  const p=s.fmcPageInputs?.trainingPerformance,phase=s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase;
+  return s.routeActivated===true&&p?.quality==='TRAINING_ESTIMATE'&&p.origin===s.active?.ORIGIN&&p.dest===s.active?.DEST&&p.routeRevision===(s.routeRevision??0)&&phase==='CRUISE'&&finite(p.topOfDescent?.distanceNm)&&p.topOfDescent.distanceNm>=100&&!s.active.RTA_WPT;
+ }
+ const shortFL=n=>finite(n)?String(Math.round(n/100)).padStart(3,'0'):'---';
+ function crzView(s){
+  const p=validForecast(s),mod=cruiseKeys.some(k=>has(s.pending,k)),eligible=stepEligible(s),step=eligible?p?.stepForecast:null;
+  const mode=entered(s,'CRZ_MODE'),manual=entered(s,'CRZ_SPEED'),label=manual?(/^\./.test(manual)?'M'+manual:manual+'KT'):mode==='LRC'?'LRC':'ECON';
+  const active=(s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase)==='CRUISE',alt=entered(s,'CRZ_ALT');
+  const actual=s.fmcPageInputs?.motion,est=wind(entered(s,'CRZ_STEP_WIND')),w=est||((finite(actual?.windFromDeg)&&finite(actual?.windKt))?{from:actual.windFromDeg,kt:actual.windKt}:null);
+  const target=manual||(finite(p?.phaseSpeeds?.CRUISE)?whole(p.phaseSpeeds.CRUISE):'');
+  const fuel=step?.fuelAtDestinationKg??p?.fuelAtDestinationKg;
+  const point=step&&finite(step.distanceNm)?step.distanceNm<.05&&step.savingsPct>0?'NOW':stamp(step):'';
+  const savings=step&&finite(step.savingsPct)?Math.abs(step.savingsPct).toFixed(1)+'%':'';
+  const opt=finite(p?.optimumAltitudeFt)||finite(p?.maximumOperatingAltitudeFt)?'FL'+shortFL(p?.optimumAltitudeFt)+'/'+shortFL(p?.maximumOperatingAltitudeFt):'';
+  const rows=[
+   {...pair('CRZ ALT',alt,eligible?'STEP':'',eligible?entered(s,'CRZ_STEP')||'-----':''),centerLabel:'OPT/MAX',centerValue:opt},
+   pair('TGT SPD',target,step?'STEP POINT':'TO T/D',step?point:stamp(p?.topOfDescent)),
+   pair('TURB N1','',est?'EST WIND':'ACTUAL WIND',wd(w)),
+   pair('FUEL AT '+(s.active?.DEST||'DEST'),finite(fuel)?(step?'W/STEP ':'')+(fuel/1000).toFixed(1):'',step?(step.savingsPct>=0?'SAVINGS':'PENALTY'):'',savings),
+   pair('',label==='ECON'?'<LRC':'<ECON','','ENG OUT>'),
+   pair('',mod?'<ERASE':'','','RTA>')
+  ];return {title:(mod?'MOD ':active?'ACT ':'')+label+' CRZ',number:1,count:1,rows};
+ }
  function view(s){
+  if(['CRZ','CRZ_LRC'].includes(s.page))return crzView(s);
   if(s.page==='DES')return desView(s);
   if(s.page!=='DES_FORECAST')return null;
   const mod=keys.some(k=>has(s.pending,k)&&s.pending[k]!==s.active?.[k]);
@@ -72,6 +98,28 @@
  function invoke(s,pages,key,core){
   // EXEC validation applies even after leaving the forecast page.
   if(key==='EXEC'&&keys.some(k=>has(s.pending,k)))return !normalize(s,core);
+  if(['CRZ','CRZ_LRC'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
+   const input=String(s.scratch||'').trim().toUpperCase(),clear=()=>{s.scratch='';s.message='';return true;},invalid=()=>{core.addMessage(s,'INVALID ENTRY');return true;};
+   if(key==='LSK_L1'){if(!input){s.scratch=entered(s,'CRZ_ALT');return true;}const h=altitude(input);if(h===null||h<1000||h%100)return invalid();put(s,'CRZ_ALT',fl(h));return clear();}
+   if(key==='LSK_L2'){core.field(s,{field:'CRZ_SPEED',format:'IASMACH'});if(input&&!s.scratch&&!s.message)put(s,'CRZ_MODE','');return true;}
+   if(key==='LSK_R1'){
+    if(input==='DELETE'){put(s,'CRZ_STEP','');return clear();}
+    if(!stepEligible(s)){core.addMessage(s,'KEY INACTIVE');return true;}
+    if(!input){s.scratch=entered(s,'CRZ_STEP');return true;}
+    const h=altitude(input),current=altitude(entered(s,'CRZ_ALT'));if(h===null||current===null||h<=current||h%100)return invalid();
+    put(s,'CRZ_STEP',fl(h));return clear();
+   }
+   if(key==='LSK_R3'){
+    if(input==='DELETE'){put(s,'CRZ_STEP_WIND','');return clear();}
+    if(!input){s.scratch=entered(s,'CRZ_STEP_WIND')||crzView(s).rows[2].valueR.replace('°','');return true;}
+    const w=wind(input);if(!w)return invalid();put(s,'CRZ_STEP_WIND',String(w.from).padStart(3,'0')+'/'+w.kt);return clear();
+   }
+   if(key==='LSK_L5'){const econ=!entered(s,'CRZ_SPEED')&&entered(s,'CRZ_MODE')!=='LRC';put(s,'CRZ_SPEED','');put(s,'CRZ_MODE',econ?'LRC':'');return clear();}
+   if(key==='LSK_R5'){core.choose(s,pages,'ENG_OUT');return true;}
+   if(key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
+   if(key==='LSK_L6'){for(const k of cruiseKeys)delete s.pending[k];return clear();}
+   core.addMessage(s,'KEY INACTIVE');return true;
+  }
   if(s.page==='DES'&&/^LSK_[LR][1-6]$/.test(key)){
    const input=String(s.scratch||'').trim().toUpperCase();
    if(key==='LSK_L2'){core.field(s,{field:'DES_SPEED',format:'IASMACH'});return true;}

@@ -43,7 +43,7 @@
    if(!f(v)||v<=0){const wf=clamp(mass/55000,.65,1.5);v=(phase==="CLIMB"?3800:phase==="DESCENT"?1250:2450+2*ci)*wf*(engines/2);kind=phase==="DESCENT"?"IDLE_DESCENT_TRAINING_MODEL":"PHASE_FUEL_TRAINING_MODEL";}
    return {kgHr:v,source:kind};
   }
-  function speed(phase,ft,course,mass,base){if(base?.source==="MANUAL")return base.targetKt;if(phase==="CRUISE"){const l=lrc(ft,mass);if(l){const value=l.iasKt+(ci/200-.4)*18;return clamp(value,base?.bounds?.min??180,base?.bounds?.max??340);}}return f(base?.targetKt)?base.targetKt:null;}
+  function speed(phase,ft,course,mass,base){if(base?.source==="MANUAL"||base?.source==="LRC")return base.targetKt;if(phase==="CRUISE"){const l=lrc(ft,mass);if(l){const value=l.iasKt+(ci/200-.4)*18;return clamp(value,base?.bounds?.min??180,base?.bounds?.max??340);}}return f(base?.targetKt)?base.targetKt:null;}
   function tripAltitude(total,startFt,endFt){if(!f(total)||total<=0)return null;const lim=altitudeLimits(),cap=Math.min(37000,lim.maximumOperatingAltitudeFt??37000);let best=null;
    for(let h=10000;h<=cap;h+=1000){const climb=Math.max(0,climbAirNm(h)-climbAirNm(startFt)),des=Math.max(0,descentAirNm(h)-descentAirNm(endFt));if(climb+des>total)continue;const l=lrc(h,weight),gs=l?Math.max(120,450*l.mach/.745-wind*.2):370,cruise=total-climb-des,time=climb/310+cruise/gs+des/310,kg=climb/310*fuelFlow("CLIMB",h/2,250,.6,weight).kgHr+cruise/gs*fuelFlow("CRUISE",h,l?.iasKt??280,l?.mach??.74,weight).kgHr+des/310*fuelFlow("DESCENT",h/2,250,.6,weight).kgHr,cost=kg+ci*12*time;if(!best||cost<best.cost)best={altitudeFt:h,cost};}
    return best?.altitudeFt??null;}

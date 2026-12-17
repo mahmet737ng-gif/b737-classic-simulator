@@ -125,7 +125,7 @@ jobs:
           node --check engine/afds/fma-mode-engine-v1.js
           node engine/afds/fma-mode-engine-v1.test.cjs
           node --test tests/afds-unified-ch4-regression.test.cjs
-          node --test engine/integration/tests/fmc-central-projection.test.cjs engine/integration/tests/fmc-flight-phase.test.cjs engine/runtime/tests/avionics-data-network-v1.test.cjs cdu-standalone-v6/tests/ch11-descent-forecast-v1.test.cjs cdu-standalone-v6/tests/ch11-descent-view-v1.test.cjs
+          node --test engine/integration/tests/fmc-central-projection.test.cjs engine/integration/tests/fmc-flight-phase.test.cjs engine/runtime/tests/avionics-data-network-v1.test.cjs cdu-standalone-v6/tests/ch11-descent-forecast-v1.test.cjs cdu-standalone-v6/tests/ch11-descent-view-v1.test.cjs cdu-standalone-v6/tests/ch11-rte-data-wind-v1.test.cjs cdu-standalone-v6/tests/ch11-cruise-view-v1.test.cjs
           node engine/afds/mcp-cws-axis-v1.test.cjs
           node engine/afds/mcp-cws-flight-evidence-v1.test.cjs
           node engine/afds/mcp-exclusive-modes-v1.test.cjs
