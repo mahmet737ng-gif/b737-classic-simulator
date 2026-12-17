@@ -1,0 +1,1314 @@
+{
+  "schema": "B737_CH11_CRUISE_DESCENT_ARRANGEMENT_AUDIT_V1",
+  "effectivity": "EP-FSI training layout, exact installed software/equipment not established",
+  "source": "Private FCOM Ch11 PDF page text + current V6 static definitions",
+  "imageAudit": "BLOCKED: PDF image read failed; no pixel review performed",
+  "runtimeAudit": "NOT_PERFORMED: static definitions can differ from specialized live renderer",
+  "policy": "One chosen layout per page family; real subpages and modes preserved; alternate descriptions retained as evidence, not merged into UI; no hardware/font edits",
+  "families": [
+    {
+      "family": "LEGS",
+      "states": [
+        "LEGS"
+      ],
+      "reference": [
+        1677,
+        1687,
+        1690
+      ],
+      "choice": "MENU CDU active-row direct/intercept; RTE DATA label",
+      "excluded": [
+        1691,
+        1692,
+        1693,
+        1694,
+        1695
+      ],
+      "expected": [
+        "5 waypoint rows with shared sequence",
+        "ACT/MOD and ERASE",
+        "Gap boxes",
+        "INTC CRS",
+        "PLAN CTR STEP",
+        "RTE DATA"
+      ],
+      "gaps": [
+        "Static definition shows four waypoint rows and navigation shortcuts; check specialized live renderer before modifying."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "LEGS",
+          "title": "RTE LEGS",
+          "pageCount": 2,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "1ST WAYPOINT",
+              "field": "WPT1"
+            },
+            {
+              "lsk": "R1",
+              "label": "SPD/ALT",
+              "field": "WPT1_CONSTRAINT"
+            },
+            {
+              "lsk": "L2",
+              "label": "2ND WAYPOINT",
+              "field": "WPT2"
+            },
+            {
+              "lsk": "R2",
+              "label": "SPD/ALT",
+              "field": "WPT2_CONSTRAINT"
+            },
+            {
+              "lsk": "L3",
+              "label": "3RD WAYPOINT",
+              "field": "WPT3"
+            },
+            {
+              "lsk": "R3",
+              "label": "SPD/ALT",
+              "field": "WPT3_CONSTRAINT"
+            },
+            {
+              "lsk": "L4",
+              "label": "4TH WAYPOINT",
+              "field": "WPT4"
+            },
+            {
+              "lsk": "R4",
+              "label": "SPD/ALT",
+              "field": "WPT4_CONSTRAINT"
+            },
+            {
+              "lsk": "L5",
+              "label": "<OFFSET",
+              "field": null
+            },
+            {
+              "lsk": "R5",
+              "label": "RTE DATA>",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<RTE",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "PROGRESS>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "SELECT_DESIRED_WPT",
+      "states": [],
+      "reference": [
+        1697,
+        1698
+      ],
+      "choice": "Identifier/coordinates/type/frequency list",
+      "excluded": [
+        1699
+      ],
+      "expected": [
+        "Duplicate candidate list",
+        "Select exact candidate",
+        "Return to initiating LSK"
+      ],
+      "gaps": [
+        "No separate state in static registry; check dynamic popup."
+      ],
+      "status": "PROVISIONAL",
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": []
+    },
+    {
+      "family": "OFFSET",
+      "states": [
+        "OFFSET"
+      ],
+      "reference": [
+        1700,
+        1701
+      ],
+      "choice": "Single lateral offset form",
+      "expected": [
+        "Offset direction/distance",
+        "Start waypoint",
+        "End waypoint",
+        "MOD/EXEC/ERASE"
+      ],
+      "gaps": [
+        "Static START and END have no field IDs; validate dynamic implementation."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "OFFSET",
+          "title": "OFFSET",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "OFFSET",
+              "field": "OFFSET"
+            },
+            {
+              "lsk": "R1",
+              "label": "LNAV",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "START",
+              "field": null
+            },
+            {
+              "lsk": "R2",
+              "label": "END",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<LEGS",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "INDEX>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "CRZ",
+      "states": [
+        "CRZ",
+        "CRZ_LRC"
+      ],
+      "reference": [
+        1703,
+        1704,
+        1705,
+        1706,
+        1707,
+        1708,
+        1709,
+        1710
+      ],
+      "choice": "One CRZ arrangement; ECON/LRC/manual, STEP, CRZ CLB/DES and RTA are modes",
+      "expected": [
+        "CRZ ALT",
+        "TGT SPD",
+        "TURB N1",
+        "FUEL AT DEST",
+        "OPT/MAX",
+        "STEP",
+        "STEP POINT",
+        "TO T/D",
+        "ACTUAL/EST WIND",
+        "SAVINGS/PENALTY",
+        "TIME ERROR"
+      ],
+      "gaps": [
+        "STEP/STEP POINT/savings absent in static registry.",
+        "CRZ CLB/DES and RTA are not distinct static states; verify dynamic owner."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "CRZ",
+          "title": "ECON CRZ",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "CRZ ALT",
+              "field": "CRZ_ALT"
+            },
+            {
+              "lsk": "R1",
+              "label": "OPT/MAX",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "TGT SPD",
+              "field": "CRZ_SPEED"
+            },
+            {
+              "lsk": "R2",
+              "label": "TO T/D",
+              "field": null
+            },
+            {
+              "lsk": "L3",
+              "label": "TURB N1",
+              "field": null
+            },
+            {
+              "lsk": "R3",
+              "label": "ACTUAL WIND",
+              "field": null
+            },
+            {
+              "lsk": "L4",
+              "label": "FUEL AT DEST",
+              "field": null
+            },
+            {
+              "lsk": "L5",
+              "label": "<LRC",
+              "field": null
+            },
+            {
+              "lsk": "R5",
+              "label": "ENG OUT>",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<RTE DATA",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "DES>",
+              "field": null
+            }
+          ]
+        },
+        {
+          "id": "CRZ_LRC",
+          "title": "LRC CRZ",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "CRZ ALT",
+              "field": "CRZ_ALT"
+            },
+            {
+              "lsk": "R1",
+              "label": "OPT/MAX",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "TGT SPD",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<ECON",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "ENG OUT>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "ENG_OUT",
+      "states": [
+        "ENG_OUT"
+      ],
+      "reference": [
+        1710,
+        1711,
+        1712,
+        1713
+      ],
+      "choice": "Advisory-only LT/RT engine-out arrangement (training scope); do not implement option-specific EXEC behavior until effectivity known",
+      "expected": [
+        "LT/RT ENG OUT",
+        "ENG OUT SPD",
+        "CON N1",
+        "MAX ALT",
+        "ERASE"
+      ],
+      "gaps": [
+        "Existing static ENG OUT is placeholder with ENG FAIL only."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "ENG_OUT",
+          "title": "ENG OUT",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "ENG FAIL",
+              "field": null
+            },
+            {
+              "lsk": "L5",
+              "label": "<ERASE",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<ECON CRZ",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "RTE_DATA",
+      "states": [
+        "RTE_DATA"
+      ],
+      "reference": [
+        1717,
+        1718,
+        1719,
+        1720
+      ],
+      "choice": "Five rows, no ACARS request",
+      "expected": [
+        "Waypoint",
+        "ETA",
+        "Cruise wind",
+        "LEGS"
+      ],
+      "gaps": [
+        "Static definition does not show five matching rows or wind inputs; check specialized renderer."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "RTE_DATA",
+          "title": "RTE DATA",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "TO",
+              "field": null
+            },
+            {
+              "lsk": "R1",
+              "label": "ETA/FUEL",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "WPT",
+              "field": null
+            },
+            {
+              "lsk": "R2",
+              "label": "DIST",
+              "field": null
+            },
+            {
+              "lsk": "L5",
+              "label": "<REF NAV DATA",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<LEGS",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "RTE>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "POS_SHIFT",
+      "states": [
+        "POS_SHIFT"
+      ],
+      "reference": [
+        1721,
+        1722,
+        1724,
+        1725,
+        1728,
+        1732
+      ],
+      "choice": "IRS/radio reference baseline; GPS/dual FMC slots option gated",
+      "excluded": [
+        1723,
+        1726
+      ],
+      "expected": [
+        "IRS L/R",
+        "RADIO",
+        "RNP/ACTUAL",
+        "NAV STATUS",
+        "CANCEL",
+        "UPDATE COMPLETE"
+      ],
+      "gaps": [
+        "Actual source validity and shift transaction need independent runtime test."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "POS_SHIFT",
+          "title": "POS SHIFT",
+          "pageCount": 3,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "IRS-L",
+              "field": null
+            },
+            {
+              "lsk": "R1",
+              "label": "IRS-R",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "-----",
+              "field": null
+            },
+            {
+              "lsk": "R2",
+              "label": "-----",
+              "field": null
+            },
+            {
+              "lsk": "L3",
+              "label": "RNP/ACTUAL",
+              "field": null
+            },
+            {
+              "lsk": "R3",
+              "label": "RADIO",
+              "field": null
+            },
+            {
+              "lsk": "L4",
+              "label": "-----",
+              "field": null
+            },
+            {
+              "lsk": "R4",
+              "label": "-----",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<INDEX",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "NAV STATUS>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "NAV_DATA",
+      "states": [
+        "NAV_DATA"
+      ],
+      "reference": [
+        1733,
+        1734,
+        1735,
+        1736,
+        1737,
+        1738
+      ],
+      "choice": "REF NAV DATA with typed lookup states, not alternate arrangements",
+      "expected": [
+        "WPT IDENT",
+        "AIRPORT IDENT",
+        "NAVAID IDENT",
+        "Runway data",
+        "Coordinates",
+        "Elevation",
+        "Length",
+        "MAG VAR",
+        "REF IDENT",
+        "RADIAL/DIST"
+      ],
+      "gaps": [
+        "Static IDENT/VOR FREQ form lacks typed lookup layout; no airport/runway identity fields in this definition."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "NAV_DATA",
+          "title": "REF NAV DATA",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "IDENT",
+              "field": "NAVAID"
+            },
+            {
+              "lsk": "R1",
+              "label": "LAT/LON",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "VOR FREQ",
+              "field": "VOR_FREQ"
+            },
+            {
+              "lsk": "R2",
+              "label": "CLASS",
+              "field": "NAV_CLASS"
+            },
+            {
+              "lsk": "L5",
+              "label": "<SUPP NAV",
+              "field": null
+            },
+            {
+              "lsk": "R5",
+              "label": "NAV OPTIONS>",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<INDEX",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "FIX INFO>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "NAV_SUMMARY",
+      "states": [],
+      "reference": [
+        1739,
+        1740
+      ],
+      "choice": "Temporary then supplemental summary",
+      "expected": [
+        "WAYPOINTS",
+        "NAVAIDS",
+        "AIRPORTS",
+        "INDEX"
+      ],
+      "gaps": [
+        "No static state."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": []
+    },
+    {
+      "family": "SUPP_NAV",
+      "states": [
+        "SUPP_NAV"
+      ],
+      "reference": [
+        1740,
+        1741,
+        1742
+      ],
+      "choice": "Ground-only non-ACARS supplemental bank",
+      "expected": [
+        "Effectivity date",
+        "Delete all before origin",
+        "Per-record deletion",
+        "IDENT date propagation"
+      ],
+      "gaps": [
+        "Static definition lacks effectivity date and bulk delete."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "SUPP_NAV",
+          "title": "SUPP NAV DATA",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "IDENT",
+              "field": "SUPP_IDENT"
+            },
+            {
+              "lsk": "R1",
+              "label": "STATUS",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "LAT/LON",
+              "field": "SUPP_POS"
+            },
+            {
+              "lsk": "R2",
+              "label": "CLASS",
+              "field": "SUPP_CLASS"
+            },
+            {
+              "lsk": "L6",
+              "label": "<REF NAV",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "INDEX>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "NAV_STATUS",
+      "states": [],
+      "reference": [
+        1743,
+        1744,
+        1745,
+        1746
+      ],
+      "choice": "VHF/DME status with installation-specific source labels",
+      "expected": [
+        "VHF1/2",
+        "DME identifiers/frequencies",
+        "M/P/A",
+        "Used/received/tuned",
+        "IRS selection"
+      ],
+      "gaps": [
+        "No static state; check dynamic navigation."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": []
+    },
+    {
+      "family": "NAV_OPTIONS",
+      "states": [
+        "NAV_OPTIONS"
+      ],
+      "reference": [
+        1747,
+        1749,
+        1750
+      ],
+      "choice": "No assumed GPS; station inhibit and DME/VOR update baseline, other switches effectivity gated",
+      "excluded": [
+        1748
+      ],
+      "expected": [
+        "Station inhibits",
+        "Update ON/OFF",
+        "Reset at flight complete"
+      ],
+      "gaps": [
+        "Static GPS/IRS labels not equivalent to source inhibit fields."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "NAV_OPTIONS",
+          "title": "NAV OPTIONS",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "GPS",
+              "field": null
+            },
+            {
+              "lsk": "R1",
+              "label": "IRS",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<REF NAV",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "FIX",
+      "states": [
+        "FIX"
+      ],
+      "reference": [
+        1751,
+        1752
+      ],
+      "choice": "Two true FIX INFO instances, same layout",
+      "excluded": [
+        1753,
+        1754
+      ],
+      "expected": [
+        "FIX",
+        "RAD/DIS FR",
+        "Three radial/distance entries",
+        "ETA/DTG/ALT",
+        "ABEAM",
+        "PBD copy"
+      ],
+      "gaps": [
+        "Static definition declares one page; predictions and second independent fix state need check."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "FIX",
+          "title": "FIX INFO",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "FIX",
+              "field": "FIX"
+            },
+            {
+              "lsk": "R1",
+              "label": "RAD/DIS FR",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "RAD/DIS 1",
+              "field": "RAD_DIS1"
+            },
+            {
+              "lsk": "L3",
+              "label": "RAD/DIS 2",
+              "field": "RAD_DIS2"
+            },
+            {
+              "lsk": "L4",
+              "label": "RAD/DIS 3",
+              "field": "RAD_DIS3"
+            },
+            {
+              "lsk": "L5",
+              "label": "ABEAM",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<INDEX",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "LEGS>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "DES",
+      "states": [
+        "DES",
+        "DES_RESTR"
+      ],
+      "reference": [
+        1756,
+        1758,
+        1759,
+        1760,
+        1761,
+        1762,
+        1763,
+        1764,
+        1765,
+        1766
+      ],
+      "choice": "DES NOW path/speed-capable training arrangement 1758; same layout family in planning/active/RTA states",
+      "excluded": [
+        1757,
+        1759
+      ],
+      "expected": [
+        "E/D ALT",
+        "TGT SPD",
+        "SPD REST",
+        "VERT DEV",
+        "AT constraint",
+        "TO target",
+        "WPT/ALT",
+        "FPA/V/B/V/S",
+        "FORECAST",
+        "DES NOW",
+        "PATH/SPEED",
+        "RTA"
+      ],
+      "gaps": [
+        "Static DES lacks E/D ALT, VERT DEV, FPA/V/B/V/S and DES NOW.",
+        "DES_RESTR is existing helper, not evidence of genuine FCOM separate page."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "DES",
+          "title": "ECON DES",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "TGT SPD",
+              "field": "DES_SPEED"
+            },
+            {
+              "lsk": "R1",
+              "label": "TO T/D",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "SPD REST",
+              "field": "DES_REST"
+            },
+            {
+              "lsk": "R2",
+              "label": "AT",
+              "field": null
+            },
+            {
+              "lsk": "L3",
+              "label": "FORECAST",
+              "field": "DES_WIND"
+            },
+            {
+              "lsk": "R3",
+              "label": "WPT/ALT",
+              "field": null
+            },
+            {
+              "lsk": "L5",
+              "label": "<FORECAST",
+              "field": null
+            },
+            {
+              "lsk": "R5",
+              "label": "DES RESTR>",
+              "field": null
+            },
+            {
+              "lsk": "L6",
+              "label": "<INDEX",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "APP REF>",
+              "field": null
+            }
+          ]
+        },
+        {
+          "id": "DES_RESTR",
+          "title": "DES REST",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "SPD",
+              "field": "DES_REST_SPEED"
+            },
+            {
+              "lsk": "R1",
+              "label": "ALT",
+              "field": "DES_REST_ALT"
+            },
+            {
+              "lsk": "L6",
+              "label": "<ECON DES",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "DES_FORECAST",
+      "states": [
+        "DES_FORECAST"
+      ],
+      "reference": [
+        1769,
+        1770,
+        1771
+      ],
+      "choice": "Non-ACARS forecast arrangement",
+      "expected": [
+        "TRANS LVL",
+        "CABIN RATE",
+        "TAI ON/OFF",
+        "ISA DEV/QNH",
+        "Three altitude/wind pairs",
+        "ERASE"
+      ],
+      "gaps": [
+        "Static definition only two wind rows; no cabin rate, TAI or ISA DEV."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "DES_FORECAST",
+          "title": "DES FORECAST",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "TRANS LVL",
+              "field": "TRANS_LVL"
+            },
+            {
+              "lsk": "R1",
+              "label": "QNH",
+              "field": "QNH"
+            },
+            {
+              "lsk": "L2",
+              "label": "WIND 1",
+              "field": "DESC_WIND1"
+            },
+            {
+              "lsk": "R2",
+              "label": "ALT 1",
+              "field": "DESC_ALT1"
+            },
+            {
+              "lsk": "L3",
+              "label": "WIND 2",
+              "field": "DESC_WIND2"
+            },
+            {
+              "lsk": "R3",
+              "label": "ALT 2",
+              "field": "DESC_ALT2"
+            },
+            {
+              "lsk": "L6",
+              "label": "<DES",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "ARRIVALS",
+      "states": [
+        "ARRIVALS"
+      ],
+      "reference": [
+        1773,
+        1774,
+        1775,
+        1776,
+        1777,
+        1778
+      ],
+      "choice": "STAR/approach + both transitions, basic RWY EXT option gated; no added FPA unless verified",
+      "excluded": [
+        1779,
+        1780
+      ],
+      "expected": [
+        "STAR list",
+        "Approach/runway list",
+        "STAR transition",
+        "Approach transition",
+        "SEL/ACT",
+        "INDEX",
+        "RTE"
+      ],
+      "gaps": [
+        "Static single TRANS field not sufficient to represent both independent selections; specialized renderer may differ."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "ARRIVALS",
+          "title": "ARRIVALS",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "AIRPORT",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "STAR",
+              "field": "STAR"
+            },
+            {
+              "lsk": "R2",
+              "label": "APPROACH",
+              "field": "APP"
+            },
+            {
+              "lsk": "L3",
+              "label": "TRANS",
+              "field": "ARR_TRANS"
+            },
+            {
+              "lsk": "L6",
+              "label": "<INDEX",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "LEGS>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "APP_REF",
+      "states": [
+        "APP_REF"
+      ],
+      "reference": [
+        1781,
+        1782
+      ],
+      "choice": "GA N1 arrangement",
+      "excluded": [
+        1783,
+        1784
+      ],
+      "expected": [
+        "GROSS WT",
+        "GA N1",
+        "RUNWAY LENGTH",
+        "ILS",
+        "FRONT CRS",
+        "Three VREFs",
+        "INDEX"
+      ],
+      "gaps": [
+        "Verify actual selected flap positions, source data and frozen selected VREF through browser."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "APP_REF",
+          "title": "APPROACH REF",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "GROSS WT",
+              "field": "LANDING_WEIGHT"
+            },
+            {
+              "lsk": "R1",
+              "label": "FLAPS 15 VREF",
+              "field": "VREF15"
+            },
+            {
+              "lsk": "L2",
+              "label": "GA N1",
+              "field": null
+            },
+            {
+              "lsk": "R2",
+              "label": "FLAPS 30 VREF",
+              "field": "VREF30"
+            },
+            {
+              "lsk": "L3",
+              "label": "RUNWAY",
+              "field": "APP_RUNWAY"
+            },
+            {
+              "lsk": "R3",
+              "label": "FLAPS 40 VREF",
+              "field": "VREF40"
+            },
+            {
+              "lsk": "L4",
+              "label": "ILS FREQ",
+              "field": null
+            },
+            {
+              "lsk": "R4",
+              "label": "FRONT CRS",
+              "field": "APP_CRS"
+            },
+            {
+              "lsk": "L5",
+              "label": "<INDEX",
+              "field": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "HOLD",
+      "states": [
+        "HOLD"
+      ],
+      "reference": [
+        1785,
+        1786,
+        1787,
+        1788,
+        1789,
+        1793,
+        1794,
+        1795,
+        1796,
+        1797,
+        1798,
+        1799,
+        1800
+      ],
+      "choice": "Separate turn direction and inbound course arrangement; published/manual/PPOS/off-route are transaction states",
+      "excluded": [
+        1790,
+        1791,
+        1792
+      ],
+      "expected": [
+        "FIX",
+        "TURN DIR",
+        "INBD CRS",
+        "LEG TIME",
+        "LEG DIST",
+        "TGT SPD",
+        "FIX ETA",
+        "EFC",
+        "HOLD AVAIL",
+        "BEST SPEED",
+        "NEXT HOLD",
+        "EXIT HOLD/ARMED"
+      ],
+      "gaps": [
+        "Static definition lacks target speed, fix ETA, EFC, fuel-derived hold availability and exit controls; dynamic implementation requires inspection."
+      ],
+      "decision": "PROVISIONAL_TEXT_BASED",
+      "visual": "PENDING",
+      "current": [
+        {
+          "id": "HOLD",
+          "title": "RTE HOLD",
+          "pageCount": 1,
+          "slots": [
+            {
+              "lsk": "L1",
+              "label": "HOLD AT",
+              "field": "HOLD_AT"
+            },
+            {
+              "lsk": "R1",
+              "label": "STATUS",
+              "field": null
+            },
+            {
+              "lsk": "L2",
+              "label": "INBD CRS",
+              "field": "HOLD_INBD"
+            },
+            {
+              "lsk": "R2",
+              "label": "TURN DIR",
+              "field": "TURN_DIR"
+            },
+            {
+              "lsk": "L3",
+              "label": "LEG TIME",
+              "field": "HOLD_TIME"
+            },
+            {
+              "lsk": "R3",
+              "label": "LEG DIST",
+              "field": "HOLD_DIST"
+            },
+            {
+              "lsk": "L6",
+              "label": "<LEGS",
+              "field": null
+            },
+            {
+              "lsk": "R6",
+              "label": "INDEX>",
+              "field": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "conflicts": [
+    {
+      "pages": [
+        1491,
+        1533,
+        1755
+      ],
+      "topic": "Approach entry",
+      "resolution": "Do not combine general 2NM definition, option-specific 2000ft alternative and E/D overview without effectivity evidence."
+    },
+    {
+      "pages": [
+        1535,
+        1755
+      ],
+      "topic": "Go-around phase",
+      "resolution": "Detailed section describes active climb, overview says cruise; flag for installed option review; existing training state machine uses active climb."
+    }
+  ]
+}
