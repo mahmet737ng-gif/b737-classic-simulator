@@ -513,8 +513,14 @@ function followHold(points,step,frame,gs){
    const metrics=holdStats(plan,index,frame,conditions,holding),nextHold=plan.legs.slice(index).find(l=>l.hold);
    if(v.valid&&nextHold?.hold){const h=nextHold.hold,best=metrics[h.key]?.bestKt,target=h.speed??best,eta=metrics[h.key]?.eta;const close=holdStatus||leg===nextHold&&finite(remaining)&&finite(frame.gsKt)&&remaining/frame.gsKt*60<=3;if(close&&finite(target)){v.targetKt=Math.min(target,speedCap(plan.performance,v.phase==='LEVEL'?'CRUISE':v.phase,frame.altitudeFt,leg));}}
    if(holdStatus&&v.valid){const holdAltitude=finite(mcp?.values?.altitude)?mcp.values.altitude:frame.altitudeFt;v.targetAltitudeFt=holdAltitude;v.vsFpm=clamp((holdAltitude-frame.altitudeFt)*2,-1200,1200);v.mode='VNAV PTH';v.thrust='FMC SPD';}
+   // Chapter 11.31.44: evidence for the selected approach entry, not an altitude guess.
+   const approachIndex=plan.legs.findIndex(l=>l.kind==='APP'&&l.type==='FIX'&&coord(l));
+   const approachEntry=approachIndex>=0&&index<=approachIndex&&
+    !plan.legs.slice(index,approachIndex+1).some(l=>l.type==='GAP')?
+    {ident:plan.legs[approachIndex].ident,distanceNm:length(vec(frame,plan.legs[approachIndex]))}:null;
+   const elevation=plan.destinationPoint?.elevationFt;
    wasDescending=v.phase==='DESCENT';
-   return {fmcTrackValid:finite(track),trackDeg:track,lnavEngage:engage&&finite(track),
+   return {approachEntry,destinationElevationFt:finite(elevation)?elevation:null,fmcTrackValid:finite(track),trackDeg:track,lnavEngage:engage&&finite(track),
     fmcVerticalValid:v.valid===true,vnavEngage:v.engage===true,
     vsFpm:v.vsFpm,vnavMode:v.mode,targetKt:v.targetKt,thrust:v.thrust,targetAltitudeFt:v.targetAltitudeFt,
     sequence:sequenceState(),hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:v.rta??null};
