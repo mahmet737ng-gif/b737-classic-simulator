@@ -811,7 +811,7 @@ try{
  const CALENDAR=Object.freeze({
   '2610':Object.freeze({cycle:'2610',start:'2026-10-01',endExclusive:'2026-10-29',endInclusive:'2026-10-28',sourceStatus:'PRIVATE_2610_REFERENCE_NOT_FMC_ACTIVE'}),
   '2611':Object.freeze({cycle:'2611',start:'2026-10-29',endExclusive:'2026-11-26',endInclusive:'2026-11-25',sourceStatus:'CALENDAR_ONLY_AWAITING_2611_NAVDATA'}),
-  '2612':Object.freeze({cycle:'2612',start:'2026-11-26',endExclusive:'2026-12-24',endInclusive:'2026-12-23',sourceStatus:'FUTURE_CALENDAR_ONLY'})
+  '2612':Object.freeze({cycle:'2612',start:'2026-11-26',endExclusive:'2026-12-24',endInclusive:'2026-12-23',sourceStatus:'CALENDAR_ONLY_AWAITING_2612_NAVDATA'})
  });
  const date=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:null;
  const copy=v=>JSON.parse(JSON.stringify(v));
@@ -829,7 +829,7 @@ try{
  function validSource(pkg,verifyPackage){
   if(!pkg||!CALENDAR[pkg.cycle]||typeof verifyPackage!=='function')
    throw Error('NAVDATA_PACKAGE_AND_TRUSTED_IMPORT_VALIDATOR_REQUIRED');
-  if(pkg.cycle!=='2610'&&pkg.cycle!=='2611')throw Error('CYCLE_NOT_ACCEPTED_FOR_IMPORT');
+  // Any calendar-supported cycle may be imported, but only through the same trusted private validator.
   if(!/^[0-9a-f]{64}$/i.test(pkg.sourceSha256||''))throw Error('MISSING_SOURCE_SHA256');
   if(!/^[A-Z0-9._-]{4,12}$/.test(pkg.navDataIdentifier||''))throw Error('MISSING_REAL_NAVDATA_IDENTIFIER');
   if(pkg.effectiveStart!==CALENDAR[pkg.cycle].start||
@@ -913,6 +913,7 @@ try{
    inactiveCycle:s.inactiveCycle,installedCycles:Object.keys(s.installed).sort(),
    activeStatus:s.activeCycle?(s.activeCycle===cycle?'ACTIVE_IN_DATE':'ACTIVE_EXPIRED_OR_NONCURRENT'):'NO_FMC_ACTIVE_NAVDB',
    pendingCycle2611:!s.installed['2611'],cycle2611DateRange:dateRange('2611'),
+   currentCycleInstalled:!!(cycle&&s.installed[cycle]),pendingCurrentCycle:cycle&&!s.installed[cycle]?cycle:null,
    statusFromMetadataOnly:s.installed['2611']===undefined};
  }
  return Object.freeze({SCHEMA,VERSION,CALENDAR,initial,currentCycle,dateRange,install,activate,switchFmc,validate,ident,status});
