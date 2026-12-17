@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "3c9c21664fb9368e8a54c2201724b257010b8570",
+  "sourceCommit": "2a836d006d951196c063140d6a8eea4c8af92052",
   "mainBefore": 336,
   "mainAfter": 108,
   "overheadBefore": 62,
@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "4751e3a718836430a9b0e7736a68539a31bf424958a74c883e7faffc95310f59"
+      "sha256": "8429c4f93c1b1bfb02a50f30ba197aee2b1efc4b678303a6118e14c661beed2c"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
@@ -119,8 +119,8 @@
       "sha256": "b1771f97f24a6ce02e16399da6d63b08d70732e556437d20876657f85498a1ae"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-65306e733b625840.js",
-      "sha256": "65306e733b625840364730c5aaa14a5b48f1b6c15858175de09e0610c092a7ce"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-66997d66140cf5f6.js",
+      "sha256": "66997d66140cf5f6cb1bc0fc05a57de46fc5a6dc90fdc6a710abeea81017882f"
     },
     {
       "path": "engine/systems/desktop-bundle-18d585c6839bd074.js",
@@ -1012,7 +1012,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/cdu-fmc-telemetry-v1.js",
-      "sha256": "0e1273b3af769f13eb385825a350726447a7201fd0c37cd45f053c6999d3c998"
+      "sha256": "f9453d738d24bba35d94bba2dd8128b314ad07bc9fb89e498f5042147f6abe41"
     },
     {
       "path": "engine/config/cdu-ident-installation-v1.js",
@@ -1874,6 +1874,13 @@
       "sha256": "6fe5edb3de2adc3280b97fa68e1e6245143df7c0c337fcfe39f0e1a9914c2e49",
       "copies": [
         "engine/fmc/desktop-bundle-9dc5c14af01d7b82.js"
+      ],
+      "scope": "full module"
+    },
+    "engine/integration/avionics-fmc-computer-v1.js": {
+      "sha256": "ae9da211ff58a8fd09bee305fc89355a53f2f22a9227ce09858105ffe7eb6b24",
+      "copies": [
+        "panel-mosaic-lab/cockpit/desktop-bundle-66997d66140cf5f6.js"
       ],
       "scope": "full module"
     },

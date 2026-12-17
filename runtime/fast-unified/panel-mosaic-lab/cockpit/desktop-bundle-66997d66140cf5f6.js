@@ -739,12 +739,46 @@ try{
   data.predictions={fuelAtDestinationKg:null,topOfDescentNm:null,optimumAltitudeFt:null,
    n1TargetPercent:null,quality:'UNKNOWN',reason:'NO_VALIDATED_PERFORMANCE_AND_FLIGHT_MODEL'};
   const ready=powerReady&&!!fix&&active&&data.route.legsVerified&&!data.route.discontinuitiesUnknown;
-  data.guidance={routeEvidenceReady:ready,canCommandAircraft:false,authority:'ADVISORY_ONLY',
-   reason:ready?'INPUT_EVIDENCE_READY_NO_ACTUATOR_AUTHORITY':'SOURCE_OR_ROUTE_NOT_VERIFIED'};
+  // One simulation owner (FCC runtime) computes the trajectory; FMC only projects
+  // a fresh result for the currently EXECuted route. Never reuse a previous route.
+  const host=typeof globalThis==='object'?globalThis:null;
+  const live=host?.B737UnifiedFccFlightV1?.getFmcGuidance?.();
+  const session=host?.B737UnifiedFmc?.snapshot?.();
+  const seq=live?.sequence, age=Date.now()-live?.observedAtMs;
+  const current=!!(operational&&fix&&active&&session?.routeActivated===true&&
+   session.active?.ORIGIN===data.route.origin&&session.active?.DEST===data.route.dest&&
+   seq?.origin===data.route.origin&&seq?.dest===data.route.dest&&
+   seq?.routeRevision===(session.routeRevision??0)&&Number.isFinite(age)&&age>=0&&age<2000);
+  const training=current&&live.fmcTrackValid===true;
+  const sequence=current?seq:null;
+  const navActive=training?{ident:live.activeIdent,index:live.activeIndex,distanceNm:live.distanceNm,
+   courseTrueDeg:live.courseTrueDeg,bearingTrueDeg:live.bearingTrueDeg,crossTrackNm:live.crossTrackNm,position:live.position}:null;
+  const vertical=training&&live.fmcVerticalValid===true&&mcp?.value?.verticalMode==='VNAV';
+  const forecast=live?.performance;
+  const performance=current&&forecast&&forecast.origin===data.route.origin&&forecast.dest===data.route.dest&&
+   forecast.routeRevision===(session.routeRevision??0)?forecast:null;
+  const ground=inputs['aircraft.airground'];
+  const scenario=host?.B737UnifiedFlightScenarioV1;
+  const scenarioPhase=scenario?.getDiagnostics?.()?.active===true?scenario.getState?.()?.phase??null:null;
+  const onGround=valid(ground)&&typeof ground.value?.onGround==='boolean'?ground.value.onGround:null;
+  const verticalPhase=current&&live.fmcVerticalValid===true?live.vertical?.phase??null:null;
+  // Do not infer an FMC approach/go-around phase from altitude or a generic
+  // AIRBORNE label. The source state and planned vertical phase stay distinct.
+  const flightPhase={quality:operational&&onGround!==null?'TRAINING_OBSERVATION':'UNKNOWN',
+   onGround:operational?onGround:null,scenarioPhase:operational?scenarioPhase:null,
+   verticalPhase:operational?verticalPhase:null,source:'AIRGROUND_SCENARIO_AND_FCC'};
+  data.guidance={routeEvidenceReady:ready||training,canCommandAircraft:false,authority:training?'SIMULATOR_FCC_ONLY':'ADVISORY_ONLY',
+   simulatorCoupled:training,sequence,activeLeg:navActive,hold:training?live.hold??null:null,
+   holdMetrics:training?live.holdMetrics??null:null,holdExited:current?live.holdExited??null:null,
+   lnavActive:training&&mcp?.value?.lateralMode==='LNAV',vnavActive:vertical,
+   descent:vertical&&live.vertical?.phase==='DESCENT',commandCasKt:vertical?live.targetKt:null,
+   vnavMode:vertical?live.vnavMode:null,effectiveTargetKt:training&&live.fmcVerticalValid===true?live.targetKt:null,
+   effectiveSpeedPhase:verticalPhase,verticalReason:training?live.verticalReason??null:null,
+   reason:training?'EXECUTED_TRAINING_GUIDANCE':ready?'INPUT_EVIDENCE_READY_NO_ACTUATOR_AUTHORITY':'SOURCE_OR_ROUTE_NOT_VERIFIED'};
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
    radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
    route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,
-   guidance:data.guidance,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+   guidance:data.guidance,trainingPerformance:performance,flightPhase,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
