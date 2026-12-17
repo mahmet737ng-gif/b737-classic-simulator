@@ -2,6 +2,7 @@
 // Patch only the camera modules in GitHub Pages' separately pinned release.
 // Leave other pinned behavior and the protected panel artwork untouched.
 const fs=require('node:fs'),path=require('node:path');
+const vm=require('node:vm');
 const CAMERA='DESKTOP-CAMERA-0003',prefix='panel-mosaic-lab/cockpit/';
 function install({bytes,root,release}){
  const movedBundles=[];
@@ -49,9 +50,21 @@ function install({bytes,root,release}){
  for(const name of ['wheel-pan-model-v1.js','pan-stability-v1.js'])write(prefix+name,read(name));
  for(const name of ['unified-pinch-v1.js','overhead-pinch-bridge-v1.js','overhead-bridge.js'])module(name,()=>read(name));
  module('avionics-data-network-v1.js',()=>fs.readFileSync(path.join(root,'engine/runtime/avionics-data-network-v1.js'),'utf8').trim());
- module('avionics-fmc-computer-v1.js',fmc=>replaceSpan(fmc,
-  fs.readFileSync(path.join(root,'engine/integration/avionics-fmc-computer-v1.js'),'utf8'),
-  ' function connect(network){',' return Object.freeze({INPUTS,project,connect});'));
+ module('avionics-fmc-computer-v1.js',fmc=>{
+  const rel='engine/integration/avionics-fmc-computer-v1.js';
+  const end=' return Object.freeze({INPUTS,project,connect});';
+  const source=fs.readFileSync(path.join(root,rel),'utf8');
+  // The flight-phase connector closes over new helpers, so transplant
+  // its entire UMD module rather than splicing the connector into old code.
+  if(source.includes(' return Object.freeze({INPUTS,project,connect,initialPhase,advancePhase});')){
+   if(!fmc.includes(end)||!source.includes('root.B737AvionicsFmcComputerV1=api')||
+      !source.includes('const initialPhase=')||!source.includes('function advancePhase('))
+    throw Error('Unexpected FMC flight-phase module shape');
+   new vm.Script(source,{filename:rel});
+   return source.trim();
+  }
+  return replaceSpan(fmc,source,' function connect(network){',end);
+ });
  module('avionics-network-runtime-v1.js',adapter=>replaceSpan(adapter,read('avionics-network-runtime-v1.js'),
   ' function fmcFeedsAndRoute(){',' const computer=Computer.connect(network);')
   .replace('  connectExternal,refresh,topics:network.topics,','  connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,'));
