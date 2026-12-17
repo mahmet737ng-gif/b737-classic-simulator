@@ -43,6 +43,35 @@ async function verifyFmcBrowser(page){
  assert.equal(out.quality,'TRAINING_ESTIMATE');assert.equal(out.destination,'BBBB');
  assert.ok(Number.isFinite(out.toc)&&Number.isFinite(out.tod)&&out.toc<out.tod);
  assert.ok(Number.isFinite(out.fuel));assert.deepEqual(out.phases,['PREFLIGHT','TAKEOFF','CLIMB','CRUISE','DESCENT','APPROACH','FLIGHT_COMPLETE']);
+ // Verify QRH-generated calculator and both actual loaded CDU modules, not a local mock.
+ await page.waitForFunction(()=>window.B737QrhOeiV1?.evaluate&&window.B737UnifiedFmc?.revision&&
+  ['CAPT','FO'].every(seat=>document.getElementById('cduFrame'+seat)?.contentWindow?.CDU_CH11_PERFORMANCE_PAGES?.view),null,{timeout:30000});
+ const oei=await page.evaluate(()=>{
+  const api=window.B737QrhOeiV1,core=window.B737FlightScenarioCoreV1;
+  const x={variant:'737-300@20000',massKg:55000,isa:10,altitudeFt:33000,engineAI:false,wingAI:false,packs:'AUTO',apuRunning:true,groundNm:400,headwindKt:0};
+  const results=['LT','RT'].map(side=>api.evaluate({...x,side})),refs=['LT','RT'].map(side=>api.calibration({...x,side}));
+  const physical=refs.map(ref=>{
+   if(!ref)return null;
+   const state=core.newScenario({preset:'MANUAL',airport:'OIII',airborne:true,altitudeFt:ref.altitudeFt,speedKt:ref.kias,massKg:ref.massKg,vsFpm:0});
+   const engines=[{running:ref.failedSide!=='LT',n1Percent:ref.failedSide!=='LT'?ref.n1Pct:0},{running:ref.failedSide!=='RT',n1Percent:ref.failedSide!=='RT'?ref.n1Pct:0}];
+   const p=core.step(state,.1,{valid:true,engines,gearExtension:0,ratedThrustLbf:20000,oeiCalibration:ref}).propulsion;
+   return {side:ref.failedSide,calibrated:p.calibrated,availableClimbFpm:p.availableClimbFpm};
+  });
+  const displays=['CAPT','FO'].map(seat=>{
+   const page=document.getElementById('cduFrame'+seat).contentWindow.CDU_CH11_PERFORMANCE_PAGES;
+   const state={page:'ENG_OUT',active:{CRZ_ALT:'FL330'},pending:{},scratch:'',fmcPageInputs:{engineOut:{options:{LT:results[0],RT:results[1]}}}};
+   const ctx={addMessage(s,m){s.message=m},choose(s,p,v){s.page=v}};
+   page.invoke(state,{},'LSK_L4',ctx);const left=page.view(state);
+   page.invoke(state,{},'LSK_R4',ctx);const right=page.view(state);
+   return {seat,left:left.rows[1].valueL,right:right.rows[1].valueL,leftSelected:left.rows[3].reverseL,rightSelected:right.rows[3].reverseR,pending:Object.keys(state.pending).length};
+  });
+  return {sides:results.map(r=>({side:r.failedSide,quality:r.quality,speed:r.drift?.speedKt,levelOff:r.drift?.levelOffAltitudeFt,fuel:r.trip?.fuelKg,minutes:r.trip?.timeMin,pages:r.pages})),physical,displays,revision:window.B737UnifiedFmc.revision()};
+ });
+ assert.ok(oei.sides.every(s=>s.quality==='QRH_SOURCE_ADVISORY'&&s.fuel>0&&s.minutes>0&&s.pages.length));
+ assert.equal(oei.sides[0].speed,oei.sides[1].speed);assert.equal(oei.sides[0].levelOff,oei.sides[1].levelOff);
+ assert.ok(oei.physical.every(p=>p?.calibrated===true&&Math.abs(p.availableClimbFpm-100)<1));
+ assert.ok(oei.displays.every(d=>d.left===d.right&&d.leftSelected===true&&d.rightSelected===true&&d.pending===0));
+ console.log('LIVE_OEI_QRH_BROWSER_EVIDENCE '+JSON.stringify(oei));
  console.log('LIVE_FMC_BROWSER_MODULE_EVIDENCE '+JSON.stringify(out));
  return out;
 }

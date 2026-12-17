@@ -5,6 +5,17 @@ const fs=require('node:fs'),path=require('node:path');
 function once(s,a,b){if(s.split(a).length!==2)throw Error('CH11 marker '+a);return s.replace(a,b);}
 function install({bytes,root}){
  const file='cdu-standalone-v6/engine/ch11-performance-pages-v1.js',owner='cdu-standalone-v6/engine/ch11-route-pages-v1.js',stage='panel-mosaic-lab/cockpit/cdu-stage.html';
+ // Keep the pinned advanced HOLD/FIX/route features and install the canonical
+ // shared session (which includes their owners plus stale-transaction guards).
+ const sessionOwner='engine/fmc/desktop-bundle-5633b67f183051c5.js',appOwner='panel-mosaic-lab/cockpit/desktop-bundle-a7262b13b5fc72a5.js';
+ let sessionBundle=bytes.get(sessionOwner).toString('utf8');
+ const marker='/* One shared FMC dataset',start=sessionBundle.indexOf(marker),end=sessionBundle.indexOf('\n}catch(error)',start);
+ if(start<0||end<0||sessionBundle.indexOf(marker,start+1)>=0)throw Error('CDU session owner drift');
+ const session=fs.readFileSync(path.join(root,'panel-mosaic-lab/cockpit/cdu-session.js'),'utf8').trimEnd();new Function(session);
+ sessionBundle=sessionBundle.slice(0,start)+session+'\n'+sessionBundle.slice(end);bytes.set(sessionOwner,Buffer.from(sessionBundle));
+ let appBundle=bytes.get(appOwner).toString('utf8');
+ appBundle=once(appBundle,'subscribe:fn=>fmcSession.subscribe(fn),completeHold:event=>fmcSession.completeHold(event),attach','subscribe:fn=>fmcSession.subscribe(fn),revision:()=>fmcSession.revision(),completeHold:event=>fmcSession.completeHold(event),attach');
+ bytes.set(appOwner,Buffer.from(appBundle));
  const source=fs.readFileSync(path.join(root,file),'utf8');new Function(source);
  bytes.set(file,Buffer.from(source));
  let route=bytes.get(owner).toString('utf8');

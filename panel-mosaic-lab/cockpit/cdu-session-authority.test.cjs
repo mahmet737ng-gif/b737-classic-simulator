@@ -18,3 +18,16 @@ test('reentrant refresh cannot publish a competing transaction',()=>{
  fo=hub.attach('FO',{read:()=>b,write:v=>apply(b,v),refresh(){if(fo)fo.publish();}});
  a.active.DEST='OIMM';capt.publish();assert.equal(hub.revision(),1);assert.equal(b.active.DEST,'OIMM');
 });
+
+test('completed HOLD preserves advanced pinned owner keys and invalidates revision on both peers',()=>{
+ const {create,apply}=require('./cdu-session.js'),hub=create();
+ const h=JSON.stringify({ident:'FIXA',exit:true});
+ const a={active:{HOLD_1:h},pending:{},stagedRoute:{},routeActivated:true,routeRevision:3,fixInfo:{1:{ident:'FIXA'}},page:'HOLD',scratch:'A'};
+ const b={active:{},pending:{},page:'LEGS',scratch:'B'};
+ const attach=(seat,s)=>hub.attach(seat,{read:()=>s,write:x=>apply(s,x),refresh(){}});
+ attach('CAPT',a);attach('FO',b);
+ assert.equal(hub.completeHold({key:'HOLD_1',ident:'FIXA',expected:h}),true);
+ assert.equal(a.active.HOLD_1,undefined);assert.equal(b.active.HOLD_1,undefined);
+ assert.equal(a.routeRevision,4);assert.equal(b.routeRevision,4);assert.equal(b.scratch,'B');assert.equal(b.fixInfo[1].ident,'FIXA');
+ assert.equal(hub.revision(),1);
+});
