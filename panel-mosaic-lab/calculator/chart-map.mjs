@@ -44,6 +44,10 @@ function blockedChart(s){
   const m=ref617(s.coords,'Suspect printed cell · no verified result');
   if(m)spec.marks=[m];
  }
+ if(s.page===626&&s.blankLrcCell){
+  const x=323,y=156.7;
+  spec.marks=[{page:626,boxes:[box(99,y,15,7),box(x,144.6,42,10),box(x,y,20,7)],from:[106,y],to:[x,150],target:[x,y],label:'Blank · outside published QRH range'}];
+ }
  if(s.page===618&&s.energyZone){
   const [x,w,label]=zone618[s.energyZone];
   spec.marks=[bti618(x,label,{w,y:279})];
@@ -75,13 +79,16 @@ export function originalChart(trace,{onlyPage,training=false}={}){
   }));
   return {page,marks,title,name:k};
  }
- if(k==='oei_holding_flaps_up'&&page===629&&trace.fields?.join(',')==='n1_pct,ff_kg_h_eng'){
-  crop=[31,55,339,444];title='Read verified holding N1 and fuel flow';
-  marks=exact.map(c=>{
-   if(c.coords.mass_kg!==60000||c.coords.alt_ft!==15000)return null;
-   const x=236.1,n1Y=133.2,fuelY=149.2;
-   return {page,boxes:[box(52.4,140.8,16,8),box(x,124,23,8),box(x,n1Y,19,8),box(x,fuelY,19,8)],from:[73,fuelY],to:[x,128],target:[x,fuelY],label:'N1 '+num(c.values[0])+'% · fuel '+num(c.values[1])+' kg/h · IAS withheld'};
+ if(k==='oei_holding_flaps_up'&&page===629&&exact.some(c=>c.quality==='owner_confirmed_source_correction_109')){
+  crop=[31,55,339,444];title='Read holding N1, IAS and fuel flow';
+  marks=exact.filter(c=>c.quality==='owner_confirmed_source_correction_109').map(c=>{
+   const x=235.1,n1Y=132.8,iasY=140.8,fuelY=149.2;
+   return {page,boxes:[box(52.4,140.8,16,8),box(x,124,23,8),box(x,n1Y,19,7),box(x,iasY,19,7),box(x,fuelY,19,7)],from:[73,iasY],to:[x,128],target:[x,iasY],label:'241 KIAS · owner-confirmed correction'};
   });
+ }else if(k==='n1_MCT_OEI'&&page===622&&exact.some(c=>c.coords.alt_ft===18000&&c.coords.kias===240&&c.coords.tat_c===-30)){
+  crop=[60,112,365,430];title='Read the printed engine-out MCT N1';
+  const x=140,y=260.6;
+  marks=[{page,boxes:[box(97,228.2,62,7),box(77,y,14,7),box(x,236,14,7),box(x,y,16,7)],from:[84,y],to:[x,239.5],target:[x,y],label:'83.4% N1 · printed value'}];
  }else if(k==='brake_reference'&&page===617){
   crop=[31,67,349,402];title='Read reference brake energy';
   marks=exact.map(c=>ref617(c.coords,num(c.values[0])+' M ft·lb'));

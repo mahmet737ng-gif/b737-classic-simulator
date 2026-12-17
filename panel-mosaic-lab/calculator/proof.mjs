@@ -1,4 +1,4 @@
-import {createOriginalChart} from './original-chart.mjs?v=107';
+import {createOriginalChart} from './original-chart.mjs?v=109';
 import {signedSum} from './walkthrough.mjs?v=101';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
 const labels={bti:'Brake temperature indicator (index, not °C)',possible_statuses:'Printed zones',anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
@@ -83,8 +83,8 @@ export function renderProof(root,data,ctx,onReady){
    f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'
   ]});
   headline={distance_ft:data.distance_ft,distance_m:data.distance_m};
- }else if(data.status==='QRH_SOURCE_GAP'){
-  headline={status:'No verified numeric result'};
+ }else if(data.status==='OUTSIDE_PUBLISHED_QRH_RANGE'){
+  headline={status:'Outside published QRH range'};
  }else{
   if(operation==='n1:GA'&&inputs.temperature_type==='OAT'){
    const x=inputs.temperature_c,i=gaPairs.findIndex(row=>row[0]>=x);
@@ -155,6 +155,7 @@ export function renderProof(root,data,ctx,onReady){
   headline={status:data.zone_actions.label};
   post.push({title:'QRH actions · '+data.zone_actions.printed_folio+' (PDF '+data.zone_actions.pdf_page+')',lines:data.zone_actions.lines});
  }
+ if(data.quality?.includes('owner_confirmed_source_correction_109'))post.push({title:'Holding IAS source correction',lines:['PDF 629 shows an incomplete IAS cell. The owner confirmed 241 KIAS for this simulator at 60,000 kg and 15,000 ft. N1 and fuel flow are unchanged.']});
  if(data.withheld_fields?.length)post.push({title:'Only verified fields shown',lines:['Withheld: '+data.withheld_fields.map(label).join(', ')+'.']});
  if(data.source_normalizations?.length)step('Source transcription notes',...data.source_normalizations.map(r=>chips(r)));
  if(!Object.keys(headline).length)headline=Object.fromEntries(Object.entries(data).filter(([k,v])=>/(_nm|_kg|_kt|_min|_ft|_c|_pct)$/.test(k)&&typeof v==='number'));

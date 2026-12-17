@@ -1,4 +1,4 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=107';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=109';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
 import {sourceHash} from './brake-cooling.mjs?v=107';
 

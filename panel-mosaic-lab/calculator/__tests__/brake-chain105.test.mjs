@@ -67,7 +67,6 @@ test('proof stops at unsupported adjustment without inventing downstream values'
  assert.equal(one.adjusted_million_ft_lb,undefined); assert.equal(one.ground_min,undefined);
  assert.equal(one.status,'NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT');
  assert.equal(sourceGap20(v,'oeiCapability',{mass_kg:64000,isa_delta_c:20},new RangeError('OUT_OF_RANGE:isa_delta_c')).values,undefined);
- assert.equal(sourceGap20(v,'n1:MCT_OEI',{},new RangeError('WITHHELD')).source_stops[0].page,622);
  assert.equal(sourceGap20('737-300@22000','n1:MCT_OEI',{},new RangeError('WITHHELD')),null);
 });
 test('20K BTI and adjusted-energy zones display the corresponding QRH actions, never a computed time',()=>{

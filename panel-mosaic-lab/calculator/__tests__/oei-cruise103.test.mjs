@@ -8,7 +8,7 @@ const {createPerformance}=await import(upstream+'/performance.mjs');
 const read=f=>JSON.parse(gunzipSync(readFileSync(f)));
 const db=read(fixture),base=read(upstream+'/performance.json.gz');
 const engine=createPerformance({...base,tables:{...base.tables,...db.tables}});
-test('manually reread tables have unique printed cells, matching variant provenance, and can be evaluated',()=>{
+test('reviewed tables have unique printed cells, matching variant provenance, and can be evaluated',()=>{
  let compared=0,withheld=0;
  for(const [key,t] of Object.entries(db.tables)){
   assert.equal(base.tables[key],undefined);
@@ -29,7 +29,7 @@ test('manually reread tables have unique printed cells, matching variant provena
    }
   }
  }
- assert.equal(compared,826);assert.equal(withheld,2);
+ assert.equal(compared,827);assert.equal(withheld,1);
 });
 test('strategic literal reference points use the right variant and avoid extrapolation',()=>{
  assert.deepEqual(engine.lookup('737-300W@22000','oei_lrc',{mass_kg:44000,alt_ft:26000}).values,{n1_pct:92.8,kias:250,ff_kg_h_eng:1890,mach:.617});

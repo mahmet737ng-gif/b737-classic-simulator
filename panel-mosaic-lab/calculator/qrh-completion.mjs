@@ -34,7 +34,6 @@ export function driftRange(core,variant,x){
 // A reviewed cell can have a physically absent output without losing its other
 // independent, unambiguous outputs. No interpolation through such a cell.
 const partialPages=new Map([
- ['737-300@20000/oei_holding_flaps_up',629],
  ['737-300@22000/gear_cruise',687],
 ]);
 export function rawWithPartial(core,table,input){

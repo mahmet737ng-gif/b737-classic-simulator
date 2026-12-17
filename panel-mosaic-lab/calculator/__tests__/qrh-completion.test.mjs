@@ -30,8 +30,8 @@ test('driftdown range replays ground-to-air and printed fuel and time across sev
 test('preserve printed siblings without deriving the blank or damaged field',()=>{
  const h=tables['737-300@20000/oei_holding_flaps_up'];
  const c=tables['737-300@22000/gear_cruise'];
- assert.deepEqual(rawWithPartial(core,h,{mass_kg:60000,alt_ft:15000}).values,{n1_pct:88.8,ff_kg_h_eng:2420});
- assert.deepEqual(rawWithPartial(core,h,{mass_kg:60000,alt_ft:15000}).withheld_fields,['kias']);
+ assert.deepEqual(rawWithPartial(core,h,{mass_kg:60000,alt_ft:15000}).values,{n1_pct:88.8,kias:241,ff_kg_h_eng:2420});
+ assert.deepEqual(rawWithPartial(core,h,{mass_kg:60000,alt_ft:15000}).quality,['owner_confirmed_source_correction_109']);
  assert.deepEqual(rawWithPartial(core,c,{mass_kg:52000,alt_ft:27000}).values,{kias:220,ff_kg_h_eng:1651,mach:.557});
  assert.throws(()=>rawWithPartial(core,c,{mass_kg:52000,alt_ft:26500}),/WITHHELD/);
  const m=tables['737-300@22000/n1_MCT_INITIAL'];

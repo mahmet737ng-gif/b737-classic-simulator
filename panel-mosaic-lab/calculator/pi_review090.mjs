@@ -40,7 +40,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   check(mode==='MCT_OEI'?finite(kias):kias===undefined,'KIAS_CONFIG');
   const tat=mode==='GA'&&finite(oat_c)?interp(gaTemp,oat_c):tat_c;check(finite(tat),'TAT');
   const c=corrections(v,mode,{alt_ft,tat_c:tat,engines,packs,engine_ai,wing_ai});
-  // Keep the existing MCT OEI anomaly safeguards. No normalization / substitution here.
+  // Keep the published 737-300/20K cell; unrelated review safeguards remain.
   const a={alt_ft,tat_c:tat};if(mode==='MCT_OEI')a.kias=kias;
   const r=read(v,'n1_'+mode,a);const base_n1_pct=r.values.n1_pct;
   const anomaly=(mode==='MCT_INITIAL'&&r.quality.some(q=>q.includes('normalization')))?decimalNotes.filter(x=>x.variant===v):[];
@@ -49,6 +49,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
  }
  // MCT OEI base tables contain known suspect source numbers even where the old table did not block them.
  for(const t of Object.values(tables).filter(t=>t.name==='n1_MCT_OEI')){
+  if(t.variant==='737-300@20000')continue;
   const high=t.variant.endsWith('@22000');const row=t.records.find(r=>high?r[0]===27000&&r[1]===240&&r[2]===10:r[0]===18000&&r[1]===240&&r[2]===-30);
   check(row,'SOURCE_MISMATCH');row[3]=null;row[5]='source_anomaly_review_required';
  }
