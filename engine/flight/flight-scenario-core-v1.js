@@ -256,7 +256,21 @@
   const drag=q*91.04*(.024+.036*cl*cl+.0015*s.flapActual+.012*gear)+(count===1?6500:0);
   const rating=Number.isFinite(propulsion?.ratedThrustLbf)?clamp(propulsion.ratedThrustLbf,18000,24000):20000;
   const normalized=effective?effective.reduce((sum,e)=>sum+(e.running?Math.pow(clamp((e.n1Percent-22)/78,0,1),1.25):0),0):0;
-  const thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1);
+  // QRH 100 fpm clean OEI reference anchors the existing thrust/drag plant.
+  // Never command flight controls, set MCP altitude or manufacture an engine failure.
+  let qrhScale=null,qrhReference=null;
+  const ref=propulsion?.oeiCalibration;
+  if(observed&&count===1&&s.airborne&&gear<.05&&s.flapActual<.1&&ref?.quality==='QRH_ANCHORED_TRAINING'&&
+   ref.failedSide===(effective[0].running?'RT':'LT')&&[ref.altitudeFt,ref.massKg,ref.kias,ref.n1Pct].every(Number.isFinite)&&
+   ref.massKg>0&&ref.n1Pct>22&&ref.n1Pct<=120&&ref.criterionFpm===100){
+   const dr=Math.max(.20,Math.pow(Math.max(.25,1-6.87535e-6*Math.max(0,ref.altitudeFt)),4.2561));
+   const rv=Math.max(ref.kias*KT_TO_MPS/Math.sqrt(dr),35),rq=.5*1.225*Math.pow(Math.max(ref.kias*KT_TO_MPS,30),2),rw=ref.massKg*9.80665;
+   const rcl=rw/(rq*91.04),rd=rq*91.04*(.024+.036*rcl*rcl)+6500;
+   const rt=Math.pow(clamp((ref.n1Pct-22)/78,0,1),1.25)*rating*4.44822*Math.pow(dr,.72)*clamp(1-rv/480,.50,1);
+   const scale=(rd+rw*(ref.criterionFpm*.3048/60)/rv)/rt;
+   if(Number.isFinite(scale)&&scale>.25&&scale<4){qrhScale=scale;qrhReference=ref;}
+  }
+  const thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1)*(qrhScale??1);
   const excess=thrust-drag;
   const availableClimbFpm=clamp(excess*v/weight*60/.3048,0,5000);
   const singleEngine=observed?propulsion.engines.filter(e=>e.running).length===1:
@@ -299,7 +313,7 @@
    s.propulsion={source:observed?'ISN18_OBSERVED_N1_TRAINING_PLANT':effective?'ISN18_SHORT_TELEMETRY_HOLD':'TELEMETRY_LOST_NO_SYNTHETIC_THRUST',
     accelerationKtSec,n1Equivalent:count>0?effective.filter(e=>e.running).reduce((sum,e)=>sum+e.n1Percent,0)/count:0,
     engineCount:count,thrustN:thrust,dragN:drag,excessThrustN:excess,availableClimbFpm,
-    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:false};
+    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:qrhScale!==null,qrhCalibration:qrhReference,qrhThrustScale:qrhScale};
   }else{
    s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
    s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};

@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'../../..');
 const {build}=require(path.join(root,'tools/ch11-cdu/qrh-oei-build.cjs'));
-const ctx=vm.createContext({structuredClone});vm.runInContext(build(root),ctx);const api=ctx.B737QrhOeiV1;
+const ctx=vm.createContext({structuredClone});vm.runInContext(require('node:fs').readFileSync(path.join(root,'engine/fmc/trajectory-predictor-v1.js'),'utf8'),ctx);vm.runInContext(build(root),ctx);const api=ctx.B737QrhOeiV1;
 test('all seven QRH variants, left/right symmetric table values, no cross-rating fallback',()=>{
  for(const variant of api.variants){
   const x={variant,massKg:55000,isa:10,altitudeFt:33000,engineAI:false,wingAI:false,packs:'AUTO',apuRunning:true,groundNm:400,headwindKt:0};
@@ -24,4 +24,12 @@ test('advisory CDU selection never arms EXEC and never changes aircraft state',(
  p.invoke(s,{},'LSK_L4',core);assert.equal(p.view(s).rows[1].valueL,'230KT');assert.equal(p.view(s).rows[2].valueL,'96.5');assert.deepEqual(s.pending,{CI:'40'});
  p.invoke(s,{},'LSK_R4',core);assert.equal(s.engineOutSide,'RT');assert.equal(p.view(s).rows[2].valueL,'');
  p.invoke(s,{},'LSK_R6',core);assert.equal(s.page,'CRZ');assert.deepEqual(s.pending,{CI:'40'});
+});
+
+test('QRH reference is side symmetric and unavailable with unmodeled bleed/anti-ice conditions',()=>{
+ const x={variant:'737-300@20000',massKg:55000,isa:10,engineAI:false,wingAI:false,packs:'AUTO'};
+ const l=api.calibration({...x,side:'LT'}),r=api.calibration({...x,side:'RT'});
+ assert.ok(l&&r,'native level-off/MCT reference must be available');
+ assert.equal(l.criterionFpm,100);assert.equal(l.n1Pct,r.n1Pct);assert.equal(l.altitudeFt,r.altitudeFt);
+ assert.equal(api.calibration({...x,side:'LT',engineAI:true}),null);
 });

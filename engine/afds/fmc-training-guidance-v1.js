@@ -194,7 +194,7 @@
   if(conditions.engines===1){
    const eo=globalThis.B737QrhOeiV1,side=conditions.failedSide,total=complete?legs.reduce((s,l)=>s+l.segmentNm,0):null;
    const wind=finite(total)&&total>0?legs.reduce((s,l)=>s+l.segmentNm*d.windKt*Math.cos(delta(l.courseTrueDeg,d.windFromDeg)*Math.PI/180),0)/total:null;
-   const result=eo?.evaluate(eo.runtimeContext(side,{massKg:d.gw,isa:d.isa,altitudeFt:frame.altitudeFt,verticalSpeedFpm:frame.vsFpm,iasKt:frame.iasKt,groundNm:total,headwindKt:wind}));
+   const result=eo?.evaluate(eo.runtimeContext(side,{...eo.flightInputs({active:a},frame,globalThis.B737UnifiedAvionicsNetworkV1),massKg:d.gw,groundNm:total,headwindKt:wind}));
    const trip=result?.trip,etaMs=finite(trip?.timeMin)&&finite(conditions.utcMs)?conditions.utcMs+trip.timeMin*60000:null;
    const remaining=finite(trip?.fuelKg)?d.fuelKg-trip.fuelKg:null;
    const value={...empty,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,quality:'QRH_OEI_ADVISORY',reason:result?.quality==='QRH_SOURCE_ADVISORY'?'ENGINE_OUT_QRH_ADVISORY':'QRH_ENGINE_OUT_UNAVAILABLE',engineOut:result??null,complete:complete&&!!trip,

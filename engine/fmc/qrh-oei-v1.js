@@ -56,14 +56,49 @@
    result.pages=[...new Set(result.pages)].sort((a,b)=>a-b);
    result.quality=result.drift?'QRH_SOURCE_ADVISORY':'UNAVAILABLE';return result;
   }
-  return Object.freeze({evaluate});
+  function calibration(x,air){
+   // The QRH drift-down chart is clean-aircraft, packs AUTO, anti-ice off.
+   // Its 100 fpm level-off point anchors the existing energy model only;
+   // a full manufacturer thrust/drag or drift-down gradient curve is not supplied.
+   if(x.engineAI!==false||x.wingAI!==false||x.packs!=='AUTO'||typeof air!=='function')return null;
+   const d=evaluate({...x,altitudeFt:null,groundNm:null}).drift;
+   if(!d)return null;
+   const h=d.levelOffAltitudeFt,kias=d.speedKt,flight=air(kias,h,x.isa);
+   const sat=15-1.9812*Math.min(h,36089)/1000+x.isa;
+   if(!finite(flight?.mach))return null;
+   const tat=(sat+273.15)*(1+.2*flight.mach*flight.mach)-273.15;
+   const m=value(safe(()=>reviewed.n1(x.variant,'MCT_OEI',{alt_ft:h,tat_c:tat,kias,engines:1,packs:'AUTO',engine_ai:false,wing_ai:false})));
+   if(!finite(m?.n1_pct))return null;
+   return {quality:'QRH_ANCHORED_TRAINING',variant:x.variant,failedSide:x.side,altitudeFt:h,massKg:d.levelOffMassKg,kias,n1Pct:m.n1_pct,criterionFpm:100,pages:[...new Set([...d.pages,...m.pages])],temperatureSource:'TRAINING_IDEAL_TAT_FROM_ISA_AND_MACH'};
+  }
+  return Object.freeze({evaluate,calibration});
  }
  function install(deps){installed=create(deps);return installed;}
  function evaluate(x){return installed?.evaluate(x)??{schema:'B737_QRH_OEI_V1',source,quality:'UNAVAILABLE',failedSide:x?.side,issues:['QRH_DATA_NOT_LOADED']};}
+ function flightInputs(session,frame,network){
+  const read=k=>{const r=network?.getSignal?.(k)??network?.read?.(k);return r?.quality==='VALID'?r.value:null;};
+  const adc=read('airdata.adc1')??read('airdata.adc2'),ctx=read('flightcontext.state'),fuel=read('fuel.quantity');
+  const p=session?.active??{},altitudeFt=[adc?.pressureAltitudeFt,frame?.altitudeFt,ctx?.pressureAltitudeFt].find(finite);
+  const perf=root?.B737FmcTrainingGuidanceV1?.perfInputs?.(p,finite(fuel?.totalKg)?fuel.totalKg:null);
+  const massKg=[perf?.gw,frame?.massKg,ctx?.massKg].find(finite);
+  const iasKt=[adc?.casKt,frame?.iasKt,ctx?.iasKt].find(finite),entered=String(p.ISA_DEV??'').trim();
+  const std=finite(altitudeFt)?15-1.9812*Math.min(altitudeFt,36089)/1000:null;
+  let isa=null,temperatureSource=null;
+  if(finite(adc?.satC)&&finite(std)){isa=adc.satC-std;temperatureSource='ADC_SAT';}
+  else if(/^[+-]?\d+(?:\.\d+)?$/.test(entered)){isa=Number(entered);temperatureSource='PERF_INIT_ISA';}
+  else if(p.PERF_TEMP_SOURCE==='OAT'&&String(p.TC_OAT??'').trim()!==''&&finite(perf?.isa)){isa=perf.isa;temperatureSource='PERF_INIT_OAT';}
+  else if(finite(ctx?.oatC)&&finite(std)){isa=ctx.oatC-std;temperatureSource='SIMULATED_ECU_OAT';}
+  const air=finite(iasKt)&&finite(altitudeFt)&&finite(isa)?root?.B737TrajectoryPredictorV1?.air?.(iasKt,altitudeFt,isa):null;
+  const mach=[adc?.mach,air?.mach].find(finite);
+  const t=read('environment.tat');let tatC=[t?.tatC,t?.temperatureC].find(finite),tatSource=finite(tatC)?'OBSERVED_TAT':null;
+  if(!finite(tatC)&&finite(std)&&finite(isa)&&finite(mach)){tatC=(std+isa+273.15)*(1+.2*mach*mach)-273.15;tatSource='TRAINING_IDEAL_TAT_FROM_SAT_MACH';}
+  return {massKg,isa,temperatureSource,altitudeFt,iasKt,mach,tatC,tatSource,verticalSpeedFpm:frame?.vsFpm??frame?.verticalSpeedFpm};
+ }
+ function calibration(x){return installed?.calibration(x,root?.B737TrajectoryPredictorV1?.air)??null;}
  function runtimeContext(side,overrides={}){
   const profile=root?.B737AircraftProfileStore?.get?.();
   const actualRating=root?.B737PerformanceEngineV07?.selectedRating?.(profile?.aircraftModel);
   return {...config(side),variant:variant({...profile,...(finite(actualRating)?{ratingLbf:actualRating}:{})}),side,...overrides};
  }
- return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,variants:[...variants]});
+ return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,flightInputs,calibration,variants:[...variants]});
 });

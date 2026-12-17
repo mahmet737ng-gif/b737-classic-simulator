@@ -77,11 +77,11 @@
   const speed=cruise?r?.lrc?.speedKt:r?.drift?.speedKt,n1=r?.mct?.n1Pct;
   const max=cruise?r?.capability?.maxAltitudeFt:r?.drift?.levelOffAltitudeFt;
   const trip=data?.actualSide===side?data.routePrediction?.trip:null;
-  const title=chosen?'ENG OUT CRZ':'CRZ';
+  const title=chosen?'MOD ENG OUT CRZ':'CRZ';
   const rows=[
    pair('CRZ ALT',entered(s,'CRZ_ALT'),chosen?'MAX ALT':'',finite(max)?fl(max):''),
    pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',chosen&&r?.phase?'':'',''),
-   pair(chosen?'CON N1':'',finite(n1)?n1.toFixed(1):'',chosen&&trip?'FUEL/TIME':'',trip&&finite(trip.fuelKg)&&finite(trip.timeMin)?(trip.fuelKg/1000).toFixed(1)+'/'+whole(trip.timeMin)+'M':''),
+   pair(chosen?'CON N1':'',finite(n1)?n1.toFixed(1):'','',''),
    {...pair('','<LT ENG OUT','','RT ENG OUT>'),reverseL:side==='LT',reverseR:side==='RT'},
    pair('',chosen&&cruise?'<ECON':'','',''),
    pair('',chosen&&!cruise?'<LRC':'','','ERASE>')
