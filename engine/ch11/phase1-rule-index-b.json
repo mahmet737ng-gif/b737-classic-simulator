@@ -1,0 +1,2184 @@
+{
+  "schema": "B737_CH11_SOURCE_RULE_INDEX_V1",
+  "scope": "existing source-derived rules; not full visual/semantic verification",
+  "files": [
+    {
+      "file": "fmc-preflight-section40-2020.rules.v1.json",
+      "sha": "3bc63105a3c08e1f762b4cb93807fa29fef5f687",
+      "rules": [
+        {
+          "id": "PRE-001",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "PRE-002",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "PRE-003",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "PRE-004",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "PRE-005",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-001",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-002",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-003",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-004",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-005",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-006",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-007",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-008",
+          "page": 1553,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-009",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-010",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "SEQ-011",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-001",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-002",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-003",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-004",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-005",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-006",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-007",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "DATA-008",
+          "page": 1554,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-001",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-002",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-003",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-004",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-005",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-006",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-007",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-008",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "NAV-009",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "WX-001",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "WX-002",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "WX-003",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "WX-004",
+          "page": 1555,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "INDEX-001",
+          "page": 1556,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "INDEX-002",
+          "page": 1556,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "INDEX-003",
+          "page": 1556,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        },
+        {
+          "id": "INDEX-004",
+          "page": 1556,
+          "status": "SOURCE_CONTRACT_NOT_RUNTIME_CONNECTED"
+        }
+      ]
+    },
+    {
+      "file": "geometric-vnav-speed-descent-2020.rules.v1.json",
+      "sha": "f03039be2a131a6d1df8581759108294984a0800",
+      "rules": [
+        {
+          "id": "GD-01-CRUISE-TD",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-02-GEOMETRIC-LEVEL-SEGMENTS",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-03-FAF-E_D",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-04-APP-MISSED-ALTITUDE",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-05-TOGA-BELOW-2000-RA",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-06-TOGA-REDUCED-GA",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-07-TOGA-RESET-CRZ",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-08-FIGURE-NONPRECISION",
+          "page": 1522,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-09-INTERMEDIATE-TD-7000",
+          "page": 1523,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-10-CONSTRAINTS-MNO-EPG-FAF",
+          "page": 1523,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-11-10000-SPEED-SEGMENT",
+          "page": 1523,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-12-FAF-LEVEL-AND-PATH",
+          "page": 1523,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-13-POST_ED-GA",
+          "page": 1523,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-14-DECEL-PROFILE",
+          "page": 1524,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-15-DECEL-NEAR-FAF",
+          "page": 1524,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-16-DECEL-BEFORE-POINT",
+          "page": 1524,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-17-NO-COORD-INFERENCE",
+          "page": 1524,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-18-CRUISE-PHASE",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-19-CRUISE-PITCH",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-20-TD-TO-DESCENT",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-21-ECON-DES-PTH",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-22-SPEED-DECEL-BEFORE",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-23-SPEED-DECEL-AFTER",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-24-WAYPOINT-ALTITUDE",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-25-LEVEL-THEN-IDLE",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-26-GEOMETRIC-THRUST",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-27-APPROACH-PTH",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-28-TOGA-MISSED-DISCONNECT",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-29-VNAV-RESELECT-MISSED",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "GD-30-MISSED-LEVEL-VNAV-PTH",
+          "page": 1525,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-01-MANUAL-SPEED-PROMPT",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-02-NO-ED-ONLY-SPEED",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-03-SPEED-PRIORITY",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-04-ECON-ABOVE-SPEED-ALT",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-05-240-BELOW-SPEED-ALT",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-06-NO-DESCENT-BEFORE-SLOW",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-07-AUTO-START-TD",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-08-LNAV-NOT-REQUIRED",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-09-NO-AUTO-REVERT-BASIC",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-10-AUTO-REVERT-VERTICAL-ANGLE",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-11-MANUAL-PATH-PROMPT",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "SD-12-CONSTRAINT-EFFORT-NOT-GUARANTEE",
+          "page": 1526,
+          "status": "SOURCE_EXTRACTED_RUNTIME_NOT_IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "file": "nav-position-excerpt-2020.rules.v1.json",
+      "sha": "f7f02dfac7895a644ec8c5ff8ae6f78417c133b2",
+      "rules": [
+        {
+          "id": "POS-SOURCE-IRS-RADIO",
+          "page": 1496,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "POS-SOURCE-GPS-IRS-RADIO",
+          "page": 1496,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "GPS-UPDATE-REASONABLENESS",
+          "page": 1496,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "GROUND-IRS-ONLY",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "GROUND-GPS-FALLBACK-IRS",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "TAKEOFF-REF-RWY-THRESHOLD-MANUAL",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "TAKEOFF-TOGA-AUTO-POS-UPDATE",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "INTERSECTION-DISPLACEMENT",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "AIRBORNE-CONTINUOUS-FUSION-NO-GPS",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "AIRBORNE-CONTINUOUS-FUSION-WITH-GPS",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "ESTIMATE-NOT-TRUTH",
+          "page": 1497,
+          "status": "EXTRACTED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "UPDATE-PRIORITY-ORDER",
+          "page": 1497,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "NAV-AID-DISPLAY-NAV-STATUS",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "NAV-AID-DISPLAY-PROG-POS-SHIFT",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "GPS-PRIMARY-FALLBACK",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "AUTO-DME-STATION-QUALITY",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "DUAL-FREQ-SCANNING",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "DME-AGILITY-TUNING",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "AUTO-TUNE-PRIORITY",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "VOR-BEARING-25NM-LIMIT",
+          "page": 1498,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "UNRELIABLE-RADIO-REJECT-1080",
+          "page": null,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "MANUAL-RADIO-UPDATES",
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "ILS-FREQ-MANUAL-ASSOCIATED-DME",
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "DME-DME-PREFERRED-ACCURACY",
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "NAVAID-INHIBIT",
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "DME-UNAVAILABLE-IRS-NAV-ONLY",
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "ILS-LOCALIZER-UPDATING",
+          "page": 1499,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "UNRELIABLE-NAVAID-REASONABLENESS",
+          "page": 1499,
+          "status": "EXTRACTED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "POST-TAKEOFF-MAP-SHIFT",
+          "page": 1499,
+          "status": "EXTRACTED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "MAP-SHIFT-2D-SAFETY",
+          "page": null,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "EHSI-MAP-CROSSCHECK",
+          "page": null,
+          "status": "EXTRACTED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "POS-REF-DISPLAYS-FMC-POS",
+          "page": null,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "ANP-FROM-SENSOR-QUALITY",
+          "page": null,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        },
+        {
+          "id": "ANP-INDICATIONS",
+          "page": null,
+          "status": "EXTRACTED_OPTION_EFFECTIVITY_UNVERIFIED"
+        }
+      ]
+    },
+    {
+      "file": "rnp-lnav-waypoints-2020.rules.v1.json",
+      "sha": "bb1766de3669c3a986d935b4842b019c9837c81f",
+      "rules": [
+        {
+          "id": "RNP-DEFAULT-PRIORITY",
+          "page": 1505,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "RNP-ANP-COMPARISON",
+          "page": 1505,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "RNP-ALERT-CDU",
+          "page": 1505,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "RNP-MAP-ALERT-SCOPE",
+          "page": 1505,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "RNP-FMC-AMBER-LIGHTS",
+          "page": 1505,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "RNP-DISPLAY-PAGES",
+          "page": 1505,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "LNAV-WITHIN-3NM",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "LNAV-OUTSIDE-3NM-INTERCEPT",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "LNAV-GREAT-CIRCLE",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "LNAV-PROCEDURE-LEG-GEOMETRY",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-NOT-IN-DATABASE",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-VHF-IDENT",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-NDB-IDENT",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-SHORT-NAMED-FIX",
+          "page": 1506,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-DUPLICATE-LETTER-ABBREVIATION",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-VOWEL-ABBREVIATION",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-CONSONANT-ABBREVIATION",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-MULTIWORD-ABBREVIATION",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-COLLOCATED-UNNAMED",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-NAVAID-DISTANCE-99",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-NAVAID-DISTANCE-100",
+          "page": 1507,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-FIR-UIR-ID",
+          "page": 1508,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-OCEANIC-HEMISPHERE",
+          "page": 1508,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-ARC-UP-TO-26",
+          "page": 1508,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-ARC-OVER-26",
+          "page": 1508,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-MARKER-BEACON-NAME",
+          "page": 1509,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-RUNWAY-RELATED-PREFIX",
+          "page": 1509,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-APPROACH-TYPE-PREFIX",
+          "page": 1509,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-PROCEDURE-UNNAMED-TURN",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-ARP-ICAO",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-SELECT-DESIRED-DUPLICATE",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "WPT-DUPLICATE-ROUTE-FIRST",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-INSERT-FROM-PROCEDURE",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-MANUAL-ENTRY-RESTRICTED",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-ALTITUDE-EVENT",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-HEADING-TO-RADIAL-DME",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-COURSE-INTERCEPT",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-VECTORS",
+          "page": 1510,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "COND-PARENTHESES-IN-LEGS",
+          "page": 1511,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VECTOR-LNAV-OFF-SEQUENCE",
+          "page": 1511,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VECTOR-LNAV-ON-HOLD",
+          "page": 1511,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "PILOT-LL-IDENT-FORMAT",
+          "page": 1511,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "PILOT-LL-ENTRY-CHARACTERS",
+          "page": 1511,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "PILOT-PBD-PBP-IDENT",
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "PILOT-ALONG-TRACK-NO-DISCO",
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "PILOT-ALONG-TRACK-POS-NEG",
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "PILOT-ORDINAL-OVER-99",
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "ROUTE-INACTIVE-CYAN-DASH",
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "ROUTE-ACTIVE-MAGENTA",
+          "page": 1512,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "ROUTE-MOD-WHITE",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "ROUTE-OFFSET-MAGENTA-DOTDASH",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "ROUTE-MISSED-APP-CYAN",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VNAV-CLIMB-CRUISE-DESCENT",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VNAV-ALTITUDE-BELOW-CRZ",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VNAV-PREDICTED-SMALL-FONT",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VNAV-CONSTRAINT-LARGE-FONT",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VNAV-SPEED-RESTRICTION-VARIANT",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        },
+        {
+          "id": "VNAV-ALTITUDE-SUFFIX-A-B",
+          "page": null,
+          "status": "REQUIREMENT_ONLY"
+        }
+      ]
+    },
+    {
+      "file": "vnav-mcp-cruise-descent-2022.rules.v1.json",
+      "sha": "7dec283114e1ea92ad92353385f51bf69876d91e",
+      "rules": [
+        {
+          "id": "ALTINT-ALLOW-CLIMB-DESCENT",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-RESTRICTED-LEVEL-CLEARANCE",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-RECOMPUTE-TC",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-CRUISE-RAISE",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-CRUISE-ECON-SPEED",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-CRUISE-TC",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-DIAGRAM-FL190",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-DIAGRAM-STEP-FL250-FL290",
+          "page": 1515,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ALTINT-NOT-CRUISE-LOWER",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-TARGET-SPEED",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-LRC-OPTION",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-FLIGHTCREW-SPEED",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-AUTOTHROTTLE-LEVEL-THRUST",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-CI-ZERO-MAX-RANGE",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-PREDICTION-CONSTANT-ALT",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-STEP-ALT-ENTRY",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-STEP-DIST-ETA",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-STEP-SC-MAP",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "MCP-SPEED-INT-ENABLE",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "MCP-SPEED-INT-PITCH-MODE-DIAGRAM",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "CRZ-SPEED-INTERVENTION-INPUT",
+          "page": 1516,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPD-INT-PTH-TO-SPD",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-GEOMETRIC-PTH-RETURN",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "APP-SPDINT-PTH-REMAIN",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "APP-IAS-MACH-MODE-INDEPENDENCE",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPDINT-EXIT-PATH-RETURN",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-VS-SPD",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-IDLE-THRUST",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-TD-FROM-ED",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-TD-SYMBOL",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-TD-INTERMEDIATE",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-ED-LATERAL-CONTINUITY",
+          "page": 1517,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-RUNWAY-THRESHOLD",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-MISSED-APP",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-LAST-DESCENT",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-ARRIVAL-PROCEDURE",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-MANUAL-OR-ARRIVAL",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-MISSING-SLOWDOWN-PROFILE",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-LOWEST-AT-ALTERNATIVE",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "ED-MAP-SYMBOL",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-ASSUME-IDLE",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-ASSUME-SPEEDBRAKES",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-ASSUME-WIND",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-ASSUME-SPEED",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-START-FIRST-AT",
+          "page": 1518,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-HIGH-SPEED-OVERSPEED-BRANCH-1",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-HIGH-SPEED-OVERSPEED-BRANCH-2",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPEED-BEFORE-AIRPORT-RESTRICTION",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPEED-BELOW-AIRPORT-RESTRICTION",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPEED-RESTRICTED-ALT-RELEASE",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-DECEL-SEGMENT-MARKERS",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-APPROACH-DECEL-TARGET",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPEED-ENTRY-DES-PAGE",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-SPEED-LIMIT-LEGS",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-FORECASTS-WIND-THRUST",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-DECEL-NAMED-MARKER",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-DECEL-TRIGGERS",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-DECEL-NEXT-ONLY",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-ED-REQUIRED-PTH",
+          "page": 1519,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-DEFAULT-PLAN-PTH",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-TD-MISSING-DATA-FALLBACK",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-TD-AUTO-BEGIN",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-TD-LATE-START",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-IDLE-PITCH",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-TARGET-SPEED-NONCONTROL",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-PARAMS-LOST",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-MINSPD-LVLCHG",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-ENERGY-COMPENSATION",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-ENERGY-RECAPTURE",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-DRAG-REQUIRED",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PATH-UNACHIEVABLE",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-LIMIT-SPEED-PROTECTION",
+          "page": 1520,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-XTK-INIT",
+          "page": 1521,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-LNAV-LOSS-HOLD",
+          "page": 1521,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-LNAV-REQUIRED",
+          "page": 1521,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        },
+        {
+          "id": "DES-PTH-LNAV-LOSS-REVERT",
+          "page": 1521,
+          "status": "SPECIFICATION_ONLY_NO_RUNTIME_CHANGE"
+        }
+      ]
+    },
+    {
+      "file": "vnav-speed-approach-goaround-2020.rules.v1.json",
+      "sha": "bee1677a9fbfa20abdb465ddd356dce21703c845",
+      "rules": [
+        {
+          "id": "SDS-001",
+          "page": 1527,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-002",
+          "page": 1527,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-003",
+          "page": 1527,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-004",
+          "page": 1527,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-005",
+          "page": 1527,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-006",
+          "page": 1527,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-007",
+          "page": 1528,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-008",
+          "page": 1528,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-009",
+          "page": 1528,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-010",
+          "page": 1528,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-011",
+          "page": 1528,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-012",
+          "page": 1529,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-013",
+          "page": 1529,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-014",
+          "page": 1529,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "SDS-015",
+          "page": 1529,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-001",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-002",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-003",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-004",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-005",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-006",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "VA-007",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-001",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-002",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-003",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-004",
+          "page": 1531,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-005",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-006",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-007",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-008",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-009",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-010",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "EDES-011",
+          "page": 1532,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "CAP-001",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "CAP-002",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "CAP-003",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "CAP-004",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-001",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-002",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-003",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-004",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-005",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-006",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-007",
+          "page": 1533,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-008",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-009",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-010",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-011",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-012",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-013",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-014",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-015",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-016",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-017",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-018",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "APP-019",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-001",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-002",
+          "page": 1534,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-003",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-004",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-005",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-006",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-007",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-008",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-009",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-010",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-011",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-012",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GA-013",
+          "page": 1535,
+          "status": "REFERENCE_ONLY"
+        }
+      ]
+    },
+    {
+      "file": "vnav-takeoff-climb-2022.rules.v1.json",
+      "sha": "449f43f644e203e470bd7f431d3d19cf3cdc24aa",
+      "rules": [
+        {
+          "id": "TC-001",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-002",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-003",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-004",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-005",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-006",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-007",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-008",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-009",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-010",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-011",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-012",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-013",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-014",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-015",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-016",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-017",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-018",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-019",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-020",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-021",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-022",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-023",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        },
+        {
+          "id": "TC-024",
+          "page": null,
+          "status": "DESIGNED_NOT_IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "file": "functional-contract.v2.json",
+      "sha": "4356ce15d7b28a5c9d8432f09bb7448ca7717616",
+      "rules": [
+        {
+          "id": "CDU_LSK_TRANSFER",
+          "page": 1424,
+          "status": "implemented_initial"
+        },
+        {
+          "id": "CDU_FUNCTION_KEYS",
+          "page": 1426,
+          "status": "implemented_initial"
+        },
+        {
+          "id": "CDU_EXEC_GATE",
+          "page": 1427,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "CDU_KEY_SCRATCHPAD",
+          "page": 1428,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "CDU_PAGE_PROMPTS",
+          "page": 1430,
+          "status": "contract_ready"
+        },
+        {
+          "id": "FMC_SOURCE_SELECT",
+          "page": 1430,
+          "status": "blocked_option_specific"
+        },
+        {
+          "id": "GPS_IRS_VOR_SYSTEMS",
+          "page": 1466,
+          "status": "contract_ready"
+        },
+        {
+          "id": "FMS_ARCHITECTURE",
+          "page": 1486,
+          "status": "contract_ready"
+        },
+        {
+          "id": "FMS_PREFLIGHT_REQUIREMENTS",
+          "page": 1490,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "FMS_PHASES",
+          "page": 1491,
+          "status": "implemented_v2_lab"
+        },
+        {
+          "id": "FMS_TRANSACTION_TERMS",
+          "page": 1491,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "FMS_NAV_POSITION",
+          "page": 1496,
+          "status": "blocked_option_specific"
+        },
+        {
+          "id": "FMS_LNAV",
+          "page": 1505,
+          "status": "blocked_source_data"
+        },
+        {
+          "id": "FMS_VNAV",
+          "page": 1512,
+          "status": "blocked_source_data"
+        },
+        {
+          "id": "FMS_DATA_ENTRY",
+          "page": 1539,
+          "status": "contract_ready"
+        },
+        {
+          "id": "FMC_DATABASES",
+          "page": 1542,
+          "status": "implemented_v2_gate"
+        },
+        {
+          "id": "FMC_THRUST",
+          "page": 1543,
+          "status": "interface_only"
+        },
+        {
+          "id": "FMC_FUEL_MONITOR",
+          "page": 1545,
+          "status": "interface_only"
+        },
+        {
+          "id": "FMC_FAILURE",
+          "page": 1547,
+          "status": "blocked_option_specific"
+        },
+        {
+          "id": "ACARS_LINK",
+          "page": 1550,
+          "status": "disabled_without_option"
+        },
+        {
+          "id": "FMC_PREFLIGHT_PAGES",
+          "page": 1553,
+          "status": "contract_ready"
+        },
+        {
+          "id": "RTE_PAGE",
+          "page": 1574,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "DEP_ARR_PAGE",
+          "page": 1584,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "PERF_INIT_PAGE",
+          "page": 1589,
+          "status": "interface_only"
+        },
+        {
+          "id": "N1_LIMIT_PAGE",
+          "page": 1598,
+          "status": "interface_only"
+        },
+        {
+          "id": "FMC_TAKEOFF_CLIMB",
+          "page": 1625,
+          "status": "implemented_v2_lab"
+        },
+        {
+          "id": "RTE_LEGS_PAGE",
+          "page": 1633,
+          "status": "contract_ready"
+        },
+        {
+          "id": "FMC_CRUISE",
+          "page": 1675,
+          "status": "implemented_v2_lab"
+        },
+        {
+          "id": "ROUTE_DISCONTINUITY",
+          "page": 1685,
+          "status": "implemented_v2_gate"
+        },
+        {
+          "id": "DISCO_RESOLUTION",
+          "page": 1686,
+          "status": "blocked_until_leg_verified"
+        },
+        {
+          "id": "FMC_DESCENT_APPROACH",
+          "page": 1755,
+          "status": "implemented_v2_lab"
+        },
+        {
+          "id": "FMC_MESSAGES_PRIORITY",
+          "page": 1801,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "FMC_ALERT_MESSAGES",
+          "page": 1802,
+          "status": "implemented_v2"
+        },
+        {
+          "id": "FMC_ADVISORY",
+          "page": 1817,
+          "status": "implemented_v2"
+        }
+      ]
+    },
+    {
+      "file": "requirements.v1.json",
+      "sha": "1ad4df043a193ed38632163859edd494c7839f5c",
+      "rules": [
+        {
+          "id": "CDU-LSK-ENTER",
+          "page": 1424,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-LSK-COPY",
+          "page": 1424,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "CDU-LSK-DELETE",
+          "page": 1424,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-LSK-PROMPTS",
+          "page": 1424,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-FAIL",
+          "page": 1425,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-MSG",
+          "page": 1425,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-OFST",
+          "page": 1425,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-CALL",
+          "page": 1425,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-BRIGHTNESS",
+          "page": 1425,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-FUNCTION",
+          "page": 1426,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-EXEC-PRESS",
+          "page": 1427,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-EXEC-WHITE",
+          "page": 1427,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-ALPHA-NUM",
+          "page": 1428,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-SLASH",
+          "page": 1428,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-PLUS-MINUS",
+          "page": 1428,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-DELETE",
+          "page": 1428,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-CLR",
+          "page": 1428,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-SPACE",
+          "page": 1428,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-PAGE-TITLE",
+          "page": 1429,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-PAGE-FIELDS",
+          "page": 1430,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "CDU-ISOLATED-DISPLAY",
+          "page": 1430,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-DUAL-CDU",
+          "page": 1488,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-SOURCE",
+          "page": 1488,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-MENU-START",
+          "page": 1489,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-ALTITUDE-ENTRY",
+          "page": 1539,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-SPEED-ENTRY",
+          "page": 1539,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-PAIRED-ENTRY",
+          "page": 1540,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-BEARING",
+          "page": 1540,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-SIGNS",
+          "page": 1540,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-POS-INIT",
+          "page": 1563,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-REF-AIRPORT",
+          "page": 1564,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-RTE-PAGE",
+          "page": 1574,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-DEP-ARR",
+          "page": 1584,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-PERF-INIT",
+          "page": 1589,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-TAKEOFF-REF",
+          "page": 1603,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-MENU-PAGE",
+          "page": 1622,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-LEGS",
+          "page": 1633,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-RTE-MOD",
+          "page": 1676,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-DISCONTINUITY",
+          "page": 1685,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-LATERAL-OFFSET",
+          "page": 1700,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-APP-REF",
+          "page": 1781,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-HOLD",
+          "page": 1785,
+          "status": "designed_not_fully_implemented"
+        },
+        {
+          "id": "FMC-MSG-PRIORITY",
+          "page": 1801,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-FMC-ALERT",
+          "page": 1802,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-ENTRY-ERROR",
+          "page": 1815,
+          "status": "initial_engine_implemented"
+        },
+        {
+          "id": "FMC-ADVISORY",
+          "page": 1817,
+          "status": "initial_engine_implemented"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "rules": 424,
+    "mapped": 385
+  }
+}
