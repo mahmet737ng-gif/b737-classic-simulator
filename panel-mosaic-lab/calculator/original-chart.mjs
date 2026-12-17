@@ -1,5 +1,5 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=101';
-import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=101';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=102';
+import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
 import {sourceHash} from './brake-cooling.mjs?v=097';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
@@ -36,10 +36,10 @@ function markup(spec,crop) {
  return svg;
 }
 async function readAtlas(){
- const res=await fetch('./qrh-plates/index.json?v=099');
+ const res=await fetch('./qrh-plates/index.json?v=102');
  if(!res.ok)throw new Error('Chart images are currently unavailable. Calculation results are unchanged.');
  const ob=await res.json();
- if(ob.version!=='099'||ob.sourceHash!==sourceHash)throw new Error('Chart image revision mismatch.');
+ if(ob.version!=='102'||ob.sourceHash!==sourceHash)throw new Error('Chart image revision mismatch.');
  return ob;
 }
 async function readCompressedMap(file){
@@ -57,7 +57,7 @@ function sheet(asset,spec,alt,onError){
  img.width=asset.pixels[0];img.height=asset.pixels[1];
  img.decoding='async';img.alt=alt;
  img.onerror=()=>{box.replaceChildren(el('p','Image unavailable. See Calculation details for the source page.'));onError?.()};
- img.src='./qrh-plates/'+asset.file+'?v=099';
+ img.src='./qrh-plates/'+asset.file+'?v=102';
  box.append(img);if(spec?.marks)box.append(markup(spec,asset.box));
  return box;
 }
@@ -148,7 +148,7 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
   }
   if(!section.isConnected)return;
   if(atlas&&data.terms_ft&&data.id){
-   landingMapPromise??=readCompressedMap("landing-map.json.gz?v=098");
+   landingMapPromise??=readCompressedMap("landing-map.json.gz?v=102");
    try{
     const map=await landingMapPromise;
     if(!section.isConnected)return;
@@ -157,7 +157,7 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
    }catch{landingMapPromise=undefined}
   }
   if(atlas&&lookupTraces(data).some(t=>/^(n1_|vref_|gear_capability$|oei_driftdown$)/.test(t.name))){
-   lookupMapPromise??=readCompressedMap("lookup-anchors.json.gz?v=099");
+   lookupMapPromise??=readCompressedMap("lookup-anchors.json.gz?v=102");
    try{const map=await lookupMapPromise;if(!section.isConnected)return;specs=chartSpecs(data,map)}catch{lookupMapPromise=undefined}
   }
   const op=context?.operation??'';

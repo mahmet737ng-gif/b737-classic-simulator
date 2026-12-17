@@ -53,6 +53,14 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const [calc]=await Promise.all([page.waitForEvent('popup'),calculator.click()]);
    await calc.waitForURL(/\/panel-mosaic-lab\/calculator\//,{timeout:15000});
    await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
+   const supported=await calc.locator('#variant option').evaluateAll(options=>options.map(o=>o.value));
+   assert.equal(supported.length,7);
+   assert.ok(supported.every(v=>/^737-(300|500)W?@/.test(v)));
+   assert.equal(await calc.locator('#operation option[value=trim],#operation option[value=assumed],#operation option[value=coolB]').count(),0);
+   const scopedAtlas=await calc.evaluate(async()=>await (await fetch('./qrh-plates/index.json?v=102')).json());
+   assert.equal(scopedAtlas.version,'102');
+   assert.ok(Object.keys(scopedAtlas.pages).every(p=>Number(p)<466||Number(p)>537));
+   console.log('LIVE_UNIFIED_CALCULATOR_SCOPE '+JSON.stringify({supported,atlasPages:Object.keys(scopedAtlas.pages).length}));
    // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation').selectOption('landing:normal');

@@ -6,7 +6,6 @@ const coolA={
  572:[44,168,370,247,197,241,74.9,[166.8,190.3,213.9,237.5,261.1]],
  788:[44,168,370,247,197,241,74.9,[166.8,190.3,213.9,237.5,261.1]],
  442:[66,177,386,258,208,251.8,97.5,[187.8,210.4,233.6,256.4,279.5]],
- 508:[59,180,368,258,210,251.7,89.6,[178.1,198.9,222.7,245.3,266.9]],
  618:[63,250,366,323,279,318,93,[177.9,199.7,221.3,241.8,264.5]],
  672:[58,183,365,260,213,253.4,87.8,[175,196.9,219.1,241.5,263.7]],
  730:[21,167,340,244,198,237.7,52.3,[141.5,162.7,186,208.5,231.5]],
@@ -145,7 +144,6 @@ export function plateKey(name='',operation='',surface=''){
  if(name.startsWith('gear_descent'))return 'gear-descent';
  if(name.startsWith('aeo_holding'))return 'aeo-holding';
  if(name.startsWith('aeo_descent'))return 'aeo-descent';
- if(name.startsWith('trim_')||operation==='trim')return 'trim';
  if(name.includes('obstacle')||operation==='pmcObstacle')return 'pmc-obstacle';
  if(operation==='pmcWeight')return 'pmc-weight';
  if(operation==='pmcSpeed')return 'pmc-speed';

@@ -5,7 +5,7 @@ export const formatValue=v=>typeof v==='number'?fmt.format(v):v===true?'Yes':v==
 export const captions={
  reference:'Reference distance',mass:'Weight',altitude:'Pressure altitude',wind:'Wind',slope:'Runway slope',approach_speed:'Approach speed',temperature:'ISA deviation',reverse:'Reverse thrust',speedbrakes:'Speedbrakes',
  mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',isa_delta_c:'ISA deviation (°C)',
- adjusted_million_ft_lb:'Energy per brake (M ft·lb)',reference_million_ft_lb:'Reference energy (M ft·lb)',million_ft_lb:'Energy per brake (M ft·lb)',ground_min:'Ground cooling time (min)',inflight_min:'In-flight cooling time (min)',inflight_gear_down_min:'In-flight, gear down (min)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (points)',distance_ft:'Landing distance (ft)',time_min:'Time (min)',cg_mac_pct:'CG (% MAC)',air_nm:'Air distance (NM)',flaps:'Flaps',kg:'Weight (kg)',trim_units:'Trim (units)'
+ adjusted_million_ft_lb:'Energy per brake (M ft·lb)',reference_million_ft_lb:'Reference energy (M ft·lb)',million_ft_lb:'Energy per brake (M ft·lb)',ground_min:'Ground cooling time (min)',inflight_min:'In-flight cooling time (min)',inflight_gear_down_min:'In-flight, gear down (min)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (points)',distance_ft:'Landing distance (ft)',time_min:'Time (min)',cg_mac_pct:'CG (% MAC)',air_nm:'Air distance (NM)',flaps:'Flaps',kg:'Weight (kg)'
 };
 export const caption=k=>captions[k]??k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const f=formatValue;

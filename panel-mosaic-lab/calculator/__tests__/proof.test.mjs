@@ -40,8 +40,8 @@ test('nested interpolation endpoints replay the actual final engine answer',()=>
 });
 test('PMC obstacle proof reports the exact bounds used when interpolated',()=>{
  const x={flaps:5,alt_ft:0,normal_limit_kg:35000};
- const {lookup_trace:t,...r}=pmcObstacle('737-400@22000',x,trace);
- assert.deepEqual(r,pmcObstacle('737-400@22000',x));
+ const {lookup_trace:t,...r}=pmcObstacle('737-500@18500',x,trace);
+ assert.deepEqual(r,pmcObstacle('737-500@18500',x));
  assert.deepEqual([t.node.lo,t.node.hi],[30000,40000]);
  assert.equal(t.node.values[0],r.delta_kg);
 });
@@ -77,5 +77,5 @@ test('sample shows 28.1 minutes only in opt-in simulator interpolation',()=>{
  assert.equal(c.bti,undefined);
  for(const e of [8,8.5,18.3,18.5,23.75,23.8])assert.equal(readCooling(rich,merged.zones,id,'A',e,'training').ground_min,undefined);
  assert.equal(readCooling(rich,merged.zones,id,'B',11.4,'training').ground_min,undefined);
- assert.equal(readCooling(rich,merged.zones,'737-400@22000','B',11.4,'training').ground_min,undefined);
+ assert.equal(readCooling(rich,merged.zones,'737-500@18500','B',11.4,'training').ground_min,undefined);
 });

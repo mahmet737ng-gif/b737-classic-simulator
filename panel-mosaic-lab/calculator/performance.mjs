@@ -119,31 +119,6 @@ export function createPerformance(data) {
     return {variant,source:'QRH',simulation_only:true,page,terms_ft,distance_ft,
       printed_margin_pct:page>=606 && page<=608 && surface!=='Dry'?15:0,limits_checked:false}
   }
-  function reducedTakeoff400(variant,x) {
-    keysMatch(x,['alt_ft','oat_c','assumed_c','packs'])
-    const {alt_ft,oat_c,assumed_c,packs}=x
-    requireValue(variant==='737-400@22000' && ['AUTO','OFF'].includes(packs),'CONFIG')
-    requireValue([alt_ft,oat_c,assumed_c].every(Number.isFinite),'NONFINITE')
-    const lo=lookup(variant,'min_assumed_temp',{alt_ft})
-    const hi=lookup(variant,'max_assumed_temp',{alt_ft,oat_c:Math.max(oat_c,15)})
-    const min_c=lo.values.temp_c,max_c=hi.values.temp_c
-    requireValue(assumed_c>oat_c && assumed_c>=min_c && assumed_c<=max_c,'ASSUMED_TEMP')
-    const base=lookup(variant,'assumed_n1_base',{alt_ft,assumed_c})
-    const delta=lookup(variant,'assumed_n1_delta',{oat_c,delta_c:assumed_c-oat_c})
-    const base_n1_pct=base.values.n1_pct,reduction_pct_points=delta.values.delta_n1_pct
-    const packs_delta=packs==='OFF'?1:0
-    return {...summarize([lo,hi,base,delta]),variant,source:'QRH',min_c,max_c,base_n1_pct,reduction_pct_points,packs_delta,
-      n1_pct:base_n1_pct-reduction_pct_points+packs_delta,limits_checked:false}
-  }
-  function trim400(variant,x,options) {
-    keysMatch(x,['mass_kg','cg_mac_pct','flaps'])
-    const {mass_kg,cg_mac_pct,flaps}=x
-    requireValue(variant==='737-400@22000' && [5,15].includes(flaps),'CONFIG')
-    requireValue(Number.isFinite(mass_kg) && mass_kg>0,'MASS')
-    const r=lookup(variant,'trim_max_to_f'+flaps,{cg_mac_pct},options)
-    const delta_units=mass_kg<=45360?-.5:mass_kg>=61235?.5:0
-    return {...summarize([r]),source:'QRH',variant,flaps,...(r.lookup_trace?{proof_tables:[r.lookup_trace]}:{}),delta_units,trim_units:r.values.base_units+delta_units,limits_checked:false}
-  }
   function nonNormalLanding300(variant,surface,condition,x) {
     requireValue(variant==='737-300@20000','CONFIG')
     keysMatch(x,['mass_kg','alt_ft','headwind_kt','downhill_pct','above_chart_speed_kt'])
@@ -158,5 +133,5 @@ export function createPerformance(data) {
     requireValue(distance_ft>0 && Number.isFinite(distance_ft),'DISTANCE')
     return {...summarize([a]),variant,source:'QRH',terms_ft,distance_ft,limits_checked:false}
   }
-  return {lookup,takeoffSpeeds,n1,landingCoefficients,normalLanding,nonNormalLanding300,trim400,reducedTakeoff400}
+  return {lookup,takeoffSpeeds,n1,landingCoefficients,normalLanding,nonNormalLanding300}
 }

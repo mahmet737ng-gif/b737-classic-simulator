@@ -1,11 +1,11 @@
 // QRH PI offline training, not dispatch / real aircraft. No certification.
-import {createPerformance} from './performance.mjs?v=097';
+import {createPerformance} from './performance.mjs?v=102';
 const check=(x,s)=>{if(!x)throw new RangeError(s)};
 const finite=Number.isFinite;
 const tag={simulation_only:true,approved:false,independent_human_review:false,limits_checked:false};
 const gaTemp=[[55,58],[50,53],[45,48],[40,43],[35,38],[30,33],[25,28],[20,23],[15,18],[10,13],[5,8],[0,3],[-10,-8],[-20,-18],[-30,-28],[-40,-38],[-50,-48]].reverse();
 function interp(a,x){check(finite(x)&&x>=a[0][0]&&x<=a.at(-1)[0],'OUT_OF_RANGE');const i=a.findIndex(r=>r[0]>=x);if(a[i][0]===x)return a[i][1];const [l,h]=[a[i-1],a[i]];return l[1]+(h[1]-l[1])*(x-l[0])/(h[0]-l[0]);}
-export function createReviewed090(base,review,drift,{allowProvisional=false,normalizePrintedTime=false,normalizePrintedDecimal=false,trace=false}={}){
+export function createReviewed090(base,review,drift,{allowProvisional=false,normalizePrintedDecimal=false,trace=false}={}){
  check(allowProvisional===true,'TRAINING_REVIEW_OPT_IN_REQUIRED');
  const sha=base.meta.sources.QRH.sha256;
  check(review.meta.source_sha256===sha&&drift.meta.source_sha256===sha,'SOURCE_MISMATCH');
@@ -15,9 +15,6 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   const r=tables[t.variant+'/'+t.name].records.find(r=>r.at(-1)==='printed_958_review_required');
   if(r&&normalizePrintedDecimal){r[2]=95.8;r[4]='training_decimal_normalization_printed_958';decimalNotes.push({variant:t.variant,page:r[3],printed:'958',normalized:95.8});}
  }
- const timeTable=tables['737-400@22000/drift_time_only'];const timeRow=timeTable.records.find(r=>r[0]===1400);
- check(timeRow[1]===240&&timeRow.at(-1).includes('3h60'),'SOURCE_MISMATCH');
- if(normalizePrintedTime)timeRow[3]='training_time_arithmetic_normalization_3h60';
  const core=createPerformance({...base,tables});
  const read=(v,n,x)=>({...core.lookup(v,n,x,{trace}),...tag});
  function corrections(v,mode,{alt_ft,tat_c,engines,packs,engine_ai,wing_ai}){
@@ -60,7 +57,7 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   check(a?!Object.hasOwn(x,'headwind_kt'):finite(x.headwind_kt),'WIND_INPUT');
   const d=a?null:read(v,'drift_air_nm',{ground_nm:x.ground_nm,headwind_kt:x.headwind_kt});
   const air_nm=a?x.air_nm:d.values.air_nm;const r=read(v,'drift_time_only',{air_nm});
-  return {...tag,variant:v,...(trace?{proof_tables:[d?.lookup_trace,r.lookup_trace].filter(Boolean)}:{}),air_nm,time_min:r.values.time_min,pages:[...new Set([...(d?.pages??[]),...r.pages])],interpolated:r.interpolated||!!d?.interpolated,source_normalizations:r.quality.some(q=>q.includes('normalization'))?[{page:515,printed:'3:60',normalized_minutes:240}]:[]};
+  return {...tag,variant:v,...(trace?{proof_tables:[d?.lookup_trace,r.lookup_trace].filter(Boolean)}:{}),air_nm,time_min:r.values.time_min,pages:[...new Set([...(d?.pages??[]),...r.pages])],interpolated:r.interpolated||!!d?.interpolated,source_normalizations:[]};
  }
  return {read,n1,corrections,driftTime};
 }

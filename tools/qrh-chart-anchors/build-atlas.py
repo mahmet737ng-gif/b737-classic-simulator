@@ -18,17 +18,17 @@ for f in app.glob('*.json.gz'):
    if isinstance(r[-2],int) and 363<=r[-2]<=811:by[r[-2]].add(t['name'])
  for r in d.get('rows',[]):
   if isinstance(r,dict) and 'pdf_page' in r:land[r['pdf_page']].add(r['surface'])
-for pn in [398,442,508,572,618,672,730,788]:by[pn].add('brake_cooling_a')
+for pn in [398,442,572,618,672,730,788]:by[pn].add('brake_cooling_a')
 for pn in land:by[pn].add('landing')
-brake_ref={397,441,507,571,617,671,729,787}
-brake_next={398,442,508,572,618,672,730,788}
+brake_ref={397,441,571,617,671,729,787}
+brake_next={398,442,572,618,672,730,788}
 # Independently checked reference/adjustment and cooling bounds, in original PDF points.
 fixed_ref={p:[25,68,352,439] for p in (397,571,787)}
 fixed_none={p:[25,454,353,558] for p in (397,571,787)}
 fixed_two={p:[43,68,371,168] for p in (398,572,788)}
 fixed_a={
  398:[44,168,370,247],572:[44,168,370,247],788:[44,168,370,247],
- 442:[66,177,386,258],508:[59,180,368,258],618:[63,250,366,323],672:[58,183,365,260],730:[21,163,340,244],
+ 442:[66,177,386,258],618:[63,250,366,323],672:[58,183,365,260],730:[21,163,340,244],
 }
 heading_patterns={
  'bleed':r'(?:%\s*N[1I]|N[1I])\s+(?:ADJUSTMENT|ADJUS[1T]MENT).*ENGINE BLEEDS',
@@ -77,6 +77,7 @@ out.mkdir(parents=True,exist_ok=True)
 manifest={}
 # One source chart-body asset per relevant PI page; PNG/PDF source never included.
 for pn,names in sorted(by.items()):
+ if 466<=pn<=537:continue  # 737-400 section outside the active Calculator scope.
  page=pdf[pn-1]; W,H=page.rect.width,page.rect.height
  lines=blocklines(page)
  content=[(x,y,r,z) for x,y,r,z,s in lines if 60<=y and z<=H-48 and len(s)>1 and r-x>2]

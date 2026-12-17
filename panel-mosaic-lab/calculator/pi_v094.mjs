@@ -1,6 +1,6 @@
 // Source-only QRH printed chart components. Offline simulator use, not operational.
 import {createLanding090} from './landing090.mjs';
-import {createReviewed090} from './pi_review090.mjs?v=097';
+import {createReviewed090} from './pi_review090.mjs?v=102';
 const approvedQuality=new Set(['visual_source_reread_v092','visual_source_reread_v093','visual_source_reread_v094','native_source_reread_v090']);
 export function landingGroup(condition){
  const c=condition.toLowerCase();
@@ -23,7 +23,7 @@ export function createPerformance094(base,landing,review,drift,{trainingOnly=fal
  if(trainingOnly!==true)throw new RangeError('TRAINING_ONLY_OPT_IN_REQUIRED');
  const api=createLanding090(base,landing,{allowProvisional:true});
  // No optional source decimal repair or estimated substitution.
- const flight=createReviewed090(base,review,drift,{allowProvisional:true,normalizePrintedTime:true,normalizePrintedDecimal:false,trace});
+ const flight=createReviewed090(base,review,drift,{allowProvisional:true,normalizePrintedDecimal:false,trace});
  const checkedId=new Map(landing.rows.map(r=>[r.id,r]));
  const checked=r=>approvedQuality.has(r.quality);
  return {
