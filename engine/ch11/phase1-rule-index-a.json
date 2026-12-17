@@ -1,0 +1,2603 @@
+{
+  "schema": "B737_CH11_SOURCE_RULE_INDEX_V1",
+  "scope": "existing source-derived rules; not full visual/semantic verification",
+  "files": [
+    {
+      "file": "engineout-rta-dataentry-2020.rules.v1.json",
+      "sha": "182363942766c580d6787b2c1f360af56bd9eb0e",
+      "rules": [
+        {
+          "id": "EO-001",
+          "page": 1536,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-002",
+          "page": 1536,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-003",
+          "page": 1536,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-004",
+          "page": 1536,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-005",
+          "page": 1536,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-006",
+          "page": 1536,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-007",
+          "page": 1537,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-008",
+          "page": 1537,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-009",
+          "page": 1537,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-010",
+          "page": 1537,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-011",
+          "page": 1537,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-012",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-013",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-014",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-015",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-016",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-017",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-018",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-019",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-020",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-021",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-022",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-023",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "EO-024",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "RTA-001",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "RTA-002",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "RTA-003",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "RTA-004",
+          "page": 1538,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-001",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-002",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-003",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-004",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-005",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-006",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-007",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-008",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-009",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-010",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-011",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-012",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-013",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-014",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "ALT-015",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "SPD-001",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "SPD-002",
+          "page": 1539,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "PAIR-001",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "PAIR-002",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "PAIR-003",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "PAIR-004",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "PAIR-005",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "PAIR-006",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "BRG-001",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "BRG-002",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "BRG-003",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "SIGN-001",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        },
+        {
+          "id": "SIGN-002",
+          "page": 1540,
+          "status": "REFERENCE_CONTRACT_NOT_ACTIVE_CODE"
+        }
+      ]
+    },
+    {
+      "file": "fmc-databases-thrust-fuel-failures-2013-2023.rules.v1.json",
+      "sha": "db20c994b3327aa92090739bb54e4eba6d9d2af2",
+      "rules": [
+        {
+          "id": "DB-001",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-002",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-003",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-004",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-005",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-006",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-007",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-008",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-009",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-010",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-011",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-012",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-013",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-014",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-015",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-016",
+          "page": 1542,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-017",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-018",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-019",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-020",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DB-021",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-001",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-002",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-003",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-004",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-TO",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-D_TO",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-ATM_TO",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-CLB",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-CLB_RED",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-CRZ",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-CON",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-MODE-GA",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-005",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-006",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-007",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-008",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-009",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "TH-010",
+          "page": 1543,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-001",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-002",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-003",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-004",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-005",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-006",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DR-007",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "AT-001",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "AT-002",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "AT-003",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "AT-004",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "AT-005",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "AT-006",
+          "page": 1544,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-001",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-002",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-003",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-004",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-005",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-006",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-007",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "CLB-008",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-001",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-002",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-003",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-004",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-005",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-006",
+          "page": 1545,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-007",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-008",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-009",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-010",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-011",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-012",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-013",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FUEL-014",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-001",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-002",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-003",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-004",
+          "page": 1546,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-005",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-006",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "PWR-007",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FAIL-001",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FAIL-002",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FAIL-003",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FAIL-004",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FAIL-005",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "FAIL-006",
+          "page": 1547,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-001",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-002",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-003",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-004",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-005",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-006",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-007",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-008",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-009",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-010",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-011",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-012",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "DUAL-013",
+          "page": 1548,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-001",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-002",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-003",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-004",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-005",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-006",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-007",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-008",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-009",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-010",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-011",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        },
+        {
+          "id": "SW-012",
+          "page": 1549,
+          "status": "SOURCE_REGISTRY_ONLY"
+        }
+      ]
+    },
+    {
+      "file": "fmc-preflight-departures-2020-2022.rules.v1.json",
+      "sha": "67a1a8495fe6f5b4fd7f768cbb4437b4e19ec36b",
+      "rules": [
+        {
+          "id": "DEP-001",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-002",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-003",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-004",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-005",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-006",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-007",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-008",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-009",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-010",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-011",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-012",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-013",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-014",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-015",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-016",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-017",
+          "page": 1586,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-018",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-019",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-020",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-021",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-022",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-023",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-024",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-025",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-026",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-027",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-028",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-029",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-030",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-031",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-032",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "DEP-033",
+          "page": 1587,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        }
+      ]
+    },
+    {
+      "file": "fmc-preflight-initref-ident-2022.rules.v1.json",
+      "sha": "c7f120dc3d113130db7393c7bfc3e561048936c1",
+      "rules": [
+        {
+          "id": "IX-001",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-002",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-003",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-004",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-005",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-006",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-007",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-008",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-009",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-010",
+          "page": 1558,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-011",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-012",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-013",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-014",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-015",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-016",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-017",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-018",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-019",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-020",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "IX-021",
+          "page": 1559,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-001",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-002",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-003",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-004",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-005",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-006",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-007",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-008",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-009",
+          "page": 1560,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-010",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-011",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-012",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-013",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-014",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-015",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-016",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-017",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-018",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-019",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-020",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-021",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        },
+        {
+          "id": "ID-022",
+          "page": 1561,
+          "status": "SOURCE_MODEL_ONLY_NOT_APPLIED_TO_APP"
+        }
+      ]
+    },
+    {
+      "file": "fmc-preflight-perfinit-limits-2020-2023.rules.v1.json",
+      "sha": "f2991b35190788f2e5ddd06a5bd11a0f36d8fe49",
+      "rules": [
+        {
+          "id": "PERF-001",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-002",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-003",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-004",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-005",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-006",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-007",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-008",
+          "page": 1589,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-009",
+          "page": 1590,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-010",
+          "page": 1590,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-011",
+          "page": 1590,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-012",
+          "page": 1590,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-013",
+          "page": 1590,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-014",
+          "page": 1591,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-015",
+          "page": 1591,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-016",
+          "page": 1591,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-017",
+          "page": 1591,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-018",
+          "page": 1591,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-019",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-020",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-021",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-022",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-023",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-024",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-025",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-026",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-027",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-028",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-029",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-030",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-031",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-032",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-033",
+          "page": 1592,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-034",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-035",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-036",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-037",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-038",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-039",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-040",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-041",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-042",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-043",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-044",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-045",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-046",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-047",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-048",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-049",
+          "page": 1593,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-050",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-051",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-052",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-053",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-054",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-055",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-056",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "PERF-057",
+          "page": 1594,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-001",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-002",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-003",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-004",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-005",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-006",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-007",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-008",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-009",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-010",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-011",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-012",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        },
+        {
+          "id": "LIMIT-013",
+          "page": 1595,
+          "status": "SOURCE_ONLY_NOT_WIRED"
+        }
+      ]
+    },
+    {
+      "file": "fmc-preflight-perflimits-n1limit-2023.rules.v1.json",
+      "sha": "b85c63219ff2eef49c77b1aec360b822597de364",
+      "rules": [
+        {
+          "id": "PLX-001",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-002",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-003",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-004",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-005",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-006",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-007",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-008",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-009",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-010",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-011",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-012",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-013",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-014",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-015",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-016",
+          "page": 1596,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-017",
+          "page": 1597,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-018",
+          "page": 1597,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-019",
+          "page": 1597,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "PLX-020",
+          "page": 1597,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-001",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-002",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-003",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-004",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-005",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-006",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-007",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-008",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-009",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-010",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-011",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-012",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-013",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-014",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-015",
+          "page": 1599,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-016",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-017",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-018",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-019",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-020",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-021",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-022",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-023",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-024",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-025",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        },
+        {
+          "id": "N1X-026",
+          "page": 1600,
+          "status": "SOURCE_GROUNDED_NOT_FULL_RUNTIME_VERIFIED"
+        }
+      ]
+    },
+    {
+      "file": "fmc-preflight-posinit-posref-2013-2020.rules.v1.json",
+      "sha": "e539c0e09ac7612292c7df66a819c963cf0b686c",
+      "rules": [
+        {
+          "id": "POS-001",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-002",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-003",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-004",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-005",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-006",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-007",
+          "page": 1563,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "AIR-001",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "AIR-002",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "AIR-003",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GATE-001",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GATE-002",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GATE-003",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GMT-001",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GMT-002",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GMT-003",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "GMT-004",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "LAST-001",
+          "page": 1564,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-001",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-002",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-003",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-004",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-005",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-006",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-007",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-008",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-009",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "IRS-010",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-008",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-009",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "POS-010",
+          "page": 1565,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-001",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-002",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-003",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-004",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-005",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-006",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-007",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-008",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-009",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-010",
+          "page": 1566,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-011",
+          "page": 1568,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-012",
+          "page": 1568,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-013",
+          "page": 1568,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-014",
+          "page": 1568,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-015",
+          "page": 1568,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-016",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-017",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-018",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-019",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-020",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-021",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        },
+        {
+          "id": "REF-022",
+          "page": 1569,
+          "status": "REFERENCE_ONLY"
+        }
+      ]
+    },
+    {
+      "file": "fmc-preflight-rte-deparr-2020-2022.rules.v1.json",
+      "sha": "7ce65bb46d024431a46135ed3f3e6deedbcc1ce2",
+      "rules": [
+        {
+          "id": "RTE-001",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-002",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-003",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-004",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-005",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-006",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-007",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-008",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-009",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-010",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-011",
+          "page": 1573,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-012",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-013",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-014",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-015",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-016",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-017",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-018",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-019",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-020",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-021",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-022",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-023",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-024",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-025",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-026",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-027",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-028",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-029",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-030",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-031",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-032",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-033",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-034",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-035",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-036",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-037",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-038",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-039",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-040",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-041",
+          "page": 1576,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-042",
+          "page": 1579,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-043",
+          "page": 1579,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-044",
+          "page": 1579,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-045",
+          "page": 1579,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-046",
+          "page": 1579,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "RTE-047",
+          "page": 1579,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-001",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-002",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-003",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-004",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-005",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-006",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-007",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-008",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-009",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-010",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-011",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-012",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-013",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-014",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "VIA-015",
+          "page": 1581,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "TO-001",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "TO-002",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "TO-003",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "TO-004",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "TO-005",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "ACT-001",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "ACT-002",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "ACT-003",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "ACT-004",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "ACT-005",
+          "page": 1582,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-001",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-002",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-003",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-004",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-005",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-006",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-007",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "MOD-008",
+          "page": 1583,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-001",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-002",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-003",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-004",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-005",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-006",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-007",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-008",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-009",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-010",
+          "page": 1584,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-011",
+          "page": 1585,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-012",
+          "page": 1585,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-013",
+          "page": 1585,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-014",
+          "page": 1585,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-015",
+          "page": 1585,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        },
+        {
+          "id": "DEPARR-016",
+          "page": 1585,
+          "status": "SOURCE_ONLY_NOT_CONNECTED"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "rules": 509,
+    "mapped": 509
+  }
+}
