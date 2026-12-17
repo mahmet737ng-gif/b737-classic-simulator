@@ -6,11 +6,12 @@
     "physicalPages": 409,
     "ruleRecords": 933,
     "mappedRuleRecords": 932,
-    "pagesWithRuleRefs": 117,
-    "pagesWithoutRuleRefs": 292,
+    "pagesWithRuleRefs": 169,
+    "pagesWithoutRuleRefs": 240,
     "unmappedRules": 0,
     "existingLayoutStates": 37,
-    "projectPolicyRecords": 1
+    "projectPolicyRecords": 1,
+    "directTextRecords": 71
   },
   "sections": [
     {
@@ -21,12 +22,12 @@
     {
       "id": "11.10",
       "total": 44,
-      "withRuleRefs": 7
+      "withRuleRefs": 11
     },
     {
       "id": "11.20",
       "total": 20,
-      "withRuleRefs": 1
+      "withRuleRefs": 19
     },
     {
       "id": "11.30",
@@ -36,7 +37,7 @@
     {
       "id": "11.31",
       "total": 52,
-      "withRuleRefs": 44
+      "withRuleRefs": 49
     },
     {
       "id": "11.32",
@@ -56,7 +57,7 @@
     {
       "id": "11.41",
       "total": 50,
-      "withRuleRefs": 2
+      "withRuleRefs": 24
     },
     {
       "id": "11.42",
@@ -71,7 +72,7 @@
     {
       "id": "11.60",
       "total": 22,
-      "withRuleRefs": 4
+      "withRuleRefs": 7
     }
   ],
   "pages": [
@@ -152,18 +153,30 @@
       "folio": "11.10.1",
       "section": "11.10",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1422-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1423,
       "folio": "11.10.2",
       "section": "11.10",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1423-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1424,
@@ -190,10 +203,15 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-LSK-PROMPTS"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1424-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1425,
@@ -220,10 +238,15 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-BRIGHTNESS"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1425-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1426,
@@ -238,10 +261,15 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-FUNCTION"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1426-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1427,
@@ -260,10 +288,15 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-EXEC-WHITE"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1427-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1428,
@@ -298,10 +331,15 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-SPACE"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1428-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1429,
@@ -312,10 +350,15 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-PAGE-TITLE"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1429-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1430,
@@ -338,28 +381,45 @@
         {
           "file": "requirements.v1.json",
           "id": "CDU-ISOLATED-DISPLAY"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1430-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1431,
       "folio": "11.10.10",
       "section": "11.10",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1431-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1432,
       "folio": "11.10.11",
       "section": "11.10",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1432-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1433,
@@ -667,172 +727,285 @@
         {
           "file": "functional-contract.v2.json",
           "id": "GPS_IRS_VOR_SYSTEMS"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1466-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1467,
       "folio": "11.20.2",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1467-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1468,
       "folio": "11.20.3",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1468-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1469,
       "folio": "11.20.4",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1469-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1470,
       "folio": "11.20.5",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1470-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1471,
       "folio": "11.20.6",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1471-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1472,
       "folio": "11.20.7",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1472-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1473,
       "folio": "11.20.8",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1473-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1474,
       "folio": "11.20.9",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1474-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1475,
       "folio": "11.20.10",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1475-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1476,
       "folio": "11.20.11",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1476-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1477,
       "folio": "11.20.12",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1477-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1478,
       "folio": "11.20.13",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1478-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1479,
       "folio": "11.20.14",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1479-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1480,
       "folio": "11.20.15",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1480-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1481,
       "folio": "11.20.16",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1481-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1482,
       "folio": "11.20.17",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1482-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1483,
       "folio": "11.20.18",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1483-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1484,
       "folio": "11.20.19",
       "section": "11.20",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1484-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1485,
@@ -841,7 +1014,8 @@
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
       "semanticRuleRefs": [],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "INTENTIONAL_BLANK_TEXT_CONFIRMED",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1486,
@@ -929,46 +1103,75 @@
         {
           "file": "vnav-takeoff-climb-2022.rules.v1.json",
           "id": "TC-003"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1491-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1492,
       "folio": "11.31.3",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1492-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1493,
       "folio": "11.31.4",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1493-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1494,
       "folio": "11.31.5",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1494-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1495,
       "folio": "11.31.6",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1495-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1496,
@@ -2337,9 +2540,15 @@
       "folio": "11.31.41",
       "section": "11.31",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1530-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1531,
@@ -2390,10 +2599,15 @@
         {
           "file": "vnav-speed-approach-goaround-2020.rules.v1.json",
           "id": "EDES-004"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1531-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1532,
@@ -2428,10 +2642,15 @@
         {
           "file": "vnav-speed-approach-goaround-2020.rules.v1.json",
           "id": "EDES-011"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1532-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1533,
@@ -2482,10 +2701,15 @@
         {
           "file": "vnav-speed-approach-goaround-2020.rules.v1.json",
           "id": "APP-007"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1533-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1534,
@@ -2548,10 +2772,15 @@
         {
           "file": "vnav-speed-approach-goaround-2020.rules.v1.json",
           "id": "GA-002"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1534-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1535,
@@ -2602,10 +2831,15 @@
         {
           "file": "vnav-speed-approach-goaround-2020.rules.v1.json",
           "id": "GA-013"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1535-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1536,
@@ -5762,73 +5996,120 @@
         {
           "file": "functional-contract.v2.json",
           "id": "FMC_TAKEOFF_CLIMB"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1625-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1626,
       "folio": "11.41.2",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1626-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1627,
       "folio": "11.41.3",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1627-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1628,
       "folio": "11.41.4",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1628-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1629,
       "folio": "11.41.5",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1629-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1630,
       "folio": "11.41.6",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1630-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1631,
       "folio": "11.41.7",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1631-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1632,
       "folio": "11.41.8",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1632-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1633,
@@ -5843,145 +6124,240 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-LEGS"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1633-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1634,
       "folio": "11.41.10",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1634-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1635,
       "folio": "11.41.11",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1635-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1636,
       "folio": "11.41.12",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1636-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1637,
       "folio": "11.41.13",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1637-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1638,
       "folio": "11.41.14",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1638-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1639,
       "folio": "11.41.15",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1639-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1640,
       "folio": "11.41.16",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1640-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1641,
       "folio": "11.41.17",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1641-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1642,
       "folio": "11.41.18",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1642-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1643,
       "folio": "11.41.19",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1643-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1644,
       "folio": "11.41.20",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1644-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1645,
       "folio": "11.41.21",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1645-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1646,
       "folio": "11.41.22",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1646-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1647,
       "folio": "11.41.23",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1647-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1648,
       "folio": "11.41.24",
       "section": "11.41",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1648-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1649,
@@ -7408,10 +7784,15 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-MSG-PRIORITY"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1801-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1802,
@@ -7426,37 +7807,60 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-FMC-ALERT"
+        },
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1802-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1803,
       "folio": "11.60.3",
       "section": "11.60",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1803-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1804,
       "folio": "11.60.4",
       "section": "11.60",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1804-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1805,
       "folio": "11.60.5",
       "section": "11.60",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-direct-v1.json",
+          "id": "CH11-P1805-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1806,

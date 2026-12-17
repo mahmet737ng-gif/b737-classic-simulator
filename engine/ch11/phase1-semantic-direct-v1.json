@@ -1,0 +1,645 @@
+{
+  "schema": "B737_CH11_DIRECT_SEMANTIC_REVIEW_V1",
+  "note": "Original paraphrases from directly read private FCOM pages; partial not full verification; variants and illustrations not certified.",
+  "records": [
+    {
+      "id": "CH11-P1422-01",
+      "pdfPage": 1422,
+      "domain": "CDU",
+      "intent": "MENU hardware layout is the single training baseline; preserve its physical key map and exclude DIR INTC alternatives.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1423-01",
+      "pdfPage": 1423,
+      "domain": "CDU",
+      "intent": "DIR INTC hardware option is an alternate arrangement, not a second page implementation.",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1424-01",
+      "pdfPage": 1424,
+      "domain": "CDU",
+      "intent": "An LSK action is determined by the selected field: transfer, copy, navigation/selection, or contextual deletion.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1425-01",
+      "pdfPage": 1425,
+      "domain": "CDU",
+      "intent": "With MENU hardware, FAIL indicates failed self-test; MSG follows a displayed scratchpad message; brightness is local; OFST requires offset guidance and CALL requires a subsystem request.",
+      "scope": "MENU_BASELINE",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1426-01",
+      "pdfPage": 1426,
+      "domain": "CDU",
+      "intent": "Function keys route to one page family, MENU selects subsystems, and PLAN-aware LEGS controls navigation display only when installed.",
+      "scope": "MENU_BASELINE",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1427-01",
+      "pdfPage": 1427,
+      "domain": "CDU",
+      "intent": "EXEC commits eligible modifications and extinguishes its pending lamp; PREV/NEXT navigate related subpages.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1428-01",
+      "pdfPage": 1428,
+      "domain": "CDU",
+      "intent": "Character, slash, sign toggle, space, DEL, short CLR and held CLR are distinct input events.",
+      "scope": "MENU_BASELINE",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1429-01",
+      "pdfPage": 1429,
+      "domain": "CDU",
+      "intent": "ACT/MOD title depends on transaction state; retain RTE subpages as related pages rather than duplicate data models.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1430-01",
+      "pdfPage": 1430,
+      "domain": "CDU",
+      "intent": "Mandatory entries use boxes, optional entries use dashes; scratchpad carries entries or messages; page navigation prompts and page counters are separate from data.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1431-01",
+      "pdfPage": 1431,
+      "domain": "FMC_SOURCE",
+      "intent": "Dual FMC source selection transfers control to the selected FMC; NORMAL uses synchronized dual FMCs; switching source disengages LNAV and VNAV.",
+      "scope": "DUAL_FMC_OPTION_UNVERIFIED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1432-01",
+      "pdfPage": 1432,
+      "domain": "MESSAGES",
+      "intent": "Amber FMC alert is associated with both CDU failures, common alerting message, or test input; reset extinguishes both pilot lights.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1466-01",
+      "pdfPage": 1466,
+      "domain": "FMS",
+      "intent": "Independent IRS, FMCS, AFDS and A/T cooperate but retain separate ownership; GPS is an installation option.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1467-01",
+      "pdfPage": 1467,
+      "domain": "FMS",
+      "intent": "Crew route, system inputs, navigation and performance stores feed computations; guidance goes through A/T and AFDS, map to EHSI. GPS displays and lamp behavior are documented for EP-FSA.",
+      "scope": "EP_FSA_GPS_OPTION_NOT_EPFSi_PROOF",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1468-01",
+      "pdfPage": 1468,
+      "domain": "NAV",
+      "intent": "For documented GPS option select a primary valid GPS; loss falls back to radio or IRS; NAV OPTIONS can deselect GPS.",
+      "scope": "EP_FSA_OPTION",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1469-01",
+      "pdfPage": 1469,
+      "domain": "NAV",
+      "intent": "Two GPS sensor paths are distinct inputs; POS REF and NAV OPTIONS are consumers, not sensor owners.",
+      "scope": "DUAL_GPS_ALTERNATE_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1470-01",
+      "pdfPage": 1470,
+      "domain": "NAV",
+      "intent": "Single GPS alternative supplies position with radio/IRS fallback; its failure light and inhibit differ from dual receivers.",
+      "scope": "SINGLE_GPS_ALTERNATE",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1471-01",
+      "pdfPage": 1471,
+      "domain": "NAV",
+      "intent": "Single-GPS schematic is alternative to dual arrangement; retain one chosen equipment profile.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1472-01",
+      "pdfPage": 1472,
+      "domain": "IRS",
+      "intent": "IRS supplies attitude, heading, motion and position independently; NAV requires stationary alignment and initialized position.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1473-01",
+      "pdfPage": 1473,
+      "domain": "IRS",
+      "intent": "Normal alignment near ten minutes; high-latitude procedure has separate timing; position disagreement drives VERIFY POSITION/ENTER IRS POSITION and repeated internal test failures may cause FAULT; parked fast alignment is separate.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1474-01",
+      "pdfPage": 1474,
+      "domain": "IRS",
+      "intent": "Loss of both power sources or NAV alignment can remove navigation for the flight; ATT recovery needs stable flight and manually initialized heading; timing varies by variant.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1475-01",
+      "pdfPage": 1475,
+      "domain": "IRS",
+      "intent": "IRS feeds are independent; right backup DC times out after five minutes; OFF has delayed shutdown; ISDU and transfer switch operate against actual IRS state.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1476-01",
+      "pdfPage": 1476,
+      "domain": "IRS",
+      "intent": "Transfer schematic links IRS to attitude, EFIS, autoflight and related indications; A/T can switch IRS source automatically.",
+      "scope": "SCHEMATIC_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1477-01",
+      "pdfPage": 1477,
+      "domain": "IRS",
+      "intent": "Alternate instrument transfer arrangement preserves separate left/right source paths; attitude transfer selects functioning IRS.",
+      "scope": "SCHEMATIC_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1478-01",
+      "pdfPage": 1478,
+      "domain": "IRS",
+      "intent": "NAV produces magnetic reference using local variation; ATT heading is invalid until entered, then drifts and needs updates.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1479-01",
+      "pdfPage": 1479,
+      "domain": "IRS",
+      "intent": "Compass transfer schematic distinguishes computed local variation from pilot-entered heading.",
+      "scope": "SCHEMATIC_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1480-01",
+      "pdfPage": 1480,
+      "domain": "RADIO",
+      "intent": "ADF provides bearing; compass diagrams distinguish computed and entered headings.",
+      "scope": "SCHEMATIC_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1481-01",
+      "pdfPage": 1481,
+      "domain": "RADIO",
+      "intent": "ADF pointer visibility depends on valid heading/track; DME uses selected manual/automatic tuning or scanning depending on installation.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1482-01",
+      "pdfPage": 1482,
+      "domain": "RADIO",
+      "intent": "LOC update requires manually tuned ILS; VOR/DME update needs a valid in-range station; VOR receiver count and tuning mode vary by installation.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1483-01",
+      "pdfPage": 1483,
+      "domain": "RADIO",
+      "intent": "VHF NAV transfer can select opposite or auxiliary receiver by hardware; transponder and radar remain distinct subsystems.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1484-01",
+      "pdfPage": 1484,
+      "domain": "WXR",
+      "intent": "Weather/turbulence/map radar modes have separate display semantics; turbulence range is limited; radar is not collision or terrain warning.",
+      "scope": "OUTSIDE_FMC_CORE",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1485-01",
+      "pdfPage": 1485,
+      "domain": "DOCUMENT",
+      "intent": "Intentional blank; no functional rule.",
+      "scope": "NO_FUNCTIONAL_CONTENT",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1491-01",
+      "pdfPage": 1491,
+      "domain": "PHASE",
+      "intent": "TOGA starts takeoff; climb thrust starts climb; cruise altitude starts cruise; descent starts at TOD or commanded descent; approach starts near selected approach; landing ends flight and initializes flight data.",
+      "scope": "COMMON_PHASE",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1492-01",
+      "pdfPage": 1492,
+      "domain": "CDU",
+      "intent": "Active, MOD, ERASE, EXEC, delete, enter, prompt and waypoint semantics are shared across page families.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1493-01",
+      "pdfPage": 1493,
+      "domain": "MAINT",
+      "intent": "Maintenance index is ground-only; maintenance downloads require separate scope and equipment profile.",
+      "scope": "OPTION_NOT_ENABLED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1494-01",
+      "pdfPage": 1494,
+      "domain": "MAINT",
+      "intent": "Alternate maintenance menu label and links are not merged into baseline.",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1495-01",
+      "pdfPage": 1495,
+      "domain": "NAV",
+      "intent": "Position from IRS/radio or IRS/radio/GPS depends on installed option; excessive GPS update can be suspended in documented option.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1530-01",
+      "pdfPage": 1530,
+      "domain": "VNAV",
+      "intent": "Speed descent transitions from cruise to descent; speed restrictions, level-offs and thrust mode follow planned constraints; E/D availability indicates a computed path.",
+      "scope": "SPEED_DESCENT_OPTION",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1531-01",
+      "pdfPage": 1531,
+      "domain": "VNAV",
+      "intent": "Published vertical angles change leg path behavior; early descent can be path or speed based; option-specific transitions must not be merged.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1532-01",
+      "pdfPage": 1532,
+      "domain": "VNAV",
+      "intent": "DES NOW or CAPTURE are alternatives; path early descent targets intercept of idle path while speed descent uses idle thrust.",
+      "scope": "ALTERNATIVE_OPTIONS",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1533-01",
+      "pdfPage": 1533,
+      "domain": "PHASE",
+      "intent": "On-approach option may enter at first approach waypoint proximity or airport-relative altitude; TOGA, landing and missed-approach sequencing exit on-approach.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1534-01",
+      "pdfPage": 1534,
+      "domain": "VNAV",
+      "intent": "Flap configuration and path type affect VNAV speed intervention; vertical angle may change VNAV mode; some ILS cases disengage at GS fix; go-around activation conditions are separate.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1535-01",
+      "pdfPage": 1535,
+      "domain": "PHASE",
+      "intent": "Go-around returns to active climb; route/constraint/CRZ altitude changes depend on triggering event and missed approach data.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1625-01",
+      "pdfPage": 1625,
+      "domain": "PHASE",
+      "intent": "Takeoff is initiated by TOGA, climb by climb-thrust selection, cruise at top of climb; runway and SID edits must agree across TAKEOFF and DEPARTURES.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1626-01",
+      "pdfPage": 1626,
+      "domain": "CLB",
+      "intent": "Climb schedule observes restrictions, temporary level-offs, selected climb thrust and predicted violations; derate washout and speed warnings depend on option.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1627-01",
+      "pdfPage": 1627,
+      "domain": "CLB",
+      "intent": "CLB is one page family with economy, fixed, max-rate and max-angle states; preflight route and performance fields supply it.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1628-01",
+      "pdfPage": 1628,
+      "domain": "CLB",
+      "intent": "CLB title identifies speed schedule; documented configuration imposes flap-related limits; maximum rate and maximum angle differ in optimization objective.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1629-01",
+      "pdfPage": 1629,
+      "domain": "CLB",
+      "intent": "Cruise altitude is shared with PERF INIT; manual edits create MOD; altitude intervention is option-dependent; target speed accepts CAS or Mach and identifies controlling value.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1630-01",
+      "pdfPage": 1630,
+      "domain": "CLB",
+      "intent": "Speed restriction derives from origin, active leg or baseline; crew overwrite and protected HOLD/FLAPS constraints differ; next constrained waypoint, ETA, distance and altitude error are derived.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1631-01",
+      "pdfPage": 1631,
+      "domain": "CLB",
+      "intent": "Computed N1, engine-out and RTA prompts are option-dependent; engine-out SID insertion requires selected runway, takeoff/climb context and other documented gates.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1632-01",
+      "pdfPage": 1632,
+      "domain": "CLB",
+      "intent": "RTA CLB uses computed speed/time error while RTA active; waypoint sequence or deletion exits RTA schedule.",
+      "scope": "RTA_OPTION",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1633-01",
+      "pdfPage": 1633,
+      "domain": "LEGS",
+      "intent": "Active and inactive LEGS layout examples use common route fields; preserve actual subpages without duplicating plan.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1634-01",
+      "pdfPage": 1634,
+      "domain": "LEGS",
+      "intent": "ACT/MOD indication is derived from route state; alternate display example is not an extra page family.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1635-01",
+      "pdfPage": 1635,
+      "domain": "LEGS",
+      "intent": "Active leg appears first, sequence lists all fixes, discontinuities use mandatory prompts, course/heading/track or special leg types retain their semantics; predictions use small font.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1636-01",
+      "pdfPage": 1636,
+      "domain": "LEGS",
+      "intent": "Restrictions are editable large-font values; inactive route requires ACTIVATE then EXEC; RTE DATA versus EXTENDED DATA is an arrangement alternative; RNP/ACTUAL requires an appropriate source.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1637-01",
+      "pdfPage": 1637,
+      "domain": "LEGS",
+      "intent": "PLAN mode replaces the normal bottom prompt with map-center step and marks centered waypoint.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1638-01",
+      "pdfPage": 1638,
+      "domain": "LEGS",
+      "intent": "On PLAN selection center is first fixed waypoint on displayed page; step advances to next fixed point and sends per-seat EHSI center.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1639-01",
+      "pdfPage": 1639,
+      "domain": "PROG",
+      "intent": "Progress page 1 shows last/active/next waypoint, destination, altitude changes and appropriate wind/radio/fuel fields from common engines.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1640-01",
+      "pdfPage": 1640,
+      "domain": "PROG",
+      "intent": "Alternate progress display example is layout evidence only; one chosen view consumes shared predictions.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1641-01",
+      "pdfPage": 1641,
+      "domain": "PROG",
+      "intent": "FROM retains actual crossing altitude/time/fuel; active waypoint displays course, distance and predicted time/fuel and has reverse-video emphasis.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1642-01",
+      "pdfPage": 1642,
+      "domain": "PROG",
+      "intent": "Next/destination predicted ETA and fuel use flight plan; MOD destination predicts draft without replacing ACT; altitude-change point switches with phase; wind and radio fields depend on layout.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1643-01",
+      "pdfPage": 1643,
+      "domain": "PROG",
+      "intent": "Actual total fuel comes from summation; NAV STATUS or selected IRS prompt varies; radio update display identifies only sources actually used.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1644-01",
+      "pdfPage": 1644,
+      "domain": "NAV",
+      "intent": "VOR/DME update requires valid distance gate; LOC updates cross-course with tuned ILS; unused update title blank; agility tuning alternate stations at five-second intervals where applicable.",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1645-01",
+      "pdfPage": 1645,
+      "domain": "RTA",
+      "intent": "RTA PROGRESS is a genuine subpage for RTA initiation and predicted time guidance.",
+      "scope": "RTA_OPTION",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1646-01",
+      "pdfPage": 1646,
+      "domain": "RTA",
+      "intent": "Ground RTA layout before waypoint entry uses a waypoint placeholder, LIMITS and conditional PRIOR RTA.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1647-01",
+      "pdfPage": 1647,
+      "domain": "RTA",
+      "intent": "Alternate layout still requires valid waypoint entry; do not merge arrangements.",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1648-01",
+      "pdfPage": 1648,
+      "domain": "RTA",
+      "intent": "LIMITS opens PERF LIMITS; PRIOR RTA available only if a former target remains in plan and the current field is empty; ground/in-flight states use same model.",
+      "scope": "RTA_OPTION",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1801-01",
+      "pdfPage": 1801,
+      "domain": "MESSAGES",
+      "intent": "Priority alerting > entry error > advisory; CLR or corrected condition advances queue; MSG and amber alert differ; ACARS optional.",
+      "scope": "COMMON",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1802-01",
+      "pdfPage": 1802,
+      "domain": "MESSAGES",
+      "intent": "Alert messages temporarily yield to manual data entry and return afterwards; conditions include flight-plan correction, target altitude conflict, database invalidity and IRS alignment failure.",
+      "scope": "SOFTWARE_EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1803-01",
+      "pdfPage": 1803,
+      "domain": "MESSAGES",
+      "intent": "Discontinuity and end-of-route messages depend on active leg and LNAV state; offset-end and dual-FMC restoration messages are condition- and option-specific.",
+      "scope": "SOFTWARE_EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1804-01",
+      "pdfPage": 1804,
+      "domain": "MESSAGES",
+      "intent": "Engine-out SID MOD, IRS position request, QFE/FMC approach conflict and tuned-approach disagreement each require actual evidence.",
+      "scope": "SOFTWARE_EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1805-01",
+      "pdfPage": 1805,
+      "domain": "MESSAGES",
+      "intent": "Dual-FMC comparison alerts require monitored disagreement and relevant phase; vertical disagreement and runway-position disagreement have separate triggers.",
+      "scope": "SOFTWARE_EFFECTIVITY_REQUIRED",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    }
+  ]
+}
