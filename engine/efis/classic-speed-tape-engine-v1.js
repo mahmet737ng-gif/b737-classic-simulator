@@ -15,6 +15,15 @@
   'flapRetractionKt','flapsUpManeuverKt','flapBufferKt'];
  // User-approved simulator calibration, not certified Boeing/SWC data.
  const TRAINING_CUE_SOURCE='UNIFIED_TRAINER_MANEUVER_ESTIMATE';
+ // The MCP core already authenticates the simulated FCC packet on input.
+ // Its retained target, not ADC actual IAS or the CDU preview, drives both displays.
+ function vnavCommandCasKt(output){
+  if(output?.schema!=='B737_MCP_AFDS_OUTPUT_V1'||output.power!==true||
+     output.modes?.vertical!=='VNAV'||output.togaActive===true||
+     output.fmcGuidance?.vertical!==true)return null;
+  const target=output.fmcGuidance.targetKt;
+  return Number.isFinite(target)&&target>=40&&target<=420?target:null;
+ }
  const REF_MASS_KG=55000;
  const RETRACTION_REF=Object.freeze({5:175,1:195,0:220});
  const CLEAN_REF_KT=220; // independent calibration from F-to-UP
@@ -50,7 +59,7 @@
   if(!['CAPT','FO'].includes(seat))throw Error('INVALID_SEAT');
   return {schema:SCHEMA,version:VERSION,seat,revision:0,commandAuthority:'AUTO',toga:{active:false,targetSpeedKt:null},adc:{quality:'UNKNOWN',casKt:null,
    pressureAltitudeFt:null,mach:null,lastMs:null,previousCasKt:null,accelerationKtS:null,trendVisible:false},
-   mcp:{powered:null,displayBlank:true,selectedCasKt:null,speedDisplayMode:'IAS',source:'MCP'},
+   mcp:{powered:null,displayBlank:true,selectedCasKt:null,vnavCommandCasKt:null,speedDisplayMode:'IAS',source:'MCP'},
    fmc:{valid:false,commandCasKt:null,grossWeightAvailable:false,...blankFields(REF_KEYS)},
    config:{flapsPosition:null,gearExtended:null,gearState:null,inFlight:null,phase:null,flapsRetracting:null},
    limits:{valid:false,...blankFields(LIMIT_KEYS)},
@@ -115,6 +124,8 @@
       !['IAS','MACH'].includes(e.speedDisplayMode))throw Error('INVALID_MCP_EVIDENCE');
    s.mcp={powered:e.powered,displayBlank:e.displayBlank,
     selectedCasKt:e.selectedCasKt==null?null:required(e.selectedCasKt,0,600,'MCP_CAS'),
+    vnavCommandCasKt:e.powered===true&&e.vnavCommandCasKt!=null?
+     required(e.vnavCommandCasKt,40,420,'VNAV_CAS'):null,
     speedDisplayMode:e.speedDisplayMode,source:'MCP'};
   }else if(e.type==='FMC_TAKEOFF_REFERENCE'){
    s.committedTakeoffV1Kt=e.v1Kt==null?null:required(e.v1Kt,40,399,'FMC_TAKEOFF_V1');
@@ -291,8 +302,10 @@
    {source:'MCP',speedKt:s.mcp.selectedCasKt}:null;
   const ga=s.toga?.active===true&&within(s.toga?.targetSpeedKt)?
    {source:'TOGA_FD',speedKt:s.toga.targetSpeedKt}:null;
+  const coupledFmc=within(s.mcp.vnavCommandCasKt)?
+   {source:'FMC',speedKt:s.mcp.vnavCommandCasKt}:null;
   const command=!s.failures.selectedSpeed&&s.commandAuthority!=='NONE'?
-   (ga||commanded):null;
+   (ga||coupledFmc||commanded):null;
   let commandedPosition=null;
   if(command&&range)commandedPosition=command.speedKt>range.maxKt?'ABOVE':
    command.speedKt<range.minKt?'BELOW':'ON_TAPE';
@@ -366,5 +379,5 @@
     flaps:config.flapsPosition===0||(config.flapsPosition!==null&&within(lim.flapPlacardKt)),
     complete:maxCoverage}};
  }
- return Object.freeze({VERSION,SCHEMA,GEAR_SPEED_LIMITS,initialState,transition,view,LIMIT_KEYS,REF_KEYS,TRAINING_CUE_SOURCE});
+ return Object.freeze({VERSION,SCHEMA,GEAR_SPEED_LIMITS,initialState,transition,view,vnavCommandCasKt,LIMIT_KEYS,REF_KEYS,TRAINING_CUE_SOURCE});
 });

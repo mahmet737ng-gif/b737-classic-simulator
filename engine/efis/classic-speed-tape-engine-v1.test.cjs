@@ -177,7 +177,7 @@ trainingDisplay=apply(trainingDisplay,{type:'TRAINING_FLAP_PROFILE',
  source:'INSTRUCTOR_VISUAL_DETENT',detent:30,maximumKt:180,bufferKt:25});
 trainingDisplay=apply(trainingDisplay,{type:'TRAINING_CAS',origin:'TRAINING_SCENARIO',casKt:174,timeMs:1000});
 R.draw(ctx,E.view(trainingDisplay));
-assert.ok(calls.some(x=>x[0]==='fillText'&&x[1]==='TRN FL30'));
+assert.ok(!calls.some(x=>x[0]==='fillText'&&/^TRN/.test(x[1])), 'Hide flap and IAS provenance captions, but keep the training bands');
 // Overspeed buffer is attached to the RIGHT EDGE and MID-HEIGHT of
 // the final red block, not to the block's lower boundary and not 8px away.
 // Lower arm still points LEFT; the upper arm must remain absent.

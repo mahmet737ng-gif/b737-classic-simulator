@@ -24,6 +24,15 @@
   const bankLimit=clamp(finite(limitDeg)?limitDeg:25,10,30);
   return Math.abs(err)<.4?0:clamp(err*.65,-bankLimit,bankLimit);
  }
+ function bankForLnav(frame,heading,limitDeg=25){
+  if(!finite(frame?.trueHeadingDeg)||!finite(heading))return null;
+  const error=difference(frame.trueHeadingDeg,heading);
+  const limit=clamp(limitDeg,10,25);
+  // Faster intercept for LNAV only; moderate angles as course is acquired.
+  // Training tuning, not measured 737 servo settings.
+  if(Math.abs(error)<.35)return 0;
+  return clamp(error*1.35,-limit,limit);
+ }
  function pitchForVs(vsFpm,tasKt){
   if(!finite(vsFpm)||!finite(tasKt))return null;
   const velocity=Math.max(60,tasKt)*KT_TO_MPS;
@@ -44,6 +53,7 @@
   const tas=finite(frame.tasKt)?frame.tasKt:frame.iasKt;
   const bank=target.lateralMode==='BANK'?
    clamp(target.bankCommandDeg??0,-30,30):
+   target.lateralAuthority==='FMC_LNAV'?bankForLnav(frame,target.headingDeg,target.bankLimitDeg):
    bankForHeading(frame.trueHeadingDeg,target.headingDeg,target.bankLimitDeg);
   let vs=target.vsFpm??0;
   if(target.verticalMode==='ALTITUDE')
@@ -72,9 +82,10 @@
   const pitchTau=directPitch?1:RATES.pitchCommandTauSec;
   const pitchDemand=previousPitch+(desired.desiredPitchDeg-previousPitch)*
    (1-Math.exp(-dt/pitchTau));
+  const lnav=target.lateralMode==='HEADING'&&target.lateralAuthority==='FMC_LNAV';
   const bankDemand=previousBank+(desired.desiredBankDeg-previousBank)*
-   (1-Math.exp(-dt/RATES.rollCommandTauSec));
-  const bankDeg=move(frame.bankDeg,bankDemand,RATES.rollDegSec,dt);
+   (1-Math.exp(-dt/(lnav ? .65 :RATES.rollCommandTauSec)));
+  const bankDeg=move(frame.bankDeg,bankDemand,lnav?4.5:RATES.rollDegSec,dt);
   const pitchDeg=move(frame.pitchDeg,pitchDemand,directPitch?2.2:RATES.pitchDegSec,dt);
   // Loss of lift below the instructor-estimated stall envelope adds sink.
   // This is NOT a certified stall/alpha protection law.
@@ -86,6 +97,6 @@
    commandedPitchDeg:pitchDemand,commandedBankDeg:bankDemand,
    actualVsFromPitchFpm:commandedPhysicalVs};
  }
- return Object.freeze({VERSION,RATES,TRIM_PITCH_DEG,bankForHeading,pitchForVs,
+ return Object.freeze({VERSION,RATES,TRIM_PITCH_DEG,bankForHeading,bankForLnav,pitchForVs,
   vsForPitch,altitudeVs,guidance,stepAttitude,move,difference,wrap});
 });

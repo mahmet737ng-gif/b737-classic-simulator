@@ -228,7 +228,6 @@
      Number.isFinite(trainer.minimumManeuverKt)){
    stallBufferBracket(ctx,trainer.minimumManeuverKt,trainer.stickShakerKt,view);
    band(ctx,trainer.stickShakerKt,view,{x:POLE_X,w:POLE_WIDTH,direction:'LOW',striped:true});
-   write('TRN',TAPE.left+8,TAPE.bottom-31,COLOR.yellow,ref?19:15,'left');
   }
   if(showLowSpeedBand&&ref&&Number.isFinite(m.stickShakerKt)&&visible(yFor(m.stickShakerKt,view)))
    segment(ctx,POLE_X,yFor(m.stickShakerKt,view),POLE_X+20,yFor(m.stickShakerKt,view),COLOR.red,4);
@@ -243,8 +242,6 @@
   const trn=m.trainingOperatingLimit;
   if(Number.isFinite(trn?.maximumKt)){
    band(ctx,trn.maximumKt,view,{x:POLE_X,w:POLE_WIDTH,direction:'HIGH',placard:true});
-   const caption=trn.reason==='GEAR'?'TRN GEAR '+trn.state:'TRN FL'+trn.detent;
-   write(caption,TAPE.left+7,TAPE.top+18,COLOR.yellow,15,'left');
   }
   // Draw on top of red blocks so the attachment at the center of the
   // last block is continuous, with no 8px horizontal air gap.
@@ -259,6 +256,7 @@
   mark(ctx,'R',m.vrefKt,view,COLOR.green,ref?write:null);
   // FCOM 10.30.13 / 10.40.7: green –1 at the selected speed.
   // Outside the scale fit, replace it with a two-line digital V1 at the top.
+  const v1OffScale=Number.isFinite(m.v1Kt)&&!(m.v1Kt>=low&&m.v1Kt<=high&&visible(yFor(m.v1Kt,view),7));
   if(Number.isFinite(m.v1Kt)){
    const y=yFor(m.v1Kt,view);
    if(m.v1Kt>=low&&m.v1Kt<=high&&visible(y,7))
@@ -294,15 +292,16 @@
      segment(ctx,199,y-4,228,y-4,COLOR.magenta,3);
      segment(ctx,199,y+4,228,y+4,COLOR.magenta,3);
     }
-   }else{
-    write(String(Math.round(k)),TAPE.axis+51,
-     view.commandedPosition==='ABOVE'?TAPE.top+13:TAPE.bottom-14,COLOR.magenta,23,'right');
+   }
+   // FMC target remains numeric when the bug itself is visible on the scale.
+   // Preserve the original MCP/TOGA behavior and give digital V1 its own slot.
+   const onTape=view.commandedPosition==='ON_TAPE';
+   if(!onTape||view.command.source==='FMC'){
+    const y=view.commandedPosition==='BELOW'?TAPE.bottom-14:TAPE.top+(v1OffScale?62:13);
+    write(String(Math.round(k)),TAPE.axis+51,y,COLOR.magenta,23,'right');
    }
   }
   if(view.rollingDigitsVisible||view.lowSpeedDefault)magnifiedDigits(ctx,view,write,ref);
-  // Visible provenance: never masquerade instructor IAS as ADC equipment.
-  if(view.provenance==='TRAINING_SCENARIO')
-   write('TRN',TAPE.left+7,TAPE.bottom-13,COLOR.yellow,15,'left');
   if(view.flags.SEL_SPD_INOP)write('SEL SPD',TAPE.axis-7,TAPE.top+45,COLOR.yellow,17,'right');
   if(view.flags.V1_INOP)write('V1',TAPE.axis+30,TAPE.top+46,COLOR.yellow,18,'left');
   if(view.flags.SPD_LIM)write('SPD LIM',TAPE.axis+38,TAPE.bottom-22,COLOR.yellow,17,'right');
@@ -351,14 +350,15 @@
    observeAdc(seat,bus.getSignal(topic));
   return true;
  }
- function syncMcp(){
-  const o=win?.B737McpAFDSBridgeV1?.getOutput?.();
+ function syncMcp(sample){
+  const o=sample?.detail?.schema==='B737_MCP_AFDS_OUTPUT_V1'?
+   sample.detail:win?.B737McpAFDSBridgeV1?.getOutput?.();
   if(o?.schema!=='B737_MCP_AFDS_OUTPUT_V1')return false;
   const selected=o.speedDisplayMode==='IAS'&&Number.isFinite(o.values?.speed)?o.values.speed:null;
   // An MCP Mach setting must be converted through genuine ADC performance
   // data before it can be placed on a CAS tape. Never interpret Mach as knots.
   const event={type:'MCP',powered:o.power,displayBlank:o.displayBlank?.speed===true,
-   selectedCasKt:selected,speedDisplayMode:o.speedDisplayMode};
+   selectedCasKt:selected,vnavCommandCasKt:model().vnavCommandCasKt(o),speedDisplayMode:o.speedDisplayMode};
   for(const seat of ['CAPT','FO'])dispatch(seat,event);
   return true;
  }

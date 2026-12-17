@@ -23,7 +23,7 @@ const lines=[];
 const ctx=new Proxy({}, {get:(o,k)=>k in o?o[k]:(...a)=>{if(k==='fillText')lines.push(String(a[0]));},set:(o,k,v)=>{o[k]=v;return true}});
 const training=E.transition(E.initialState('CAPT'),{type:'TRAINING_CAS',origin:'TRAINING_SCENARIO',casKt:190,timeMs:1200});
 R.draw(ctx,E.view(training));
-assert.ok(lines.includes('TRN'),'Training provenance must remain visible on EADI glass');
+assert.ok(!lines.includes('TRN'),'Training provenance text belongs in the instructor tools, not EADI glass');
 const listeners={},documentListeners={};
 const state={CAPT:E.initialState('CAPT'),FO:E.initialState('FO')};
 let adcSignal={quality:'UNKNOWN',value:null};

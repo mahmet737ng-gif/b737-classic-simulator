@@ -128,8 +128,10 @@
   if(!action||typeof action!=='object')throw TypeError('ACTION');
   const next={...state,target:{...state.target},revision:state.revision+1};
   switch(action.type){
-   case 'HEADING':next.target.headingDeg=wrap(finite(action.value,0,360,'HEADING'));next.target.lateralMode='HEADING';break;
-   case 'BANK':next.target.bankCommandDeg=finite(action.value,-30,30,'BANK');next.target.lateralMode='BANK';break;
+   case 'HEADING':next.target.headingDeg=wrap(finite(action.value,0,360,'HEADING'));next.target.lateralMode='HEADING';
+    if(action.source==='FCC_CMD'&&action.lateralAuthority==='FMC_LNAV')next.target.lateralAuthority='FMC_LNAV';
+    else delete next.target.lateralAuthority;break;
+   case 'BANK':next.target.bankCommandDeg=finite(action.value,-30,30,'BANK');next.target.lateralMode='BANK';delete next.target.lateralAuthority;break;
    case 'BANK_LIMIT':next.target.bankLimitDeg=finite(action.value,10,30,'BANK_LIMIT');break;
    case 'ALT_ACQ':{
     const selected=finite(action.value,0,65000,'ALT_ACQ_ALTITUDE');
@@ -158,8 +160,8 @@
     next.target.vsFpm=finite(action.value,-5000,5000,'VS');
     next.target.verticalMode='VS';next.altitudeCapture=null;
     if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';
-    else if(action.source==='FCC_CMD'&&action.verticalAuthority==='MCP_LVL_CHG_SPEED')
-     next.target.verticalAuthority='MCP_LVL_CHG_SPEED';
+    else if(action.source==='FCC_CMD'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED'].includes(action.verticalAuthority))
+     next.target.verticalAuthority=action.verticalAuthority;
     else delete next.target.verticalAuthority;
     break;
    case 'SPEED':next.target.speedKt=finite(action.value,0,450,'SPEED');break;
@@ -187,7 +189,7 @@
    case 'MANUAL_HOLD':
     // Autopilot disconnect: preserve last observed bank and vertical motion.
     // Do not let obsolete HDG SEL / ALT targets keep steering the aircraft.
-    next.target.lateralMode='BANK';
+    next.target.lateralMode='BANK';delete next.target.lateralAuthority;
     next.target.bankCommandDeg=next.bankDeg;
     next.target.verticalMode='VS';
     next.target.vsFpm=next.vsFpm;delete next.target.verticalAuthority;
@@ -406,22 +408,22 @@
    // The reserve expires as IAS approaches the training maneuver floor.
    // This is a training approximation, not an AFM or certified FCC law.
    const selectedVS=target.verticalMode==='VS'&&target.verticalAuthority==='MCP_VS';
-   const speedOnPitch=target.verticalMode==='VS'&&target.verticalAuthority==='MCP_LVL_CHG_SPEED';
+   const speedOnPitch=target.verticalMode==='VS'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED'].includes(target.verticalAuthority);
    const maneuverFloor=s.aeroEnvelope?.minimumManeuverKt;
-   // LVL CHG at climb thrust can spend airspeed ABOVE the selected IAS
+   // LVL CHG and VNAV SPD can spend airspeed ABOVE their commanded IAS
    // to climb momentarily above the constant-speed rate. Otherwise the
    // plant clips the positive pitch correction and overspeed persists.
    const floor=speedOnPitch&&Number.isFinite(target.speedKt)?
     Math.max(target.speedKt,maneuverFloor??0):maneuverFloor;
    const reserve=(selectedVS||speedOnPitch)&&live&&effective&&count>0&&Number.isFinite(floor)?
     Math.max(0,((s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio))**2-
-      (floor*KT_TO_MPS/Math.sqrt(densityRatio))**2)/(2*9.80665*8))*60/.3048:0;
+      (floor*KT_TO_MPS/Math.sqrt(densityRatio))**2)/(2*9.80665*(target.verticalAuthority==='FMC_VNAV_CLIMB_SPEED'?4:8)))*60/.3048:0;
    const transientClimbFpm=reserve>0?clamp(excess*v/weight*60/.3048+reserve,0,5000):maxClimbFpm;
    const verticalCapacityFpm=Math.max(maxClimbFpm,transientClimbFpm);
    if(s.propulsion&&(selectedVS||speedOnPitch))s.propulsion.verticalCapacityFpm=verticalCapacityFpm;
    wantVS=Math.min(wantVS,verticalCapacityFpm);
    const headingHold=singleEngine&&s.oeiHeadingHold&&!s.oeiHeadingHold.turning?s.oeiHeadingHold:null;
-   const lateralTarget=headingHold?{...target,lateralMode:'HEADING',headingDeg:headingHold.referenceDeg}:target;
+   const lateralTarget=headingHold?{...target,lateralMode:'HEADING',lateralAuthority:null,headingDeg:headingHold.referenceDeg}:target;
    const commanded={...lateralTarget,verticalMode:target.verticalMode==='PITCH'?'PITCH':'VS',vsFpm:wantVS};
    const control=Laws?.stepAttitude(s,commanded,dt);
    if(control){

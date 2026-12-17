@@ -122,7 +122,7 @@ def build(blob):
                     r = runways[k['rw_id']]
                     out.append(dict(Type='Runway',Name='RW'+k['rw_id'],Latitude=r['lat'],Longitude=r['lon'],Altitude=r['alt']))
                 elif k['alt']:
-                    out.append(dict(Type='ConstHdgtoAlt',Hdg_Crs_value=k['ac'],Altitude=k['av']))
+                    out.append(dict(Type='ConstHdgtoAlt',Hdg_Crs_value=k['ac'], Hdg_Crs=k['alt'].split()[0],Altitude=k['av']))
                 else:
                     id = k['hi'] or k['ri'] or k['di'] or k['fi']
                     p = location(id) if id else None
@@ -136,9 +136,9 @@ def build(blob):
                                  Hld_td_value=k['hv'])
                         if k['hs']: w['Speed']=k['hs']
                     elif k['rad']:
-                        w.update(Type='VorRadialIntc',Hdg_Crs_value=k['rc'],RadialtoIntercept=k['rr'])
+                        w.update(Type='VorRadialIntc',Hdg_Crs_value=k['rc'], Hdg_Crs=k['rad'].split()[0],RadialtoIntercept=k['rr'])
                     elif k['dme']:
-                        w.update(Type='DmeIntc',Hdg_Crs_value=k['dc'],DMEtoIntercept=k['dd'])
+                        w.update(Type='DmeIntc',Hdg_Crs_value=k['dc'], Hdg_Crs=k['dme'].split()[0],DMEtoIntercept=k['dd'])
                     else:
                         if k['fa']: w.update(Altitude=k['fa'],AltitudeRestriction={'AT OR ABOVE':'Above','AT OR BELOW':'Below'}.get(k['fr'],'At'))
                         if k['fs']: w['Speed']=k['fs']

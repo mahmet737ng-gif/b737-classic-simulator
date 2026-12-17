@@ -7,6 +7,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  if(!q||!Array.isArray(q.remainingLegs))return null;
  const points=[],rows=q.remainingLegs,look=forecast?.waypoints??[];
  const legSpeed=n=>Number.isFinite(n)&&n>=100&&n<=350;
+ const live=new Map((q.liveAltitudePoints??[]).map(p=>[p.index,p]));
  const predictions=new Map(look.map(p=>[p.index,p]));
  const observed=new Map((q.history||[]).filter(p=>p.routeRevision===q.routeRevision).map(p=>[p.index,p]));
  const isConditional=l=>['ALTITUDE','DME','RADIAL'].includes(l?.type);
@@ -70,10 +71,11 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  if(!q.ended){
   const start=valid(q.legStart)?q.legStart:points.length?null:own;
   if(valid(start)&&rows[0]?.type!=='GAP'){
-   if(gap||!same(points.at(-1),start))marker(start,points.length>0);
+   if(!points.length||gap)marker(start,points.length>0);
   }
   for(const [i,l] of rows.entries()){
-   const candidate=predictions.get(l.index);
+   const measured=l.type==='ALTITUDE'?live.get(l.index):null;
+   const candidate=measured?.ident===l.ident&&valid(measured)?measured:predictions.get(l.index);
    const prediction=candidate?.ident===l.ident?candidate:null;
    const position=append(l,valid(l)?l:valid(prediction)?prediction:estimate(l),prediction?.eta);
    if(position<0)continue;
@@ -107,7 +109,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  }
  // Preserve the established source preview before sequencing when there is
  // no executed LEGS turn to project.
- if(!q.ended&&q.activeIndex===0&&!displayPaths)return null;
+ if(!q.ended&&q.activeIndex===0&&!displayPaths&&!live.size)return null;
  const projected=valid(anchor)?points.map(p=>({...p,...offset(anchor,p)})):[];
  return {source:'FMC_SEQUENCE',points:projected,displayPaths,activeIndex:projected.length?activeIndex:-1,
   centerIndex:0,centerAnchor:mode==='PLAN'?{x:0,y:0}:undefined,aircraftPosition:own,

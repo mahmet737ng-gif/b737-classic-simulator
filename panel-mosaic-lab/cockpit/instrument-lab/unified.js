@@ -100,6 +100,8 @@
       const mcp=snapshot?.['mcp.state']?.quality==='VALID'?
         snapshot['mcp.state'].value:null;
       const fmc=snapshot?.['fmc.computed']?.value;
+      const vnavTarget=window.B737ClassicSpeedTapeEngineV1?.vnavCommandCasKt(
+        window.B737McpAFDSBridgeV1?.getOutput?.())??null;
       const valid=(topic)=>snapshot?.[topic]?.quality==='VALID'?snapshot[topic].value:null;
       const supply=window.B737UnifiedBusConsumerLiveV1;
       let derived;
@@ -137,10 +139,10 @@
         const adcRecord=snapshot?.['airdata.adc'+(station==='captain'?1:2)];
         const adcInvalid=!!adcRecord&&(adcRecord.quality!=='VALID'||adc?.powered===false||adc?.failed===true);
         const altitude=adc?.pressureAltitudeFt??live?.altitudeFt??0;
-        const selectedCas=mcp?.powered===true&&mcp.speedBlank!==true?
+        const selectedCas=vnavTarget??(mcp?.powered===true&&mcp.speedBlank!==true?
           (mcp.speedDisplayMode==='MACH'&&Number.isFinite(mcp.selectedMachHundredths)?
            photos.calibratedSpeed(mcp.selectedMachHundredths/100,altitude):
-           mcp.speedDisplayMode==='IAS'?mcp.selectedSpeedKt:null):null;
+           mcp.speedDisplayMode==='IAS'?mcp.selectedSpeedKt:null):null);
         const isCapt=station==='captain',electronic=isCapt?'electronic1':'electronic2';
         const altPowered=devicePowered(isCapt?'Altimeter Captain':'Altimeter FO',electronic);
         const asiPowered=devicePowered(isCapt?'Mach ASI Captain':'MachASI FO',electronic);
@@ -154,7 +156,7 @@
           rdmiNoPower,headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),
           bearingFlag:rdmiNoPower||(!Number.isFinite(chosen1)&&!Number.isFinite(chosen2)),
           adfInop:rdmiNoPower,
-          orangeBugs:Number.isFinite(selectedCas)?[selectedCas,selectedCas]:[null,null],
+          orangeBugs:asiPowered&&!adcInvalid&&Number.isFinite(selectedCas)?[selectedCas,selectedCas]:[null,null],
           ias:adc?.casKt??live?.indicatedSpeedKt??speedsForStation?.airspeedKts??0,
           limit:speedsForStation?.vmoMmoKts??base.limit,
           altitude,

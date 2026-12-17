@@ -9,7 +9,7 @@ function patchSelectedVsCore(s){
  s=once(s,"next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';","next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';delete next.target.verticalAuthority;");
  s=once(s,"next.target.verticalMode='ALTITUDE';","next.target.verticalMode='ALTITUDE';delete next.target.verticalAuthority;");
  s=once(s,"next.target.verticalMode='PITCH';next.altitudeCapture=null;","next.target.verticalMode='PITCH';delete next.target.verticalAuthority;next.altitudeCapture=null;");
- s=once(s,"next.target.verticalMode='VS';next.altitudeCapture=null;","next.target.verticalMode='VS';next.altitudeCapture=null;\n    if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';\n    else if(action.source==='FCC_CMD'&&action.verticalAuthority==='MCP_LVL_CHG_SPEED')\n     next.target.verticalAuthority='MCP_LVL_CHG_SPEED';\n    else delete next.target.verticalAuthority;");
+ s=once(s,"next.target.verticalMode='VS';next.altitudeCapture=null;","next.target.verticalMode='VS';next.altitudeCapture=null;\n    if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';\n    else if(action.source==='FCC_CMD'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED'].includes(action.verticalAuthority))\n     next.target.verticalAuthority=action.verticalAuthority;\n    else delete next.target.verticalAuthority;");
  s=once(s,"next.target.vsFpm=next.vsFpm;","next.target.vsFpm=next.vsFpm;delete next.target.verticalAuthority;");
  // Use the canonical source energy law, not another stale controller.
  const current=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../engine/flight/flight-scenario-core-v1.js'),'utf8');
@@ -25,6 +25,9 @@ function patchSelectedVsPanel(s){
 }
 
 function patchCore(s){
+ s=once(s,"next.target.lateralMode='HEADING';break;","next.target.lateralMode='HEADING';\n    if(action.source==='FCC_CMD'&&action.lateralAuthority==='FMC_LNAV')next.target.lateralAuthority='FMC_LNAV';\n    else delete next.target.lateralAuthority;break;");
+ s=s.replaceAll("next.target.lateralMode='BANK';","next.target.lateralMode='BANK';delete next.target.lateralAuthority;");
+ s=s.replace("lateralMode:'HEADING',headingDeg:headingHold.referenceDeg","lateralMode:'HEADING',lateralAuthority:null,headingDeg:headingHold.referenceDeg");
  s=once(s,"  const singleEngine=",`  // Live telemetry loss must not silently switch to target-speed acceleration.
   const live=propulsion!==null||state.engineObservationSeen===true;
   s.engineObservationSeen=live;
@@ -99,6 +102,7 @@ function patchCore(s){
  return patchSelectedVsCore(s);
 }
 function patchPanel(s){
+ s=once(s,"Math.abs(Core.angle(t.headingDeg,action.value))<.01;","Math.abs(Core.angle(t.headingDeg,action.value))<.01&&t.lateralAuthority===action.lateralAuthority;");
  s=once(s,"  if(!fast&&!chain?.phase){lastPropulsion=null;return null;}","  const gear=win.B737LandingGearUnifiedV1?.getState?.();\n  const positions=Object.values(gear?.progress??{}).filter(Number.isFinite);\n  const gearExtension=positions.length===3?positions.reduce((a,b)=>a+b,0)/3:undefined;\n  const parkingBrake=win.B737UnifiedParkingBrakeV1?.getState?.()?.engaged===true;\n  const config={gearExtension,parkingBrake};\n  if(!fast&&!chain?.phase){lastPropulsion={valid:false,...config};return lastPropulsion;}");
  s=once(s,"running:fast?.engines?.[id]?.running??(chain?.phase?.[id]==='RUNNING'),","running:fast?.engines?.[id]?.running??(typeof chain?.phase?.[id]==='string'?chain.phase[id]==='RUNNING':null),");
  s=once(s,"lastPropulsion=engines.every(e=>Number.isFinite(e.n1Percent))?\n   {valid:true,engines,fuelImbalanceKg:owner.getFuelImbalanceKg?.()}:null;","lastPropulsion={valid:engines.every(e=>typeof e.running==='boolean'&&Number.isFinite(e.n1Percent)&&e.n1Percent>=0&&e.n1Percent<=120),engines,...config,fuelImbalanceKg:owner?.getFuelImbalanceKg?.()};");

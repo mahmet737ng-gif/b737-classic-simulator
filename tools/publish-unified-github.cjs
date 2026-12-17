@@ -202,6 +202,7 @@ function publish(){
   require('./pages-startup/overlay.cjs').install({bytes});
   require('./cockpit-toolbar/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   installColdDark({bytes});
+  require('./vnav-speed-displays/overlay.cjs').install(bytes);
   require('./ch11-cdu/overlay.cjs').install({bytes,root:ROOT});
   require('./cdu-whole-temperature/overlay.cjs').install(bytes);
   require('./takeoff-ref/overlay.cjs').install({bytes,root:ROOT});
