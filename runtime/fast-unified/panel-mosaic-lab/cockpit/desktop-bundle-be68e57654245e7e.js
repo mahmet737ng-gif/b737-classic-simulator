@@ -795,11 +795,8 @@ try{
   const altitude=frame?.altitudeFt??data.airData?.pressureAltitudeFt??data.trainingFlightContext?.pressureAltitudeFt,vs=frame?.vsFpm??frame?.verticalSpeedFpm;
   // ENGINE OUT predictions are independent from a route; no real failure is manufactured by CDU selection.
   const eo=host?.B737QrhOeiV1,prop=host?.B737ISNCockpitV1?.getPropulsionSnapshot?.(),actualSide=eo?.failedSide(prop,onGround===false)??null;
-  const a=session?.active||{},fmcMass=host?.B737FmcTrainingGuidanceV1?.perfInputs?.(a,data.fuel?.quality==='VALID'?data.fuel.totalKg:null);
-  const mass=fmcMass?.gw,isaEntered=String(a.ISA_DEV??'').trim(),oat=data.airData?.satC??data.trainingFlightContext?.oatC;
-  const isa=Number.isFinite(oat)&&Number.isFinite(altitude)?oat-(15-1.9812*Math.min(altitude,36089)/1000):isaEntered!==''&&Number.isFinite(Number(isaEntered))?Number(isaEntered):null;
-  const tatInput=inputs['environment.tat'],tat=valid(tatInput)?tatInput.value?.tatC??tatInput.value?.temperatureC:null;
-  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,eo.evaluate(eo.runtimeContext(side,{massKg:mass,isa,altitudeFt:altitude,verticalSpeedFpm:vs,tatC:tat,iasKt:data.airData?.casKt??frame?.iasKt,mach:data.airData?.mach}))])),routePrediction:current&&actualSide?forecast?.engineOut??null:null}:null;
+  const eoInput=eo?.flightInputs(session,frame,network);
+  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,eo.evaluate(eo.runtimeContext(side,eoInput))])),routePrediction:current&&actualSide?forecast?.engineOut??null:null}:null;
   const descentMode=mcp?.value?.verticalMode;
   const evidence={power:operational,onGround,scenarioPhase,
    togaTakeoff:toga?.phase==='TO'&&toga.presses>0,
