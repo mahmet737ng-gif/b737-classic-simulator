@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {calculateBrakeChain,brakeEventOptions} from '../brake-chain.mjs';
+import {extendCooling,readCoolingBTI,sourceHash} from '../brake-cooling.mjs';
+import {createYellowAudit} from '../pi_yellow_audit.mjs';
+import {createPerformance} from '../performance.mjs';
+import {chartSpecs,selectPlate} from '../chart-map.mjs';
+import {sourceGap20} from '../source-gaps105.mjs';
+const read=n=>JSON.parse(gunzipSync(readFileSync(new URL('../'+n+'.json.gz',import.meta.url))));
+const base=read('performance'), audit=createYellowAudit(base);
+const {tables,zones}=extendCooling(read('batch10'),sourceHash);
+const core=createPerformance({...base,tables:{...base.tables,...tables}});
+const v='737-300@20000';
+const x={mass_kg:40000,oat_c:0,corrected_kias:80,alt_ft:4000,reverse:'none',event:'rto',taxi_miles:1,residual_million_ft_lb:1,category:'A',cooling_method:'printed'};
+const plates={pages:{617:{chart:{box:[31,55,348,402],file:'full-617'},'brake-reference':{box:[31,67,348,329],file:'short-617'}},618:{'brake-none':{box:[54,93,376,187]},'brake-two':{box:[54,184,376,250]},'cool-a':{box:[62.8,250,366.1,323.14]}}}};
+test('20K chain carries reference → adjustment → taxi + residual → ground and inflight cooling + BTI',()=>{
+ const r=calculateBrakeChain(core,audit,zones,v,x);
+ assert.deepEqual([r.reference_million_ft_lb,r.adjusted_million_ft_lb,r.total_million_ft_lb,r.ground_min,r.inflight_gear_down_min,r.bti],[10,10,12,32,3,3.2]);
+ assert.deepEqual(r.pages,[617,618]);
+ const specs=chartSpecs(r);
+ assert.deepEqual(specs.map(s=>s.name),['brake_reference','brake_none_rto','brake_cooling_a']);
+ assert.equal(selectPlate(plates,specs[0],'brake').plate.file,'full-617'); // original short crop clips lighter rows
+ assert.ok(specs.every(s=>s.marks?.length&&selectPlate(plates,s,'brake')));
+});
+test('two reversers use the 20K-specific shared AB1/2 row, not a row from another chart',()=>{
+ const adj=calculateBrakeChain(core,audit,zones,v,{...x,reverse:'two',event:'ab2',taxi_miles:0,residual_million_ft_lb:0});
+ assert.equal(adj.adjusted_million_ft_lb,3.7);
+ assert.deepEqual(brakeEventOptions(v,'two').map(a=>a[0]),['max_auto','ab3','ab2','ab1']);
+ const specs=chartSpecs(adj);
+ assert.ok(selectPlate(plates,specs[1],'brake'));
+});
+test('reviewed No Reverse / Autobrake 3 cell is 14.6 M ft·lb and is usable in the chain',()=>{
+ const t=core.lookup(v,'brake_none_ab3',{reference_million_ft_lb:20},{trace:true});
+ assert.equal(t.values.adjusted_million_ft_lb,14.6);
+ assert.equal(t.lookup_trace.node.page,618);
+ const r=calculateBrakeChain(core,audit,zones,v,{...x,mass_kg:50000,oat_c:15,corrected_kias:120,alt_ft:0,event:'ab3',taxi_miles:0,residual_million_ft_lb:0});
+ assert.ok(r.adjusted_million_ft_lb>14.6&&r.adjusted_million_ft_lb<18.2);
+ const s=chartSpecs(r).find(s=>s.name==='brake_none_ab3');
+ assert.ok(s.marks.some(m=>m.label==='14.6 M ft·lb'));
+});
+test('published BTI threshold 6.3 highlights both zones and never yields minutes',()=>{
+ const r=readCoolingBTI(tables,zones,v,6.3),specs=chartSpecs(r);
+ assert.deepEqual(r.possible_statuses,['CAUTION','FUSE_PLUG_MELT_ZONE']);
+ assert.equal(r.ground_min,undefined); assert.equal(specs.length,1);
+ assert.equal(specs[0].marks.length,2);
+ assert.ok(selectPlate(plates,specs[0],'coolBti'));
+ assert.equal(chartSpecs(readCoolingBTI(tables,zones,v,3.2))[0].marks.length,1);
+});
+test('proof stops at unsupported adjustment or the suspect original reference without inventing downstream values',()=>{
+ const ambiguous=calculateBrakeChain(core,audit,zones,v,{...x,mass_kg:60000,oat_c:40,corrected_kias:140,alt_ft:0});
+ assert.equal(ambiguous.status,'NO_VERIFIED_REFERENCE_ENERGY');
+ assert.equal(ambiguous.ground_min,undefined);
+ assert.ok(chartSpecs(ambiguous)[0].marks.length);
+ const one=calculateBrakeChain(core,audit,zones,v,{...x,reverse:'one'});
+ assert.equal(one.reference_million_ft_lb,10);
+ assert.equal(one.adjusted_million_ft_lb,undefined); assert.equal(one.ground_min,undefined);
+ assert.equal(one.status,'NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT');
+ assert.equal(sourceGap20(v,'oeiCapability',{mass_kg:64000,isa_delta_c:20},new RangeError('OUT_OF_RANGE:isa_delta_c')).values,undefined);
+ assert.equal(sourceGap20(v,'n1:MCT_OEI',{},new RangeError('WITHHELD')).source_stops[0].page,622);
+ assert.equal(sourceGap20('737-300@22000','n1:MCT_OEI',{},new RangeError('WITHHELD')),null);
+});

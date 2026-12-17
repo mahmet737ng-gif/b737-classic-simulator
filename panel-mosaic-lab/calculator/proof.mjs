@@ -1,10 +1,10 @@
-import {createOriginalChart} from './original-chart.mjs?v=104';
+import {createOriginalChart} from './original-chart.mjs?v=105';
 import {signedSum} from './walkthrough.mjs?v=101';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
-const labels={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
+const labels={bti:'Brake temperature indicator (index, not °C)',possible_statuses:'Printed zones',anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
  mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',temperature_c:'Temperature (°C)',isa_delta_c:'ISA deviation (°C)',reference_million_ft_lb:'Reference energy (M ft·lb / brake)',million_ft_lb:'Energy (M ft·lb / brake)',adjusted_million_ft_lb:'Adjusted energy (M ft·lb / brake)',total_million_ft_lb:'Total energy (M ft·lb / brake)',residual_million_ft_lb:'Residual energy (M ft·lb / brake)',taxi_miles:'Taxi distance (mi)',taxi_million_ft_lb:'Taxi energy (M ft·lb / brake)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (percentage points)',base_n1_pct:'Base N1 (%)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',time_min:'Time (min)',ground_min:'Ground cooling (min)',inflight_min:'In-flight cooling (min)',delta_kg:'Weight correction (kg)',kg:'Weight (kg)',cg_mac_pct:'CG (% MAC)',headwind_kt:'Headwind (kt)',downhill_pct:'Downhill slope (%)',above_chart_speed_kt:'Above chart reference (kt)',air_nm:'Air distance (NM)',normal_limit_kg:'Normal obstacle limit (kg)',brake_reference:'Reference brake energy',pmc_obstacle:'PMC OFF obstacle table',reference:'Reference landing distance',approach_speed:'Approach speed correction',profile:'Landing profile',fuel_kg:'Adjusted fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Fuel adjustment (kg)',reference_kg:'Reference fuel (kg)',ground_nm:'Ground distance (NM)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',temperature_type:'Temperature source'};
 const titles={oeiCapability:'Engine-out LRC altitude capability',oeiFuel:'Engine-out LRC fuel flow',coolBti:'Brake cooling by indicator',driftRange:'Driftdown and cruise fuel / time',route:'Checkpoint fuel and time',landing:'Landing distance',brake:'Brake energy and cooling',n1:'N1 and corrections',taxi:'Total brake energy',drift:'Drift down',driftTime:'Drift down time',gear:'Gear-down altitude capability'};
-const statusText={AMBIGUOUS_PRINTED_BTI_BOUNDARY:'The printed boundary belongs to both zones. No numeric output.',TRAINING_INTERPOLATION:'Training interpolation, not a published time',PRINTED_CELL:'Published cell',NO_SPECIAL_PROCEDURE_TABLE:'No special procedure range',FUSE_PLUG_MELT_ZONE:'Fuse plug melt range',CAUTION:'Caution range',COOLING_SOURCE_NOT_AVAILABLE:'No source chart for this configuration',NO_EXACT_PRINTED_COOLING_CELL:'No exact printed cell in this mode.',NO_PRINTED_VALUE:'No printed cell.',NO_PRINTED_COOLING_VALUE:'No usable printed cell.'};
+const statusText={NO_VERIFIED_REFERENCE_ENERGY:'No verified reference energy at these inputs.',AMBIGUOUS_PRINTED_BTI_BOUNDARY:'The printed boundary belongs to both zones. No numeric output.',TRAINING_INTERPOLATION:'Training interpolation, not a published time',PRINTED_CELL:'Published cell',NO_SPECIAL_PROCEDURE_TABLE:'No special procedure range',FUSE_PLUG_MELT_ZONE:'Fuse plug melt range',CAUTION:'Caution range',COOLING_SOURCE_NOT_AVAILABLE:'No source chart for this configuration',NO_EXACT_PRINTED_COOLING_CELL:'No exact printed cell in this mode.',NO_PRINTED_VALUE:'No printed cell.',NO_PRINTED_COOLING_VALUE:'No usable printed cell.'};
 const f=x=>typeof x==='number'?new Intl.NumberFormat('en-US',{maximumSignificantDigits:9,useGrouping:true}).format(x):typeof x==='boolean'?(x?'Yes':'No'):String(x);
 const label=x=>labels[x]??x.replaceAll('_',' ');
 const shown=(key,value)=>key==='reverse'?({two:'Two reversers',none:'No reverse'}[value]??f(value)):key==='event'&&value==='rto'?'RTO':key==='cooling_method'?({training:'Training interpolation',printed:'Printed cells only'}[value]??f(value)):f(value);
@@ -83,6 +83,8 @@ export function renderProof(root,data,ctx,onReady){
    f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'
   ]});
   headline={distance_ft:data.distance_ft,distance_m:data.distance_m};
+ }else if(data.status==='QRH_SOURCE_GAP'){
+  headline={status:'No verified numeric result'};
  }else{
   if(operation==='n1:GA'&&inputs.temperature_type==='OAT'){
    const x=inputs.temperature_c,i=gaPairs.findIndex(row=>row[0]>=x);
@@ -99,9 +101,8 @@ export function renderProof(root,data,ctx,onReady){
     signedSum([data.base_n1_pct,...Object.values(c)])+' = '+f(data.n1_pct)+'% N1'
    ]});
    headline={n1_pct:data.n1_pct};
-  }else if(mode==='brake'&&data.status==='NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT'){
-   post.push({title:'No verified adjustment at this entry',lines:['Only the reference energy is shown. No cooling time calculated.']});
-   headline={reference_million_ft_lb:data.reference_million_ft_lb};
+  }else if(mode==='brake'&&['NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT','NO_VERIFIED_REFERENCE_ENERGY'].includes(data.status)){
+   headline=Number.isFinite(data.reference_million_ft_lb)?{reference_million_ft_lb:data.reference_million_ft_lb}:{status:statusText[data.status]};
   }else if(mode==='brake'||mode==='taxi'){
    const {adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb,total_million_ft_lb}=data;
    const parts={adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb};
@@ -109,9 +110,9 @@ export function renderProof(root,data,ctx,onReady){
    headline={total_million_ft_lb};
    if(mode==='brake'){
     const z=data.cooling_source;
-    const displayed=Object.fromEntries(Object.entries(data).filter(([k,v])=>k.endsWith('_min')&&typeof v==='number'));
+    const displayed=Object.fromEntries(Object.entries(data).filter(([k,v])=>(k.endsWith('_min')||k==='bti')&&typeof v==='number'));
     const blocked=!['PRINTED_CELL','TRAINING_INTERPOLATION'].includes(data.status);
-    const appendix=z?chips({category:inputs.category,no_special_procedure_max:z.no_special_energy_max,caution_range:z.caution_energy?.map(f).join(' → '),fuse_plug_melt_min:z.fuse_energy_min,pdf_page:z.pdf_page,printed_folio:z.printed_folio}):null;
+    const appendix=z?chips({category:data.category??inputs.category,no_special_procedure_max:z.no_special_energy_max,caution_range:z.caution_energy?.map(f).join(' → '),fuse_plug_melt_min:z.fuse_energy_min,pdf_page:z.pdf_page,printed_folio:z.printed_folio}):null;
     step('Read the cooling table',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',statusText[data.status]??data.status,'p-note'));
     if(blocked)post.push({title:'Cooling time not calculated',lines:[statusText[data.status]??data.status]});
     headline=Object.keys(displayed).length?{...displayed,status:statusText[data.status]??data.status}:{status:statusText[data.status]??data.status};
@@ -123,8 +124,8 @@ export function renderProof(root,data,ctx,onReady){
    }
   }else if(mode==='coolBti'){
    headline={...data,status:statusText[data.status]??data.status};
-   headline=Object.fromEntries(['bti','ground_min','inflight_gear_down_min','status'].filter(k=>Object.hasOwn(headline,k)).map(k=>[k,headline[k]]));
-   post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':headline.status]});
+   headline=Object.fromEntries(['bti','ground_min','inflight_gear_down_min','possible_statuses','status'].filter(k=>Object.hasOwn(headline,k)).map(k=>[k,headline[k]]));
+   post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':data.possible_statuses?'Caution and Fuse Plug Melt both include 6.3 in print. BTI alone does not distinguish them; no time is reported.':headline.status]});
   }else if(mode==='driftRange'){
    headline={air_nm:data.air_nm,fuel_kg:data.fuel_kg,time_min:data.time_min};
    post.push({title:'Combine the driftdown and level-off cruise lookup',lines:['Air distance: '+f(data.air_nm)+' NM','Fuel including APU: '+f(data.fuel_kg)+' kg','Time: '+f(data.time_min)+' min']});

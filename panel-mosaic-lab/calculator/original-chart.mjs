@@ -1,6 +1,6 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=104';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=105';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
-import {sourceHash} from './brake-cooling.mjs?v=097';
+import {sourceHash} from './brake-cooling.mjs?v=105';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n};
@@ -79,6 +79,7 @@ function draw(slot,spec,{plate,header}) {
  frame.append(sheet(plate,spec,'Original QRH chart on PDF page '+spec.page,()=>{zoom.hidden=true}));
  const lead=lookupLeadin(spec.trace,spec.page);
  const legend=spec.marks&&!spec.terms?el('p',[...new Set(spec.marks.map(m=>m.label))].join('   •   '),'qrh-legend'):!spec.marks?el('p','Original chart only: the source cells have not been mapped for this step.','qrh-legend qrh-unmapped'):null;
+ if(spec.text)slot.append(el('p',spec.text,'qrh-lead'));
  if(spec.input)slot.append(el('p',spec.input,'qrh-lead'));
  if(lead)slot.append(el('p',lead,'qrh-lead'));
  if(spec.trace?.node?.kind==='cell' && /^(gear|diversion)_/.test(spec.name))

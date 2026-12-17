@@ -23,7 +23,7 @@ export function extendCooling(batch,qrhHash){
 export function readCooling(core,zones,variant,category,energy,method){
  const source=zones[variant+'/'+category];
  if(!source)return {status:'COOLING_SOURCE_NOT_AVAILABLE'};
- const common={cooling_source:source};
+ const common={cooling_source:{...source,category}};
  if(energy<=source.no_special_energy_max)return {...common,status:'NO_SPECIAL_PROCEDURE_TABLE'};
  if(energy>=source.fuse_energy_min)return {...common,status:'FUSE_PLUG_MELT_ZONE'};
  if(energy>=source.caution_energy[0]&&energy<=source.caution_energy[1])return {...common,status:'CAUTION'};
@@ -49,12 +49,12 @@ export function readCoolingBTI(tables,zones,variant,bti){
  if(!Number.isFinite(bti)||bti<0)throw new RangeError('INVALID_BRAKE_TEMPERATURE_INDICATOR');
  const z=zones[variant+'/A'],table=tables[variant+'/brake_cooling_a'];
  if(!z||!table)return {status:'COOLING_SOURCE_NOT_AVAILABLE',bti};
- const pages=[z.pdf_page],base={bti,pages,simulation_only:true};
- if(bti<=z.no_special_bti_max)return {...base,status:'NO_SPECIAL_PROCEDURE_TABLE'};
+ const pages=[z.pdf_page],base={bti,pages,cooling_source:{...z,category:'A'},simulation_only:true};
+ if(bti<=z.no_special_bti_max)return {...base,status:'NO_SPECIAL_PROCEDURE_TABLE',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'NO_SPECIAL_PROCEDURE_TABLE',title:'No special procedure range'}]};
  const [lo,hi]=z.caution_bti;
- if(bti>=lo&&bti<=hi&&bti>=z.fuse_bti_min)return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY'};
- if(bti>=z.fuse_bti_min)return {...base,status:'FUSE_PLUG_MELT_ZONE'};
- if(bti>=lo&&bti<=hi)return {...base,status:'CAUTION'};
+ if(bti>=lo&&bti<=hi&&bti>=z.fuse_bti_min)return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY',possible_statuses:['CAUTION','FUSE_PLUG_MELT_ZONE'],source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiBoundary:true,title:'BTI 6.3 is printed in both zones'}]};
+ if(bti>=z.fuse_bti_min)return {...base,status:'FUSE_PLUG_MELT_ZONE',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'FUSE_PLUG_MELT_ZONE',title:'Fuse plug melt range'}]};
+ if(bti>=lo&&bti<=hi)return {...base,status:'CAUTION',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'CAUTION',title:'Caution range'}]};
  const row=table.records.find(r=>r[3]===bti);
  if(!row)return {...base,status:'NO_EXACT_PRINTED_COOLING_CELL'};
  const [matching_energy_column,ground_min,inflight_gear_down_min]=row;

@@ -21,6 +21,36 @@ export function sourceCells(t){
 const near=(x,v)=>Math.abs(x-v)<1e-8;
 const box=(x,y,w=14,h=8)=>[x-w/2,y-h/2,w,h];
 const safe=(crop,marks)=>marks.every(m=>m.boxes.every(([x,y,w,h])=>x>=crop[0]&&y>=crop[1]&&x+w<=crop[2]&&y+h<=crop[3]));
+const ref617=(coords,label)=>{
+ const w=[65000,60000,55000,50000,45000,40000].indexOf(coords.mass_kg);
+ const t=[-20,0,15,20,40].indexOf(coords.oat_c);
+ const s=[60,80,100,120,140].indexOf(coords.corrected_kias);
+ const a=[0,2000,4000].indexOf(coords.alt_ft);
+ if(Math.min(w,t,s,a)<0)return null;
+ const x=99.65+(s*3+a)*16.42,y=128.45+(w*5+t)*8.26;
+ const massY=145.3+w*41.3,speedX=116.2+s*49.25;
+ return {page:617,boxes:[box(58.2,massY,19,8),box(83.1,y,13,7),box(speedX,103.3,17,8),box(x,121.8,12,8),box(x,y,15,8)],
+  from:[90,y],to:[x,126],target:[x,y],label,guides:[[[58.2,massY],[72,massY],[72,y],[83.1,y]],[[speedX,103.3],[x,112.3],[x,121.8]]]};
+};
+const bti618=(x,label,{w=15,y=294.5}={})=>({page:618,boxes:[box(x,y,w,8)],from:[x,y],to:[x,y],target:[x,y],label});
+const zone618={
+ NO_SPECIAL_PROCEDURE_TABLE:[139,40,'No special procedure range'],
+ CAUTION:[293,38,'Caution zone'],
+ FUSE_PLUG_MELT_ZONE:[337.2,45,'Fuse plug melt zone'],
+};
+function blockedChart(s){
+ const spec={page:s.page,name:s.name,title:s.title,text:s.text,blocked:true};
+ if(s.page===617&&s.coords){
+  const m=ref617(s.coords,'Suspect printed cell · no verified result');
+  if(m)spec.marks=[m];
+ }
+ if(s.page===618&&(s.btiBoundary||s.btiStatus)){
+  spec.marks=(s.btiBoundary?['CAUTION','FUSE_PLUG_MELT_ZONE']:[s.btiStatus]).map(n=>{
+   const [x,w,label]=zone618[n];return bti618(x,label,{w});
+  });
+ }
+ return spec;
+}
 export function originalChart(trace,{onlyPage,training=false}={}){
  const cells=sourceCells(trace?.node);
  if(!cells.length)return null;
@@ -40,7 +70,39 @@ export function originalChart(trace,{onlyPage,training=false}={}){
   }));
   return {page,marks,title,name:k};
  }
- if(k==='brake_reference'&&refPages.has(page)){
+ if(k==='oei_holding_flaps_up'&&page===629&&trace.fields?.join(',')==='n1_pct,ff_kg_h_eng'){
+  crop=[31,55,339,444];title='Read verified holding N1 and fuel flow';
+  marks=exact.map(c=>{
+   if(c.coords.mass_kg!==60000||c.coords.alt_ft!==15000)return null;
+   const x=236.1,n1Y=133.2,fuelY=149.2;
+   return {page,boxes:[box(52.4,140.8,16,8),box(x,124,23,8),box(x,n1Y,19,8),box(x,fuelY,19,8)],from:[73,fuelY],to:[x,128],target:[x,fuelY],label:'N1 '+num(c.values[0])+'% · fuel '+num(c.values[1])+' kg/h · IAS withheld'};
+  });
+ }else if(k==='brake_reference'&&page===617){
+  crop=[31,67,349,402];title='Read reference brake energy';
+  marks=exact.map(c=>ref617(c.coords,num(c.values[0])+' M ft·lb'));
+ }else if(/^brake_(two|none)_/.test(k)&&page===618){
+  const two=k.startsWith('brake_two_'),event=k.split('_').slice(2).join('_');
+  const i=two?['max_auto','ab3','ab2','ab1'].indexOf(event):evs.indexOf(event);
+  if(i<0)return null;
+  const top=two?214:130.5,y=two?[222.2,230.3,241,241][i]:[139,147.2,155.4,163.7,171.9,180.2][i];
+  crop=two?[54,184,376,250]:[54,93,376,188];
+  title='Apply the braking / reverse row';
+  marks=exact.map(c=>{
+   const j=[5,10,15,20,25,30,35].indexOf(c.coords.reference_million_ft_lb);
+   if(j<0)return null;
+   const x=157.4+31.34*j;
+   return {page,boxes:[box(113,y,57,8),box(x,top,15,8),box(x,y,16,8)],from:[143,y],to:[x,top+3],target:[x,y],label:num(c.values[0])+' M ft·lb'};
+  });
+ }else if(k==='brake_cooling_bti_a'&&page===618){
+  crop=[63,250,366,323]; title='Follow the printed BTI column';
+  const columns=[177.9,199.7,221.3,241.8,264.5];
+  marks=exact.map(c=>{
+   const j=[2.8,3.2,3.6,4.2,4.8].indexOf(c.coords.bti);
+   if(j<0)return null;
+   const x=columns[j];
+   return {page,boxes:[box(x,294.5,15,8),box(x,307,15,8),box(x,318,15,8)],from:[109,318],to:[x,298],target:[x,318],label:'BTI '+num(c.coords.bti)+' → '+num(c.values[0])+' min ground; '+num(c.values[1])+' min in flight'};
+  });
+ }else if(k==='brake_reference'&&refPages.has(page)){
   crop=[25,68,352,439];title='1. Read reference brake energy';
   const wts=[70000,65000,60000,55000,50000,45000,40000];
   const temps=[-20,0,15,20,40],speeds=[60,80,100,120,140],alts=[0,4000,8000];
@@ -69,7 +131,8 @@ export function originalChart(trace,{onlyPage,training=false}={}){
    const j=[10,12,14,16,18].indexOf(c.coords.adjusted_million_ft_lb);
    if(j<0)return null;
    const x=xs[j];
-   return {page,boxes:[box(row,ground,32,8),box(x,head,14,8),box(x,ground,16,8)],from:[row+16,ground],to:[x,head+4],target:[x,ground],label:num(c.coords.adjusted_million_ft_lb)+' → '+num(c.values[0])+' min'};
+   const extras=page===618?[...(trace.fields?.includes('bti')?[box(x,294.5,15,8)]:[]),...(trace.fields?.includes('inflight_gear_down_min')?[box(x,307,15,8)]:[])]:[];
+   return {page,boxes:[box(row,ground,32,8),box(x,head,14,8),...extras,box(x,ground,16,8)],from:[row+16,ground],to:[x,head+4],target:[x,ground],label:num(c.coords.adjusted_million_ft_lb)+' → '+num(c.values[0])+' min'};
   });
   const n=trace.node;
   if(training&&n.kind==='between'&&near(n.lo,exact[0].coords.adjusted_million_ft_lb)&&exact.length===2){
@@ -113,8 +176,9 @@ export function chartSpecs(data,anchors){
    else if(!specs.some(x=>x.page===p&&plateKey(x.name)===plateKey(t.name)))specs.push({page:p,title:'Source chart · '+t.name.replaceAll('_',' '),name:t.name,trace:t});
   }
  }
+ for(const stop of data.source_stops??[])specs.push(blockedChart(stop));
  const coolingPage=data.cooling_source?.pdf_page;
- if(Number.isInteger(coolingPage)&&!specs.some(x=>x.name==='brake_cooling_a'||x.name==='brake_cooling_b')){
+ if(Number.isInteger(coolingPage)&&!specs.some(x=>['brake_cooling_a','brake_cooling_b','brake_cooling_bti_a'].includes(x.name))){
   const name=data.cooling_source.category==='B'?'brake_cooling_b':'brake_cooling_a';
   specs.push({page:coolingPage,name,title:'Read the cooling table'});
  }
