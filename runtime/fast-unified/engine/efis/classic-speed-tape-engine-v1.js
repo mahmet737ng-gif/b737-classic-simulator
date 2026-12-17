@@ -9,10 +9,15 @@
  if(root)root.B737ClassicSpeedTapeEngineV1=api;
 })(typeof globalThis!=='undefined'?globalThis:null,function(){
  'use strict';
- const VERSION='SPEED-TAPE-FCOM-0003',SCHEMA='B737_CLASSIC_SPEED_TAPE_STATE_V1';
+ const VERSION='SPEED-TAPE-FCOM-0004',SCHEMA='B737_CLASSIC_SPEED_TAPE_STATE_V1';
  const LIMIT_KEYS=['vmoMmoCasKt','gearPlacardKt','flapPlacardKt','minimumManeuverKt',
   'stickShakerKt','minimumAfdsKt','highSpeedBuffetKt','nextFlapPlacardKt',
   'flapRetractionKt','flapsUpManeuverKt','flapBufferKt'];
+ // User-approved simulator calibration, not certified Boeing/SWC data.
+ const TRAINING_CUE_SOURCE='UNIFIED_TRAINER_MANEUVER_ESTIMATE';
+ const REF_MASS_KG=55000;
+ const RETRACTION_REF=Object.freeze({5:175,1:195,0:220});
+ const CLEAN_REF_KT=220; // independent calibration from F-to-UP
  const REF_KEYS=['v1Kt','vrKt','selectedVrefKt','landingFlaps'];
  const GEAR_SPEED_LIMITS=Object.freeze({
   DOWN:Object.freeze({iasKt:320,mach:0.82}),
@@ -49,7 +54,7 @@
    fmc:{valid:false,commandCasKt:null,grossWeightAvailable:false,...blankFields(REF_KEYS)},
    config:{flapsPosition:null,gearExtended:null,gearState:null,inFlight:null,phase:null,flapsRetracting:null},
    limits:{valid:false,...blankFields(LIMIT_KEYS)},
-   trainingFlap:null,trainingGear:null,
+   trainingFlap:null,trainingGear:null,trainingManeuver:null,
    failures:{speed:false,selectedSpeed:false,v1:false,speedLimit:false,mach:false}};
  }
  function transition(old,event){
@@ -158,6 +163,17 @@
     for(const k of LIMIT_KEYS)o[k]=e[k]==null?null:required(e[k],0,600,'LIMIT_'+k);
     s.limits=o;
    }
+  }else if(e.type==='TRAINING_MANEUVER_CUES'){
+   if(e.source!==TRAINING_CUE_SOURCE)throw Error('INVALID_TRAINING_MANEUVER_SOURCE');
+   if(e.active===false)s.trainingManeuver=null;
+   else{
+    if(e.active!==true||typeof e.retractionPhase!=='boolean'||typeof e.airborne!=='boolean')
+     throw Error('INVALID_TRAINING_MANEUVER_CONTEXT');
+    s.trainingManeuver={massKg:required(e.massKg,30000,75000,'TRAINING_CUE_MASS'),
+     flapsPosition:required(e.flapsPosition,0,40,'TRAINING_CUE_FLAPS'),
+     spoilerFraction:required(e.spoilerFraction,0,1,'TRAINING_CUE_SPOILERS'),
+     retractionPhase:e.retractionPhase,airborne:e.airborne};
+   }
   }else if(e.type==='TRAINING_FLAP_PROFILE'){
    // Pedestal detent is visually operated, not a verified aircraft sensor.
    // This signal is an independent PRESENTATION LAYER: never mutate the
@@ -192,6 +208,16 @@
    }
   }else throw Error('UNKNOWN_TAPE_EVENT_'+e.type);
   s.revision+=1;return s;
+ }
+ function trainingManeuverCues(input){
+  if(!input)return null;
+  const {massKg,flapsPosition,spoilerFraction,airborne,retractionPhase}=input;
+  const scale=Math.sqrt(massKg/REF_MASS_KG);
+  if(flapsPosition===0)return {flapsUpKt:airborne?CLEAN_REF_KT*scale:null,retractKt:null,targetFlap:null};
+  if(!retractionPhase)return null;
+  const targetFlap=flapsPosition>5?5:flapsPosition>1?1:0;
+  // Modest instructor-model allowance, not a measured spoiler correction.
+  return {flapsUpKt:null,retractKt:RETRACTION_REF[targetFlap]*scale+4*spoilerFraction,targetFlap};
  }
  function view(s){
   if(s?.schema!==SCHEMA)throw Error('INVALID_TAPE_STATE');
@@ -270,12 +296,15 @@
    command.speedKt<range.minKt?'BELOW':'ON_TAPE';
   const validFmc=f.valid;
   const reference=(key)=>validFmc&&within(f[key])?f[key]:null;
+  const verifiedClean=config.flapsPosition===0?lim.flapsUpManeuverKt:null;
+  const verifiedRetract=config.inFlight===true&&config.flapsPosition!==null&&config.flapsPosition>0&&
+   ['TAKEOFF','CLIMB','GO_AROUND'].includes(config.phase)?lim.flapRetractionKt:null;
+  const estimated=adcValid&&!s.failures.speedLimit?trainingManeuverCues(s.trainingManeuver):null;
   const marks={
    v1Kt:s.failures.v1?null:reference('v1Kt'),
    vrKt:reference('vrKt'),vrefKt:reference('selectedVrefKt'),
-   flapsUpKt:config.flapsPosition===0?lim.flapsUpManeuverKt:null,
-   retractKt:config.inFlight===true&&config.flapsPosition!==null&&config.flapsPosition>0&&
-    ['TAKEOFF','GO_AROUND'].includes(config.phase)?lim.flapRetractionKt:null,
+   flapsUpKt:verifiedClean??(verifiedRetract==null?estimated?.flapsUpKt??null:null),
+   retractKt:verifiedRetract??(verifiedClean==null?estimated?.retractKt??null:null),
    nextFlapPlacardKt:config.inFlight===true&&config.flapsPosition!==null&&config.flapsPosition>0&&
     config.flapsRetracting===false&&f.valid===true&&f.landingFlaps!==null&&
     f.landingFlaps!==config.flapsPosition?
@@ -325,6 +354,9 @@
    actualMach:adcValid?s.adc.mach:null,
    gearMachLimitReached:adcValid&&gearLimit?.mach!=null&&s.adc.mach!==null&&
     s.adc.mach>=gearLimit.mach,
+   maneuverCueSource:estimated&&(verifiedClean??verifiedRetract)==null&&
+    (estimated.flapsUpKt!=null||estimated.retractKt!=null)?TRAINING_CUE_SOURCE:null,
+   maneuverTargetFlap:estimated?.targetFlap??null,
    trainingFlapSource:trainingFlapLimit?.source??null,
    trainingGearSource:trainingGearLimit?.source??null,
    coverage:{vmo:within(lim.vmoMmoCasKt),
@@ -332,5 +364,5 @@
     flaps:config.flapsPosition===0||(config.flapsPosition!==null&&within(lim.flapPlacardKt)),
     complete:maxCoverage}};
  }
- return Object.freeze({VERSION,SCHEMA,GEAR_SPEED_LIMITS,initialState,transition,view,LIMIT_KEYS,REF_KEYS});
+ return Object.freeze({VERSION,SCHEMA,GEAR_SPEED_LIMITS,initialState,transition,view,LIMIT_KEYS,REF_KEYS,TRAINING_CUE_SOURCE});
 });

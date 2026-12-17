@@ -413,7 +413,51 @@ try{
    for(const seat of ['CAPT','FO'])dispatch(seat,{type:'TOGA_TARGET',
     source:'SIMULATED_FCC',active,targetSpeedKt:active?detail.targetSpeedKt:null});
   };
-  root.addEventListener('b737:toga-mode',e=>receiveToga(e.detail));
+  // Read only: maneuver cues never publish ADC, stalls, or FCC targets.
+  let cueSignature, takeoffClean=false;
+  const updateManeuverCues=(scenario,toga)=>{
+   const source=engine.TRAINING_CUE_SOURCE;
+   if(!source)return;
+   const observed=root.B737UnifiedAvionicsNetworkV1?.getSignal?.('flightcontext.state');
+   const observedMass=observed?.quality==='VALID'?observed.value?.massKg:null;
+   const validMass=w=>Number.isFinite(w)&&w>=30000&&w<=75000;
+   // Raw mass from the trainer's live performance context; do not scrape the CDU.
+   const massKg=validMass(observedMass)?observedMass:scenario?.massKg;
+   const projection=(root.B737Final10ApproachPresetV1?.getLiveFlapOwnerState?.()??
+    root.B737LEDevicesUnifiedLink?.getState?.())?.projection;
+   const flapsPosition=projection?.tePosition??scenario?.flapActual;
+   // INITIAL_CLIMB may remain the simulator phase after cleanup. Do not
+   // resurrect a takeoff F cue when flaps are extended for a later approach.
+   if(!scenario||!scenario.airborne)takeoffClean=false;
+   else if(scenario.phase==='INITIAL_CLIMB'&&flapsPosition===0)takeoffClean=true;
+   const event={type:'TRAINING_MANEUVER_CUES',source,active:false};
+   if(scenario&&typeof scenario.airborne==='boolean'&&validMass(massKg)&&
+      Number.isFinite(flapsPosition)&&flapsPosition>=0&&flapsPosition<=40){
+    const brake=root.B737SpeedbrakeLever;
+    const lever=brake?.get?.(),armed=brake?.stops?.find(s=>s.key==='ARMED')?.t;
+    const flight=brake?.stops?.find(s=>s.key==='FLIGHT_DETENT')?.t;
+    const spoilerFraction=scenario.airborne&&Number.isFinite(lever)&&Number.isFinite(armed)&&flight>armed?
+     Math.max(0,Math.min(1,(lever-armed)/(flight-armed))):0;
+    Object.assign(event,{active:true,massKg,flapsPosition,spoilerFraction,airborne:scenario.airborne,
+     retractionPhase:scenario.phase==='TAKEOFF_ROLL'||
+      (scenario.phase==='INITIAL_CLIMB'&&!takeoffClean)||
+      (toga?.phase==='TO'&&!scenario.airborne&&scenario.phase==='GROUND_READY')||
+      (toga?.phase==='GA'&&scenario.airborne)});
+   }
+   const signature=JSON.stringify(event);
+   if(signature===cueSignature)return;
+   cueSignature=signature;
+   for(const seat of ['CAPT','FO'])dispatch(seat,event);
+  };
+  const scenarioApi=root.B737UnifiedFlightScenarioV1;
+  const fromLive=()=>updateManeuverCues(root.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.active===true?
+   root.B737UnifiedFlightScenarioV1.getState?.():null,root.B737UnifiedTOGACh4V1?.getState?.());
+  root.addEventListener('b737:flight-scenario-state',e=>
+   updateManeuverCues(e.detail,root.B737UnifiedTOGACh4V1?.getState?.()));
+  root.addEventListener('b737:flight-scenario-stopped',()=>updateManeuverCues(null));
+  root.addEventListener('b737:toga-mode',e=>{receiveToga(e.detail);fromLive();});
+  root.document?.addEventListener?.('b737:speedbrake-position',fromLive);
+  if(scenarioApi?.getDiagnostics?.()?.active===true)fromLive();
   root.addEventListener('b737:flight-scenario-stopped',()=>receiveToga(null));
   receiveToga(root.B737UnifiedTOGACh4V1?.getState?.());
   root.addEventListener('b737:mcp-afds-state',syncMcp);

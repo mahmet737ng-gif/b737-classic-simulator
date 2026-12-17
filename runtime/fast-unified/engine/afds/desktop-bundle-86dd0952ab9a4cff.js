@@ -182,7 +182,7 @@ try{
     const rate=direction>0?clamp(raw,0,5000):direction<0?clamp(raw,-5000,0):0;
     out.actions.push({type:'SPEED',value:clamp(target,0,450)});
     if(!acquireAltitude(v.altitude)){
-     out.actions.push({type:'VS',value:rate});
+     out.actions.push({type:'VS',value:rate,verticalAuthority:'MCP_LVL_CHG_SPEED'});
      out.pitchCommandDeg=pitchForVs(rate);
     }
     out.pitchValid=true;
