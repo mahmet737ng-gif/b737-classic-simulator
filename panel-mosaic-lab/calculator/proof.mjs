@@ -1,10 +1,10 @@
-import {createOriginalChart} from './original-chart.mjs?v=103';
+import {createOriginalChart} from './original-chart.mjs?v=104';
 import {signedSum} from './walkthrough.mjs?v=101';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
-const labels={kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
+const labels={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
  mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',temperature_c:'Temperature (°C)',isa_delta_c:'ISA deviation (°C)',reference_million_ft_lb:'Reference energy (M ft·lb / brake)',million_ft_lb:'Energy (M ft·lb / brake)',adjusted_million_ft_lb:'Adjusted energy (M ft·lb / brake)',total_million_ft_lb:'Total energy (M ft·lb / brake)',residual_million_ft_lb:'Residual energy (M ft·lb / brake)',taxi_miles:'Taxi distance (mi)',taxi_million_ft_lb:'Taxi energy (M ft·lb / brake)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (percentage points)',base_n1_pct:'Base N1 (%)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',time_min:'Time (min)',ground_min:'Ground cooling (min)',inflight_min:'In-flight cooling (min)',delta_kg:'Weight correction (kg)',kg:'Weight (kg)',cg_mac_pct:'CG (% MAC)',headwind_kt:'Headwind (kt)',downhill_pct:'Downhill slope (%)',above_chart_speed_kt:'Above chart reference (kt)',air_nm:'Air distance (NM)',normal_limit_kg:'Normal obstacle limit (kg)',brake_reference:'Reference brake energy',pmc_obstacle:'PMC OFF obstacle table',reference:'Reference landing distance',approach_speed:'Approach speed correction',profile:'Landing profile',fuel_kg:'Adjusted fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Fuel adjustment (kg)',reference_kg:'Reference fuel (kg)',ground_nm:'Ground distance (NM)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',temperature_type:'Temperature source'};
-const titles={route:'Checkpoint fuel and time',landing:'Landing distance',brake:'Brake energy and cooling',n1:'N1 and corrections',taxi:'Total brake energy',drift:'Drift down',driftTime:'Drift down time',gear:'Gear-down altitude capability'};
-const statusText={TRAINING_INTERPOLATION:'Training interpolation, not a published time',PRINTED_CELL:'Published cell',NO_SPECIAL_PROCEDURE_TABLE:'No special procedure range',FUSE_PLUG_MELT_ZONE:'Fuse plug melt range',CAUTION:'Caution range',COOLING_SOURCE_NOT_AVAILABLE:'No source chart for this configuration',NO_EXACT_PRINTED_COOLING_CELL:'No exact printed cell in this mode.',NO_PRINTED_VALUE:'No printed cell.',NO_PRINTED_COOLING_VALUE:'No usable printed cell.'};
+const titles={oeiCapability:'Engine-out LRC altitude capability',oeiFuel:'Engine-out LRC fuel flow',coolBti:'Brake cooling by indicator',driftRange:'Driftdown and cruise fuel / time',route:'Checkpoint fuel and time',landing:'Landing distance',brake:'Brake energy and cooling',n1:'N1 and corrections',taxi:'Total brake energy',drift:'Drift down',driftTime:'Drift down time',gear:'Gear-down altitude capability'};
+const statusText={AMBIGUOUS_PRINTED_BTI_BOUNDARY:'The printed boundary belongs to both zones. No numeric output.',TRAINING_INTERPOLATION:'Training interpolation, not a published time',PRINTED_CELL:'Published cell',NO_SPECIAL_PROCEDURE_TABLE:'No special procedure range',FUSE_PLUG_MELT_ZONE:'Fuse plug melt range',CAUTION:'Caution range',COOLING_SOURCE_NOT_AVAILABLE:'No source chart for this configuration',NO_EXACT_PRINTED_COOLING_CELL:'No exact printed cell in this mode.',NO_PRINTED_VALUE:'No printed cell.',NO_PRINTED_COOLING_VALUE:'No usable printed cell.'};
 const f=x=>typeof x==='number'?new Intl.NumberFormat('en-US',{maximumSignificantDigits:9,useGrouping:true}).format(x):typeof x==='boolean'?(x?'Yes':'No'):String(x);
 const label=x=>labels[x]??x.replaceAll('_',' ');
 const shown=(key,value)=>key==='reverse'?({two:'Two reversers',none:'No reverse'}[value]??f(value)):key==='event'&&value==='rto'?'RTO':key==='cooling_method'?({training:'Training interpolation',printed:'Printed cells only'}[value]??f(value)):f(value);
@@ -73,7 +73,7 @@ export function renderProof(root,data,ctx,onReady){
  let index=0;
  function step(title,...content){const item=el('section',null,'p-step');const h=el('div',null,'p-step-title');h.append(el('span',String(++index),'p-index'),el('h3',title));item.append(h,...content.filter(Boolean));steps.append(item)}
  const ts=data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
- let headline={};const pre=[],post=[];
+ let headline={};const pre=[],post=[];if(data.proof_entry_step)pre.push(data.proof_entry_step);if(data.calculation_steps)post.push(...data.calculation_steps);
  if(landing){
   step('Selected reference row',chips({profile:[data.condition,data.surface,data.braking,data.vref].join(' · '),pdf_page:data.pdf_page}));
   step('Apply corrections',landingTable(landing,data,inputs));
@@ -99,6 +99,9 @@ export function renderProof(root,data,ctx,onReady){
     signedSum([data.base_n1_pct,...Object.values(c)])+' = '+f(data.n1_pct)+'% N1'
    ]});
    headline={n1_pct:data.n1_pct};
+  }else if(mode==='brake'&&data.status==='NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT'){
+   post.push({title:'No verified adjustment at this entry',lines:['Only the reference energy is shown. No cooling time calculated.']});
+   headline={reference_million_ft_lb:data.reference_million_ft_lb};
   }else if(mode==='brake'||mode==='taxi'){
    const {adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb,total_million_ft_lb}=data;
    const parts={adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb};
@@ -118,6 +121,13 @@ export function renderProof(root,data,ctx,onReady){
      signedSum(Object.values(parts))+' = '+f(total_million_ft_lb)+' M ft·lb per brake'
     ]});
    }
+  }else if(mode==='coolBti'){
+   headline={...data,status:statusText[data.status]??data.status};
+   headline=Object.fromEntries(['bti','ground_min','inflight_gear_down_min','status'].filter(k=>Object.hasOwn(headline,k)).map(k=>[k,headline[k]]));
+   post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':headline.status]});
+  }else if(mode==='driftRange'){
+   headline={air_nm:data.air_nm,fuel_kg:data.fuel_kg,time_min:data.time_min};
+   post.push({title:'Combine the driftdown and level-off cruise lookup',lines:['Air distance: '+f(data.air_nm)+' NM','Fuel including APU: '+f(data.fuel_kg)+' kg','Time: '+f(data.time_min)+' min']});
   }else if(mode==='maneuver'){
    headline={kias:data.kias,selection:data.selection};
    post.push({title:'Select the QRH maneuvering speed',lines:[data.selection+' → '+f(data.kias)+' kt']});
@@ -138,6 +148,7 @@ export function renderProof(root,data,ctx,onReady){
   else if(mode==='driftTime')headline={time_min:data.time_min};
   else headline=data.values??{};
  }
+ if(data.withheld_fields?.length)post.push({title:'Only verified fields shown',lines:['Withheld: '+data.withheld_fields.map(label).join(', ')+'.']});
  if(data.source_normalizations?.length)step('Source transcription notes',...data.source_normalizations.map(r=>chips(r)));
  if(!Object.keys(headline).length)headline=Object.fromEntries(Object.entries(data).filter(([k,v])=>/(_nm|_kg|_kt|_min|_ft|_c|_pct)$/.test(k)&&typeof v==='number'));
  const end=el('section',null,'p-outcome');

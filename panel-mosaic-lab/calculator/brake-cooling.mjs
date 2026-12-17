@@ -42,3 +42,23 @@ export function readCooling(core,zones,variant,category,energy,method){
  }
  return {...result,status:'NO_EXACT_PRINTED_COOLING_CELL'};
 }
+
+/** Strict printed-cell Category A lookup from the brake temperature indicator.
+ * The QRH overlaps at 6.3; report the overlap instead of selecting a zone. */
+export function readCoolingBTI(tables,zones,variant,bti){
+ if(!Number.isFinite(bti)||bti<0)throw new RangeError('INVALID_BRAKE_TEMPERATURE_INDICATOR');
+ const z=zones[variant+'/A'],table=tables[variant+'/brake_cooling_a'];
+ if(!z||!table)return {status:'COOLING_SOURCE_NOT_AVAILABLE',bti};
+ const pages=[z.pdf_page],base={bti,pages,simulation_only:true};
+ if(bti<=z.no_special_bti_max)return {...base,status:'NO_SPECIAL_PROCEDURE_TABLE'};
+ const [lo,hi]=z.caution_bti;
+ if(bti>=lo&&bti<=hi&&bti>=z.fuse_bti_min)return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY'};
+ if(bti>=z.fuse_bti_min)return {...base,status:'FUSE_PLUG_MELT_ZONE'};
+ if(bti>=lo&&bti<=hi)return {...base,status:'CAUTION'};
+ const row=table.records.find(r=>r[3]===bti);
+ if(!row)return {...base,status:'NO_EXACT_PRINTED_COOLING_CELL'};
+ const [matching_energy_column,ground_min,inflight_gear_down_min]=row;
+ const values={ground_min,inflight_gear_down_min};
+ return {...base,...values,status:'PRINTED_CELL',
+   matching_energy_column,lookup_trace:{name:'brake_cooling_bti_a',axes:['bti'],fields:Object.keys(values),node:{kind:'cell',page:z.pdf_page,coords:{bti},values:Object.values(values)}}};
+}

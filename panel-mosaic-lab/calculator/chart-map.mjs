@@ -141,7 +141,7 @@ export function landingChart(map,data,inputs={}){
 export function plateKey(name='',operation='',surface=''){
  if(name==='landing'||operation.startsWith('landing:'))return 'land-'+surface.toLowerCase();
  if(name==='brake_reference')return 'brake-reference';
- if(name==='brake_cooling_a')return 'cool-a';
+ if(name==='brake_cooling_a'||name==='brake_cooling_bti_a'||operation==='coolBti')return 'cool-a';
  if(name==='brake_cooling_b')return 'cool-b';
  if(name.startsWith('brake_two_'))return 'brake-two';
  if(name.startsWith('brake_none_'))return 'brake-none';

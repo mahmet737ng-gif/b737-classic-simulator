@@ -115,6 +115,15 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(await calc.locator('#original-chart img[src*="qrh-extra/740-"]').count(),3);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    console.log('LIVE_UNIFIED_CALCULATOR_ROUTE '+JSON.stringify({variant:'737-300W@22000',fuelKg:8200,pdf:740}));
+   await calc.locator('#operation').selectOption('coolBti');
+   await calc.locator('[name=bti]').fill('3.2');
+   await calc.locator('#calculate').click();
+   assert.match(await calc.locator('#output .result').innerText(),/32/);
+   await calc.locator('[name=bti]').fill('6.3');
+   await calc.locator('#calculate').click();
+   assert.match(await calc.locator('#output').innerText(),/both adjacent zones/);
+   assert.equal(await calc.locator('#output .result').count(),0);
+   console.log('LIVE_UNIFIED_CALCULATOR_STRICT_BTI');
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
   }
