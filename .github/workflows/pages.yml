@@ -281,7 +281,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/unified-peerjs" --no-save --ignore-scripts --no-audit --no-fund peerjs@1.5.5 mqtt@5.10.4
           UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/mqtt/dist/mqtt.min.js" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/peerjs/dist/peerjs.min.js" node tools/publish-unified-github.cjs
       - name: Install individual QRH chart images for Calculator
-        run: node tools/qrh-chart-anchors/unpack-atlas.cjs
+        run: |
+          node tools/qrh-chart-anchors/unpack-atlas.cjs
+          node tools/qrh-extraction/install-extra.cjs
       - name: Remove unreferenced archive files from Pages artifact only
         run: |
           node --check tools/prune-pages-artifact.cjs

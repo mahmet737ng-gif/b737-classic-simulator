@@ -1,4 +1,4 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=102';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=103';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
 import {sourceHash} from './brake-cooling.mjs?v=097';
 
@@ -40,6 +40,14 @@ async function readAtlas(){
  if(!res.ok)throw new Error('Chart images are currently unavailable. Calculation results are unchanged.');
  const ob=await res.json();
  if(ob.version!=='102'||ob.sourceHash!==sourceHash)throw new Error('Chart image revision mismatch.');
+ try{
+  const response=await fetch('./qrh-extra/index.json?v=103');
+  if(response.ok){
+   const extra=await response.json();
+   if(extra.version==='103'&&extra.sourceHash===sourceHash)
+    for(const [p,styles] of Object.entries(extra.pages))ob.pages[p]={...ob.pages[p],...styles};
+  }
+ }catch{/* the original atlas stays readable if the supplement is unavailable */}
  return ob;
 }
 async function readCompressedMap(file){
@@ -57,7 +65,7 @@ function sheet(asset,spec,alt,onError){
  img.width=asset.pixels[0];img.height=asset.pixels[1];
  img.decoding='async';img.alt=alt;
  img.onerror=()=>{box.replaceChildren(el('p','Image unavailable. See Calculation details for the source page.'));onError?.()};
- img.src='./qrh-plates/'+asset.file+'?v=102';
+ img.src='./'+(asset.folder==='qrh-extra'?'qrh-extra':'qrh-plates')+'/'+asset.file+(asset.folder==='qrh-extra'?'?v=103':'?v=102');
  box.append(img);if(spec?.marks)box.append(markup(spec,asset.box));
  return box;
 }
@@ -73,6 +81,8 @@ function draw(slot,spec,{plate,header}) {
  const legend=spec.marks&&!spec.terms?el('p',[...new Set(spec.marks.map(m=>m.label))].join('   •   '),'qrh-legend'):!spec.marks?el('p','Original chart only: the source cells have not been mapped for this step.','qrh-legend qrh-unmapped'):null;
  if(spec.input)slot.append(el('p',spec.input,'qrh-lead'));
  if(lead)slot.append(el('p',lead,'qrh-lead'));
+ if(spec.trace?.node?.kind==='cell' && /^(gear|diversion)_/.test(spec.name))
+  slot.append(el('p',spec.trace.fields.map((k,i)=>caption(k)+': '+formatValue(spec.trace.node.values[i])).join('  ·  '),'qrh-lead'));
  slot.append(zoom,frame);
  if(legend)slot.append(legend);
  if(spec.value&&!spec.terms&&spec.name!=='brake_cooling_a')slot.append(el('strong',spec.value,'qrh-answer'));
@@ -116,6 +126,12 @@ function attachLandingTerms(card,spec,frame,ctx){
 }
 const isCooling=name=>name==='brake_cooling_a'||name==='brake_cooling_b';
 const names={
+ gear_air_nm:'Convert ground distance to air distance',
+ diversion_air_nm:'Convert ground distance to air distance',
+ gear_reference:'Read reference fuel and time',
+ diversion_reference:'Read reference fuel and time',
+ gear_adjust:'Read the checkpoint weight adjustment',
+ diversion_adjust:'Read the checkpoint weight adjustment',
  brake_reference:'Read reference brake energy',
  brake_cooling_a:'Read the ground cooling row',
  brake_cooling_b:'Read the cooling table',

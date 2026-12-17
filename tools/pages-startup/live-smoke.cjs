@@ -102,6 +102,18 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.locator('[name=cooling_method]').selectOption('printed');
    assert.equal(await calc.locator('#proof').isVisible(),false,'stale walkthrough must clear when inputs change');
    console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
+   await calc.locator('#variant').selectOption('737-300W@22000');
+   await calc.locator('#operation').selectOption('route:diversion');
+   for(const [name,value] of Object.entries({ground_nm:1200,headwind_kt:0,alt_ft:10000,mass_kg:45000})){
+    await calc.locator('[name='+name+']').fill(String(value));
+   }
+   await calc.locator('#calculate').click();
+   assert.match(await calc.locator('#output .result').innerText(),/8,200.*Adjusted fuel/);
+   await calc.getByRole('button',{name:'View calculation path'}).click();
+   await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
+   assert.equal(await calc.locator('#original-chart img[src*="qrh-extra/740-"]').count(),3);
+   assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
+   console.log('LIVE_UNIFIED_CALCULATOR_ROUTE '+JSON.stringify({variant:'737-300W@22000',fuelKg:8200,pdf:740}));
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
   }

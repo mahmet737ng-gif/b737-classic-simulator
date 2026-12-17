@@ -30,6 +30,16 @@ export function originalChart(trace,{onlyPage,training=false}={}){
  let crop,marks,title,value;
  const exact=cells.filter(c=>c.page===page);
  if(!exact.length)return null;
+ if(/^pmc_(weight|obstacle|speed)$/.test(k)){
+  if(exact.some(c=>!Array.isArray(c.proof_cells)||c.proof_cells.length!==c.values.length))return null;
+  title={pmc_weight:'PMC OFF takeoff weight adjustment',pmc_obstacle:'PMC OFF obstacle weight adjustment',pmc_speed:'PMC OFF takeoff speed adjustment'}[k];
+  const unit=k==='pmc_speed'?'kt':'kg';
+  marks=exact.flatMap(c=>c.proof_cells.map(([l,t,r,b],i)=>{
+    const target=[(l+r)/2,(t+b)/2];
+    return {page,boxes:[[l,t,r-l,b-t]],target,from:target,to:target,label:num(c.values[i])+' '+unit};
+  }));
+  return {page,marks,title,name:k};
+ }
  if(k==='brake_reference'&&refPages.has(page)){
   crop=[25,68,352,439];title='1. Read reference brake energy';
   const wts=[70000,65000,60000,55000,50000,45000,40000];
@@ -138,6 +148,9 @@ export function plateKey(name='',operation='',surface=''){
  if(name.startsWith('n1_'))return 'n1';
  if(name.startsWith('bleed_'))return 'bleed';
  if(name.startsWith('drift_time')||name.startsWith('drift_fuel')||operation==='driftTime')return 'drift-time';
+ if(name.startsWith('gear_air')||name.startsWith('diversion_air'))return 'drift-air';
+ if(name.startsWith('diversion_reference'))return 'gear-reference';
+ if(name.startsWith('diversion_adjust'))return 'gear-adjust';
  if(name.includes('air_nm'))return 'drift-air';
  if(name.startsWith('gear_reference'))return 'gear-reference';
  if(name.startsWith('gear_adjust'))return 'gear-adjust';
