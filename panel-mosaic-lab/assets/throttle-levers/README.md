@@ -1,15 +1,15 @@
-# THR-0001 · B737 Classic throttle sprite pack
+# B737 Classic thrust lever artwork
 
-The Unified page includes a guarded five-position throttle controller for engines 1 and 2. It only activates when **all ten** PNG images have been uploaded to this directory. Missing images leave the locked original cockpit plate intact.
+Unified uses the owner's existing transparent `engine-1-idle.png` and
+`engine-2-idle.png` in every forward thrust position. The whole photo tracks
+the lever while the continuous throttle input and photographed TO/GA hit
+targets retain their existing behavior.
 
-Expected original filenames (both engine sets):
-- engine-1-idle.png · engine-2-idle.png
-- engine-1-quarter.png · engine-2-quarter.png
-- engine-1-mid.png · engine-2-mid.png
-- engine-1-three-quarter.png · engine-2-three-quarter.png
-- engine-1-full.png · engine-2-full.png
+At idle the independent reverse lever buttons lift or stow only their own
+handle. The raised pose is made from the same photo, with the grip and its
+upper stem rotated at the hinge. This is a visual control, not a change to
+propulsion, reverser indications, or performance. Forward movement stows the
+handle.
 
-Source package: `b737-throttle-unified-bundle.zip` delivered in the ChatGPT conversation. Each PNG preserves original source bytes.
-The mounting code is at `../../cockpit/throttle-levers.js`, styling at `../../cockpit/throttle-levers.css`, and is linked from the Unified `index.html`.
-
-This sprite controller uses 0%, 25%, 50%, 75%, 100% and emits `b737:throttle-position` events. It does not alter the original locked photo, overhead, simulator engine thrust, or reverse lever state. The image registration still requires visual calibration on the actual owner cockpit plate.
+The other PNGs from the original five-position artwork pack remain available
+as archives; Unified does not load them for the forward-lever control.

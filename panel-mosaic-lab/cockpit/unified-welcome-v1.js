@@ -218,7 +218,7 @@
          imagesReady(nativeMain, '#fo-owner-panel-v1 > img')));
     const quadrant = doc.querySelector('#region-pedestal [data-piece="throttle-quadrant"]');
     const throttle = imagesReady(quadrant, ':scope > img') &&
-      win.B737ThrottlePositions?.mounted() && imagesReady(quadrant, '.throttle-state-sprite', 10);
+      win.B737ThrottlePositions?.mounted() && imagesReady(quadrant, '.throttle-state-sprite', 2);
     const installedOverhead =
       (profile?.pressurization !== 'DCPCS' || imagesReady(overhead, '.dcpcs-owner-oh22-background > img')) &&
       (profile?.aircraftFamily !== 'B737-400' || imagesReady(overhead, '.b737-400-owner-oh20-background > img'));

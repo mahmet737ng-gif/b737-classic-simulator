@@ -41,3 +41,11 @@
 .pedestal-trim-cutout[data-position="CUTOUT"]::before{transform:rotate(25deg)}
 .stab-trim-controls{padding:.45rem;display:block}.stab-trim-controls output{display:block;margin:.4rem 0}.stab-trim-controls button{margin:.15rem;touch-action:none}
 .pan-mode .pedestal-trim-wheel,.pan-mode .pedestal-trim-cutout{pointer-events:none}
+
+/* THR-REVERSE-IDLE: only the photographed reverse handle changes pose. */
+.throttle-quadrant-layer .throttle-reverse-base{clip-path:inset(31.8% 0 0)}
+.throttle-quadrant-layer .throttle-reverse-piece{position:absolute;z-index:5;pointer-events:none;max-width:none;object-fit:fill;user-select:none;clip-path:inset(0 0 68.2%)}
+.throttle-quadrant-layer .throttle-reverse-push{position:absolute;z-index:8;pointer-events:auto;background:transparent;border:0;padding:0;cursor:pointer;touch-action:manipulation;appearance:none}
+.throttle-quadrant-layer .throttle-reverse-push:disabled{pointer-events:none}
+.throttle-quadrant-layer .throttle-reverse-push:focus-visible{outline:2px solid #ffcf51}
+.pan-mode .throttle-reverse-push{display:none!important}

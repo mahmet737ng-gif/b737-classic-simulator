@@ -200,6 +200,7 @@ function publish(){
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
   require('./pages-startup/overlay.cjs').install({bytes});
+  require('./throttle-reverse/overlay.cjs').install({bytes,root:ROOT});
   require('./cockpit-toolbar/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   installColdDark({bytes});
   require('./vnav-speed-displays/overlay.cjs').install(bytes);
