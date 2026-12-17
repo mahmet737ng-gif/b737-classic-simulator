@@ -1,0 +1,1276 @@
+{
+  "schema": "B737_CH11_CRUISE_DESCENT_SEMANTIC_V1",
+  "scope": "Training only. Independently paraphrased from direct PDF text. Page coverage, not exhaustive field certification. No reproduced illustrations.",
+  "sourceRanges": [
+    [
+      1675,
+      1754
+    ],
+    [
+      1755,
+      1800
+    ]
+  ],
+  "records": [
+    {
+      "id": "CH11-P1675-01",
+      "pdfPage": 1675,
+      "folio": "11.42.1",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "Cruise entry at T/C; only automatic cruise-related page switches are CLB to CRZ and CRZ to DES; manual pages remain selectable.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1676-01",
+      "pdfPage": 1676,
+      "folio": "11.42.2",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "Insert scratchpad waypoint at selected sequence position; connect upstream by direct leg; create downstream gap unless reusing a downpath fix; page navigation preserves scratchpad.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1677-01",
+      "pdfPage": 1677,
+      "folio": "11.42.3",
+      "domain": "LEGS",
+      "scope": "LAYOUT_ALTERNATES",
+      "intent": "MOD title uses reverse video; insertion example displays new waypoint and ERASE; RTE DATA versus DATA prompt is an arrangement difference.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1678-01",
+      "pdfPage": 1678,
+      "folio": "11.42.4",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "Gap boxes accept reconnection; ERASE restores entire active route; destination prediction unreliable across gap; DEL cannot delete active or conditional fix.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1679-01",
+      "pdfPage": 1679,
+      "folio": "11.42.5",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "DEL replaces deleted waypoint with discontinuity while preserving upstream route.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1680-01",
+      "pdfPage": 1680,
+      "folio": "11.42.6",
+      "domain": "LEGS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Deletion workflow: DEL in scratchpad followed by adjacent left LSK; boxes replace removed row; active plan remains until EXEC.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1681-01",
+      "pdfPage": 1681,
+      "folio": "11.42.7",
+      "domain": "LEGS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Resequence existing downpath fix by copying to scratchpad.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1682-01",
+      "pdfPage": 1682,
+      "folio": "11.42.8",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "Move downpath fix earlier; intervening legs removed and route remains connected.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1683-01",
+      "pdfPage": 1683,
+      "folio": "11.42.9",
+      "domain": "LEGS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Bypass notification reflects inability to turn onto a short leg.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1684-01",
+      "pdfPage": 1684,
+      "folio": "11.42.10",
+      "domain": "LEGS",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Turn feasibility depends on speed, geometry and leg length; bypass active fix until abeam and retain mandatory vertical crossing; double/triple bypass threshold depends on option.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1685-01",
+      "pdfPage": 1685,
+      "folio": "11.42.11",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "Close discontinuity by copying downstream fix into gap boxes.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1686-01",
+      "pdfPage": 1686,
+      "folio": "11.42.12",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "Existing route fix in gap reconnects; new off-route fix moves gap one row downstream.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1687-01",
+      "pdfPage": 1687,
+      "folio": "11.42.13",
+      "domain": "LEGS",
+      "scope": "MENU_BASELINE",
+      "intent": "Active-row waypoint edit creates MOD direct/intercept and lower-right INTC CRS prompt.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1688-01",
+      "pdfPage": 1688,
+      "folio": "11.42.14",
+      "domain": "LEGS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Direct/intercept display example; no separate data model.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1689-01",
+      "pdfPage": 1689,
+      "folio": "11.42.15",
+      "domain": "LEGS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Alternate direct/intercept drawing uses same active-row modification state.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1690-01",
+      "pdfPage": 1690,
+      "folio": "11.42.16",
+      "domain": "LEGS",
+      "scope": "COMMON",
+      "intent": "Direct course from aircraft; INTC CRS uses existing course or dashes, accepts 000–360, manual value large; select copies inbound course before EXEC.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1691-01",
+      "pdfPage": 1691,
+      "folio": "11.42.17",
+      "domain": "LEGS",
+      "scope": "OPTION_GATED",
+      "intent": "ABEAM PTS creates derived fixes with corresponding winds when installed; DIR INTC physical key alternate excluded from MENU baseline.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1692-01",
+      "pdfPage": 1692,
+      "folio": "11.42.18",
+      "domain": "LEGS",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Dedicated DIR INTC boxes provide direct or intercept input in alternate hardware; not extra baseline page.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1693-01",
+      "pdfPage": 1693,
+      "folio": "11.42.19",
+      "domain": "LEGS",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Alternate DIR INTC direct example commits by EXEC; preserve shared direct-to semantics.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1694-01",
+      "pdfPage": 1694,
+      "folio": "11.42.20",
+      "domain": "LEGS",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Alternate intercept existing fix uses stored course, permits manual override; LNAV intercept needs engagement evidence.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1695-01",
+      "pdfPage": 1695,
+      "folio": "11.42.21",
+      "domain": "LEGS",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Alternate intercept new fix initially direct with unset course; crew-entered course replaces it before EXEC.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1696-01",
+      "pdfPage": 1696,
+      "folio": "11.42.22",
+      "domain": "DOCUMENT",
+      "scope": "NO_FUNCTIONAL_CONTENT",
+      "intent": "Intentional blank.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1697-01",
+      "pdfPage": 1697,
+      "folio": "11.42.23",
+      "domain": "SELECT_DESIRED_WPT",
+      "scope": "COMMON",
+      "intent": "Duplicate identifier triggers selection list before route insertion; never pick arbitrarily.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1698-01",
+      "pdfPage": 1698,
+      "folio": "11.42.24",
+      "domain": "SELECT_DESIRED_WPT",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "intent": "One list with identifier, coordinates, navaid type and frequency; selected LSK resolves and dismisses list; non-navaid fields blank.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1699-01",
+      "pdfPage": 1699,
+      "folio": "11.42.25",
+      "domain": "SELECT_DESIRED_WPT",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Expanded duplicate list adds name and alternate column placement; same candidate model.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1700-01",
+      "pdfPage": 1700,
+      "folio": "11.42.26",
+      "domain": "OFFSET",
+      "scope": "OPTION_GATED",
+      "intent": "Offset up to 99.9 NM left/right; reject approach, discontinuities, arcs, heading, most holds/flyover, sharp turns and termination legs.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1701-01",
+      "pdfPage": 1701,
+      "folio": "11.42.27",
+      "domain": "OFFSET",
+      "scope": "COMMON",
+      "intent": "Offset accepts prefix/suffix direction; optional start/end identifiers; missing start uses next valid leg; missing end stops at invalid leg; distinguish dashes/mandatory boxes.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1702-01",
+      "pdfPage": 1702,
+      "folio": "11.42.28",
+      "domain": "DOCUMENT",
+      "scope": "NO_FUNCTIONAL_CONTENT",
+      "intent": "Intentional blank.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1703-01",
+      "pdfPage": 1703,
+      "folio": "11.42.29",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "ECON/LRC/manual are modes of one CRZ page; CRZ ALT shared with PERF INIT and climb/descent; new altitude in cruise produces MOD CRZ CLB/DES.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1704-01",
+      "pdfPage": 1704,
+      "folio": "11.42.30",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "Target CAS/Mach bounded by performance; TURB N1 advisory; destination fuel reflects route and planned descent/step; OPT/MAX advisory; STEP blank near TOD or RTA; TO T/D ETA/distance.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1705-01",
+      "pdfPage": 1705,
+      "folio": "11.42.31",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "TOD display gated by distance and STEP, distance beyond 999 blank; manual true wind has precedence and EST WIND label; RTA exit switches to manual target and message.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1706-01",
+      "pdfPage": 1706,
+      "folio": "11.42.32",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "STEP evaluation reports W/STEP destination fuel, ETA/DTG to weight-limited step point, NOW if passed with positive savings; wind used for step trade.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1707-01",
+      "pdfPage": 1707,
+      "folio": "11.42.33",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "Savings/penalty compares proposed speed/altitude with present schedule; higher CRZ ALT creates cruise-climb MOD; EXEC starts cruise-speed climb, returns to cruise at target.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1708-01",
+      "pdfPage": 1708,
+      "folio": "11.42.34",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "CRZ CLB target ETA/distance; RTA variation adds TIME ERROR; CRZ DES uses same shared altitude data.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1709-01",
+      "pdfPage": 1709,
+      "folio": "11.42.35",
+      "domain": "CRZ",
+      "scope": "COMMON",
+      "intent": "Lower CRZ ALT creates MOD CRZ DES; on EXEC VNAV descends at cruise speed and nominal 1000 fpm; PLANNED DES opens normal descent page.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1710-01",
+      "pdfPage": 1710,
+      "folio": "11.42.36",
+      "domain": "ENG_OUT",
+      "scope": "COMMON",
+      "intent": "RTA CRZ DES adds time error; ENG OUT CRZ provides advisory one-engine performance even with both engines operating.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1711-01",
+      "pdfPage": 1711,
+      "folio": "11.42.37",
+      "domain": "ENG_OUT",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Engine-out calculations use mass and bleed; variant may inhibit VNAV and blank future predictions after activation; do not combine with advisory-only option.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1712-01",
+      "pdfPage": 1712,
+      "folio": "11.42.38",
+      "domain": "ENG_OUT",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "LT/RT engine selection opens same advisory family; MOD versus non-MOD depends on option.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1713-01",
+      "pdfPage": 1713,
+      "folio": "11.42.39",
+      "domain": "ENG_OUT",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Minimum-drag speed, MCT N1 and single-engine max altitude derived from performance; default climb criterion 100 fpm; selected side highlighted; execution availability differs; early descent needs established path.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1714-01",
+      "pdfPage": 1714,
+      "folio": "11.42.40",
+      "domain": "DES",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Early path descent via DES NOW requires valid path and EXEC; speed descent uses idle thrust and target speed where supported.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1715-01",
+      "pdfPage": 1715,
+      "folio": "11.42.41",
+      "domain": "DES",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "CAPTURE variant shares early descent transaction with DES NOW; baseline uses DES NOW.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1716-01",
+      "pdfPage": 1716,
+      "folio": "11.42.42",
+      "domain": "DOCUMENT",
+      "scope": "NO_FUNCTIONAL_CONTENT",
+      "intent": "Intentional blank.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1717-01",
+      "pdfPage": 1717,
+      "folio": "11.42.43",
+      "domain": "RTE_DATA",
+      "scope": "COMMON",
+      "intent": "Five waypoint rows per page, matching LEGS order; ETA and cruise wind data.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1718-01",
+      "pdfPage": 1718,
+      "folio": "11.42.44",
+      "domain": "RTE_DATA",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Alternative illustrated route data arrangement, shared rows.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1719-01",
+      "pdfPage": 1719,
+      "folio": "11.42.45",
+      "domain": "RTE_DATA",
+      "scope": "COMMON",
+      "intent": "Active waypoint inverse; each ETA predicted; cruise wind defaults to zero or PERF INIT wind; manual wind propagates downpath until later entry and requires EXEC.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1720-01",
+      "pdfPage": 1720,
+      "folio": "11.42.46",
+      "domain": "RTE_DATA",
+      "scope": "COMMON",
+      "intent": "Propagated winds small, manual large; actual wind bias near cruise fix/altitude option; noncruise wind blank and not editable; LEGS return; ACARS request optional.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1721-01",
+      "pdfPage": 1721,
+      "folio": "11.42.47",
+      "domain": "POS_SHIFT",
+      "scope": "COMMON",
+      "intent": "Relative bearing/distance to FMC reference; active source center labels; fields blank on ground.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1722-01",
+      "pdfPage": 1722,
+      "folio": "11.42.48",
+      "domain": "POS_SHIFT",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Alternate illustration shares relative-position state.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1723-01",
+      "pdfPage": 1723,
+      "folio": "11.42.49",
+      "domain": "POS_SHIFT",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "GPS relative position option; do not assume installed GPS from picture.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1724-01",
+      "pdfPage": 1724,
+      "folio": "11.42.50",
+      "domain": "POS_SHIFT",
+      "scope": "COMMON",
+      "intent": "Valid IRS relative position displayed in selected mag/true reference; LSK freezes selection and arms EXEC/CANCEL; invalid blank.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1725-01",
+      "pdfPage": 1725,
+      "folio": "11.42.51",
+      "domain": "POS_SHIFT",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "RNP/ACTUAL, INDEX and NAV STATUS; radio/GPS/FMC relative fixes require valid source; selection arms shift; GPS/dual FMC availability depends on installation.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1726-01",
+      "pdfPage": 1726,
+      "folio": "11.42.52",
+      "domain": "POS_SHIFT",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Dual FMC and alternate radio layout share position selection; invalid IRS blank.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1727-01",
+      "pdfPage": 1727,
+      "folio": "11.42.53",
+      "domain": "POS_SHIFT",
+      "scope": "COMMON",
+      "intent": "DME/DME relative position and tuned identifiers displayed only with valid radio fix.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1728-01",
+      "pdfPage": 1728,
+      "folio": "11.42.54",
+      "domain": "POS_SHIFT",
+      "scope": "COMMON",
+      "intent": "In-flight selection freezes displayed relative position, highlights it, arms EXEC and CANCEL; execution confirms update.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1729-01",
+      "pdfPage": 1729,
+      "folio": "11.42.55",
+      "domain": "POS_SHIFT",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Selection and UPDATE COMPLETE illustration; same pending/committed transaction.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1730-01",
+      "pdfPage": 1730,
+      "folio": "11.42.56",
+      "domain": "POS_SHIFT",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Alternate source illustration of same update transaction.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1731-01",
+      "pdfPage": 1731,
+      "folio": "11.42.57",
+      "domain": "POS_SHIFT",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Alternate source illustration of same update transaction.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1732-01",
+      "pdfPage": 1732,
+      "folio": "11.42.58",
+      "domain": "POS_SHIFT",
+      "scope": "COMMON",
+      "intent": "CANCEL discards selected shift before execution; UPDATE COMPLETE only after committed shift.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1733-01",
+      "pdfPage": 1733,
+      "folio": "11.42.59",
+      "domain": "NAV_DATA",
+      "scope": "COMMON",
+      "intent": "Lookup waypoint/navaid/airport/runway across banks; unknown records prompt required input; temporary entries via EXEC except runways; deletion only when not referenced; temporary clears at flight completion.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1734-01",
+      "pdfPage": 1734,
+      "folio": "11.42.60",
+      "domain": "NAV_DATA",
+      "scope": "COMMON",
+      "intent": "Separate waypoint, airport, navaid identifiers; runway lookup requires airport; invalid pair gives NOT IN DATA BASE; unknown navaid requests data.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1735-01",
+      "pdfPage": 1735,
+      "folio": "11.42.61",
+      "domain": "NAV_DATA",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "NAV SUMMARY visible if stores nonempty; independent DME and VOR inhibit preserve other measurement where valid; NAV OPTIONS navigation; waypoint max five characters.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1736-01",
+      "pdfPage": 1736,
+      "folio": "11.42.62",
+      "domain": "NAV_DATA",
+      "scope": "COMMON",
+      "intent": "Waypoint lat/lon derived from reference bearing/distance or manual coordinates; variation computed or overridden; navaid frequency is separate data.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1737-01",
+      "pdfPage": 1737,
+      "folio": "11.42.63",
+      "domain": "NAV_DATA",
+      "scope": "COMMON",
+      "intent": "Navaid identifier/class/frequency/elevation and airport identifier/elevation/runway lookup use distinct typed records.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1738-01",
+      "pdfPage": 1738,
+      "folio": "11.42.64",
+      "domain": "NAV_DATA",
+      "scope": "COMMON",
+      "intent": "Runway identifier accepts optional prefix in airport context; airport and runway jointly identify permanent database record; coordinates, elevation, length read from source.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1739-01",
+      "pdfPage": 1739,
+      "folio": "11.42.65",
+      "domain": "NAV_SUMMARY",
+      "scope": "OPTION_GATED",
+      "intent": "List temporary bank first then supplemental bank, separated by waypoint/navaid/airport.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1740-01",
+      "pdfPage": 1740,
+      "folio": "11.42.66",
+      "domain": "SUPP_NAV",
+      "scope": "OPTION_GATED",
+      "intent": "SUMMARY INDEX returns to originating reference or supplemental page; REPORT/REQUEST optional.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1741-01",
+      "pdfPage": 1741,
+      "folio": "11.42.67",
+      "domain": "SUPP_NAV",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Supplemental bank entry drawing; not an additional implementation.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1742-01",
+      "pdfPage": 1742,
+      "folio": "11.42.68",
+      "domain": "SUPP_NAV",
+      "scope": "COMMON",
+      "intent": "SUPP entry ground-only; valid-from date propagates IDENT; bulk deletion before origin entry only; single-item deletion separate.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1743-01",
+      "pdfPage": 1743,
+      "folio": "11.42.69",
+      "domain": "NAV_STATUS",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "ACARS report/request option; NAV STATUS reached via POS SHIFT, PROG, in-flight INDEX or NAV OPTIONS paging.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1744-01",
+      "pdfPage": 1744,
+      "folio": "11.42.70",
+      "domain": "NAV_STATUS",
+      "scope": "COMMON",
+      "intent": "Corresponding VHF NAV and DME lines; used facility emphasized, received-unused normal large, tuned-not-received small.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1745-01",
+      "pdfPage": 1745,
+      "folio": "11.42.71",
+      "domain": "NAV_STATUS",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "FAIL small, unknown ident blank, tuning M/P/A labels; absent DME blank; selected IRS/GPS reflect actual source and option.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1746-01",
+      "pdfPage": 1746,
+      "folio": "11.42.72",
+      "domain": "NAV_STATUS",
+      "scope": "OPTION_GATED",
+      "intent": "Non-scanning agility alternates two stations every five seconds; corresponding VOR/ILS field blank while two DME fixes displayed.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1747-01",
+      "pdfPage": 1747,
+      "folio": "11.42.73",
+      "domain": "NAV_OPTIONS",
+      "scope": "COMMON",
+      "intent": "Inhibit unreliable sources from calculation; NAV OPTIONS reached through REF NAV DATA or adjacent NAV STATUS page.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1748-01",
+      "pdfPage": 1748,
+      "folio": "11.42.74",
+      "domain": "NAV_OPTIONS",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Separate VOR/LOC update switches shown for variant; no union of option-specific layouts.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1749-01",
+      "pdfPage": 1749,
+      "folio": "11.42.75",
+      "domain": "NAV_OPTIONS",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Up to two station inhibits for documented variant; delete/overwrite clears; reset inhibits on flight completion; update mode defaults ON.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1750-01",
+      "pdfPage": 1750,
+      "folio": "11.42.76",
+      "domain": "NAV_OPTIONS",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "DME/GPS/LOC toggles depend on equipment; chosen mode emphasized; restore ON at flight completion.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1751-01",
+      "pdfPage": 1751,
+      "folio": "11.42.77",
+      "domain": "FIX",
+      "scope": "COMMON",
+      "intent": "Two genuine FIX INFO instances; radial/distance lines 2L–4L; selected fix map circle; distance circles; valid runway identifiers depend on option.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1752-01",
+      "pdfPage": 1752,
+      "folio": "11.42.78",
+      "domain": "FIX",
+      "scope": "COMMON",
+      "intent": "Distance starts slash; radial numeric; first route intersection produces ETA/DTG/altitude and sequences; abeam intersection, copy derived PBD to scratchpad, live radial/distance.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1753-01",
+      "pdfPage": 1753,
+      "folio": "11.42.79",
+      "domain": "FIX",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Alternative FIX INFO drawing has same two instances and input rules; do not duplicate page family.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1754-01",
+      "pdfPage": 1754,
+      "folio": "11.42.80",
+      "domain": "FIX",
+      "scope": "COMMON",
+      "intent": "Intersection predictions from shared trajectory, abeam and copy to route, continuous bearing/distance from actual position.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1755-01",
+      "pdfPage": 1755,
+      "folio": "11.43.1",
+      "domain": "DES",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Descent begins at TOD; early descent via option-specific prompt; only automatic transition CRZ to DES. Overview GA says cruise, conflicts with detailed active-climb rule 1535; retain discrepancy pending effectivity.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1756-01",
+      "pdfPage": 1756,
+      "folio": "11.43.2",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "Single descent page family, ECON/manual and PATH/SPD modes; default ECON PATH; exact selectable modes depend on software.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1757-01",
+      "pdfPage": 1757,
+      "folio": "11.43.3",
+      "domain": "DES",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "COMMON VNAV arrangement combines descent presentation; distinct from PATH/SPD option; title reflects mode.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1758-01",
+      "pdfPage": 1758,
+      "folio": "11.43.4",
+      "domain": "DES",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "intent": "Training choice: PATH/SPD-capable DES NOW arrangement, ECON and FORECAST prompts; verify actual LSK drawing before changing renderer.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1759-01",
+      "pdfPage": 1759,
+      "folio": "11.43.5",
+      "domain": "DES",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "CAPTURE alternate; ACT title in descent; E/D from path waypoint or variant speed descent limit.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1760-01",
+      "pdfPage": 1760,
+      "folio": "11.43.6",
+      "domain": "DES",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "E/D depends on approach, runway/TCH and valid path; crossing discontinuity behavior differs by option; target computed or manual CAS/Mach, active emphasized, blank if path unavailable.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1761-01",
+      "pdfPage": 1761,
+      "folio": "11.43.7",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "Restriction combines airport/waypoint/flap maneuver/landing speed; FLAPS/HOLD protected; ECON and FORECAST navigation; early descent prompt arms EXEC and requires valid path where applicable.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1762-01",
+      "pdfPage": 1762,
+      "folio": "11.43.8",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "EXEC DES NOW initiates early path intercept or supported speed descent; CAPTURE is alternative label.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1763-01",
+      "pdfPage": 1763,
+      "folio": "11.43.9",
+      "domain": "DES",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "During-descent view differs from planning state but uses same fields and route model.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1764-01",
+      "pdfPage": 1764,
+      "folio": "11.43.10",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "Vertical deviation HI/LO from valid path; next constraint from LEGS, predicted speed small and actual restriction large; deletion updates shared constraints.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1765-01",
+      "pdfPage": 1765,
+      "folio": "11.43.11",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "TO target is TOD, next constraint or intermediate TOD as appropriate; retain original TOD during early descent; WPT/ALT defaults to constraint and accepts overwrite/runway reference; blank without evidence.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1766-01",
+      "pdfPage": 1766,
+      "folio": "11.43.12",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "FPA from actual GS/VS; vertical bearing to WPT/ALT; required VS derived from GS and bearing; SPEED and RTA prompts conditional on selected mode/transaction.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1767-01",
+      "pdfPage": 1767,
+      "folio": "11.43.13",
+      "domain": "DES",
+      "scope": "RTA_OPTION",
+      "intent": "RTA active changes descent display, not data ownership.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1768-01",
+      "pdfPage": 1768,
+      "folio": "11.43.14",
+      "domain": "DES",
+      "scope": "RTA_OPTION",
+      "intent": "RTA target speed and time error sourced from RTA engine; exit returns normal target; RTA LSK opens PROGRESS.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1769-01",
+      "pdfPage": 1769,
+      "folio": "11.43.15",
+      "domain": "DES_FORECAST",
+      "scope": "COMMON",
+      "intent": "Three forecast wind/altitude entries plus expected anti-ice transition altitudes inform descent path.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1770-01",
+      "pdfPage": 1770,
+      "folio": "11.43.16",
+      "domain": "DES_FORECAST",
+      "scope": "COMMON",
+      "intent": "Transition level default then procedure then manual override; cabin descent rate predicted; TAI ON/OFF entries; ACARS uplink option separate.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1771-01",
+      "pdfPage": 1771,
+      "folio": "11.43.17",
+      "domain": "DES_FORECAST",
+      "scope": "COMMON",
+      "intent": "ISA deviation and destination QNH; three winds sorted high to low; ERASE returns prior DES; LOAD/REQUEST only with installed ACARS and eligible transaction.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1772-01",
+      "pdfPage": 1772,
+      "folio": "11.43.18",
+      "domain": "DES",
+      "scope": "COMMON",
+      "intent": "No dedicated engine-out descent page; normal descent model; approach guidance may transfer to radio while FMC still computes position; holding available any phase.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1773-01",
+      "pdfPage": 1773,
+      "folio": "11.43.19",
+      "domain": "ARRIVALS",
+      "scope": "COMMON",
+      "intent": "Destination title; paginate more than five entries; initial STAR/profile descent and approach/runway listings; other-airport lookup is reference unless origin/dest.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1774-01",
+      "pdfPage": 1774,
+      "folio": "11.43.20",
+      "domain": "ARRIVALS",
+      "scope": "COMMON",
+      "intent": "Selecting STAR filters compatible approaches and transitions; selecting approach/runway filters STARs; INDEX and RTE navigation.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1775-01",
+      "pdfPage": 1775,
+      "folio": "11.43.21",
+      "domain": "ARRIVALS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "STAR/transition/approach selected and executed states share one arrangement and pending route.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1776-01",
+      "pdfPage": 1776,
+      "folio": "11.43.22",
+      "domain": "ARRIVALS",
+      "scope": "COMMON",
+      "intent": "SEL propagates into MOD RTE/LEGS; separate STAR and approach transition lists; ACT only after EXEC; ERASE cancels pending selections.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1777-01",
+      "pdfPage": 1777,
+      "folio": "11.43.23",
+      "domain": "ARRIVALS",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Runway extension input appears after runway selection, then commits with route.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1778-01",
+      "pdfPage": 1778,
+      "folio": "11.43.24",
+      "domain": "ARRIVALS",
+      "scope": "OPTION_GATED",
+      "intent": "RWY EXT accepts 1–25 NM with 0.1 NM resolution; creates centerline fix at threshold-relative distance; propagate to route.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1779-01",
+      "pdfPage": 1779,
+      "folio": "11.43.25",
+      "domain": "ARRIVALS",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Runway extension plus FPA alternative; do not add FPA without chosen option.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1780-01",
+      "pdfPage": 1780,
+      "folio": "11.43.26",
+      "domain": "ARRIVALS",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Variant supports runway extension fix constraints and optional FPA, default 3.0 deg; allowed 2.00–6.05 deg; default displays dashes.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1781-01",
+      "pdfPage": 1781,
+      "folio": "11.43.27",
+      "domain": "APP_REF",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "intent": "Chosen GA N1 arrangement matches current V6 concept; weight source/manual temporary override; GA limit uses pressure altitude, temperature and bleed.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1782-01",
+      "pdfPage": 1782,
+      "folio": "11.43.28",
+      "domain": "APP_REF",
+      "scope": "COMMON",
+      "intent": "Runway length and ILS/front course from executed arrival; three computed flap VREFs small, selection/manual freezes speed and sends airspeed display; blank if absent.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1783-01",
+      "pdfPage": 1783,
+      "folio": "11.43.29",
+      "domain": "APP_REF",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Alternative arrangement lacks GA N1 row and has different flap-speed layout; same weight/runway providers.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1784-01",
+      "pdfPage": 1784,
+      "folio": "11.43.30",
+      "domain": "APP_REF",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Alternate FLAP/SPD and WIND CORR fields; VREF selection may feed VNAV wind correction; flight-complete clears selected entries; don't merge into GA N1 layout.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1785-01",
+      "pdfPage": 1785,
+      "folio": "11.43.31",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "Holding geometry depends on wind/speed/entry angle; standard time by altitude; published and crew holds share model; manual exit; active magenta; next hold and level-flight prediction.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1786-01",
+      "pdfPage": 1786,
+      "folio": "11.43.32",
+      "domain": "HOLD",
+      "scope": "LAYOUT_TEXT_ONLY",
+      "intent": "Separate TURN DIR/INBD CRS arrangement matches baseline field concept; show MOD versus ACT/EXIT states.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1787-01",
+      "pdfPage": 1787,
+      "folio": "11.43.33",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "HOLD AT/PPOS selects fix; EXEC commits; FIX identifier and published values or manual overrides; default right turns and inbound preceding course.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1788-01",
+      "pdfPage": 1788,
+      "folio": "11.43.34",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "Time default by altitude, distance overrides; ERASE; target speed derived or manual, sends phase speed; next fix ETA and EFC feed destination fuel.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1789-01",
+      "pdfPage": 1789,
+      "folio": "11.43.35",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "HOLD AVAIL respects destination reserves; BEST SPEED advisory; ACT after entry; max five holds; EXIT HOLD arms EXEC; modified active hold exit inhibited until next crossing where applicable.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1790-01",
+      "pdfPage": 1790,
+      "folio": "11.43.36",
+      "domain": "HOLD",
+      "scope": "ALTERNATE_LAYOUT_EXCLUDED",
+      "intent": "Combined course/direction and QUAD/RADIAL alternate layout; not separate hold model.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1791-01",
+      "pdfPage": 1791,
+      "folio": "11.43.37",
+      "domain": "HOLD",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Alternate quadrant/radial derived from inbound course and turn; defaults small and published/manual large; PPOS and MOD semantics common.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1792-01",
+      "pdfPage": 1792,
+      "folio": "11.43.38",
+      "domain": "HOLD",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Alternate combined course/turn and speed/altitude constraints; default time may resize at altitude threshold; distance overrides time; shared LEGS constraints.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1793-01",
+      "pdfPage": 1793,
+      "folio": "11.43.39",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "Fix ETA/EFC/fuel/time/speed predictions; NEXT HOLD may navigate existing then create; EXIT requires selection and execution then resumes LEGS.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1794-01",
+      "pdfPage": 1794,
+      "folio": "11.43.40",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "HOLD AT from LEGS supports route fix or present position.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1795-01",
+      "pdfPage": 1795,
+      "folio": "11.43.41",
+      "domain": "HOLD",
+      "scope": "EFFECTIVITY_REQUIRED",
+      "intent": "Max five holds; duplicate same fix route/missed approach option; committed hold appears in sequence.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1796-01",
+      "pdfPage": 1796,
+      "folio": "11.43.42",
+      "domain": "HOLD",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "HOLD AT data rows from LEGS; route-fix insertion illustration, no independent copy of route.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1797-01",
+      "pdfPage": 1797,
+      "folio": "11.43.43",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "PPOS available in flight only, location captured at EXEC; selected fix opens MOD HOLD and arms EXEC; committed HOLD AT appears in LEGS sequence.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1798-01",
+      "pdfPage": 1798,
+      "folio": "11.43.44",
+      "domain": "HOLD",
+      "scope": "LAYOUT_EXAMPLE",
+      "intent": "Off-route hold prompts for placement in LEGS before commit.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1799-01",
+      "pdfPage": 1799,
+      "folio": "11.43.45",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "Off-route identifier in scratchpad as HOLD AT; route position by selected LEGS row.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    },
+    {
+      "id": "CH11-P1800-01",
+      "pdfPage": 1800,
+      "folio": "11.43.46",
+      "domain": "HOLD",
+      "scope": "COMMON",
+      "intent": "Off-route hold creates direct leg to fix and downstream discontinuity; EXEC commits after placement, later reconnect route explicitly.",
+      "status": "DIRECT_TEXT_PARAPHRASE_NOT_FULL_PAGE_VERIFIED",
+      "visual": "PENDING"
+    }
+  ]
+}

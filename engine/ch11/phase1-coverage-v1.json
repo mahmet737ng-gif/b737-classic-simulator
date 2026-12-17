@@ -6,12 +6,12 @@
     "physicalPages": 409,
     "ruleRecords": 933,
     "mappedRuleRecords": 932,
-    "pagesWithRuleRefs": 169,
-    "pagesWithoutRuleRefs": 240,
+    "pagesWithRuleRefs": 284,
+    "pagesWithoutRuleRefs": 125,
     "unmappedRules": 0,
     "existingLayoutStates": 37,
     "projectPolicyRecords": 1,
-    "directTextRecords": 71
+    "directTextRecords": 197
   },
   "sections": [
     {
@@ -62,12 +62,12 @@
     {
       "id": "11.42",
       "total": 80,
-      "withRuleRefs": 5
+      "withRuleRefs": 77
     },
     {
       "id": "11.43",
       "total": 46,
-      "withRuleRefs": 3
+      "withRuleRefs": 46
     },
     {
       "id": "11.60",
@@ -6602,10 +6602,15 @@
         {
           "file": "functional-contract.v2.json",
           "id": "FMC_CRUISE"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1675-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1676,
@@ -6616,82 +6621,135 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-RTE-MOD"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1676-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1677,
       "folio": "11.42.3",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1677-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1678,
       "folio": "11.42.4",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1678-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1679,
       "folio": "11.42.5",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1679-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1680,
       "folio": "11.42.6",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1680-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1681,
       "folio": "11.42.7",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1681-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1682,
       "folio": "11.42.8",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1682-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1683,
       "folio": "11.42.9",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1683-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1684,
       "folio": "11.42.10",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1684-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1685,
@@ -6706,10 +6764,15 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-DISCONTINUITY"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1685-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1686,
@@ -6720,91 +6783,150 @@
         {
           "file": "functional-contract.v2.json",
           "id": "DISCO_RESOLUTION"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1686-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1687,
       "folio": "11.42.13",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1687-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1688,
       "folio": "11.42.14",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1688-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1689,
       "folio": "11.42.15",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1689-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1690,
       "folio": "11.42.16",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1690-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1691,
       "folio": "11.42.17",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1691-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1692,
       "folio": "11.42.18",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1692-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1693,
       "folio": "11.42.19",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1693-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1694,
       "folio": "11.42.20",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1694-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1695,
       "folio": "11.42.21",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1695-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1696,
@@ -6813,34 +6935,53 @@
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
       "semanticRuleRefs": [],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "INTENTIONAL_BLANK_TEXT_CONFIRMED",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1697,
       "folio": "11.42.23",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1697-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1698,
       "folio": "11.42.24",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1698-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1699,
       "folio": "11.42.25",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1699-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1700,
@@ -6851,19 +6992,30 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-LATERAL-OFFSET"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1700-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1701,
       "folio": "11.42.27",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1701-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1702,
@@ -6872,124 +7024,203 @@
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
       "semanticRuleRefs": [],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "INTENTIONAL_BLANK_TEXT_CONFIRMED",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1703,
       "folio": "11.42.29",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1703-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1704,
       "folio": "11.42.30",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1704-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1705,
       "folio": "11.42.31",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1705-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1706,
       "folio": "11.42.32",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1706-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1707,
       "folio": "11.42.33",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1707-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1708,
       "folio": "11.42.34",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1708-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1709,
       "folio": "11.42.35",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1709-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1710,
       "folio": "11.42.36",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1710-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1711,
       "folio": "11.42.37",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1711-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1712,
       "folio": "11.42.38",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1712-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1713,
       "folio": "11.42.39",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1713-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1714,
       "folio": "11.42.40",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1714-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1715,
       "folio": "11.42.41",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1715-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1716,
@@ -6998,349 +7229,578 @@
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
       "semanticRuleRefs": [],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "INTENTIONAL_BLANK_TEXT_CONFIRMED",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1717,
       "folio": "11.42.43",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1717-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1718,
       "folio": "11.42.44",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1718-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1719,
       "folio": "11.42.45",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1719-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1720,
       "folio": "11.42.46",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1720-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1721,
       "folio": "11.42.47",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1721-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1722,
       "folio": "11.42.48",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1722-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1723,
       "folio": "11.42.49",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1723-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1724,
       "folio": "11.42.50",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1724-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1725,
       "folio": "11.42.51",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1725-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1726,
       "folio": "11.42.52",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1726-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1727,
       "folio": "11.42.53",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1727-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1728,
       "folio": "11.42.54",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1728-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1729,
       "folio": "11.42.55",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1729-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1730,
       "folio": "11.42.56",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1730-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1731,
       "folio": "11.42.57",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1731-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1732,
       "folio": "11.42.58",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1732-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1733,
       "folio": "11.42.59",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1733-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1734,
       "folio": "11.42.60",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1734-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1735,
       "folio": "11.42.61",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1735-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1736,
       "folio": "11.42.62",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1736-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1737,
       "folio": "11.42.63",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1737-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1738,
       "folio": "11.42.64",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1738-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1739,
       "folio": "11.42.65",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1739-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1740,
       "folio": "11.42.66",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1740-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1741,
       "folio": "11.42.67",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1741-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1742,
       "folio": "11.42.68",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1742-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1743,
       "folio": "11.42.69",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1743-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1744,
       "folio": "11.42.70",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1744-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1745,
       "folio": "11.42.71",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1745-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1746,
       "folio": "11.42.72",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1746-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1747,
       "folio": "11.42.73",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1747-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1748,
       "folio": "11.42.74",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1748-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1749,
       "folio": "11.42.75",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1749-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1750,
       "folio": "11.42.76",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1750-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1751,
       "folio": "11.42.77",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1751-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1752,
       "folio": "11.42.78",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1752-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1753,
       "folio": "11.42.79",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1753-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1754,
       "folio": "11.42.80",
       "section": "11.42",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1754-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1755,
@@ -7351,235 +7811,390 @@
         {
           "file": "functional-contract.v2.json",
           "id": "FMC_DESCENT_APPROACH"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1755-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1756,
       "folio": "11.43.2",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1756-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1757,
       "folio": "11.43.3",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1757-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1758,
       "folio": "11.43.4",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1758-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1759,
       "folio": "11.43.5",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1759-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1760,
       "folio": "11.43.6",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1760-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1761,
       "folio": "11.43.7",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1761-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1762,
       "folio": "11.43.8",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1762-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1763,
       "folio": "11.43.9",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1763-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1764,
       "folio": "11.43.10",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1764-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1765,
       "folio": "11.43.11",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1765-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1766,
       "folio": "11.43.12",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1766-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1767,
       "folio": "11.43.13",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1767-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1768,
       "folio": "11.43.14",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1768-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1769,
       "folio": "11.43.15",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1769-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1770,
       "folio": "11.43.16",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1770-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1771,
       "folio": "11.43.17",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1771-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1772,
       "folio": "11.43.18",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1772-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1773,
       "folio": "11.43.19",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1773-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1774,
       "folio": "11.43.20",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1774-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1775,
       "folio": "11.43.21",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1775-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1776,
       "folio": "11.43.22",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1776-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1777,
       "folio": "11.43.23",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1777-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1778,
       "folio": "11.43.24",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1778-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1779,
       "folio": "11.43.25",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1779-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1780,
       "folio": "11.43.26",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1780-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1781,
@@ -7590,37 +8205,60 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-APP-REF"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1781-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1782,
       "folio": "11.43.28",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1782-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1783,
       "folio": "11.43.29",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1783-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1784,
       "folio": "11.43.30",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1784-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1785,
@@ -7631,145 +8269,240 @@
         {
           "file": "requirements.v1.json",
           "id": "FMC-HOLD"
+        },
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1785-01"
         }
       ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1786,
       "folio": "11.43.32",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1786-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1787,
       "folio": "11.43.33",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1787-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1788,
       "folio": "11.43.34",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1788-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1789,
       "folio": "11.43.35",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1789-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1790,
       "folio": "11.43.36",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1790-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1791,
       "folio": "11.43.37",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1791-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1792,
       "folio": "11.43.38",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1792-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1793,
       "folio": "11.43.39",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1793-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1794,
       "folio": "11.43.40",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1794-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1795,
       "folio": "11.43.41",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1795-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1796,
       "folio": "11.43.42",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1796-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1797,
       "folio": "11.43.43",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1797-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1798,
       "folio": "11.43.44",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1798-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1799,
       "folio": "11.43.45",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1799-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1800,
       "folio": "11.43.46",
       "section": "11.43",
       "sourceTextIndex": "TEXT_SCAN_COMPLETE_SEMANTIC_REVIEW_PENDING",
-      "semanticRuleRefs": [],
+      "semanticRuleRefs": [
+        {
+          "file": "phase1-semantic-cruise-descent-v1.json",
+          "id": "CH11-P1800-01"
+        }
+      ],
       "visualReview": "NOT_REVIEWED_IN_THIS_PASS",
-      "manualReview": "OPEN"
+      "manualReview": "OPEN",
+      "directTextReview": "PARTIAL_SEMANTIC_REVIEW"
     },
     {
       "pdfPage": 1801,
