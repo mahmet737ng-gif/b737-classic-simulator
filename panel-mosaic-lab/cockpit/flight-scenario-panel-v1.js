@@ -366,8 +366,9 @@
   const eo=win.B737QrhOeiV1,side=eo?.failedSide({engines:{engine1:engines[0],engine2:engines[1]}},state?.airborne===true);
   if(lastPropulsion.valid&&side&&Number.isFinite(state?.massKg)){
    const input=eo.flightInputs(win.B737UnifiedFmc?.snapshot?.(),state,win.B737UnifiedAvionicsNetworkV1);
-   const r=eo.calibration(eo.runtimeContext(side,{...input,massKg:state.massKg}));
-   if(r){lastPropulsion.oeiCalibration=r;const rating=Number(r.variant.split('@')[1]);if(Number.isFinite(rating))lastPropulsion.ratedThrustLbf=rating;}
+   const ctx=eo.runtimeContext(side,{...input,massKg:state.massKg});
+   lastPropulsion.oeiContext=ctx;
+   const rating=Number(String(ctx.variant||'').split('@')[1]);if(Number.isFinite(rating))lastPropulsion.ratedThrustLbf=rating;
   }
   return lastPropulsion;
  }

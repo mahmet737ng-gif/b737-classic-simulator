@@ -15,15 +15,17 @@
   return e.engine1.running?'RT':'LT';
  }
  let installed=null,bleed=null;
- if(typeof root?.addEventListener==='function')root.addEventListener('b737:duct-pressure-live-inputs',e=>{const d=e.detail;if(d?.controls&&d?.antiIce)bleed={at:Date.now(),controls:{...d.controls},antiIce:{...d.antiIce},apuRunning:d.apuRunning};});
+ if(typeof root?.addEventListener==='function')root.addEventListener('b737:duct-pressure-live-inputs',e=>{const d=e.detail;if(d?.controls&&d?.antiIce)bleed={at:Date.now(),controls:{...d.controls},antiIce:{...d.antiIce},packs:d.pack?Object.values(d.pack).map(p=>({operational:p.operational,selectedMode:p.selectedMode})):null,apuRunning:d.apuRunning};});
  function config(side){
   if(!sides.includes(side)||!bleed||Date.now()-bleed.at>2500)return {};
   const c=bleed.controls,a=bleed.antiIce,engine=a[side==='LT'?'engine2':'engine1'],wing=a.wing;
   const packs=c.packL===c.packR&&['AUTO','OFF','HIGH'].includes(c.packL)?c.packL:null;
-  return {packs,engineAI:['ON','OFF'].includes(engine)?engine==='ON':null,wingAI:['ON','OFF'].includes(wing)?wing==='ON':null,apuRunning:typeof bleed.apuRunning==='boolean'?bleed.apuRunning:null};
+  const observed=bleed.packs?.every(p=>typeof p.operational==='boolean')?bleed.packs:null;
+  return {packs,packCount:observed?observed.filter(p=>p.operational).length:null,highPack:observed?observed.some(p=>p.operational&&p.selectedMode==='HIGH'):null,engineAI:['ON','OFF'].includes(engine)?engine==='ON':null,wingAI:['ON','OFF'].includes(wing)?wing==='ON':null,apuRunning:typeof bleed.apuRunning==='boolean'?bleed.apuRunning:null};
  }
- function create({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl}){
+ function create({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl,tables}){
   if(typeof core?.lookup!=='function'||typeof reviewed?.n1!=='function')throw Error('QRH_OWNER_REQUIRED');
+  const surface=root.B737OeiPerformanceModelV2?.create({tables,core,reviewed,oeiLrcCapability})??null;
   function evaluate(x){
    const v=x.variant,side=x.side;
    const result={schema:'B737_QRH_OEI_V1',source,simulationOnly:true,variant:v,failedSide:side,operatingSide:side==='LT'?'RT':side==='RT'?'LT':null,quality:'UNAVAILABLE',issues:[],pages:[],drift:null,capability:null,lrc:null,mct:null,trip:null};
@@ -71,7 +73,7 @@
    if(!finite(m?.n1_pct))return null;
    return {quality:'QRH_ANCHORED_TRAINING',variant:x.variant,failedSide:x.side,altitudeFt:h,massKg:d.levelOffMassKg,kias,n1Pct:m.n1_pct,criterionFpm:100,pages:[...new Set([...d.pages,...m.pages])],temperatureSource:'TRAINING_IDEAL_TAT_FROM_ISA_AND_MACH'};
   }
-  return Object.freeze({evaluate,calibration});
+  return Object.freeze({evaluate,calibration,point:x=>surface?.point(x)??null,profile:x=>surface?.profile(x)??null,database:()=>surface?.database()??null});
  }
  function install(deps){installed=create(deps);return installed;}
  function evaluate(x){return installed?.evaluate(x)??{schema:'B737_QRH_OEI_V1',source,quality:'UNAVAILABLE',failedSide:x?.side,issues:['QRH_DATA_NOT_LOADED']};}
@@ -94,11 +96,14 @@
   if(!finite(tatC)&&finite(std)&&finite(isa)&&finite(mach)){tatC=(std+isa+273.15)*(1+.2*mach*mach)-273.15;tatSource='TRAINING_IDEAL_TAT_FROM_SAT_MACH';}
   return {massKg,isa,temperatureSource,altitudeFt,iasKt,mach,tatC,tatSource,verticalSpeedFpm:frame?.vsFpm??frame?.verticalSpeedFpm};
  }
+ function point(x){return installed?.point(x)??null;}
+ function profile(x){return installed?.profile(x)??null;}
+ function database(){return installed?.database()??null;}
  function calibration(x){return installed?.calibration(x,root?.B737TrajectoryPredictorV1?.air)??null;}
  function runtimeContext(side,overrides={}){
   const profile=root?.B737AircraftProfileStore?.get?.();
   const actualRating=root?.B737PerformanceEngineV07?.selectedRating?.(profile?.aircraftModel);
   return {...config(side),variant:variant({...profile,...(finite(actualRating)?{ratingLbf:actualRating}:{})}),side,...overrides};
  }
- return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,flightInputs,calibration,variants:[...variants]});
+ return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,flightInputs,calibration,point,profile,database,variants:[...variants]});
 });

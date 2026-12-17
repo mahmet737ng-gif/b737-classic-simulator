@@ -248,12 +248,12 @@
   const gear=Number.isFinite(propulsion?.gearExtension)?clamp(propulsion.gearExtension,0,1):(state.gearExtension??(s.airborne?0:1));
   s.gearExtension=gear;
   const mass=Number.isFinite(s.massKg)?s.massKg:54000;
-  const densityRatio=Math.max(.20,Math.pow(Math.max(.25,1-6.87535e-6*Math.max(0,s.altitudeFt)),4.2561));
-  const v=Math.max(s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio),35);
+  let densityRatio=Math.max(.20,Math.pow(Math.max(.25,1-6.87535e-6*Math.max(0,s.altitudeFt)),4.2561));
+  let v=Math.max(s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio),35);
   const q=.5*1.225*Math.pow(Math.max(s.iasKt*KT_TO_MPS,30),2);
   const weight=mass*9.80665;
   const cl=weight/(q*91.04*Math.max(.5,Math.cos(s.bankDeg*RAD)));
-  const drag=q*91.04*(.024+.036*cl*cl+.0015*s.flapActual+.012*gear)+(count===1?6500:0);
+  let drag=q*91.04*(.024+.036*cl*cl+.0015*s.flapActual+.012*gear)+(count===1?6500:0);
   const rating=Number.isFinite(propulsion?.ratedThrustLbf)?clamp(propulsion.ratedThrustLbf,18000,24000):20000;
   const normalized=effective?effective.reduce((sum,e)=>sum+(e.running?Math.pow(clamp((e.n1Percent-22)/78,0,1),1.25):0),0):0;
   // QRH 100 fpm clean OEI reference anchors the existing thrust/drag plant.
@@ -270,7 +270,12 @@
    const scale=(rd+rw*(ref.criterionFpm*.3048/60)/rv)/rt;
    if(Number.isFinite(scale)&&scale>.25&&scale<4){qrhScale=scale;qrhReference=ref;}
   }
-  const thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1)*(qrhScale??1);
+  let thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1)*(qrhScale??1);
+  // Use one continuous signed-energy surface for live OEI dynamics. The old
+  // reference path remains solely for older test/isolated fixtures.
+  const context=propulsion?.oeiContext,side=effective?.[0]?.running?'RT':'LT';
+  const oeiPoint=observed&&count===1&&s.airborne&&context?.side===side?globalThis.B737QrhOeiV1?.point({...context,massKg:mass,altitudeFt:s.altitudeFt,iasKt:s.iasKt,n1Pct:effective.find(e=>e.running)?.n1Percent,flapActual:s.flapActual,gearExtension:gear,bankDeg:s.bankDeg}):null;
+  if(oeiPoint){thrust=oeiPoint.thrustN;drag=oeiPoint.dragN;v=oeiPoint.velocityMps;densityRatio=oeiPoint.densityRatio;}
   const excess=thrust-drag;
   const availableClimbFpm=clamp(excess*v/weight*60/.3048,0,5000);
   const singleEngine=observed?propulsion.engines.filter(e=>e.running).length===1:
@@ -313,14 +318,14 @@
    s.propulsion={source:observed?'ISN18_OBSERVED_N1_TRAINING_PLANT':effective?'ISN18_SHORT_TELEMETRY_HOLD':'TELEMETRY_LOST_NO_SYNTHETIC_THRUST',
     accelerationKtSec,n1Equivalent:count>0?effective.filter(e=>e.running).reduce((sum,e)=>sum+e.n1Percent,0)/count:0,
     engineCount:count,thrustN:thrust,dragN:drag,excessThrustN:excess,availableClimbFpm,
-    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:qrhScale!==null,qrhCalibration:qrhReference,qrhThrustScale:qrhScale};
+    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:!!oeiPoint||qrhScale!==null,qrhCalibration:qrhReference,qrhThrustScale:qrhScale,oeiPerformance:oeiPoint??null,signedExcessFpm:excess*v/weight*60/.3048};
   }else{
    s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
    s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};
    if(s.airborne){const aero=assessAero();s.iasKt=Math.max(0,s.iasKt-(aero?.flapDragKtSec??0)*Math.pow(s.iasKt/180,2)*dt);}
   }
   if(s.propulsion){s.propulsion.engineCount=count;s.propulsion.n1Equivalent=count>0?effective.filter(e=>e.running).reduce((sum,e)=>sum+e.n1Percent,0)/count:0;}
-  s.tasKt=live&&s.airborne?s.iasKt/Math.sqrt(densityRatio):s.iasKt;
+  s.tasKt=oeiPoint?oeiPoint.tasKt*(s.iasKt/Math.max(1,oeiPoint.iasKt)):live&&s.airborne?s.iasKt/Math.sqrt(densityRatio):s.iasKt;
   // One instructor-only Auto Slat response: request from the SAME
   // weight/flap/bank/shaker envelope, then rate-limit lift credit so neither
   // the IAS tape nor the airplane physics teleports when the request trips.

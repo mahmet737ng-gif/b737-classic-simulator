@@ -16,7 +16,8 @@ function build(root){
  const src=n=>fs.readFileSync(path.join(dir,n),'utf8').replace(/^import .*;\s*$/gm,'').replace(/\bexport function\b/g,'function');
  const wrap=(file,names,args='')=>'((function('+args+'){'+src(file)+'\nreturn {'+names+'};})('+args+'))';
  const adapter=fs.readFileSync(path.join(root,'engine/fmc/qrh-oei-v1.js'),'utf8');
- const generated=adapter+'\n;(function(root){\n'+
+ const model=fs.readFileSync(path.join(root,'engine/fmc/oei-performance-model-v2.js'),'utf8');
+ const generated=model+'\n'+adapter+'\n;(function(root){\n'+
   'const {createPerformance}='+wrap('performance.mjs','createPerformance')+';\n'+
   'const {createReviewed090}='+wrap('pi_review090.mjs','createReviewed090','createPerformance')+';\n'+
   'const {driftRange}='+wrap('qrh-completion.mjs','driftRange')+';\n'+
@@ -24,7 +25,7 @@ function build(root){
   'const {oeiLrcCapability,oeiLrcControl}='+wrap('lrc-conditions.mjs','oeiLrcCapability,oeiLrcControl')+';\n'+
   'const base='+JSON.stringify(b)+',review='+JSON.stringify(r)+',drift='+JSON.stringify(d)+',tables='+JSON.stringify(tables)+';\n'+
   'const core=createPerformance({...base,tables}),reviewed=createReviewed090(base,review,drift,{allowProvisional:true,normalizePrintedDecimal:false});\n'+
-  'root.B737QrhOeiV1.install({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl});\n})(globalThis);\n';
+  'root.B737QrhOeiV1.install({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl,tables});\n})(globalThis);\n';
  new Function(generated);return generated;
 }
 function install({bytes,root}){
