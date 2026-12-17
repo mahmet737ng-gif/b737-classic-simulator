@@ -1,4 +1,4 @@
-import {createOriginalChart} from './original-chart.mjs?v=105';
+import {createOriginalChart} from './original-chart.mjs?v=106';
 import {signedSum} from './walkthrough.mjs?v=101';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
 const labels={bti:'Brake temperature indicator (index, not °C)',possible_statuses:'Printed zones',anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
@@ -125,7 +125,10 @@ export function renderProof(root,data,ctx,onReady){
   }else if(mode==='coolBti'){
    headline={...data,status:statusText[data.status]??data.status};
    headline=Object.fromEntries(['bti','ground_min','inflight_gear_down_min','possible_statuses','status'].filter(k=>Object.hasOwn(headline,k)).map(k=>[k,headline[k]]));
-   post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':data.possible_statuses?'Caution and Fuse Plug Melt both include 6.3 in print. BTI alone does not distinguish them; no time is reported.':headline.status]});
+   if(data.decision_basis==='SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE'){
+    headline.status='Fuse Plug Melt Zone (simulator rule)';
+    post.push({title:'Resolve the printed overlap for training',lines:['The QRH includes 6.3 in both zones. The simulator selects the more restrictive printed zone, Fuse Plug Melt.','No precedence or numeric cooling time is specified by the QRH.']});
+   }else post.push({title:'Read the published BTI column',lines:[data.status==='PRINTED_CELL'?'BTI '+f(data.bti)+' → '+f(data.ground_min)+' min on ground; '+f(data.inflight_gear_down_min)+' min in flight with gear down.':data.possible_statuses?'Caution and Fuse Plug Melt both include 6.3 in print. BTI alone does not distinguish them; no time is reported.':headline.status]});
   }else if(mode==='driftRange'){
    headline={air_nm:data.air_nm,fuel_kg:data.fuel_kg,time_min:data.time_min};
    post.push({title:'Combine the driftdown and level-off cruise lookup',lines:['Air distance: '+f(data.air_nm)+' NM','Fuel including APU: '+f(data.fuel_kg)+' kg','Time: '+f(data.time_min)+' min']});

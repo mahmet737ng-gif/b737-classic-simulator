@@ -38,14 +38,19 @@ test('preserve printed siblings without deriving the blank or damaged field',()=
  assert.throws(()=>rawWithPartial(core,m,{alt_ft:33000,tat_c:15}),/WITHHELD/);
 });
 import {extendCooling,readCoolingBTI,sourceHash} from '../brake-cooling.mjs';
-test('BTI returns only printed points on every variant, never guesses at 6.3',()=>{
+test('BTI times remain printed-only; only 300/20K applies a simulator tie-break at 6.3',()=>{
  const {tables,zones}=extendCooling(read('batch10'),sourceHash);
  for(const variant of new Set(read('landing090').rows.map(t=>t.variant))){
   const exact=readCoolingBTI(tables,zones,variant,3.2);
   assert.equal(exact.status,'PRINTED_CELL'); assert.equal(exact.ground_min,32);
   assert.equal(exact.inflight_gear_down_min,3);
   assert.equal(readCoolingBTI(tables,zones,variant,4.0).ground_min,undefined);
-  assert.equal(readCoolingBTI(tables,zones,variant,6.3).status,'AMBIGUOUS_PRINTED_BTI_BOUNDARY');
+  const boundary=readCoolingBTI(tables,zones,variant,6.3),is20K=variant==='737-300@20000';
+  assert.equal(boundary.status,is20K?'FUSE_PLUG_MELT_ZONE':'AMBIGUOUS_PRINTED_BTI_BOUNDARY');
+  assert.equal(boundary.decision_basis,is20K?'SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE':undefined);
+  assert.equal(boundary.inflight_gear_down_min,undefined);
+  assert.equal(boundary.ground_min,undefined);
+  assert.equal(readCoolingBTI(tables,zones,variant,6.2).status,'CAUTION');
   assert.equal(readCoolingBTI(tables,zones,variant,6.4).status,'FUSE_PLUG_MELT_ZONE');
   assert.equal(readCoolingBTI(tables,zones,variant,2.1).status,'NO_SPECIAL_PROCEDURE_TABLE');
  }

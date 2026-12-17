@@ -52,7 +52,15 @@ export function readCoolingBTI(tables,zones,variant,bti){
  const pages=[z.pdf_page],base={bti,pages,cooling_source:{...z,category:'A'},simulation_only:true};
  if(bti<=z.no_special_bti_max)return {...base,status:'NO_SPECIAL_PROCEDURE_TABLE',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'NO_SPECIAL_PROCEDURE_TABLE',title:'No special procedure range'}]};
  const [lo,hi]=z.caution_bti;
- if(bti>=lo&&bti<=hi&&bti>=z.fuse_bti_min)return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY',possible_statuses:['CAUTION','FUSE_PLUG_MELT_ZONE'],source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiBoundary:true,title:'BTI 6.3 is printed in both zones'}]};
+ if(bti>=lo&&bti<=hi&&bti>=z.fuse_bti_min){
+  const source_stops=[{name:'brake_cooling_bti_a',page:z.pdf_page,btiBoundary:true,title:'BTI '+bti+' is printed in both zones'}];
+  const printed_zone_matches=['CAUTION','FUSE_PLUG_MELT_ZONE'];
+  // Calculator policy for this simulator/variant, not a QRH precedence claim.
+  if(variant==='737-300@20000'&&z.pdf_page===618)return {...base,
+    status:'FUSE_PLUG_MELT_ZONE',decision_basis:'SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE',printed_zone_matches,
+    source_stops:source_stops.map(s=>({...s,selectedZone:'FUSE_PLUG_MELT_ZONE'}))};
+  return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY',possible_statuses:printed_zone_matches,source_stops};
+ }
  if(bti>=z.fuse_bti_min)return {...base,status:'FUSE_PLUG_MELT_ZONE',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'FUSE_PLUG_MELT_ZONE',title:'Fuse plug melt range'}]};
  if(bti>=lo&&bti<=hi)return {...base,status:'CAUTION',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'CAUTION',title:'Caution range'}]};
  const row=table.records.find(r=>r[3]===bti);

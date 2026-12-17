@@ -40,11 +40,15 @@ test('reviewed No Reverse / Autobrake 3 cell is 14.6 M ft·lb and is usable in t
  const s=chartSpecs(r).find(s=>s.name==='brake_none_ab3');
  assert.ok(s.marks.some(m=>m.label==='14.6 M ft·lb'));
 });
-test('published BTI threshold 6.3 highlights both zones and never yields minutes',()=>{
+test('BTI 6.3 makes one labelled simulation decision, highlights overlap and never yields minutes',()=>{
  const r=readCoolingBTI(tables,zones,v,6.3),specs=chartSpecs(r);
- assert.deepEqual(r.possible_statuses,['CAUTION','FUSE_PLUG_MELT_ZONE']);
+ assert.deepEqual(r.printed_zone_matches,['CAUTION','FUSE_PLUG_MELT_ZONE']);
+ assert.equal(r.decision_basis,'SIMULATOR_MORE_RESTRICTIVE_PRINTED_ZONE');
+ assert.equal(r.status,'FUSE_PLUG_MELT_ZONE');
+ assert.equal(r.possible_statuses,undefined);
  assert.equal(r.ground_min,undefined); assert.equal(specs.length,1);
  assert.equal(specs[0].marks.length,2);
+ assert.equal(specs[0].marks.filter(m=>m.label.endsWith('selected by simulator rule')).length,1);
  assert.ok(selectPlate(plates,specs[0],'coolBti'));
  assert.equal(chartSpecs(readCoolingBTI(tables,zones,v,3.2))[0].marks.length,1);
 });

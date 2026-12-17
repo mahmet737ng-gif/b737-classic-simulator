@@ -46,7 +46,8 @@ function blockedChart(s){
  }
  if(s.page===618&&(s.btiBoundary||s.btiStatus)){
   spec.marks=(s.btiBoundary?['CAUTION','FUSE_PLUG_MELT_ZONE']:[s.btiStatus]).map(n=>{
-   const [x,w,label]=zone618[n];return bti618(x,label,{w});
+   const [x,w,label]=zone618[n];
+   return bti618(x,label+(n===s.selectedZone?' · selected by simulator rule':''),{w});
   });
  }
  return spec;

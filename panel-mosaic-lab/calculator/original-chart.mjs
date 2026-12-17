@@ -1,6 +1,6 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=105';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=106';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
-import {sourceHash} from './brake-cooling.mjs?v=105';
+import {sourceHash} from './brake-cooling.mjs?v=106';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n};
