@@ -356,8 +356,20 @@ function followHold(points,step,frame,gs){
  function create(){
   let holding=null,completed=new Map();
   let plan=null,signature='',index=0,from=null,previousAltitude=null,previousCondition=null,lastElapsed=null,wasDescending=false,priorAirborne=false,history=[];
-  function sequenceState(){const l=plan?.legs[index];return plan?{origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,activeIndex:index,activeIdent:l?.ident??null,activePoint:coord(l)?{lat:l.lat,lon:l.lon}:null,ended:!l,blocked:l?.type==='GAP',legStart:coord(from)?{lat:from.lat,lon:from.lon}:coord(l?.from)?{lat:l.from.lat,lon:l.from.lon}:null,remainingLegs:plan.legs.slice(index).map((p,i)=>({index:index+i,ident:p.ident??null,type:p.type,lat:coord(p)?p.lat:null,lon:coord(p)?p.lon:null,altitude:p.altitude??null,holdKey:p.hold?.key??null})),flownLegs:plan.legs.slice(0,index).map(p=>({ident:p.ident??null,lat:coord(p)?p.lat:null,lon:coord(p)?p.lon:null,holdKey:p.hold?.key??null})),lastPassed:history.at(-1)??null,history:history.slice()}:null;}
-  function pass(l,frame,conditions){if(!l?.ident||frame.airborne!==true)return;const ms=finite(conditions.utcMs)?conditions.utcMs:null;history.push({ident:l.ident,index,altitudeFt:finite(frame.altitudeFt)?frame.altitudeFt:null,ataMs:ms,ata:ms===null?null:new Date(ms).toISOString().slice(11,16).replace(':','')+'Z',fuelKg:finite(conditions.fuelKg)&&conditions.fuelKg>=0?conditions.fuelKg:null,lat:frame.lat,lon:frame.lon,elapsedSec:frame.elapsedSec??null});if(history.length>501)history.shift();}
+  function sequenceState(){
+   if(!plan)return null;
+   const l=plan.legs[index],start=plan.legs[0]?.from;
+   const row=(p,i)=>({index:i,ident:p.ident??null,type:p.type,
+    lat:coord(p)?p.lat:null,lon:coord(p)?p.lon:null,altitude:p.altitude??null,holdKey:p.hold?.key??null});
+   return {origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,activeIndex:index,
+    activeIdent:l?.ident??null,activePoint:coord(l)?{lat:l.lat,lon:l.lon}:null,ended:!l,blocked:l?.type==='GAP',
+    legStart:coord(from)?{lat:from.lat,lon:from.lon}:coord(l?.from)?{lat:l.from.lat,lon:l.from.lon}:null,
+    // These are display/sequence evidence, never lateral or vertical commands.
+    routeStart:coord(start)?{lat:start.lat,lon:start.lon}:null,
+    remainingLegs:plan.legs.slice(index).map((p,i)=>row(p,index+i)),
+    flownLegs:plan.legs.slice(0,index).map(row),lastPassed:history.at(-1)??null,history:history.slice()};
+  }
+  function pass(l,frame,conditions){if(!l?.ident||frame.airborne!==true)return;const ms=finite(conditions.utcMs)?conditions.utcMs:null;history.push({ident:l.ident,index,routeRevision:plan.revision,type:l.type,altitudeFt:finite(frame.altitudeFt)?frame.altitudeFt:null,ataMs:ms,ata:ms===null?null:new Date(ms).toISOString().slice(11,16).replace(':','')+'Z',fuelKg:finite(conditions.fuelKg)&&conditions.fuelKg>=0?conditions.fuelKg:null,lat:frame.lat,lon:frame.lon,elapsedSec:frame.elapsedSec??null});if(history.length>501)history.shift();}
   function reset(){holding=null;completed.clear();plan=null;signature='';index=0;from=null;previousAltitude=null;previousCondition=null;lastElapsed=null;wasDescending=false;priorAirborne=false;history=[];}
   function evaluate(session,source,frame,mcp,conditions={}){
    const off={fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,reason:'NO_EXECUTED_ROUTE'};
