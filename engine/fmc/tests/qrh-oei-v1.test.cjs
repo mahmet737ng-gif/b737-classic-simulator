@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'../../..');
 const {build}=require(path.join(root,'tools/ch11-cdu/qrh-oei-build.cjs'));
-const ctx=vm.createContext({});vm.runInContext(build(root),ctx);const api=ctx.B737QrhOeiV1;
+const ctx=vm.createContext({structuredClone});vm.runInContext(build(root),ctx);const api=ctx.B737QrhOeiV1;
 test('all seven QRH variants, left/right symmetric table values, no cross-rating fallback',()=>{
  for(const variant of api.variants){
   const x={variant,massKg:55000,isa:10,altitudeFt:33000,engineAI:false,wingAI:false,packs:'AUTO',apuRunning:true,groundNm:400,headwindKt:0};
