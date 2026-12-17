@@ -361,7 +361,7 @@ function followHold(points,step,frame,gs){
    const l=plan.legs[index],start=plan.legs[0]?.from;
    const row=(p,i)=>({index:i,ident:p.ident??null,type:p.type,kind:p.kind??null,
     lat:coord(p)?p.lat:null,lon:coord(p)?p.lon:null,altitude:p.altitude??null,turnSpeedKt:p.speed??null,
-    turnFlyOver:p.flyOver===true,holdKey:p.hold?.key??null});
+    turnFlyOver:p.flyOver===true,turnDir:p.turnDir??null,holdKey:p.hold?.key??null});
    return {origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,activeIndex:index,
     activeIdent:l?.ident??null,activePoint:coord(l)?{lat:l.lat,lon:l.lon}:null,ended:!l,blocked:l?.type==='GAP',
     legStart:coord(from)?{lat:from.lat,lon:from.lon}:coord(l?.from)?{lat:l.from.lat,lon:l.from.lon}:null,

@@ -67,3 +67,53 @@ test('overlay rewrites the mounted EHSI painter and no live HOLD speed predictor
  assert.match(String(map.get(svg)),/data-leg-turn-radius-nm/);
  assert.match(String(map.get(cockpit)),/positive\(leg\?\.turnSpeedKt,hold\.speed,planned,previewSpeed\)/);
 });
+
+test('Mashhad altitude legs 3670→6000 keep the connection to MSD without PERF predictions',()=>{
+ globalThis.B737RouteEngine=root.B737RouteEngine;
+ globalThis.B737IranRoutePreviewV2=root.B737IranRoutePreviewV2;
+ try{
+  // ORDO1A / 31R from Unified's public training AIRAC 2611. No PERF INIT
+  // forecast is supplied; this is the EHSI scenario that originally broke.
+  const ref={lat:36.224014,lon:59.657142};
+  const msd={lat:36.23116666666667,lon:59.65055556666667};
+  const legs=[
+   {Type:'ConstHdgtoAlt',Hdg_Crs_value:310,Altitude:3670},
+   {Type:'ConstHdgtoAlt',Hdg_Crs_value:305,Altitude:6000},
+   {Type:'Normal',Name:'MSD',Latitude:msd.lat,Longitude:msd.lon,Altitude:9000,Sp_Turn:'Right'},
+   {Type:'Normal',Name:'ORDOB',Latitude:36.26916666666666,Longitude:58.417777783333335,Sp_Turn:'Right'}
+  ];
+  const program={version:root.B737IranRoutePreviewV2.VERSION,sourceOnly:true,fmcExecutable:false,input:{
+   kind:'SID',start:ref,onGround:true,altFt:3266,headingMag:310,performance:{variationDeg:3.743},legs}};
+  const source={connected:true,sourceOnly:true,fmcExecutable:false,activeContext:{origin:'OIMM',destination:'OIII'},
+   activeRevision:1,active:{geometries:{'SID@OIMM':{kind:'SID',program}},selections:{'SID@OIMM':{ident:'ORDO1A'}}}};
+  const session={routeActivated:true,routeRevision:1,active:{ORIGIN:'OIMM',DEST:'OIII'},activeNavFixEvidence:{ORIGIN:ref}};
+  const sim=create(),evaluate=(lat,lon,altitudeFt,elapsedSec)=>sim.evaluate(session,source,
+   {lat,lon,altitudeFt,elapsedSec,airborne:true,trueHeadingDeg:309,iasKt:175,gsKt:187},
+   null,{power:true,positionValid:true,variation:3.743});
+  evaluate(36.234,59.648,3560,1);
+  const own={lat:36.248,lon:59.625};
+  const seq=evaluate(own.lat,own.lon,4740,2).sequence;
+  assert.equal(seq.activeIdent,'(6000)');
+  assert.equal(seq.remainingLegs[0].lat,null);
+  assert.equal(seq.history[0].ident,'(3670)');
+  for(const mode of ['MAP','PLAN']){
+   const base=makeRoute(seq,null,own,null,mode,offset);
+   assert.equal(base.points.find(p=>p.name==='MSD').leg,'DISCONTINUITY','the old blank-preview path really breaks');
+   const map=makeRoute(seq,null,own,null,mode,offset,source);
+   const term=map.points.find(p=>p.name==='(6000)'),wp=map.points.find(p=>p.name==='MSD');
+   assert.equal(term.estimated,true);
+   assert.equal(map.points[map.activeIndex].name,'(6000)');
+   assert.equal(wp.leg,'ACTIVE');
+   assert(map.displayPaths.some(s=>s.points.some(p=>Math.abs(p.x-wp.x)<1e-6&&Math.abs(p.y-wp.y)<1e-6)),
+    'the drawable route still reaches MSD');
+  }
+  const rejected=makeRoute(seq,null,own,null,'MAP',offset,{...source,activeContext:{origin:'OIII',destination:'OIMM'}});
+  assert.equal(rejected.points.find(p=>p.name==='MSD').leg,'DISCONTINUITY','different flight must not supply a preview point');
+  const realGap={...seq,remainingLegs:[seq.remainingLegs[0],{type:'GAP'},...seq.remainingLegs.slice(1)]};
+  const gap=makeRoute(realGap,null,own,null,'MAP',offset,source);
+  assert.equal(gap.points.find(p=>p.name==='MSD').leg,'DISCONTINUITY','real discontinuities still break the chart');
+ }finally{
+  delete globalThis.B737RouteEngine;
+  delete globalThis.B737IranRoutePreviewV2;
+ }
+});

@@ -1,7 +1,7 @@
 'use strict';
 // A display-only projection of the executed route. LEGS and AFDS still use the
 // existing active index and remaining-leg list, not this full map history.
-function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset){
+function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=null){
  const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon);
  const same=(a,b)=>valid(a)&&valid(b)&&Math.abs(a.lat-b.lat)<1e-6&&Math.abs(a.lon-b.lon)<1e-6;
  if(!q||!Array.isArray(q.remainingLegs))return null;
@@ -9,6 +9,43 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset){
  const legSpeed=n=>Number.isFinite(n)&&n>=100&&n<=350;
  const predictions=new Map(look.map(p=>[p.index,p]));
  const observed=new Map((q.history||[]).filter(p=>p.routeRevision===q.routeRevision).map(p=>[p.index,p]));
+ const isConditional=l=>['ALTITUDE','DME','RADIAL'].includes(l?.type);
+ const keyOf=l=>l.kind+'|'+l.ident;
+ const estimates=new Map();
+ // Altitude/intercept legs do not carry a fixed coordinate. Even after
+ // sequencing, retain their source-qualified chart preview when PERF lacks
+ // a forecast. Never grant that preview to the actual guidance engine.
+ const missing=[...(q.flownLegs||[]),...rows].filter(l=>{
+  if(!isConditional(l)||valid(l)||!l.kind||!l.ident)return false;
+  const event=observed.get(l.index),pred=predictions.get(l.index);
+  return !(l.index<q.activeIndex?event?.ident===l.ident&&event?.type===l.type&&valid(event):pred?.ident===l.ident&&valid(pred));
+ });
+ const ctx=source?.activeContext;
+ if(missing.length&&source?.connected===true&&source.sourceOnly===true&&source.fmcExecutable===false&&
+    ctx?.origin===q.origin&&ctx?.destination===q.dest){
+  const wanted=new Set(missing.map(keyOf)),ambiguous=new Set();
+  for(const geometry of Object.values(source.active?.geometries||{})){
+   if(!missing.some(l=>l.kind===geometry.kind)||
+      geometry.program?.version!=='IRAN-ROUTE-PREVIEW-V2')continue;
+   const model=globalThis.B737IranRoutePreviewV2?.trajectory(geometry.program);
+   for(const p of model?.fixes||[]){
+    const key=geometry.kind+'|'+p.ident;
+    if(p.estimated!==true||!valid(p)||!wanted.has(key)||ambiguous.has(key))continue;
+    if(estimates.has(key)&&!same(estimates.get(key),p)){
+     estimates.delete(key);ambiguous.add(key);continue;
+    }
+    estimates.set(key,p);
+   }
+  }
+  // An identifier may recur within a route. Do not assign one synthetic
+  // position to multiple different legs just because their label matches.
+  const counted=new Set();
+  for(const l of [...(q.flownLegs||[]),...rows].filter(isConditional)){
+   const key=keyOf(l);if(counted.has(key))estimates.delete(key);else counted.add(key);
+  }
+ }
+ const estimate=l=>isConditional(l)?estimates.get(keyOf(l)):undefined;
+
  let gap=true,activeIndex=-1,firstUpcoming=-1;
  const marker=(p,disconnected)=>{
   points.push({lat:p.lat,lon:p.lon,name:'',hidden:true,leg:disconnected?'DISCONTINUITY':'ACTIVE'});
@@ -17,6 +54,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset){
  const append=(l,p,eta)=>{
   if(l.type==='GAP'||!valid(p)){gap=true;return -1;}
   points.push({lat:p.lat,lon:p.lon,name:l.ident??'',leg:gap?'DISCONTINUITY':'ACTIVE',
+   estimated:p.estimated===true,turnDir:l.turnDir,
    turnSpeedKt:l.type==='FIX'&&legSpeed(l.turnSpeedKt)&&!l.turnFlyOver&&!l.holdKey?l.turnSpeedKt:null,
    altitude:l.altitude?.ft?String(l.altitude.ft)+(l.altitude.restriction??''):null,eta:eta??null});
   gap=false;return points.length-1;
@@ -24,9 +62,9 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset){
  if(valid(q.routeStart))marker(q.routeStart,false);
  for(const l of (q.flownLegs||[])){
   const event=observed.get(l.index);
-  // A conditional endpoint may be shown only when the simulator observed
-  // this very leg terminate on this revision. Do not join across a gap.
-  const endpoint=valid(l)?l:l.type!=='GAP'&&event?.ident===l.ident&&event?.type===l.type?event:null;
+  // A completed conditional prefers its observed termination; never
+  // substitute a future forecast for a position already measured.
+  const endpoint=valid(l)?l:event?.ident===l.ident&&event?.type===l.type&&valid(event)?event:estimate(l);
   append(l,endpoint,null);
  }
  if(!q.ended){
@@ -37,7 +75,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset){
   for(const [i,l] of rows.entries()){
    const candidate=predictions.get(l.index);
    const prediction=candidate?.ident===l.ident?candidate:null;
-   const position=append(l,valid(l)?l:prediction,prediction?.eta);
+   const position=append(l,valid(l)?l:valid(prediction)?prediction:estimate(l),prediction?.eta);
    if(position<0)continue;
    if(firstUpcoming<0)firstUpcoming=position;
    if(i===0)activeIndex=position;
@@ -53,17 +91,17 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset){
  // Cache the geographic turn geometry independently of either EHSI's position.
  let displayPaths=null;
  const engine=globalThis.B737RouteEngine;
- if(valid(anchor)&&typeof engine?.build==='function'&&points.slice(1,-1).some(p=>legSpeed(p.turnSpeedKt))){
+ if(valid(anchor)&&typeof engine?.build==='function'&&points.slice(1).some(p=>legSpeed(p.turnSpeedKt)||['Left','Right'].includes(p.turnDir))){
   const input=[];
   for(const [i,p] of points.entries()){
    if(i>0&&p.leg==='DISCONTINUITY')input.push({Type:'Discontinuity'});
    input.push({Type:'Normal',Name:p.name||'(ROUTE START)',Latitude:p.lat,Longitude:p.lon,
-    Speed:p.turnSpeedKt??'',Flytype:legSpeed(p.turnSpeedKt)?'Fly-by':'Fly-over'});
+    Speed:p.turnSpeedKt??'',Sp_Turn:p.turnDir,Flytype:legSpeed(p.turnSpeedKt)?'Fly-by':'Fly-over'});
   }
   const key=JSON.stringify(input),cached=makeSequencedDisplayRoute.turnCache;
   const segments=cached?.key===key&&cached.engine===engine?cached.segments:engine.build({legs:input}).segments;
   makeSequencedDisplayRoute.turnCache={key,engine,segments};
-  if(segments.some(s=>s.type==='FLY_BY'))displayPaths=segments.map(s=>({
+  if(segments.some(s=>s.type==='FLY_BY'||s.type==='TURN'))displayPaths=segments.map(s=>({
    turnRadiusNm:s.type==='FLY_BY'?s.radiusNm:null,points:s.points.map(p=>offset(anchor,p))
   }));
  }
