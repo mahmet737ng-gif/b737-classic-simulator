@@ -126,9 +126,9 @@
   }
   ctx.restore();
  }
- function mark(ctx,label,value,view,color=COLOR.green,write){
+ function mark(ctx,label,value,view,color=COLOR.green,write,padding=9){
   if(!Number.isFinite(value))return;
-  const y=yFor(value,view);if(!visible(y,9))return;
+  const y=yFor(value,view);if(!visible(y,padding))return;
   segment(ctx,214,y,228,y,color,3);
   if(write)write(label,234,y,color,23,'left');
   else text(ctx,label,234,y,color,18,'left');
@@ -257,11 +257,19 @@
   }
   mark(ctx,'F',m.retractKt,view,COLOR.green,ref?write:null);
   mark(ctx,'R',m.vrefKt,view,COLOR.green,ref?write:null);
-  mark(ctx,'1',m.v1Kt,view,COLOR.green,ref?write:null);
+  // FCOM 10.30.13 / 10.40.7: green –1 at the selected speed.
+  // Outside the scale fit, replace it with a two-line digital V1 at the top.
+  if(Number.isFinite(m.v1Kt)){
+   const y=yFor(m.v1Kt,view);
+   if(m.v1Kt>=low&&m.v1Kt<=high&&visible(y,7))
+    mark(ctx,'1',m.v1Kt,view,COLOR.green,ref?write:null,7);
+   else{
+    write('V1',TAPE.axis+50,TAPE.top+17,COLOR.green,21,'right');
+    write(Math.round(m.v1Kt),TAPE.axis+50,TAPE.top+39,COLOR.green,21,'right');
+   }
+  }
   // VR and VREF both use an R cue, but takeoff VR is not a VREF reference.
   mark(ctx,'R',m.vrKt,view,COLOR.green,ref?write:null);
-  if(Number.isFinite(m.v1Kt)&&m.v1Kt>high)
-   write('V1 '+Math.round(m.v1Kt),TAPE.axis+51,TAPE.top+20,COLOR.green,21,'right');
   // Trend arrow: the pure engine handles 4-kt/3-kt hysteresis.
   if(view.trend){
    const target=Math.max(TAPE.top,Math.min(TAPE.bottom,yFor(view.trend.predictedKt,view)));
@@ -374,6 +382,28 @@
    states[seat]=engine.initialState(seat);
    unsubscribers.push(eadi.registerLayer(seat,'speedTape',(ctx)=>draw(ctx,getView(seat))));
   }
+  // One shared authoritative CDU bank. No pending/scratchpad entry, mock
+  // speed, or reference computed from aircraft motion reaches this cue.
+  let takeoffFmc=null,lastTakeoffV1;
+  const syncTakeoffReference=session=>{
+   if(!takeoffFmc)return;
+   const record=root.B737UnifiedAvionicsNetworkV1?.getSignal?.('fmc.computed');
+   const fmc=record?.quality==='VALID'?record.value:null;
+   const ref=String(session?.active?.V1??'');
+   const n=/^\d{2,3}$/.test(ref)?Number(ref):null;
+   const v1Kt=fmc?.failed!==true&&fmc?.operational!==false&&n!==null&&n>=40&&n<=399?n:null;
+   if(lastTakeoffV1===v1Kt)return;
+   lastTakeoffV1=v1Kt;
+   for(const seat of ['CAPT','FO'])dispatch(seat,{type:'FMC_TAKEOFF_REFERENCE',v1Kt});
+  };
+  const connectTakeoffReference=()=>{
+   const owner=root.B737UnifiedFmc;
+   if(typeof owner?.subscribe!=='function'||owner===takeoffFmc)return;
+   takeoffFmc=owner;
+   unsubscribers.push(owner.subscribe(syncTakeoffReference));
+  };
+  connectTakeoffReference();
+  root.addEventListener('b737:cockpit-mounted',connectTakeoffReference);
   // The Chapter 4 FCC report carries the verified *command* limits.
   // Do not confuse minimum AFDS speed with Chapter 10 minimum-maneuver
   // or stick-shaker red/yellow bands. Keep those sources independent.
@@ -459,6 +489,7 @@
   root.addEventListener('b737:mcp-afds-state',syncMcp);
   root.addEventListener('b737:avionics-data',e=>{
    if(['airdata.adc1','airdata.adc2'].includes(e.detail?.topic))syncNetwork();
+   if(e.detail?.topic==='fmc.computed')syncTakeoffReference(takeoffFmc?.snapshot?.());
   });
   for(const kind of ['b737:speed-tape-command-source','b737:speed-tape-fmc','b737:speed-tape-limits',
    'b737:speed-tape-configuration','b737:speed-tape-failures'])

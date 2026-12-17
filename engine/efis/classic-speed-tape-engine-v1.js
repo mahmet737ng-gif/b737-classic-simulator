@@ -116,6 +116,8 @@
    s.mcp={powered:e.powered,displayBlank:e.displayBlank,
     selectedCasKt:e.selectedCasKt==null?null:required(e.selectedCasKt,0,600,'MCP_CAS'),
     speedDisplayMode:e.speedDisplayMode,source:'MCP'};
+  }else if(e.type==='FMC_TAKEOFF_REFERENCE'){
+   s.committedTakeoffV1Kt=e.v1Kt==null?null:required(e.v1Kt,40,399,'FMC_TAKEOFF_V1');
   }else if(e.type==='FMC'){
    if(typeof e.valid!=='boolean')throw Error('INVALID_FMC_EVIDENCE');
    if(!e.valid)s.fmc={valid:false,commandCasKt:null,grossWeightAvailable:false,...blankFields(REF_KEYS)};
@@ -301,7 +303,7 @@
    ['TAKEOFF','CLIMB','GO_AROUND'].includes(config.phase)?lim.flapRetractionKt:null;
   const estimated=adcValid&&!s.failures.speedLimit?trainingManeuverCues(s.trainingManeuver):null;
   const marks={
-   v1Kt:s.failures.v1?null:reference('v1Kt'),
+   v1Kt:s.failures.v1?null:Object.hasOwn(s,'committedTakeoffV1Kt')?s.committedTakeoffV1Kt:reference('v1Kt'),
    vrKt:reference('vrKt'),vrefKt:reference('selectedVrefKt'),
    flapsUpKt:verifiedClean??(verifiedRetract==null?estimated?.flapsUpKt??null:null),
    retractKt:verifiedRetract??(verifiedClean==null?estimated?.retractKt??null:null),

@@ -203,6 +203,8 @@ function publish(){
   require('./cockpit-toolbar/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   installColdDark({bytes});
   require('./ch11-cdu/overlay.cjs').install({bytes,root:ROOT});
+  require('./cdu-whole-temperature/overlay.cjs').install(bytes);
+  require('./takeoff-ref/overlay.cjs').install({bytes,root:ROOT});
   require('./ch11-cdu/qrh-oei-build.cjs').install({bytes,root:ROOT});
   installLocalNavdata(bytes);
   require('./ehsi-completed-route/overlay.cjs').install(bytes);

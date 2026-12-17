@@ -3,7 +3,7 @@
 'use strict';
 const EMPTY={};
  const getPromptPolicy=()=>typeof globalThis!=='undefined'?globalThis.CDU_PROMPT_POLICY_V1:null;
-const SAMPLE={ORIGIN:'',DEST:'',CO_ROUTE:'',FLIGHT:'',CRZ_ALT:'',CRZ_SPEED:'',CI:'',FLAPS:'',RUNWAY:'',WPT1:'',WPT2:'',OFFSET:'',HDG_SEL:'000',CRS_SEL:'000'};
+const SAMPLE={ORIGIN:'',DEST:'',CO_ROUTE:'',FLIGHT:'',CRZ_ALT:'',CRZ_SPEED:'',CI:'',FLAPS:'5',RUNWAY:'',WPT1:'',WPT2:'',OFFSET:'',HDG_SEL:'000',CRS_SEL:'000'};
 const ROUTE_FIELDS=new Set(['ORIGIN','DEST','CO_ROUTE','FLIGHT','RUNWAY']);
 const ROUTE_PAGES=new Set(['RTE','ACTIVATE','FLIGHT_PLAN','LEGS','DEP_ARR','DEPARTURES','ARRIVALS']);
 function makeState(start='IDENT') {return {page:start,active:{...SAMPLE},pending:{},stagedRoute:{},scratch:'',message:'',history:[],call:false,fail:false,offsetGuidance:false,brightness:1,lastKey:'',lastLSK:'',subpage:1,events:[],preflightEvidence:{},ehsi:{mode:'MAP',range:10,heading:0,course:0}};}
@@ -131,7 +131,7 @@ function pressLSK(st,pages,key){st.lastLSK=key;const def=pages[st.page];if(!def)
  if(!item){addMessage(st,'KEY INACTIVE');return;}
  if(st.page==='RTE' && key==='L5'){activateStagedRoute(st,pages);return;}
  if(st.page==='ACTIVATE' && key==='L5'){eraseRouteChanges(st,pages);return;}
- if(item.field){field(st,item);return;}
+ if(item.field){if(!globalThis.CDU_TAKEOFF_REF_V1?.enter(st,item,addMessage,validate))field(st,item);return;}
  if(item.action?.type==='navigate'){
    if(/ERASE/.test(item.label||'')){clearPending(st);st.scratch='';}
    choose(st,pages,item.action.page);return;

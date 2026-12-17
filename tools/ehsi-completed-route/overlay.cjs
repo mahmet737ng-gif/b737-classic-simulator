@@ -10,5 +10,6 @@ function install(bytes){
  const next=source.slice(0,start)+' const remainingRoute='+makeRoute.toString()+';'+source.slice(end);
  new Function(next);
  bytes.set(path,Buffer.from(next));
+ require('./turn-overlay.cjs').install(bytes);
 }
 module.exports={install};

@@ -149,6 +149,14 @@
   const flightPhase={...phase,quality:phase.phase!==null?'TRAINING_OBSERVATION':'UNKNOWN',
    onGround:operational?onGround:null,scenarioPhase:operational?scenarioPhase:null,
    verticalPhase:operational?verticalPhase:null,source:'AIRGROUND_SCENARIO_AND_FCC'};
+  // FCOM SHI 11.31.15: terminal, en-route and approach requirements.
+  // ANP is independent of route cross-track error or a healthy fix flag.
+  const legKind=sequence?.remainingLegs?.[0]?.kind;
+  const rnp=(onGround===true?1:({APP:0.5,SID:1,STAR:1,RTE:2})[legKind]??
+   ({TAKEOFF:1,CRUISE:2,APPROACH:0.5})[phase.phase])??null;
+  const anp=fix?.value?.anpNm;
+  const navigationAccuracy={rnpNm:operational?rnp:null,
+   anpNm:operational&&Number.isFinite(anp)&&anp>0?anp:null};
   data.guidance={routeEvidenceReady:ready||training,canCommandAircraft:false,authority:training?'SIMULATOR_FCC_ONLY':'ADVISORY_ONLY',
    simulatorCoupled:training,sequence,activeLeg:navActive,hold:training?live.hold??null:null,
    holdMetrics:training?live.holdMetrics??null:null,holdExited:current?live.holdExited??null:null,
@@ -160,7 +168,7 @@
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
    radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
    route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,
-   guidance:data.guidance,trainingPerformance:performance,engineOut,flightPhase,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+   guidance:data.guidance,trainingPerformance:performance,engineOut,flightPhase,navigationAccuracy,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
