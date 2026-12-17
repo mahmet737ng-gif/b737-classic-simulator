@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "e4e7f2140b65fc64f366d01e70bad245db24d5cc",
+  "sourceCommit": "a1a7ac5bc4e5b9145b61cecce252710fa1a47ecc",
   "mainBefore": 336,
   "mainAfter": 108,
   "overheadBefore": 62,
@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "12c6ff43e682ba9c8194cab40c2620297367c08ceabf38a3f549adfd32bad965"
+      "sha256": "c457e4c490796412d411f0cf532a271495f1783efcd2380873b9423947a8596f"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
@@ -187,8 +187,8 @@
       "sha256": "f0ca9d630f7159945c543bc5b41f3eb2a6810909f55f4ed2d5b00221de813093"
     },
     {
-      "path": "engine/fmc/desktop-bundle-2af51cb5d671075a.js",
-      "sha256": "2af51cb5d671075a32e393b555cd9b93eea37341225863ddeabfc4e5071c7678"
+      "path": "engine/fmc/desktop-bundle-8089228b68a59f51.js",
+      "sha256": "8089228b68a59f517c3130f406f0187ded9c642655a8ef7ea6430ccaee16289f"
     },
     {
       "path": "engine/instruments/desktop-bundle-312715f15b803270.js",
@@ -244,7 +244,7 @@
     },
     {
       "path": "panel-mosaic-lab/cockpit/cdu-stage.html",
-      "sha256": "625d1cedc1588ed2d2cdeb503bf54588e2128ab2a2fb39e33c662e7a86535228"
+      "sha256": "67f1672771c0b76800ec4d2667bffcc4eb07e6b7a2745b1a2a13a11de12deace"
     },
     {
       "path": "panel-mosaic-lab/cockpit/flight-scenario-panel-v1.css",
@@ -931,8 +931,12 @@
       "sha256": "2add0d2516fa8fd21dcfcfb1a86ba9e1d16ffc41f8571f3371bd7bace2eb2c1a"
     },
     {
+      "path": "cdu-standalone-v6/engine/ch11-performance-pages-v1.js",
+      "sha256": "366ac0207176b7b4202aeb9f272ebdb6898ed1db6f04d068668feb36813e5740"
+    },
+    {
       "path": "cdu-standalone-v6/engine/ch11-route-pages-v1.js",
-      "sha256": "d4f4a69adba08edcc9d5e54977e5bbaa3f3ac172315c2c95f3c8196241dad08d"
+      "sha256": "2ab749aaae3b5c984d939ca0e501a67997ed392408ca074a7c8c31ceda81e04f"
     },
     {
       "path": "cdu-standalone-v6/data/epfsi-scenario-defaults-v17.js",
@@ -1857,9 +1861,9 @@
       "scope": "full module"
     },
     "engine/afds/fmc-training-guidance-v1.js": {
-      "sha256": "bf4b176186fecc1a1af3b5f9d91fbbcbaa867a33f50dc8f0745aa8862afb3f04",
+      "sha256": "db746c5258095a1ea332199abb777b2b6c991198411f2a2017a016c7d4a3bdb2",
       "copies": [
-        "engine/fmc/desktop-bundle-2af51cb5d671075a.js"
+        "engine/fmc/desktop-bundle-8089228b68a59f51.js"
       ],
       "scope": "full module"
     },
@@ -1871,9 +1875,9 @@
       "scope": "full module"
     },
     "engine/fmc/trajectory-predictor-v1.js": {
-      "sha256": "6fe5edb3de2adc3280b97fa68e1e6245143df7c0c337fcfe39f0e1a9914c2e49",
+      "sha256": "5edb51fb41140d051ac1e84ce0534983d94e221f2d6b6293d92521cd340db6b9",
       "copies": [
-        "engine/fmc/desktop-bundle-2af51cb5d671075a.js"
+        "engine/fmc/desktop-bundle-8089228b68a59f51.js"
       ],
       "scope": "full module"
     },
@@ -1909,7 +1913,7 @@
     "panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js": {
       "sha256": "f0c6dfe1da4090918d6b5fbb0d8ee5dd6d2322a0f5da9c14a7d4035def5ae604",
       "copies": [
-        "engine/fmc/desktop-bundle-2af51cb5d671075a.js"
+        "engine/fmc/desktop-bundle-8089228b68a59f51.js"
       ],
       "scope": "full module"
     },

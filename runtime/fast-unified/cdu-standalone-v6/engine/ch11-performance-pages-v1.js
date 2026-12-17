@@ -1,0 +1,68 @@
+/* FCOM Chapter 11.43, PDF 1769–1771. One non-ACARS training arrangement.
+ * Text-derived layout; original illustration/effectivity not certified.
+ * Existing CDU core owns pending/active transactions and EXEC. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.CDU_CH11_PERFORMANCE_PAGES=api;})(typeof globalThis==='object'?globalThis:null,function(){
+ 'use strict';
+ const keys=['TRANS_LVL','DESC_TAI','DESC_ISA','QNH',...Array.from({length:3},(_,i)=>['DESC_ALT'+(i+1),'DESC_WIND'+(i+1)]).flat()];
+ const finite=Number.isFinite, has=(x,k)=>Object.hasOwn(x||{},k);
+ const entered=(s,k)=>s.pending?.[k]??s.active?.[k]??'';
+ const pair=(labelL='',valueL='',labelR='',valueR='')=>({labelL,valueL,labelR,valueR});
+ function altitude(v){const m=/^(FL)?(\d{2,5})$/.exec(String(v));if(!m)return null;const n=Number(m[2])*(m[1]||m[2].length<=3?100:1);return n>=0&&n<=37000?n:null;}
+ function wind(v){const m=/^(\d{1,3})\/(\d{1,3})$/.exec(String(v));return m&&+m[1]<=360&&+m[2]<=250?{from:+m[1]%360,kt:+m[2]}:null;}
+ const fl=n=>n===null?'':n%100===0?'FL'+String(n/100).padStart(3,'0'):String(n);
+ const wd=w=>w?String(w.from).padStart(3,'0')+'°/'+String(w.kt).padStart(2,'0'):'';
+ function view(s){
+  if(s.page!=='DES_FORECAST')return null;
+  const mod=keys.some(k=>has(s.pending,k)&&s.pending[k]!==s.active?.[k]);
+  const p=s.fmcPageInputs?.trainingPerformance;
+  const rate=p?.quality==='TRAINING_ESTIMATE'&&finite(p.cabinDescentRateFpm)?Math.round(p.cabinDescentRateFpm)+'FPM':'';
+  return {title:(mod?'MOD ':'')+'DES FORECASTS',number:1,count:1,rows:[
+   pair('TRANS LVL',entered(s,'TRANS_LVL')||'FL180','TAI ON/OFF',entered(s,'DESC_TAI')||'-----/-----'),
+   pair('CABIN RATE',rate,'DEV/QNH',(entered(s,'DESC_ISA')||'---')+'/'+(entered(s,'QNH')||'------')),
+   ...[1,2,3].map((n,i)=>pair(i===0?'ALT':'',entered(s,'DESC_ALT'+n)||'-----',i===0?'WIND DIR/SPD':'',wd(wind(entered(s,'DESC_WIND'+n)))||'---°/---')),
+   pair('','<DES','',mod?'ERASE>':'')
+  ]};
+ }
+ function put(s,k,v){if(String(s.active?.[k]??'')===v)delete s.pending[k];else s.pending[k]=v;}
+ function normalize(s,core){
+  const rows=[];
+  for(let n=1;n<=3;n++){const a=entered(s,'DESC_ALT'+n),w=entered(s,'DESC_WIND'+n);if(!a&&!w)continue;
+   const h=altitude(a),v=wind(w);if(h===null||!v){core.addMessage(s,'ENTER ALT/WIND');return false;}rows.push({h,v});}
+  if(new Set(rows.map(r=>r.h)).size!==rows.length){core.addMessage(s,'DUPLICATE ALT');return false;}
+  rows.sort((a,b)=>b.h-a.h);
+  for(let n=1;n<=3;n++){const r=rows[n-1];put(s,'DESC_ALT'+n,r?fl(r.h):'');put(s,'DESC_WIND'+n,r?String(r.v.from).padStart(3,'0')+'/'+r.v.kt:'');}
+  return true;
+ }
+ function invoke(s,pages,key,core){
+  // EXEC validation applies even after leaving the forecast page.
+  if(key==='EXEC'&&keys.some(k=>has(s.pending,k)))return !normalize(s,core);
+  if(s.page!=='DES_FORECAST'||!/^LSK_[LR][1-6]$/.test(key))return false;
+  const input=String(s.scratch||'').trim().toUpperCase(),row=Number(key.at(-1)),left=key[4]==='L';
+  if(key==='LSK_L6'){core.choose(s,pages,'DES');return true;}
+  if(key==='LSK_R6'){for(const k of keys)delete s.pending[k];s.scratch='';core.choose(s,pages,'DES');return true;}
+  let k,value;
+  const invalid=()=>{core.addMessage(s,'INVALID ENTRY');return true;};
+  if(left&&row===1){k='TRANS_LVL';const n=altitude(input);if(n!==null&&n%100===0)value=fl(n);}
+  else if(!left&&row===1){k='DESC_TAI';const p=input.split('/');if(p.length===2&&altitude(p[0])!==null&&altitude(p[1])!==null)value=fl(altitude(p[0]))+'/'+fl(altitude(p[1]));}
+  else if(!left&&row===2){
+   if(!input){s.scratch=[entered(s,'DESC_ISA'),entered(s,'QNH')].filter(Boolean).join('/');return true;}
+   if(input==='DELETE'){put(s,'DESC_ISA','');put(s,'QNH','');s.scratch='';s.message='';return true;}
+   const p=input.split('/');if(p.length!==2)return invalid();
+   let [dev,q]=p;let patch={};
+   if(dev){const m=/^([+-]?\d{1,2})([CF])?$/.exec(dev);if(!m)return invalid();const n=+m[1];if(Math.abs(n)>99)return invalid();patch.DESC_ISA=(n>=0?'+':'')+n+(m[2]||'C');}
+   if(q){if(!(/^[0-9]{3,4}$/.test(q)&&+q>=800&&+q<=1100||/^\d{2}\.\d{2}$/.test(q)&&+q>=23&&+q<=33))return invalid();patch.QNH=q;}
+   if(!Object.keys(patch).length)return invalid();for(const [f,v]of Object.entries(patch))put(s,f,v);
+   s.scratch='';s.message='';return true;
+  }
+  else if(row>=3&&row<=5){k=(left?'DESC_ALT':'DESC_WIND')+(row-2);if(left){const n=altitude(input);if(n!==null)value=fl(n);}else{const w=wind(input);if(w)value=String(w.from).padStart(3,'0')+'/'+w.kt;}}
+  else {core.addMessage(s,'KEY INACTIVE');return true;}
+  if(!input){s.scratch=entered(s,k);return true;}
+  if(input==='DELETE'){
+   if(row>=3&&row<=5){put(s,'DESC_ALT'+(row-2),'');put(s,'DESC_WIND'+(row-2),'');}else put(s,k,'');
+   s.scratch='';s.message='';return true;
+  }
+  if(value===undefined)return invalid();
+  put(s,k,value);s.scratch='';s.message='';return true;
+ }
+ return Object.freeze({view,invoke,altitude,wind,normalize});
+});
