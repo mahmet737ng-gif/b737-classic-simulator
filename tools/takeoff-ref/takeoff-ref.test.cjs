@@ -78,3 +78,32 @@ entry('DELETE','R1');capt.publish();
 assert.equal(tape.getView('CAPT').marks.v1Kt,null);
 assert(paint>0);
 console.log('PASS TAKEOFF REF selected/cleared, shared V1, FCOM green on/off-scale marks');
+
+tape.observe('FO',{type:'FAILURES',v1:false});
+entry('138','R1');capt.publish();
+let ms=2;
+function cuesAt(seat,cas){
+ tape.observe(seat,{type:'ADC',valid:true,casKt:cas,timeMs:ms++,pressureAltitudeFt:0});
+ const green=[];
+ const ctx=new Proxy({},{
+  get(o,k){if(k==='fillText')return v=>{if(o.fillStyle===tape.COLOR.green)green.push(String(v));};return o[k]??(()=>{});}
+ });
+ tape.draw(ctx,tape.getView(seat));
+ return green;
+}
+for(const seat of ['CAPT','FO']){
+ assert.deepEqual(cuesAt(seat,137.9),['1']);
+ assert.deepEqual(cuesAt(seat,138),['1'],'V1 remains exactly at the selected speed');
+ assert.deepEqual(cuesAt(seat,138.01),[],'V1 disappears just after measured IAS passes it');
+ assert.deepEqual(cuesAt(seat,215),[],'no numeric V1 after falling off the bottom of the scale');
+ assert.deepEqual(cuesAt(seat,125),[],'V1 remains hidden if IAS falls later');
+ tape.observe(seat,{type:'ADC',valid:false});
+ assert.deepEqual(cuesAt(seat,130),[],'invalid samples do not rearm the cue');
+ assert.equal(tape.getState(seat).committedTakeoffV1Kt,138,'display does not erase the CDU value');
+}
+listeners['b737:flight-scenario-state']({detail:{airborne:false,phase:'LANDING_ROLL'}});
+for(const seat of ['CAPT','FO'])assert.deepEqual(cuesAt(seat,30),[],'landing roll does not rearm the takeoff cue');
+listeners['b737:flight-scenario-state']({detail:{airborne:false,phase:'GROUND_READY'}});
+for(const seat of ['CAPT','FO'])assert.deepEqual(cuesAt(seat,30),['V1','138'],'new ground-ready run rearms same selected V1');
+assert.equal(cdu.active.V1,'138');
+console.log('PASS both tapes remove V1 past crossing and rearm only for a new selection or ground-ready run');

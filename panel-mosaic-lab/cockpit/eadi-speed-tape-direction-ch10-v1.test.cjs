@@ -25,13 +25,13 @@ assert.equal(Tape.TAPE.pxPerKt,5.2);
 const y=Tape.TAPE.centerY;
 function magnified(ias,reference,seat='CAPT'){
  const calls=[],rects=[],fills=[],stack=[];
- let current=null,clip=null;
+ let current=[],clip=null;
  const ctx=new Proxy({},{
   get:(obj,k)=>{
    if(k==='save')return ()=>stack.push(clip);
    if(k==='restore')return ()=>{clip=stack.pop();};
-   if(k==='beginPath')return ()=>{current=null;};
-   if(k==='rect')return (...r)=>{current=r;};
+   if(k==='beginPath')return ()=>{current=[];};
+   if(k==='rect')return (...r)=>{current.push(r);};
    if(k==='clip')return ()=>{clip=current;rects.push(current);};
    if(k==='fill')return ()=>fills.push(obj.fillStyle);
    if(k==='fillText')return (value,x,y)=>calls.push({value:String(value),x,y,size:Number(obj.font?.match(/(\d+)px/)?.[1]),align:obj.textAlign,clip});
@@ -53,13 +53,20 @@ for(const seat of ['CAPT','FO'])for(const reference of [true,false]){
   assert.ok(frame.digits.every(d=>d.y===y&&d.align==='center'));
   assert.ok(frame.fills.includes(Tape.COLOR.black),'opaque mask');
   for(const d of frame.digits){
-   const [x,top,w,h]=d.clip;
+   assert.equal(d.clip.length,1);
+   const [[x,top,w,h]]=d.clip;
    assert.equal(h,36);assert.equal(top,y-18);
    assert.ok(d.x-x>=w/2-.001&&x+w-d.x>=w/2-.001);
    // Both the reference stroke and the standard font fit the centered column.
    assert.ok(w>=24,'individual drum cannot crop a centered digit');
   }
-  assert.ok(frame.scale.every(d=>Math.abs(d.y-y)>(reference?52:50.5)),'no clipped tape numeral leaking around the window');
+  const half=reference?36:33.5;
+  if(ias%20===0)assert.ok(frame.scale.some(d=>d.y===y),'center label remains submitted to the clip');
+  for(const d of frame.scale){
+   assert.equal(d.clip.length,2,'scale clips outside both exact sides of window');
+   assert.equal(d.clip[0][1]+d.clip[0][3],y-half);
+   assert.equal(d.clip[1][1],y+half);
+  }
  }
  assert.deepEqual(digits(193.5).map(d=>[d.value,d.y-y]),[['1',0],['9',0],['3',17],['4',-17]]);
  assert.deepEqual(digits(179.5).map(d=>[d.value,d.y-y]),[['1',0],['7',17],['8',-17],['9',17],['0',-17]]);

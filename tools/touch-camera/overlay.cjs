@@ -56,7 +56,7 @@ function install({bytes,root,release}){
   const source=fs.readFileSync(path.join(root,rel),'utf8');
   // The flight-phase connector closes over new helpers, so transplant
   // its entire UMD module rather than splicing the connector into old code.
-  if(source.includes(' return Object.freeze({INPUTS,project,connect,initialPhase,advancePhase});')){
+  if(/ return Object\.freeze\(\{INPUTS,project,connect,initialPhase,advancePhase(?:,planKey,accuracy,pageInputs)?\}\);/.test(source)){
    if(!fmc.includes(end)||!source.includes('root.B737AvionicsFmcComputerV1=api')||
       !source.includes('const initialPhase=')||!source.includes('function advancePhase('))
     throw Error('Unexpected FMC flight-phase module shape');

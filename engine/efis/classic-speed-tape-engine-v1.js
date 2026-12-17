@@ -40,6 +40,9 @@
  const required=(v,lo,hi,name)=>{if(!isNum(v)||v<lo||v>hi)throw Error('INVALID_'+name);return v;};
  const optional=(v,lo,hi,name)=>v===null?null:required(v,lo,hi,name);
  const within=(v)=>isNum(v)&&v>=0&&v<=600;
+ const takeoffV1=s=>Object.hasOwn(s,'committedTakeoffV1Kt')?s.committedTakeoffV1Kt:
+  s.fmc.valid&&within(s.fmc.v1Kt)?s.fmc.v1Kt:null;
+ const displayCasValid=s=>['VALID','TRAINING'].includes(s.adc.quality)&&!s.failures.speed&&within(s.adc.casKt);
  // Smooth short-interval ADC derivatives to avoid tape-trend jitter from
  // sampling cadence. A real abrupt, physically implausible jump is a new
  // observation baseline, not a 10-second acceleration prediction.
@@ -64,6 +67,7 @@
    config:{flapsPosition:null,gearExtended:null,gearState:null,inFlight:null,phase:null,flapsRetracting:null},
    limits:{valid:false,...blankFields(LIMIT_KEYS)},
    trainingFlap:null,trainingGear:null,trainingManeuver:null,
+   passedV1Kt:null,takeoffGroundReady:null,
    failures:{speed:false,selectedSpeed:false,v1:false,speedLimit:false,mach:false}};
  }
  function transition(old,event){
@@ -127,6 +131,9 @@
     vnavCommandCasKt:e.powered===true&&e.vnavCommandCasKt!=null?
      required(e.vnavCommandCasKt,40,420,'VNAV_CAS'):null,
     speedDisplayMode:e.speedDisplayMode,source:'MCP'};
+  }else if(e.type==='TAKEOFF_CUE_PHASE'){
+   if(![true,false,null].includes(e.groundReady))throw Error('INVALID_TAKEOFF_CUE_PHASE');
+   s.takeoffGroundReady=e.groundReady;
   }else if(e.type==='FMC_TAKEOFF_REFERENCE'){
    s.committedTakeoffV1Kt=e.v1Kt==null?null:required(e.v1Kt,40,399,'FMC_TAKEOFF_V1');
   }else if(e.type==='FMC'){
@@ -220,6 +227,16 @@
     }
    }
   }else throw Error('UNKNOWN_TAPE_EVENT_'+e.type);
+  // A passed reference stays hidden through deceleration and brief ADC/FMC
+  // dropout. Rearm on a new selection or on confirmed low-speed ground.
+  // This is a display latch: it never changes the CDU's committed V1.
+  const selectedV1=takeoffV1(s);
+  if(selectedV1!==null&&s.passedV1Kt!==selectedV1)s.passedV1Kt=null;
+  if(displayCasValid(s)){
+   const groundReady=s.takeoffGroundReady??(s.config.inFlight===false&&s.config.phase==='GROUND');
+   if(groundReady&&s.adc.casKt<=45)s.passedV1Kt=null;
+   if(selectedV1!==null&&s.adc.casKt>selectedV1)s.passedV1Kt=selectedV1;
+  }
   s.revision+=1;return s;
  }
  function trainingManeuverCues(input){
@@ -234,7 +251,7 @@
  }
  function view(s){
   if(s?.schema!==SCHEMA)throw Error('INVALID_TAPE_STATE');
-  const adcValid=['VALID','TRAINING'].includes(s.adc.quality)&&!s.failures.speed&&within(s.adc.casKt);
+  const adcValid=displayCasValid(s);
   const cas=adcValid?s.adc.casKt:null;
   // FCOM 10.40.6: ADC display defaults to 45 kt at low IAS.
   // Actual CAS remains unchanged, but presentation is clamped and magnified.
@@ -315,8 +332,9 @@
   const verifiedRetract=config.inFlight===true&&config.flapsPosition!==null&&config.flapsPosition>0&&
    ['TAKEOFF','CLIMB','GO_AROUND'].includes(config.phase)?lim.flapRetractionKt:null;
   const estimated=adcValid&&!s.failures.speedLimit?trainingManeuverCues(s.trainingManeuver):null;
+  const selectedV1=takeoffV1(s);
   const marks={
-   v1Kt:s.failures.v1?null:Object.hasOwn(s,'committedTakeoffV1Kt')?s.committedTakeoffV1Kt:reference('v1Kt'),
+   v1Kt:selectedV1===null||s.failures.v1||s.passedV1Kt===selectedV1||(cas!==null&&cas>selectedV1)?null:selectedV1,
    vrKt:reference('vrKt'),vrefKt:reference('selectedVrefKt'),
    flapsUpKt:verifiedClean??(verifiedRetract==null?estimated?.flapsUpKt??null:null),
    retractKt:verifiedRetract??(verifiedClean==null?estimated?.retractKt??null:null),

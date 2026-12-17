@@ -62,6 +62,7 @@
   ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(value),x,y);
  }
  function yFor(speed,view){return TAPE.centerY-(speed-view.tapeCenterKt)*TAPE.pxPerKt;}
+ const magnifierHalfHeight=ref=>ref?36:33.5;
  function visible(y,padding=0){return y>=TAPE.top+padding&&y<=TAPE.bottom-padding;}
  function stripe(ctx,x,y,w,h){
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -104,7 +105,7 @@
  // numerals appear only as clipped transitional fragments during a roll.
  function magnifiedDigits(ctx,view,write,ref){
   const y=TAPE.centerY,x=ref?99:91,edge=ref?TAPE.axis-19:TAPE.axis,
-   tip=ref?TAPE.axis:TAPE.axis+14,h=ref?36:33.5,
+   tip=ref?TAPE.axis:TAPE.axis+14,h=magnifierHalfHeight(ref),
    top=y-h,bottom=y+h,arrow=ref?13:10;
   ctx.save();ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(edge,top);
   ctx.lineTo(edge,y-arrow);ctx.lineTo(tip,y);ctx.lineTo(edge,y+arrow);
@@ -203,13 +204,24 @@
    if(k<low-3||k>high+3)continue;
    const y=yFor(k,view);
    segment(ctx,TAPE.axis-(ref?18:k%20===0?31:17),y,TAPE.axis,y,COLOR.white,ref?3.3:2.6);
-   // Suppress the entire scale label if its ink would intersect the opaque
-   // magnifier. Otherwise a cut-off 180/200 can peek above or below the box.
-   const obscured=(view.rollingDigitsVisible||view.lowSpeedDefault)&&
-    Math.abs(y-TAPE.centerY)<=(ref?36+16:33.5+17);
-   if(k%20===0&&!obscured&&!(view.lowSpeedDefault&&k===40))
-     write(k,TAPE.axis-(ref?26:40),y,COLOR.white,ref?40:30,'right');
   }
+  // The moving tape is behind the magnifier: crop the ink at its exact
+  // edges rather than swapping entire labels on/off based on their baseline.
+  // Use one union clip, so both standard and reference glyphs reveal a row
+  // of ink at a time in either direction, without touching the drum itself.
+  const magnified=view.rollingDigitsVisible||view.lowSpeedDefault;
+  ctx.save();
+  if(magnified){
+   const h=magnifierHalfHeight(ref),top=TAPE.top-2,bottom=TAPE.bottom+2,w=TAPE.right-TAPE.left;
+   ctx.beginPath();
+   ctx.rect(TAPE.left,top,w,TAPE.centerY-h-top);
+   ctx.rect(TAPE.left,TAPE.centerY+h,w,bottom-TAPE.centerY-h);
+   ctx.clip();
+  }
+  for(let k=40;k<=420;k+=20)
+   if(k>=low-8&&k<=high+8&&!(view.lowSpeedDefault&&k===40))
+    write(k,TAPE.axis-(ref?26:40),yFor(k,view),COLOR.white,ref?40:30,'right');
+  ctx.restore();
   segment(ctx,TAPE.axis,TAPE.top,TAPE.axis,TAPE.bottom,'#e5e9e9',2.5);
   if(ref)for(const y of [TAPE.top,TAPE.bottom])segment(ctx,87,y,242,y,COLOR.white,3);
   const m=view.marks;
@@ -301,7 +313,7 @@
     write(String(Math.round(k)),TAPE.axis+51,y,COLOR.magenta,23,'right');
    }
   }
-  if(view.rollingDigitsVisible||view.lowSpeedDefault)magnifiedDigits(ctx,view,write,ref);
+  if(magnified)magnifiedDigits(ctx,view,write,ref);
   if(view.flags.SEL_SPD_INOP)write('SEL SPD',TAPE.axis-7,TAPE.top+45,COLOR.yellow,17,'right');
   if(view.flags.V1_INOP)write('V1',TAPE.axis+30,TAPE.top+46,COLOR.yellow,18,'left');
   if(view.flags.SPD_LIM)write('SPD LIM',TAPE.axis+38,TAPE.bottom-22,COLOR.yellow,17,'right');
@@ -475,15 +487,22 @@
    cueSignature=signature;
    for(const seat of ['CAPT','FO'])dispatch(seat,event);
   };
+  function syncTakeoffGround(scenario){
+   const groundReady=typeof scenario?.airborne==='boolean'?
+    scenario.phase==='GROUND_READY'&&scenario.airborne===false:null;
+   for(const seat of ['CAPT','FO'])dispatch(seat,{type:'TAKEOFF_CUE_PHASE',groundReady});
+  }
   const scenarioApi=root.B737UnifiedFlightScenarioV1;
   const fromLive=()=>updateManeuverCues(root.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.active===true?
    root.B737UnifiedFlightScenarioV1.getState?.():null,root.B737UnifiedTOGACh4V1?.getState?.());
-  root.addEventListener('b737:flight-scenario-state',e=>
-   updateManeuverCues(e.detail,root.B737UnifiedTOGACh4V1?.getState?.()));
-  root.addEventListener('b737:flight-scenario-stopped',()=>updateManeuverCues(null));
+  root.addEventListener('b737:flight-scenario-state',e=>{
+   syncTakeoffGround(e.detail);
+   updateManeuverCues(e.detail,root.B737UnifiedTOGACh4V1?.getState?.());
+  });
+  root.addEventListener('b737:flight-scenario-stopped',()=>{syncTakeoffGround(null);updateManeuverCues(null);});
   root.addEventListener('b737:toga-mode',e=>{receiveToga(e.detail);fromLive();});
   root.document?.addEventListener?.('b737:speedbrake-position',fromLive);
-  if(scenarioApi?.getDiagnostics?.()?.active===true)fromLive();
+  if(scenarioApi?.getDiagnostics?.()?.active===true){syncTakeoffGround(scenarioApi.getState?.());fromLive();}
   root.addEventListener('b737:flight-scenario-stopped',()=>receiveToga(null));
   receiveToga(root.B737UnifiedTOGACh4V1?.getState?.());
   root.addEventListener('b737:mcp-afds-state',syncMcp);
