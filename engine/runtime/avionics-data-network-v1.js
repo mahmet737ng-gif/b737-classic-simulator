@@ -33,6 +33,7 @@
   'navigation.ils1':{owner:'ILS',ttl:2000},'navigation.ils2':{owner:'ILS',ttl:2000},
   'airdata.radioAltitude1':{owner:'RADIO_ALTIMETER',ttl:2000},'airdata.radioAltitude2':{owner:'RADIO_ALTIMETER',ttl:2000},
   'afds.director1':{owner:'FCC',ttl:1500},'afds.director2':{owner:'FCC',ttl:1500},
+  'fmc.guidance':{owner:'FCC',ttl:2000},
   'datalink.acars':{owner:'ACARS',ttl:60000},
   'cb.observations':{owner:'CB',ttl:3000},
   'fmc.computed':{owner:'FMC',ttl:2000}

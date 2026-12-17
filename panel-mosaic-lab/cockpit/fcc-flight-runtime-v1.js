@@ -23,31 +23,88 @@
  const mcp=()=>win.B737McpAFDSBridgeV1?.getOutput?.()||null;
  const flight=()=>isActive()?win.B737UnifiedFlightScenarioV1?.getState?.():null;
  const finiteNumber=Number.isFinite;
- function navInput(frame,output=mcp()){
-  const field=win.B737WMM2025V1?.evaluate?.({lat:frame?.lat,lon:frame?.lon,
-   altitudeFt:frame?.altitudeFt});
+ // The radio/ILS consumer cannot advance the FMC sequencer. Only the FCC
+ // flight-evaluation path evaluates it and publishes one expiring record.
+ function radioInput(frame,output=mcp()){
+  const field=win.B737WMM2025V1?.evaluate?.({lat:frame?.lat,lon:frame?.lon,altitudeFt:frame?.altitudeFt});
   const variation=field?.valid===true?field.declinationDeg:null;
   const net=win.B737UnifiedAvionicsNetworkV1,snap={};
   for(const topic of ['navigation.ils1','navigation.ils2','navigation.vor1','navigation.vor2'])
    snap[topic]=net?.getSignal?.(topic)||null;
-  const radio=win.B737ClassicILSApproachCH4V1?.evaluate?.({
-   output,flight:frame,snapshot:snap,declinationDeg:variation})||null;
+  const radio=win.B737ClassicILSApproachCH4V1?.evaluate?.({output,flight:frame,snapshot:snap,declinationDeg:variation})||null;
+  return {radio,variation,field};
+ }
+ let sampleKey='',sampleAt=0,sampleCache=null;
+ function navInput(frame,output=mcp()){
+  const {radio,variation,field}=radioInput(frame,output);
   const t=win.B737UnifiedTOGACh4V1?.getState?.();
   const togaActive=output?.togaActive===true&&(t?.phase==='TO'||t?.phase==='GA');
-  const computed=net?.getSignal?.('fmc.computed');const value=computed?.quality==='VALID'?computed.value:null;
+  const net=win.B737UnifiedAvionicsNetworkV1;
+  const read=k=>{const r=net?.getSignal?.(k);return r?.quality==='VALID'?r:null;};
+  const value=read('fmc.computed')?.value;
+  const session=win.B737UnifiedFmc?.snapshot?.()??sessionCache;
+  const source=win.B737CduSgRouteV1?.snapshot?.()??sourceCache;
+  attachFmc();
+  const power=value?.operational===true&&value.failed!==true;
+  const fix=value?.position,hasFix=fix?.quality==='VALID'&&finiteNumber(fix.latitudeDeg)&&finiteNumber(fix.longitudeDeg);
+  const adc=value?.airData,adcValid=adc?.quality==='VALID'&&finiteNumber(adc.pressureAltitudeFt)&&finiteNumber(adc.casKt);
+  const ground=read('aircraft.airground')?.value?.onGround;
+  const ra=read('airdata.radioAltitude1')?.value?.heightFt??read('airdata.radioAltitude2')?.value?.heightFt;
+  const activeScenario=!!frame&&isActive();
+  const heading=frame?.trueHeadingDeg??read('irs.left')?.value?.headingDeg??read('irs.right')?.value?.headingDeg;
+  // Only for the advisory ground profile, verified ECU field elevation may
+  // substitute for missing ADC. It must never authorize VNAV or AFDS motion.
+  const preview=!activeScenario&&ground===true&&hasFix&&finiteNumber(value?.trainingFlightContext?.pressureAltitudeFt??adc?.pressureAltitudeFt);
+  const f=(activeScenario||preview)&&hasFix?{...(frame||{}),lat:fix.latitudeDeg,lon:fix.longitudeDeg,
+   altitudeFt:adcValid?adc.pressureAltitudeFt:activeScenario?frame.altitudeFt:(value?.trainingFlightContext?.pressureAltitudeFt??adc?.pressureAltitudeFt),
+   iasKt:adcValid?adc.casKt:activeScenario?frame.iasKt:0,radioAltitudeFt:finiteNumber(ra)?ra:null,
+   trueHeadingDeg:finiteNumber(heading)?heading:preview?0:null,airborne:activeScenario?frame.airborne:false,
+   gsKt:value.motion?.gsKt??frame?.gsKt??0}:frame;
   const engineValues=win.B737ISNCockpitV1?.getPropulsionSnapshot?.()?.engines;
   const running=Object.values(engineValues||{}).filter(x=>x?.running===true),idle=running.length>0&&running.every(x=>finiteNumber(x.throttle)&&x.throttle<=.06);
   const limit=win.B737ManualN1LiveV1?.getState?.(),n1Ready=[1,2].every(n=>limit?.[n]?.automaticSource==='FMC'&&finiteNumber(limit[n].automaticPct));
-  attachFmc();
-  const sample=fmcTrainer&&frame&&isActive()?fmcTrainer.evaluate(win.B737UnifiedFmc?.snapshot?.()??sessionCache,win.B737CduSgRouteV1?.snapshot?.()??sourceCache,frame,output,{power:value?.operational===true&&value.failed!==true,positionValid:value?.position?.quality==='VALID',variation,variationAt:p=>{const w=win.B737WMM2025V1?.evaluate?.({lat:p.lat,lon:p.lon,altitudeFt:0});return w?.valid===true?w.declinationDeg:null;},n1Ready,idle,engines:frame.airborne===true&&Object.keys(engineValues||{}).length===2?running.length:2,failedSide:win.B737QrhOeiV1?.failedSide({engines:engineValues},frame.airborne===true)??null,utcMs:net?.getSignal?.('clock.utc')?.quality==='VALID'?net.getSignal('clock.utc').value?.epochMs:null,fuelFlowKgHr:(()=>{const a=[1,2].map(n=>net?.getSignal?.('propulsion.engine'+n));return a.every(x=>x?.quality==='VALID'&&finiteNumber(x.value?.fuelFlowKgHr))?a.reduce((sum,x)=>sum+x.value.fuelFlowKgHr,0):null;})(),fuelKg:value?.fuel?.quality==='VALID'?value.fuel.totalKg:null}):{fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false};
-  lastFmc={...sample,position:frame&&sample.fmcTrackValid?{lat:frame.lat,lon:frame.lon}:null,observedAtMs:Date.now()};
-  if(sample.holdExited?.expected)win.B737UnifiedFmc?.completeHold?.(sample.holdExited);
+  const engineSignals=[1,2].map(n=>read('propulsion.engine'+n)?.value);
+  const engineCount=activeScenario&&frame.airborne===true?engineSignals.every(x=>typeof x?.running==='boolean')?engineSignals.filter(x=>x.running).length:null:2;
+  const ai=read('antiice.state')?.value;
+  const engineAI=ai&&typeof ai.engineAntiIce?.engine1==='boolean'&&typeof ai.engineAntiIce?.engine2==='boolean'?ai.engineAntiIce.engine1||ai.engineAntiIce.engine2:null;
+  const wingAI=typeof ai?.wingAntiIce==='boolean'?ai.wingAntiIce:null;
+  const utc=read('clock.utc')?.value?.epochMs??null;
+  const fuelKg=value?.fuel?.quality==='VALID'?value.fuel.totalKg:null;
+  const planKey=win.B737AvionicsFmcComputerV1?.planKey?.(session);
+  const posField=win.B737WMM2025V1?.evaluate?.({lat:f?.lat,lon:f?.lon,altitudeFt:f?.altitudeFt});
+  const navVariation=posField?.valid===true?posField.declinationDeg:variation;
+  const accuracy=win.B737AvionicsFmcComputerV1?.accuracy;
+  const conditions={power,positionValid:hasFix,adcValid,variation:navVariation,variationAt:p=>{const w=win.B737WMM2025V1?.evaluate?.({lat:p.lat,lon:p.lon,altitudeFt:0});return w?.valid===true?w.declinationDeg:null;},
+   n1Ready,idle,engines:engineCount,engineAI,wingAI,
+   failedSide:win.B737QrhOeiV1?.failedSide({engines:{engine1:engineSignals[0],engine2:engineSignals[1]}},f?.airborne===true)??null,
+   utcMs:utc,fuelFlowKgHr:engineSignals.every(x=>finiteNumber(x?.fuelFlowKgHr))?engineSignals.reduce((sum,x)=>sum+x.fuelFlowKgHr,0):null,fuelKg};
+  const key=JSON.stringify([planKey,source?.activeRevision??source?.revision,source?.connected,
+   activeScenario,preview,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.gsKt,
+   output?.values?.altitude,output?.modes?.vertical,n1Ready,idle,engineCount,engineAI,wingAI,fuelKg,value?.navigationAccuracy?.anpNm,Math.floor((utc??0)/1000)]);
+  let sample;
+  if(sampleCache&&key===sampleKey&&Date.now()-sampleAt<500)sample=sampleCache;
+  else{
+   sample=fmcTrainer&&(activeScenario||preview)?fmcTrainer.evaluate(session,source,f,output,conditions):
+    {fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,reason:'NO_ACTIVE_SCENARIO'};
+   // ANP/RNP comes from the qualified position source, never XTK.
+   const navAcc=accuracy?.(session,sample.sequence,value?.flightPhase?.phase,ground,fix?.source?read(fix.source):null);
+   if(engineCount===null)sample={...sample,fmcVerticalValid:false,vnavEngage:false,verticalReason:'ENGINE_STATE_UNAVAILABLE'};
+   if(navAcc?.status==='EXCEEDED'||!activeScenario){
+    sample={...sample,fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,
+     reason:navAcc?.status==='EXCEEDED'?'UNABLE REQD NAV PERF-RNP':'GROUND_ADVISORY_ONLY'};
+   }
+   sampleCache=sample;sampleKey=key;sampleAt=Date.now();
+   lastFmc={...sample,position:hasFix?{lat:fix.latitudeDeg,lon:fix.longitudeDeg}:null,observedAtMs:sampleAt};
+   if(sample.holdExited?.expected)win.B737UnifiedFmc?.completeHold?.(sample.holdExited);
+   const p=directorPublisher();
+   if(p)try{p.publish('fmc.guidance',lastFmc,{quality:'VALID',origin:'TRAINING_SCENARIO'});}
+   catch(e){sourceError=String(e?.message||e);}
+  }
   return {...sample,
    courseTrackValid:radio?.courseTrackValid===true,courseDeg:radio?.courseDeg??null,
    glideValid:radio?.glideValid===true,gsVsFpm:radio?.gsVsFpm??null,
    togaActive,togaFdAutoPopUp:togaActive&&t.fdAutoPopUp===true,
-   togaPitchDeg:togaActive?t.fdPitchDeg:null,
-   togaTrackDeg:togaActive?t.fdRollTrackDeg:null,
+   togaPitchDeg:togaActive?t.fdPitchDeg:null,togaTrackDeg:togaActive?t.fdRollTrackDeg:null,
    togaVsFpm:togaActive?(t.singleEngine?1000:1500):null,
    radio,magneticVariationDeg:variation,magneticVariationSource:field?.source??null};
  }
@@ -226,6 +283,7 @@
  // Hydraulic, IRS and electrical protections apply during any powered A/P
  // session, not only when instructor flight dynamics is actively loaded.
  win.setInterval(()=>protectFlight(flight()),400);
+ win.setInterval(()=>{if(!isActive())refreshFmcGuidance(null);},1000);
  // Qualified scene telemetry shares the same MCP state as physical switches.
  // LVL CHG never derives climb/descent from the button alone; aircraft altitude
  // and observed engine idle establish A/T N1 versus RETARD -> ARM.
@@ -233,7 +291,7 @@
   const out=mcp(),bridge=win.B737McpAFDSBridgeV1;
   if(!bridge?.observeFlight||out?.power!==true)return;
   const to=win.B737UnifiedTOGACh4V1?.getState?.();
-  const radio=navInput(frame,out).radio;
+  const radio=radioInput(frame,out).radio;
   const insideTakeoff=to?.phase==='TO';
   if(frame.airborne===true&&wasAirborne===false&&insideTakeoff)liftoffAt=frame.elapsedSec;
   if(frame.airborne===false)liftoffAt=null;
@@ -279,7 +337,7 @@
  });
  win.addEventListener('b737:flight-scenario-loaded',()=>{liftoffAt=null;wasAirborne=false;win.B737McpAFDSBridgeV1?.resetFlightEvidence?.();});
  win.addEventListener('b737:flight-scenario-stopped',()=>{
-  releaseDirector();win.B737McpAFDSBridgeV1?.resetFlightEvidence?.();fcc=Guidance.createState();protect=Protection.initial();last=null;liftoffAt=null;wasAirborne=false;fmcTrainer?.reset();lastFmcSignature='';refreshFmcGuidance(null,true);
+  releaseDirector();win.B737McpAFDSBridgeV1?.resetFlightEvidence?.();fcc=Guidance.createState();protect=Protection.initial();last=null;liftoffAt=null;wasAirborne=false;fmcTrainer?.reset();sampleCache=null;sampleKey='';lastFmcSignature='';refreshFmcGuidance(null,true);
   directorServo={pitch:null,roll:null,lastMs:null};
  });
  win.addEventListener('b737:afds-hardware-disconnect',e=>{
@@ -308,13 +366,17 @@
    confirmedHardware('TOGA_BELOW_2000_RA',{touchdown:e.detail?.touchdown===true});
  });
  win.B737UnifiedFccFlightV1=Object.freeze({
-  VERSION,follow,refreshFmcGuidance:()=>refreshFmcGuidance(flight(),true),getFmcGuidance:()=>lastFmc?clone(lastFmc):null,
+  VERSION,follow,refreshFmcGuidance:()=>refreshFmcGuidance(flight(),true),getFmcGuidance:()=>{
+   const n=win.B737UnifiedAvionicsNetworkV1,raw=n?.getSignal?.('fmc.guidance'),f=n?.getSignal?.('fmc.computed');
+   const k=win.B737AvionicsFmcComputerV1?.planKey?.(win.B737UnifiedFmc?.snapshot?.());
+   return raw?.quality==='VALID'&&f?.quality==='VALID'&&f.value?.operational===true&&k&&raw.value?.sequence?.planKey===k&&f.value?.guidance?.sequence?.planKey===k?clone(raw.value):null;
+  },
   getDirector:seat=>{
    const key=String(seat).toUpperCase()==='FO'?'FO':'CAPT';
    if(!isActive()||!directorAtMs||performance.now()-directorAtMs>1500)return null;
    return liveDirector[key]?{...liveDirector[key]}:null;
   },
-  getILS:()=>navInput(flight(),mcp()).radio,
+  getILS:()=>radioInput(flight(),mcp()).radio,
   getRetardFeedback:()=>retardFeedback,
   getState:()=>({fcc:clone(fcc),protection:clone(protect),last:clone(last),
    lastDisengagement:lastAp?{...lastAp}:null,sourceError,faults:{...faults}}),

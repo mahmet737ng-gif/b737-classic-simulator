@@ -417,11 +417,11 @@
   if(number===3){
    rows[1]=pair('WIND',wind(f.motion?.windFromDeg,f.motion?.windKt),'SAT/ISA DEV',
     Number.isFinite(f.airData?.satC)?fixed(f.airData.satC)+'°C':'');
-   rows[2]=pair('XTK ERROR','','VERT DEV','');
+   rows[2]=pair('XTK ERROR',Number.isFinite(f.guidance?.activeLeg?.crossTrackNm)?Math.abs(f.guidance.activeLeg.crossTrackNm).toFixed(2)+(f.guidance.activeLeg.crossTrackNm<0?'R':'L')+'NM':'','VERT DEV',Number.isFinite(f.guidance?.vnavDeviationFt)?Math.round(f.guidance.vnavDeviationFt)+'FT':'');
    rows[3]=pair('','','TAS',Number.isFinite(f.airData?.tasKt)?fixed(f.airData.tasKt)+'KT':'');
    return {title:flight+'PROGRESS',number,count:3,rows};
   }
-  const from=p.from??{},active=p.active??{},next=p.next??{},dest=p.destination??{};
+  const from=f.sequence?.lastPassed??p.from??{},active=p.active??f.guidance?.activeLeg??{},next=p.next??{},dest=p.destination??{};
   const metrics=(x,time)=>[fixed(x.distanceNm),utc(time),mass(x.fuelKg)].filter(Boolean).join(' ');
   rows[0]=pair('FROM',from.ident||'','ALT  ATA  FUEL',
    [Number.isFinite(from.altitudeFt)?'FL'+Math.round(from.altitudeFt/100):'',utc(from.ata),mass(from.fuelKg)].filter(Boolean).join(' '));

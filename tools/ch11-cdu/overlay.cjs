@@ -36,11 +36,11 @@ function install({bytes,root}){
  html=html.replace(re,m=>'<script src="engine/ch11-performance-pages-v1.js?v=CH11-FORECAST-20261217"></script>'+m);
  bytes.set(stage,Buffer.from(html));
  const tele='panel-mosaic-lab/cockpit/cdu-fmc-telemetry-v1.js';
- let projection=bytes.get(tele).toString('utf8');
- projection=once(projection,'predictions:data.value.predictions,trainingPerformance:data.value.trainingPerformance,rta:data.value.rta,','predictions:data.value.predictions,trainingPerformance:data.value.trainingPerformance,flightPhase:data.value.flightPhase,rta:data.value.rta,');
- projection=once(projection,"'PROG2'","'PROG2','ENG_OUT','CRZ','CRZ_LRC','DES','DES_FORECAST'");
- projection=once(projection,'trainingPerformance:data.value.trainingPerformance,flightPhase:','trainingPerformance:data.value.trainingPerformance,engineOut:data.value.engineOut,flightPhase:');
- projection=once(projection,'predictions:data.value.predictions,','navigationAccuracy:data.value.failed!==true?data.value.navigationAccuracy:null,predictions:data.value.predictions,');
+ const projection=fs.readFileSync(path.join(root,tele),'utf8');
  new Function(projection);bytes.set(tele,Buffer.from(projection));
+ // The pinned PROGRESS 3 screen already reads the vertical forecast;
+ // the existing FCC now supplies measured cross-track and VNAV deviation.
+ route=once(route,"rows[2]=pair('XTK ERROR','','VERT DEV',","rows[2]=pair('XTK ERROR',Number.isFinite(f.guidance?.activeLeg?.crossTrackNm)?Math.abs(f.guidance.activeLeg.crossTrackNm).toFixed(2)+(f.guidance.activeLeg.crossTrackNm<0?'R':'L')+'NM':'','VERT DEV',");
+ new Function(route);bytes.set(owner,Buffer.from(route));
 }
 module.exports={install};

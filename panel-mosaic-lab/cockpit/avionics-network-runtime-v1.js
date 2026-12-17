@@ -129,18 +129,26 @@
    CDU_CAPT:s.power.CDU_CAPT,CDU_FO:s.power.CDU_FO,
    modeledSupply:mode==='NORMAL'?true:mode==='OFF'?false:null,trainingEfisSupply,failed:s.fmcFailure===true,
    verification:'INDIVIDUAL_FEEDS_AND_MRG_AGGREGATE'},'LIVE_SYSTEM');
-  const r=s.route;
-  if(r)send('CDU','crew.flightplan',{origin:r.origin||'',dest:r.dest||'',active:r.active===true,
+  const r=s.route,session=root.B737UnifiedFmc?.snapshot?.();
+  if(session?.active){
+   const a=session.active,matching=r?.origin===a.ORIGIN&&r?.dest===a.DEST;
+   send('CDU','crew.flightplan',{origin:a.ORIGIN||'',dest:a.DEST||'',active:session.routeActivated===true,
+    routeRevision:session.routeRevision??0,planKey:Computer.planKey(session),rnpManualNm:a.RNP_MANUAL_NM??null,
+    displayRoute:matching?r.displayRoute??null:null,legsVerified:matching&&r.legsVerified===true,
+    discontinuitiesUnknown:!matching||r.discontinuitiesUnknown!==false,routeSource:'DUAL_CDU_SHARED_SESSION',transactional:true},'CREW_ENTRY');
+  }else if(r)send('CDU','crew.flightplan',{origin:r.origin||'',dest:r.dest||'',active:r.active===true,
    displayRoute:r.displayRoute??null,legsVerified:r.legsVerified===true,discontinuitiesUnknown:r.discontinuitiesUnknown!==false,
-   routeSource:'DUAL_CDU_SHARED_SESSION',transactional:true},'CREW_ENTRY');
+   routeSource:'LEGACY_CDU_BRIDGE_OBSERVATION',transactional:true},'CREW_ENTRY');
  }
  function engine(sample){
   const e=sample.ecu();
   if(!e?.engines)return;
   for(const n of [1,2]){
    const v=e.engines['engine'+n];if(!v||typeof v!=='object')continue;
-   const running=typeof v.phase==='string'?v.phase==='RUNNING':null;
-   publishEvidence('ENGINE','propulsion.engine'+n,{phase:v.phase||null,running,n1Percent:v.n1Percent??null,
+   const observed=sample.propulsion()?.engines?.['engine'+n];
+   const phase=observed?.phase??v.phase??null;
+   const running=typeof observed?.running==='boolean'?observed.running:typeof phase==='string'?phase==='RUNNING':null;
+   publishEvidence('ENGINE','propulsion.engine'+n,{phase,running,flightFailure:observed?.flightFailure??null,n1Percent:observed?.n1Percent??v.n1Percent??null,
     n2Percent:v.n2Percent??null,egtC:v.egtC??null,fuelFlowKgHr:v.actualFuelFlowKgHr??null,
     indicatedFuelFlowKgHr:v.fuelFlowKgHr??null,fuelPathAvailable:bool(v.fuelPath?.available),
     startValveOpen:bool(v.startValveOpen),oilPressurePsi:v.oil?.pressurePsi??null,
@@ -185,6 +193,15 @@
     source:fuel?'ATA28_FUEL_SYSTEM_OWNER':'ISN_EVALUATED_PUMP_OUTPUT'},'TRAINING_SCENARIO');
  }
  function fuelQuantity(sample){
+  const reading=root.B737ISNCockpitV1?.getFuelQuantityIndications?.();
+  if(reading){
+   const ids=['main1','main2','center'],cb=root.B737UnifiedCB;
+   const available=reading.standbyAc===true&&cb?.available?.('fuel.quantityCommon')!==false&&
+    ids.every(k=>cb?.available?.('fuel.quantity.'+k)!==false&&Number.isFinite(reading.tanksKg?.[k])&&reading.tanksKg[k]>=0);
+   if(!available){publishEvidence('FUEL','fuel.quantity',{totalKg:null,source:'ATA28_QUANTITY_INDICATION_OWNER'},'INVALID','TRAINING_SCENARIO','QUANTITY_FEED_OR_CHANNEL_UNAVAILABLE');return;}
+   const tanksKg=Object.fromEntries(ids.map(k=>[k,reading.tanksKg[k]]));
+   send('FUEL','fuel.quantity',{totalKg:ids.reduce((sum,k)=>sum+tanksKg[k],0),tanksKg,source:'ATA28_QUANTITY_INDICATION_OWNER',trainingModel:true},'TRAINING_SCENARIO');return;
+  }
   const fuel=sample.ecu()?.fuel;
   const t=fuel?.tanksKg;
   if(!t||!['main1','main2','center'].every(k=>typeof t[k]==='number'&&Number.isFinite(t[k])&&t[k]>=0))return;
@@ -314,6 +331,7 @@
   refreshPending=false;
   const sample={
    ecu:once(snapshotFns.ecu),
+   propulsion:once(()=>root.B737ISNCockpitV1?.getPropulsionSnapshot?.()),
    pack:once(()=>root.B737ISNCockpitV1?.getState?.()),
    pneumatic:once(()=>root.B737ISNCockpitV1?.getPneumaticOutput?.()),
    scenario:once(()=>{
@@ -382,6 +400,10 @@
   root.addEventListener(event,scheduleRefresh);
  }
  root.addEventListener('b737:cockpit-mounted',refresh);
+ // Shared state changes settle immediately even when a CDU is on a different
+ // page or its iframe messages have not arrived yet.
+ const bindSession=()=>{if(!bindSession.bound&&root.B737UnifiedFmc?.subscribe){bindSession.bound=true;root.B737UnifiedFmc.subscribe(scheduleRefresh);}};
+ bindSession();root.addEventListener('b737:cockpit-mounted',bindSession);
  if(root.document?.readyState==='loading')root.document.addEventListener('DOMContentLoaded',refresh,{once:true});
  refresh();
  root.setInterval(refresh,250);

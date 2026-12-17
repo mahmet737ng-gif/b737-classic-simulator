@@ -25,11 +25,11 @@ test('only healthy, explicitly accurate position source can report ANP',()=>{
  };
  const project=()=>fmc.project({read:topic=>signals[topic]?
   {topic,quality:'VALID',origin:'TRAINING_SCENARIO',value:signals[topic]}:{topic,quality:'UNKNOWN',value:null}});
- assert.deepEqual(project().navigationAccuracy,{rnpNm:1,anpNm:null});
+ assert.deepEqual(project().navigationAccuracy,{rnpNm:1,anpNm:null,rnpSource:'TRAINING_PHASE_DEFAULT',anpSource:null,status:'UNKNOWN'});
  signals['navigation.gps1'].anpNm=.11;
- assert.deepEqual(project().navigationAccuracy,{rnpNm:1,anpNm:.11});
+ assert.deepEqual(project().navigationAccuracy,{rnpNm:1,anpNm:.11,rnpSource:'TRAINING_PHASE_DEFAULT',anpSource:'navigation.gps1',status:'WITHIN_RNP'});
  signals['navigation.gps1'].fixValid=false;
  assert.equal(project().navigationAccuracy.anpNm,null);
  signals['electrical.fmcFeeds'].failed=true;
- assert.deepEqual(project().navigationAccuracy,{rnpNm:null,anpNm:null});
+ assert.deepEqual(project().navigationAccuracy,{rnpNm:null,anpNm:null,status:'UNKNOWN'});
 });
