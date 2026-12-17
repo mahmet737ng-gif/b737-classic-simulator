@@ -52,11 +52,16 @@ test('BTI 6.3 makes one labelled simulation decision, highlights overlap and nev
  assert.ok(selectPlate(plates,specs[0],'coolBti'));
  assert.equal(chartSpecs(readCoolingBTI(tables,zones,v,3.2))[0].marks.length,1);
 });
-test('proof stops at unsupported adjustment or the suspect original reference without inventing downstream values',()=>{
- const ambiguous=calculateBrakeChain(core,audit,zones,v,{...x,mass_kg:60000,oat_c:40,corrected_kias:140,alt_ft:0});
- assert.equal(ambiguous.status,'NO_VERIFIED_REFERENCE_ENERGY');
- assert.equal(ambiguous.ground_min,undefined);
- assert.ok(chartSpecs(ambiguous)[0].marks.length);
+test('printed 28.9 is used as-is, highlighted on PDF 617, and passed to the next table',()=>{
+ const r=calculateBrakeChain(core,audit,zones,v,{...x,mass_kg:60000,oat_c:40,corrected_kias:140,alt_ft:0,taxi_miles:0,residual_million_ft_lb:0});
+ assert.equal(r.reference_million_ft_lb,28.9);
+ assert.equal(r.adjusted_million_ft_lb,28.9);
+ assert.equal(r.status,'FUSE_PLUG_MELT_ZONE');
+ assert.equal(r.ground_min,undefined);
+ assert.ok(chartSpecs(r)[0].marks.some(m=>m.label==='28.9 M ft·lb'));
+ assert.throws(()=>core.lookup(v,'brake_reference',{mass_kg:60000,oat_c:40,corrected_kias:140,alt_ft:2000}),/OUT_OF_RANGE/);
+});
+test('proof stops at unsupported adjustment without inventing downstream values',()=>{
  const one=calculateBrakeChain(core,audit,zones,v,{...x,reverse:'one'});
  assert.equal(one.reference_million_ft_lb,10);
  assert.equal(one.adjusted_million_ft_lb,undefined); assert.equal(one.ground_min,undefined);
