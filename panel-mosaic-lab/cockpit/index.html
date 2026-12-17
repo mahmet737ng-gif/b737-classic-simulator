@@ -72,11 +72,11 @@ window.B737UnifiedAssemblyPrefetch=gatewayBoot?.assembly
   .catch(error=>({error:String(error)}));
 </script>
 <!-- Start the shared ECU downloads before its ordered loader runs. -->
-<link rel="preload" as="script" href="../../engine/systems/pneumatics-v6.js?cb=CB-UNIFIED-0001&amp;v=AIRCON-FCOM-0001">
+<link rel="preload" as="script" href="../../engine/systems/pneumatics-v6.js?cb=CB-UNIFIED-0001&amp;v=AIRCON-FCOM-TAI-STATE-0001">
 <link rel="preload" as="script" href="../../engine/integration/isn-engine-apu-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
 <link rel="preload" as="script" href="../../engine/integration/isn-start-sequence-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
 <link rel="preload" as="script" href="../../engine/integration/isn-engine-start-dynamics-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
-<link rel="preload" as="script" href="../../engine/integration/isn-apu-start-chain-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001&amp;snapshot=0001">
+<link rel="preload" as="script" href="../../engine/integration/isn-apu-start-chain-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001&amp;snapshot=0001&amp;feedback=0001">
 <link rel="preload" as="script" href="../../engine/integration/isn-start-indications-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
 <link rel="preload" as="script" href="../../engine/integration/isn-fuel-shutoff-indicator-v1.js?cb=CB-UNIFIED-0001&amp;v=ELEC-LIVE-0001">
 <link rel="preload" as="script" href="../../engine/integration/isn-unified-control-router-v1.js?cb=CB-UNIFIED-0001&amp;v=ENGINE-START-ACK-0001">

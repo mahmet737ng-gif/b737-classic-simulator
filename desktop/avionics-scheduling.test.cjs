@@ -16,9 +16,11 @@ test('nested avionics events batch once; same-turn reads flush latest state imme
  const n=w.B737UnifiedAvionicsNetworkV1;reads=0;left=true;
  for(const type of ['b737:mcp-afds-state','b737:fmc-systems-state','b737:isn-start-indications'])w.dispatchEvent({type});
  assert.equal(tasks.length,1);assert.equal(reads,0);
- assert.equal(n.getSignal('afds.state').value.fdLeft,true);
+ assert.equal(n.getSignal('mcp.state').value.fdLeft,true);
+ assert.equal(n.getSignal('afds.state').value.director1,null,'FD switch selection cannot establish director activity without director output');
  const after=reads;assert.ok(after>0);tasks.shift()();assert.equal(reads,after,'Getter already flushed the pending turn');
- left=false;w.dispatchEvent({type:'b737:mcp-afds-state'});tasks.shift()();assert.equal(n.getSignal('afds.state').value.fdLeft,false);
+ left=false;w.dispatchEvent({type:'b737:mcp-afds-state'});tasks.shift()();assert.equal(n.getSignal('mcp.state').value.fdLeft,false);
+ assert.equal(n.getSignal('afds.state').value.director1,null);
 });
 test('unchanged feed does not repaint CDU; real feed changes and ready/reload handshake always deliver',()=>{
  const w=eventRoot(),sent=[],frames={};for(const seat of ['CAPT','FO'])frames['cduFrame'+seat]={contentWindow:{postMessage:packet=>sent.push(packet)}};
@@ -41,3 +43,4 @@ test('unchanged feed does not repaint CDU; real feed changes and ready/reload ha
  w.dispatchEvent(message);assert.equal(sent.length,4);assert.equal(sent[3].seat,'FO');
  w.dispatchEvent({...message,source:{}});assert.equal(sent.length,4,'Untrusted handshake must not trigger a resend');
 });
+
