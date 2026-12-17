@@ -45,6 +45,7 @@ try{
   const last=dist.length-1,total=dist[last];if(complete){cs[last].lo=Math.max(cs[last].lo,endFt);cs[last].hi=Math.min(cs[last].hi,endFt);}
   const up=makeCurve(provider?.climbAirNm,clamp(340/clamp(gw/55000,.7,1.5),220,460)),down=makeCurve(provider?.descentAirNm,350);
   const fallbackWind={from:windFromDeg,kt:windKt},hasDescentWinds=Array.isArray(o.descentWinds)&&o.descentWinds.length>0;
+  const cruiseWind=l=>f(l.cruiseWind?.from)&&f(l.cruiseWind?.kt)&&l.cruiseWind.from>=0&&l.cruiseWind.from<=360&&l.cruiseWind.kt>=0&&l.cruiseWind.kt<=250?l.cruiseWind:fallbackWind;
   const midWind=descentWind(o.descentWinds,(cap+(complete?endFt:0))/2,fallbackWind);
   const factor=(course,phase)=>phase==="DESCENT"&&hasDescentWinds?clamp(1-midWind.kt*Math.cos((midWind.from-course)*rad)/370,.5,1.7):provider?.windFactor(course,phase)??clamp(1-windKt*Math.cos((windFromDeg-course)*rad)/(phase==="CLIMB"?330:370),.5,1.7);
   const uf=legs.map(l=>factor(l.courseTrueDeg,"CLIMB")),df=legs.map(l=>factor(l.courseTrueDeg,"DESCENT"));
@@ -77,7 +78,7 @@ try{
     if(phase==="CRUISE"&&previousPhase==="CLIMB"&&!markers.tc&&cap>=crz-1)markers.tc=marker("T/C",x1,h1);
     if(phase==="DESCENT"&&seenCruise&&!markers.td)markers.td=marker("T/D",x1,h1);if(phase==="CRUISE")seenCruise=true;previousPhase=phase;
     const mass=Math.max(gw-fuelKg,gw-burn),restriction=cs[i],left=to-(x1+x2)/2,maxCas=restriction.speed!==null?Math.sqrt(restriction.speed**2+3500*left):null,cas=schedule(phase,mid,l.courseTrueDeg,mass,{speed:maxCas,mach:left<2?restriction.mach:null});
-    const w=phase==="DESCENT"?descentWind(o.descentWinds,mid,fallbackWind):fallbackWind;
+    const w=phase==="DESCENT"?descentWind(o.descentWinds,mid,fallbackWind):phase==="CRUISE"?cruiseWind(l):fallbackWind;
     const {tas,mach}=air(cas,mid,isa),head=w.kt*Math.cos((w.from-l.courseTrueDeg)*rad),crosswind=w.kt*Math.sin((w.from-l.courseTrueDeg)*rad),gs=Math.sqrt(Math.max(0,tas*tas-crosswind*crosswind))-head;
     if(!f(gs)||gs<=30||samples.length>15000)return {...base,quality:"UNAVAILABLE",reason:"WIND_SPEED_OR_SAMPLE_LIMIT",waypoints:[],profile:[],destination:null};
     const hours=dx/gs,external=o.fuelFlowAt?.(phase,mid,cas,mach,mass),tableFlow=provider?.fuelFlow(phase==="LEVEL"?"CRUISE":phase,mid,cas,mach,mass),flow=f(external)&&external>0?external:f(tableFlow?.kgHr)?tableFlow.kgHr:(phase==="CLIMB"?3800:phase==="DESCENT"?1250:2450+2*ci)*clamp(mass/55000,.7,1.5);
@@ -85,7 +86,7 @@ try{
     samples.push({distanceNm:x2,altitudeFt:h2,phase,gradientFtNm:grad,casKt:Math.round(cas),mach,tasKt:tas,gsKt:gs,fuelKg:Math.max(0,fuelKg-burn),elapsedSec:seconds,legIndex:l.index??i-1});
    }
    const ft=hi[i],cas=schedule(phase,ft,l.courseTrueDeg,Math.max(gw-fuelKg,gw-burn),cs[i]),spd=air(cas,ft,isa),etaMs=f(nowMs)?nowMs+seconds*1000:null;
-   const atWind=phase==='DESCENT'?descentWind(o.descentWinds,ft,fallbackWind):fallbackWind;
+   const atWind=phase==='DESCENT'?descentWind(o.descentWinds,ft,fallbackWind):phase==='CRUISE'?cruiseWind(l):fallbackWind;
    records.push({...l,index:l.index??i-1,distanceNm:to,phase,altitudeFt:Math.round(ft),predictedIasKt:Math.round(cas),predictedMach:spd.mach,speedMode:mode(phase,cas,ft,cs[i]),tasKt:spd.tas,etaMs,eta:utc(etaMs),fuelKg:Math.max(0,fuelKg-burn),grossWeightKg:Math.max(gw-fuelKg,gw-burn),speedRestrictionKt:cs[i].speed,forecastWindFromDeg:atWind.from,forecastWindKt:atWind.kt});
   }
   const remaining=fuelKg-burn,reserve=o.reservesKg,warnings=complete?[...(remaining<900?["INSUFFICIENT FUEL"]:[]),...(f(reserve)&&remaining<reserve?["USING RSV FUEL"]:[])]:[],destination=complete&&!advisory?{...records.at(-1),ident:dest,distanceNm:total}:null;
@@ -274,18 +275,22 @@ try{
   const cached=forecastCache.get(plan);if(cached?.key===key)return cached.value;
   const provider=globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt,engines:conditions.engines});
   let prev=frame,prevFt=frame.altitudeFt,complete=true,stopReason=null;const legs=[];
+  let cruiseWind=null;const uniqueId=id=>plan.legs.filter(l=>l.ident===id).length===1;
+  function updateCruiseWind(l){if(!l?.ident||!uniqueId(l.ident))return;const w=/^(\d{1,3})\/(\d{1,3})$/.exec(a['CRZ_WIND_AT_'+plan.origin+'_'+plan.dest+'_'+l.ident]||'');if(w&&+w[1]<=360&&+w[2]<=250)cruiseWind={from:+w[1]%360,kt:+w[2]};}
+  for(let j=0;j<index;j++)updateCruiseWind(plan.legs[j]);
   for(let j=index;j<plan.legs.length;j++){
    const l=plan.legs[j];if(l.type==='GAP'||l.hold){complete=false;stopReason=l.reason??(l.hold?'HOLD_DURATION_UNKNOWN':'ROUTE_DISCONTINUITY');break;}
    const point=l.type==='FIX'&&coord(l)?l:conditionalFix(prev,l,prevFt,d,conditions,provider);if(!coord(point)){complete=false;stopReason='UNRESOLVED_'+l.type;break;}
    const v=vec(prev,point),nm=point.estimated===true?point.distanceNm:length(v),course=point.estimated===true?point.courseTrueDeg:nm>.0001?bearing(v):norm(l.headingMag??frame.trueHeadingDeg??0);
    const al=l.altitude?String(l.altitude.ft)+(l.type==='ALTITUDE'?(l.climb?'A':'B'):l.altitude.restriction||''):'-----';
-   legs.push({ident:l.ident,index:j,segmentNm:nm,courseTrueDeg:course,constraint:l.constraintText??((l.speed??'----')+'/'+al),lat:point.lat,lon:point.lon,estimated:point.estimated===true});prev=point;
+   updateCruiseWind(l);
+   legs.push({cruiseWind,ident:l.ident,index:j,segmentNm:nm,courseTrueDeg:course,constraint:l.constraintText??((l.speed??'----')+'/'+al),lat:point.lat,lon:point.lon,estimated:point.estimated===true});prev=point;
    if(finite(l.altitude?.ft))prevFt=l.type==='ALTITUDE'?(l.climb?Math.max(prevFt,l.altitude.ft):Math.min(prevFt,l.altitude.ft)):l.altitude.ft;else prevFt=Math.min(d.crz,prevFt+nm*300);
   }
   if(!legs.length&&!(complete&&coord(plan.destinationPoint)))return {...empty,reason:stopReason??empty.reason};
   if(complete&&coord(plan.destinationPoint)){
    const v=vec(prev,plan.destinationPoint),nm=length(v);
-   if(nm>.01)legs.push({ident:plan.dest,index:plan.legs.length,segmentNm:nm,courseTrueDeg:bearing(v),lat:plan.destinationPoint.lat,lon:plan.destinationPoint.lon});
+   if(nm>.01)legs.push({cruiseWind,ident:plan.dest,index:plan.legs.length,segmentNm:nm,courseTrueDeg:bearing(v),lat:plan.destinationPoint.lat,lon:plan.destinationPoint.lon});
   }else {complete=false;stopReason=stopReason??'DESTINATION_COORDINATES_REQUIRED';}
   const airport=globalThis.B737FlightScenarioCoreV1?.AIRPORTS?.[plan.dest];
   const elevation=[plan.destinationPoint?.elevationFt,airport?.elevationFt,airport?.elevation,airport?.altitudeFt].find(finite);
@@ -309,7 +314,7 @@ try{
   if(seconds<=0||!b)return {wpt,targetMs:t,errorSec:(x.etaMs-t)/1000,toleranceSec:tol,status:'UNABLE RTA',targetKt:selected.targetKt};
   const travel=cas=>legs.reduce((sum,l)=>{
    const restricted=finite(l.speedRestrictionKt)?Math.min(cas,l.speedRestrictionKt):cas;
-   const wind=forecast.windKt*Math.cos(delta(l.courseTrueDeg,forecast.windFromDeg)*Math.PI/180);
+   const wind=(l.forecastWindKt??forecast.windKt)*Math.cos(delta(l.courseTrueDeg,l.forecastWindFromDeg??forecast.windFromDeg)*Math.PI/180);
    const gs=tasAtCas(restricted,frame.altitudeFt,forecast.isa)-wind;
    return gs>30?sum+l.segmentNm/gs*3600:Infinity;
   },0);

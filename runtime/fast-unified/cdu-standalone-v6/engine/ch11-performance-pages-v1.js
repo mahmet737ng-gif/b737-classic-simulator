@@ -119,5 +119,31 @@
   if(value===undefined)return invalid();
   put(s,k,value);s.scratch='';s.message='';return true;
  }
- return Object.freeze({view,invoke,altitude,wind,normalize});
+ function routeWindKey(s,id){
+  const a=s.active||{};
+  return /^[A-Z]{4}$/.test(a.ORIGIN||'')&&/^[A-Z]{4}$/.test(a.DEST||'')&&/^[A-Z0-9._-]{1,24}$/.test(id||'')?'CRZ_WIND_AT_'+a.ORIGIN+'_'+a.DEST+'_'+id:null;
+ }
+ function windModification(s){return Object.keys(s.pending||{}).some(k=>k.startsWith('CRZ_WIND_AT_'));}
+ function routeWind(s,all,leg,record){
+  if(!leg?.ident||!record||!['CRUISE'].includes(record.phase??record.flightPhase)||all.filter(x=>x.ident===leg.ident).length!==1)return null;
+  const key=routeWindKey(s,leg.ident);if(!key)return null;
+  const current=s.pending?.[key]??s.active?.[key]??'';
+  const i=all.indexOf(leg);let from=null;
+  for(let j=0;j<=i;j++){const k=routeWindKey(s,all[j]?.ident);if(k&&all.filter(x=>x.ident===all[j].ident).length===1){const w=wind(s.pending?.[k]??s.active?.[k]);if(w)from=w;}}
+  const fallback=wind(s.active?.CRZ_WIND)||{from:0,kt:0};
+  const predicted=finite(record.forecastWindFromDeg)&&finite(record.forecastWindKt)?{from:record.forecastWindFromDeg,kt:record.forecastWindKt}:null;
+  const w=from||(windModification(s)?fallback:predicted||fallback);
+  return {key,current,text:wd(w),manual:!!wind(current)};
+ }
+ function routeWindEdit(s,all,leg,record,core){
+  const v=routeWind(s,all,leg,record),p=s.fmcPageInputs?.trainingPerformance;
+  const good=s.routeActivated===true&&p?.quality==='TRAINING_ESTIMATE'&&p.origin===s.active?.ORIGIN&&p.dest===s.active?.DEST&&p.routeRevision===(s.routeRevision??0)&&!Object.keys(s.pending||{}).some(k=>!k.startsWith('CRZ_WIND_AT_'));
+  if(!good||!v){core.addMessage(s,'KEY INACTIVE');return true;}
+  const input=String(s.scratch||'').trim();
+  if(!input){s.scratch=v.current||v.text.replace('°','');return true;}
+  if(input==='DELETE'){put(s,v.key,'');s.scratch='';s.message='';return true;}
+  const w=wind(input);if(!w){core.addMessage(s,'INVALID ENTRY');return true;}
+  put(s,v.key,String(w.from).padStart(3,'0')+'/'+w.kt);s.scratch='';s.message='';return true;
+ }
+ return Object.freeze({view,invoke,altitude,wind,normalize,routeWindKey,routeWind,routeWindEdit,windModification});
 });
