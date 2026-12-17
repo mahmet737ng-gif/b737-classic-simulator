@@ -693,8 +693,8 @@ try{
   if(s.phase==='TAKEOFF'&&e.climbThrustSelected===true&&e.onGround===false)return set('CLIMB','CLIMB_THRUST_SELECTED');
   if(s.phase==='CLIMB'&&e.topOfClimb===true&&e.onGround===false)return set('CRUISE','TOP_OF_CLIMB');
   if(s.phase==='CRUISE'&&e.descentStarted===true&&e.onGround===false)return set('DESCENT','DESCENT_INITIATED');
-  if(s.phase==='DESCENT'&&e.approachEntry===true&&e.onGround===false)return set('APPROACH','SELECTED_APPROACH_ENTRY');
   if((s.phase==='APPROACH'||s.phase==='DESCENT')&&e.goAround===true&&e.onGround===false)return set('CLIMB','GO_AROUND_ACTIVE_CLIMB');
+  if(s.phase==='DESCENT'&&e.approachEntry===true&&e.onGround===false)return set('APPROACH','SELECTED_APPROACH_ENTRY');
   if(['CLIMB','CRUISE','DESCENT','APPROACH','TAKEOFF'].includes(s.phase)&&e.landed===true&&e.onGround===true)return set('FLIGHT_COMPLETE','LANDING_CONFIRMED');
   return s;
  }
@@ -842,7 +842,7 @@ try{
   }
   const unsub=network.subscribe('*',msg=>{if(msg.topic!=='fmc.computed')refresh();},{replay:false});
   refresh();
-  return Object.freeze({refresh,batch,getState:()=>copy(lastValue??project(network,phaseState)),disconnect:unsub});
+  return Object.freeze({refresh,batch,getState:()=>copy(refresh()??lastValue??project(network,phaseState)),disconnect:unsub});
  }
  return Object.freeze({INPUTS,project,connect,initialPhase,advancePhase});
 });

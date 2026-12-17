@@ -1,6 +1,6 @@
 {
   "schema": "b737-unified-fast-runtime/1",
-  "sourceCommit": "3a0ba95f335f811276eed41eb7d90e35315788d7",
+  "sourceCommit": "b346905184de31d96e63f55ddfec684a424a2973",
   "mainBefore": 336,
   "mainAfter": 108,
   "overheadBefore": 62,
@@ -8,7 +8,7 @@
   "files": [
     {
       "path": "panel-mosaic-lab/cockpit/index.html",
-      "sha256": "5896c5fb3f6da390af0af50c45fddf08debbe8425652007c4ab404f7997aac47"
+      "sha256": "12c6ff43e682ba9c8194cab40c2620297367c08ceabf38a3f549adfd32bad965"
     },
     {
       "path": "panel-mosaic-lab/cockpit/overhead-stage.html",
@@ -119,8 +119,8 @@
       "sha256": "b1771f97f24a6ce02e16399da6d63b08d70732e556437d20876657f85498a1ae"
     },
     {
-      "path": "panel-mosaic-lab/cockpit/desktop-bundle-78e140e7a6be3673.js",
-      "sha256": "78e140e7a6be36732c14b8f13ba50b78b5a2db6b1752475b34006d4705395e08"
+      "path": "panel-mosaic-lab/cockpit/desktop-bundle-7fd48f4d93671f59.js",
+      "sha256": "7fd48f4d93671f592b11f4181bc576eb2331652e6a684a4365cdafb16674cd46"
     },
     {
       "path": "engine/systems/desktop-bundle-18d585c6839bd074.js",
@@ -1878,9 +1878,9 @@
       "scope": "full module"
     },
     "engine/integration/avionics-fmc-computer-v1.js": {
-      "sha256": "c9a518d8c3b4b2df6a078c4e6b0a4a954ad9d17fdd5f7488f3fb772d5281470b",
+      "sha256": "35e7f102cda7ccd97ecd5adf8343e38f1ca663c629c879fc594242f6a6012b03",
       "copies": [
-        "panel-mosaic-lab/cockpit/desktop-bundle-78e140e7a6be3673.js"
+        "panel-mosaic-lab/cockpit/desktop-bundle-7fd48f4d93671f59.js"
       ],
       "scope": "full module"
     },
