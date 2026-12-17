@@ -1196,7 +1196,7 @@ try{
   const eo=win.B737QrhOeiV1,side=eo?.failedSide({engines:{engine1:engines[0],engine2:engines[1]}},state?.airborne===true);
   if(lastPropulsion.valid&&side&&Number.isFinite(state?.massKg)){
    const input=eo.flightInputs(win.B737UnifiedFmc?.snapshot?.(),state,win.B737UnifiedAvionicsNetworkV1);
-   const ctx=eo.runtimeContext(side,{...input,massKg:state.massKg});
+   const ctx=eo.runtimeContext(side,{...input,massKg:Number.isFinite(input.massKg)?input.massKg:state.massKg});
    lastPropulsion.oeiContext=ctx;
    const rating=Number(String(ctx.variant||'').split('@')[1]);if(Number.isFinite(rating))lastPropulsion.ratedThrustLbf=rating;
   }

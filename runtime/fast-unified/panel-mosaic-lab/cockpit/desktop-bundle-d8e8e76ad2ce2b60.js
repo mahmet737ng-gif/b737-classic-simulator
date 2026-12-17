@@ -1095,7 +1095,9 @@ try{
   const count=effective?effective.filter(e=>e.running).length:null;
   const gear=Number.isFinite(propulsion?.gearExtension)?clamp(propulsion.gearExtension,0,1):(state.gearExtension??(s.airborne?0:1));
   s.gearExtension=gear;
-  const mass=Number.isFinite(s.massKg)?s.massKg:54000;
+  const enteredMass=propulsion?.oeiContext?.massKg;
+  const mass=count===1&&Number.isFinite(enteredMass)&&enteredMass>=30000&&enteredMass<=75000?enteredMass:Number.isFinite(s.massKg)?s.massKg:54000;
+  if(count===1&&Number.isFinite(enteredMass)&&enteredMass>=30000&&enteredMass<=75000)s.massKg=mass;
   let densityRatio=Math.max(.20,Math.pow(Math.max(.25,1-6.87535e-6*Math.max(0,s.altitudeFt)),4.2561));
   let v=Math.max(s.iasKt*KT_TO_MPS/Math.sqrt(densityRatio),35);
   const q=.5*1.225*Math.pow(Math.max(s.iasKt*KT_TO_MPS,30),2);
