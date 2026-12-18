@@ -100,3 +100,36 @@ test('a change after steady ADC speed rolls instead of snapping because unchange
  assert.equal(track.sample(1050).value,199.5);
  assert.equal(track.sample(1200).value,200);
 });
+test('expired stationary ADC reconnects without changing IAS or borrowing the other seat',()=>{
+ delete require.cache[require.resolve('../../panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js')];
+ const live=require('../../panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js');
+ const engine=require('../../engine/efis/classic-speed-tape-engine-v1.js');
+ const {createNetwork}=require('../../engine/runtime/avionics-data-network-v1.js');
+ let now=Date.now()-4000;
+ const bus=createNetwork({now:()=>now}),owner=bus.producer('ADC'),events=new Map(),layers={};
+ const root={document:{addEventListener(){}},performance:{now:()=>now},B737ClassicSpeedTapeEngineV1:engine,
+  B737UnifiedAvionicsNetworkV1:{getSignal:bus.read},addEventListener:(name,fn)=>events.set(name,fn),
+  B737UnifiedEADIStage1:{registerLayer:(seat,_,fn)=>{layers[seat]=fn;return ()=>{};}}};
+ for(const n of [1,2])bus.subscribe('airdata.adc'+n,rec=>events.get('b737:avionics-data')?.({detail:rec}),{replay:false});
+ const publish=(n,cas,opts={})=>owner.publish('airdata.adc'+n,{casKt:cas,source:'FLIGHT_SCENARIO_V1_TRAINING',...opts},{origin:'SIMULATOR_TELEMETRY'});
+ live.bind(root);
+ publish(1,0);publish(2,144);
+ assert.equal(live.getView('CAPT').casKt,0);
+ assert.equal(live.getView('FO').casKt,144);
+ now+=2250;
+ assert.equal(bus.read('airdata.adc1').quality,'STALE');
+ // Simulate the tape's timeout while no publisher is delivering changes.
+ live.observeAdc('CAPT',bus.read('airdata.adc1'));
+ assert.equal(live.getView('CAPT').casKt,null);
+ const before=bus.getRevision();
+ publish(1,0);
+ assert.equal(bus.getRevision(),before+1,'STALE to VALID is an observation change, even when CAS is identical');
+ assert.equal(live.getRenderView('CAPT').casKt,0);
+ assert.equal(live.getRenderView('CAPT').lowSpeedDefault,true);
+ assert.equal(live.getRenderView('FO').casKt,null,'do not recover FO from Captain ADC');
+ now+=200;publish(1,0);
+ assert.equal(bus.getRevision(),before+1,'healthy repeated packets still avoid wasting paints');
+ publish(2,144);assert.equal(live.getRenderView('FO').casKt,144);
+ publish(2,144,{powered:false});assert.equal(live.getRenderView('FO').casKt,null);
+ assert.equal(live.getRenderView('FO').flags.SPD,true);
+});

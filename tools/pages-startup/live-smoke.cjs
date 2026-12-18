@@ -310,6 +310,24 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(speedDrum.frames[0],198);assert.equal(speedDrum.frames.at(-1),201);
    assert.ok(speedDrum.frames.every((n,i,a)=>i===0||n>a[i-1]));
    console.log('LIVE_UNIFIED_SMOOTH_SPEED_DRUM '+JSON.stringify(speedDrum));
+   await page.waitForFunction(()=>['CAPT','FO'].every(seat=>Number.isFinite(window.B737UnifiedSpeedTapeV1?.getView?.(seat)?.casKt)),null,{timeout:15000});
+   const tapeRecovery=await page.evaluate(()=>{
+    let now=100;const n=window.B737AvionicsDataNetworkV1.createNetwork({now:()=>now});
+    const p=n.producer('ADC');const notices=[];
+    n.subscribe('airdata.adc1',r=>notices.push(r.quality),{replay:false});
+    const same=()=>p.publish('airdata.adc1',{casKt:0},{origin:'SIMULATOR_TELEMETRY'});
+    same();now+=2100;const expired=n.read('airdata.adc1').quality;
+    const valid=same().quality;now+=100;same();
+    const visible=['CAPT','FO'].map(seat=>{
+     const v=window.B737UnifiedSpeedTapeV1.getView(seat);
+     const display=document.querySelector('[data-eadi-stage1-seat="'+seat+'"]');
+     return {seat,valid:Number.isFinite(v.casKt),powered:display?.dataset.eadiPower==='true'};
+    });
+    return {expired,valid,notices,visible};
+   });
+   assert.deepEqual(tapeRecovery,{expired:'STALE',valid:'VALID',notices:['VALID','VALID'],visible:[{seat:'CAPT',valid:true,powered:true},{seat:'FO',valid:true,powered:true}]});
+   console.log('LIVE_UNIFIED_SPEED_TAPE_SOURCE_RECOVERY '+JSON.stringify(tapeRecovery));
+
 
 
 

@@ -394,7 +394,7 @@
    if(states[seat].adc.quality==='VALID')dispatch(seat,{type:'ADC_TIMEOUT',nowMs:Date.now()});
    return false;
   }
-  if(signal.quality==='INVALID'||signal.value?.sensorValid===false){
+  if(signal.quality==='INVALID'||signal.value?.sensorValid===false||signal.value?.failed===true||signal.value?.powered===false){
    acceptedAdc[seat]=null;
    cancelExpiry(seat);dispatch(seat,{type:'ADC',valid:false});return true;
   }

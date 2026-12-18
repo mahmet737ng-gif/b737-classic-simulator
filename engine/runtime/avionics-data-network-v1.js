@@ -93,7 +93,11 @@
     const fingerprint=JSON.stringify([quality,origin,payload,reason]);
     const stamp=now();
     if(!Number.isFinite(stamp)||stamp<0)throw Error('INVALID_CLOCK');
-    if(old&&old.fingerprint===fingerprint){
+    // An air-data sample that becomes valid again after expiry must
+    // notify the subscribed instruments, even if its IAS is unchanged.
+    // Keep deduplication for healthy same-value heartbeats.
+    const reacquiredAdc=old&&(topic==='airdata.adc1'||topic==='airdata.adc2')&&expired(topic,old,stamp);
+    if(old&&old.fingerprint===fingerprint&&!reacquiredAdc){
      old.receivedAtMs=stamp;
      return read(topic);
     }
