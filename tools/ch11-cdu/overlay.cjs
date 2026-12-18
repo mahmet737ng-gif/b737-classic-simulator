@@ -18,11 +18,17 @@ function install({bytes,root}){
  bytes.set(appOwner,Buffer.from(appBundle));
  const source=fs.readFileSync(path.join(root,file),'utf8');new Function(source);
  bytes.set(file,Buffer.from(source));
- const coreFile='cdu-standalone-v6/engine/cdu-engine.js';let coreSource=String(bytes.get(coreFile));
+ const rteOrigin=require('./rte-origin-policy.cjs');
+ const promptOwner='cdu-standalone-v6/engine/prompt-policy-v1.js',staticOwner='cdu-standalone-v6/data/page-definitions.js';
+ bytes.set(promptOwner,Buffer.from(rteOrigin.prompt(String(bytes.get(promptOwner)))));
+ bytes.set(staticOwner,Buffer.from(rteOrigin.metadata(String(bytes.get(staticOwner)))));
+ const staticJson='cdu-standalone-v6/data/page-definitions.json';
+ if(bytes.has(staticJson))bytes.set(staticJson,Buffer.from(rteOrigin.metadata(String(bytes.get(staticJson)))));
+ const coreFile='cdu-standalone-v6/engine/cdu-engine.js';let coreSource=rteOrigin.core(String(bytes.get(coreFile)));
  coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;if(from==='NAV_DATA'&&page!==from)delete st.refNavSelection;st.page=page;st.message='';st.subpage=1;");
  coreSource=once(coreSource,"if(st.page==='PERF_LIMITS'&&key==='R6'){choose(st,pages,'PROG2');st.subpage=2;return;}","if(st.page==='PERF_LIMITS'&&key==='R6'){choose(st,pages,'PROG2');st.subpage=3;return;}");
  new Function(coreSource);bytes.set(coreFile,Buffer.from(coreSource));
- let route=bytes.get(owner).toString('utf8');
+ let route=rteOrigin.route(bytes.get(owner).toString('utf8'));
  route=once(route,' function invoke(s,pages,key,core){',' function invoke(s,pages,key,core){\n  if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;');
  route=once(route,' function view(s){',' function view(s){\n  const performance=root?.CDU_CH11_PERFORMANCE_PAGES?.view(s);if(performance)return performance;');
  // FCOM SP.11.20 / 11.41.35–36: ordinary progress detail precedes RTA page 3.

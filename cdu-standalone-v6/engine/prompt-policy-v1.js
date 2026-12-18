@@ -11,7 +11,7 @@
  'use strict';
  const VERSION='CDU-PROMPT-SEMANTICS-20261031-01';
  const REQUIRED=Object.freeze({
-  RTE:['ORIGIN','DEST'],
+  RTE:['DEST'],
   POS_INIT:['IRS_POS'],
   PERF_INIT:['CRZ_ALT','RESERVES','CI']
  });
@@ -26,6 +26,8 @@
  function mode(page,cell,reader){
   if(!cell||!cell.field)return 'NONE';
   const field=cell.field;
+  if(page==='RTE'&&field==='ORIGIN')return 'OPTIONAL';
+  if(page==='RTE'&&field==='DEST')return 'REQUIRED';
   if(page==='PERF_INIT'&&(field==='GW_CG'||field==='ZFW')){
    // One of GW or ZFW is needed. Neither is an independently compulsory
    // second entry once the other weight has been supplied.
@@ -37,7 +39,7 @@
   if(!cell?.field)return '';
   const value=get(reader,cell.field,page);
   if(value)return value;
-  const n=LENGTH[cell.format]||5;
+  const n=page==='RTE'&&cell.field==='ORIGIN'?5:LENGTH[cell.format]||5;
   const glyph=mode(page,cell,reader)==='REQUIRED'?'□':'-';
   return glyph.repeat(Math.min(n,11));
  }

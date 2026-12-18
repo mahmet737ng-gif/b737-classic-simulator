@@ -92,7 +92,7 @@ function field(st,cell){const f=cell.field; if(!f)return;
  if(st.scratch==='DELETE'){ if(Object.prototype.hasOwnProperty.call(st.pending,f)||st.active[f]){st.pending[f]='';} st.scratch='';st.message='';return; }
  if(!st.scratch){const existing=readValue(st,f);if(existing){st.scratch=String(existing)}else addMessage(st,'INVALID ENTRY');return;}
  const value=clean(st.scratch); if(!validate(cell.format,value)){addMessage(st,'INVALID ENTRY');return;} if(st.active[f]===value)delete st.pending[f];else st.pending[f]=value; st.scratch='';st.message=''; }
-function activateStagedRoute(st,pages){ if(!hasStagedRoute(st)){addMessage(st,'KEY INACTIVE'); return;} for(const [f,v] of Object.entries(st.stagedRoute)){ if((st.active[f]??'')!==v) st.pending[f]=v; }
+function activateStagedRoute(st,pages){ if(!validate('ICAO',readValue(st,'DEST','RTE'))){addMessage(st,'ENTER DESTINATION');return false;}  if(!hasStagedRoute(st)){addMessage(st,'KEY INACTIVE'); return;} for(const [f,v] of Object.entries(st.stagedRoute)){ if((st.active[f]??'')!==v) st.pending[f]=v; }
  st.stagedRoute={}; choose(st,pages,'ACTIVATE'); }
 function eraseRouteChanges(st,pages){ clearRoutePending(st); st.stagedRoute={}; st.scratch=''; st.message=''; choose(st,pages,'RTE'); }
 function selectDepArrAirport(st,pages,key){

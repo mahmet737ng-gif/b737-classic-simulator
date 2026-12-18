@@ -19,7 +19,8 @@ test('RTE header and VIA/TO use separate pages, including on a blank route',()=>
  const s=state();
  assert.equal(ui.view(s).title,'RTE');
  assert.equal(ui.view(s).count,2);
- assert.equal(ui.view(s).rows[0].valueL,'□□□□');
+ assert.equal(ui.view(s).rows[0].valueL,'-----');
+ assert.equal(ui.view(s).rows[0].valueR,'□□□□');
  assert.equal(ui.view(s).rows[5].valueR,'');
  type(s,'OIII','LSK_L1');type(s,'OIMM','LSK_R1');
  type(s,'IR123','LSK_R2');
@@ -143,4 +144,39 @@ test('DEP/ARR uses separately ordered source columns and L6/R6 prompts',async()=
  assert.equal(view.rows[5].valueR,'RTE>');
  assert.equal(api.beforeKey('CDU_CAPT_LSK_R6'),true);
  assert.equal(s.page,'RTE');
+});
+
+
+test('Unified RTE can activate a complete route without ORIGIN, never without DEST',()=>{
+ const s=state(),policy=require('../engine/prompt-policy-v1.js');
+ assert.equal(ui.routeCell(s,'LSK_L1').required,false);
+ assert.equal(ui.routeCell(s,'LSK_R1').required,true);
+ assert.equal(policy.placeholder('RTE',pages.RTE.rows[0][0]),'-----');
+ assert.equal(policy.placeholder('RTE',pages.RTE.rows[0][1]),'□□□□');
+ press(s,'NEXT_PAGE');type(s,'FIX01','LSK_R1');press(s,'PREV_PAGE');
+ assert.notEqual(ui.view(s).rows[5].valueR,'ACTIVATE>');
+ press(s,'LSK_R6');press(s,'EXEC');assert.notEqual(s.routeActivated,true);
+ type(s,'OIMM','LSK_R1');
+ assert.equal(ui.view(s).rows[5].valueR,'ACTIVATE>');
+ press(s,'LSK_R6');press(s,'EXEC');
+ assert.equal(s.routeActivated,true);
+ assert.equal(s.active.DEST,'OIMM');
+ assert.equal(s.active.ORIGIN,'');
+ assert.equal(ui.view(s).rows[0].valueL,'-----');
+ type(s,'DELETE','LSK_R1');assert.equal(s.message,'INVALID DELETE');
+ assert.equal(s.active.DEST,'OIMM');
+});
+
+test('clearing an unexecuted optional ORIGIN keeps DEST and enroute entries',()=>{
+ const s=state();
+ type(s,'OIII','LSK_L1');type(s,'OIMM','LSK_R1');
+ press(s,'NEXT_PAGE');type(s,'FIX01','LSK_R1');press(s,'PREV_PAGE');
+ s.stagedRoute.RUNWAY='29R';s.stagedRoute.SID='TEST1';
+ type(s,'DELETE','LSK_L1');
+ assert.equal(ui.view(s).rows[0].valueL,'-----');
+ assert.equal(ui.view(s).rows[0].valueR,'OIMM');
+ assert.equal(s.stagedRoute.TO1,'FIX01');
+ assert.equal(s.stagedRoute.RUNWAY,'');
+ assert.equal(s.stagedRoute.SID,'');
+ assert.equal(ui.view(s).rows[5].valueR,'ACTIVATE>');
 });

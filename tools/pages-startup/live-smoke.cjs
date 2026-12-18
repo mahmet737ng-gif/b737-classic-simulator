@@ -258,6 +258,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_STRICT_BTI');
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
+   await require('./rte-origin-browser-qa.cjs').verifyRteOrigin(page);
    // Load each seat's actual public CDU core, then exercise its PERF INIT key handler.
    const cduWeights=[];
    for(const seat of ['CAPT','FO']){
@@ -472,4 +473,5 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
  assert.equal(caseFailures.length,0,'Live CPCS and welcome cases failed: '+JSON.stringify(caseFailures));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 

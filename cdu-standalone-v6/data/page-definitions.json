@@ -666,7 +666,7 @@
         [
           {
             "label": "ORIGIN",
-            "required": true,
+            "required": false,
             "status": "TRAINER_IMPLEMENTATION",
             "field": "ORIGIN",
             "format": "ICAO",

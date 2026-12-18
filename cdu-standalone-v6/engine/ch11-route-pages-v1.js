@@ -82,8 +82,9 @@
   return s.page==='FLIGHT_PLAN'?Math.min(routeCount(s,list),Math.max(2,s.subpage||2)):1;
  }
  function canActivate(s,list=segments(s)){
-  return !s.routeActivated&&!modified(s)&&/^[A-Z]{4}$/.test(entered(s,'ORIGIN'))&&
-   /^[A-Z]{4}$/.test(entered(s,'DEST'))&&entered(s,'ORIGIN')!==entered(s,'DEST')&&
+  const origin=entered(s,'ORIGIN'),dest=entered(s,'DEST');
+  return !s.routeActivated&&!modified(s)&&(origin===''||/^[A-Z]{4}$/.test(origin))&&
+   /^[A-Z]{4}$/.test(dest)&&origin!==dest&&
    list.some(x=>x.to)&&list.every(x=>x.to);
  }
  function routeAction(s,list){
@@ -108,7 +109,7 @@
  function route(s){
   const native=segments(s),list=displaySegments(s,native),number=routeNumber(s,native),rows=[];
   if(number===1){
-   rows.push(pair('ORIGIN',entered(s,'ORIGIN')||'□□□□','DEST',entered(s,'DEST')||'□□□□'));
+   rows.push(pair('ORIGIN',entered(s,'ORIGIN')||'-----','DEST',entered(s,'DEST')||'□□□□'));
    rows.push(pair('CO ROUTE',entered(s,'CO_ROUTE')||'----------','FLT NO.',entered(s,'FLIGHT')||'--------'));
    rows.push(pair('RUNWAY',entered(s,'RUNWAY')||'-----'),empty(),empty());
   }else{
@@ -126,7 +127,7 @@
   const side=k[4],line=Number(k[5]),native=segments(s),list=displaySegments(s,native),number=routeNumber(s,native);
   if(number===1){
    const name={L1:'ORIGIN',R1:'DEST',L2:'CO_ROUTE',R2:'FLIGHT',L3:'RUNWAY'}[side+line];
-   return name?field(side,name,limits[name],line===1):null;
+   return name?field(side,name,limits[name],name==='DEST'):null;
   }
   const entry=list[(number-2)*ROUTE_ROWS+line-1],n=entry?.nativeIndex;
   if(!n||entry.sourceOnly||n>MAX_ROUTE_ROWS||sourcePlan(s)||currentNav(s))return null;
@@ -382,7 +383,8 @@
    }
    if(input&&s.scratch===''&&cell.field==='ORIGIN'&&before&&entered(s,'ORIGIN')!==before){
     const draft=s.routeActivated?s.pending:s.stagedRoute;
-    for(const name of new Set([...Object.keys(s.active),...Object.keys(draft)]))
+    if(input==='DELETE'){draft.RUNWAY='';draft.SID='';}
+    else for(const name of new Set([...Object.keys(s.active),...Object.keys(draft)]))
      if(isRouteField(name)&&name!=='ORIGIN')draft[name]='';
    }
    if(input==='DELETE'&&cell.field.startsWith('TO')&&s.scratch===''){
