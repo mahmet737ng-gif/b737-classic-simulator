@@ -1,3 +1,4 @@
+import {aircraftLabel} from './aircraft-labels.mjs?v=118';
 import {createPerformance094} from './pi_v094.mjs?v=109';
 import {createPerformance} from './performance.mjs?v=102';
 import {createYellowAudit} from './pi_yellow_audit.mjs?v=102';
@@ -74,7 +75,7 @@ function clearResult(){
 }
 function selectionLabel(box,context){
  const section=element('div',undefined,'calc-selection');
- const descriptions=[...(context.details??[]),context.variant.replace('@',' / ')];
+ const descriptions=[...(context.details??[]),aircraftLabel(context.variant)];
  section.append(element('p',context.heading,'calc-selection-heading'),element('p',descriptions.join(' · '),'calc-result-label'));
  box.append(section);
 }
@@ -108,7 +109,7 @@ function result(data,context){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=115').then(({renderProof})=>{
+  import('./proof.mjs?v=118').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();
@@ -142,7 +143,7 @@ const api=createPerformance094(base,landing,n1,drift,{trainingOnly:true,trace:tr
 const coolingData=extendCooling(batch10,base.meta.sources.QRH.sha256);
 if([route,cruise,uas].some(d=>d.meta.source_sha256!==base.meta.sources.QRH.sha256))throw Error('QRH ROUTE SOURCE MISMATCH');
 const all={...base.tables,...coolingData.tables,...drift.tables,...pmc.tables,...n1.tables,...route.tables,...cruise.tables,...uas.tables};const coreTables=Object.fromEntries(Object.entries(all).filter(([k,t])=>!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1)))));const core=createPerformance({...base,tables:coreTables});
-const variants=[...new Set(landing.rows.map(r=>r.variant))];const rawRows=new Map(landing.rows.map(r=>[r.id,r]));options($('variant'),variants.map(v=>[v,v.replace('@',' / ')]));$('variant').disabled=false;
+const variants=[...new Set(landing.rows.map(r=>r.variant))];const rawRows=new Map(landing.rows.map(r=>[r.id,r]));options($('variant'),variants.map(v=>[v,aircraftLabel(v)]));$('variant').disabled=false;
 const catalog=[
  ...landingGroups.map(id=>({id:'landing:'+id,landing:id==='antiskid'?'antiskid_inop':id})),
  ...['CLB','GA','MCT_INITIAL','MCT_OEI'].map(mode=>({id:'n1:'+mode,mode})),

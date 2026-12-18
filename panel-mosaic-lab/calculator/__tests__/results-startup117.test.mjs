@@ -44,3 +44,11 @@ test('distinct Driftdown values are equal result cards and units stay attached',
  assert.equal(landing.children[0].children[0].children[2].textContent,'Metric equivalent: 1,031.748 m');
  const blocked=node();renderResultCards(blocked,resultMetrics('brake',{zone_actions:{},ground_min:123}),doc);assert.equal(blocked.children.length,0);
 });
+
+test('engine ratings use K for all 4 display formats without changing lookup identifiers',async()=>{
+ const {aircraftLabel}=await import('../aircraft-labels.mjs');
+ for(const [suffix,display] of [['18500','18.5K'],['20000','20K'],['22000','22K'],['23500','23.5K']]){
+  assert.equal(aircraftLabel('737-300W@'+suffix),'737-300W / '+display);
+ }
+ assert.equal(aircraftLabel('737-500'),'737-500');
+});

@@ -1,3 +1,4 @@
+import {aircraftLabel} from './aircraft-labels.mjs?v=118';
 import {createOriginalChart} from './original-chart.mjs?v=115';
 import {signedSum} from './walkthrough.mjs?v=101';
 import {qrhTitle,landingPlate} from './qrh-titles.mjs?v=115';
@@ -69,7 +70,7 @@ export function renderProof(root,data,ctx,onReady){
  const {inputs,operation,variant,landing,gaPairs}=ctx;
  const mode=operation.split(':')[0];const steps=el('div',null,'p-steps');
  const pages=data.pages||[data.pdf_page].filter(Boolean);
- const header=el('header',null,'p-banner');header.append(el('span','UNIFIED  /  QRH VISUAL WALKTHROUGH','p-kicker'),el('h2',ctx.details?.[0]||ctx.heading||titles[mode]||'Calculation trace'),el('p',variant.replace('@',' / ')+' · FLYSEPEHRAN QRH Rev.06'));
+ const header=el('header',null,'p-banner');header.append(el('span','UNIFIED  /  QRH VISUAL WALKTHROUGH','p-kicker'),el('h2',ctx.details?.[0]||ctx.heading||titles[mode]||'Calculation trace'),el('p',aircraftLabel(variant)+' · FLYSEPEHRAN QRH Rev.06'));
  const input=el('section',null,'p-input');input.append(el('h3','Inputs'),chips({...inputs,...(landing?{profile:landingPlate(landing,operation.split(':')[1])}:{})}));
  let index=0;
  function step(title,...content){const item=el('section',null,'p-step');const h=el('div',null,'p-step-title');h.append(el('span',String(++index),'p-index'),el('h3',title));item.append(h,...content.filter(Boolean));steps.append(item)}

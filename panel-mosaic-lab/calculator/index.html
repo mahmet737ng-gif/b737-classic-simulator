@@ -44,7 +44,7 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
 #calc-startup[data-state="failed"]{background:#fff3dd;border-color:#e3a650}
 #calc-retry{display:inline-block;margin-top:5px;color:#124b7d;font-weight:650}
 #calc-retry[hidden]{display:none}
-</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=117">
+</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=118">
 <script>
 (() => {
  const retry=new URLSearchParams(location.search).get('retry');
@@ -109,7 +109,7 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  }
  function finish() { clearTimeout(timer); observer.disconnect(); }
  observer.observe(form, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['disabled']});
- import('./calculator.mjs?v=117').catch(() => {
+ import('./calculator.mjs?v=118').catch(() => {
    finish();
    showRetry('Could not start the Calculator.', true);
  });

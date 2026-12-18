@@ -58,6 +58,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
    const supported=await calc.locator('#variant option').evaluateAll(options=>options.map(o=>o.value));
    assert.equal(supported.length,7);
+   assert.deepEqual(await calc.locator('#variant option').evaluateAll(options=>[...new Set(options.map(o=>o.textContent.split(' / ')[1]))].sort()),['18.5K','20K','22K']);
    assert.equal(await calc.locator('#operation-heading').inputValue(),'','no table may be selected on entry');
    assert.equal(await calc.locator('#fields > *').count(),0);
    assert.equal(await calc.locator('#calculate').isDisabled(),true);
@@ -79,6 +80,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    }));
    assert.deepEqual(drift.map(v=>v.slice(0,2)),[['kias','208 kt'],['level_ft','21,850 ft']]);
    assert.equal(drift[0][2],drift[1][2]);
+   assert.match(await calc.locator('#output .calc-result-label').first().innerText(),/737-500 \/ 20K/);
    assert.ok(drift.every(v=>v[3]),'Driftdown cards fit the mobile viewport');
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
