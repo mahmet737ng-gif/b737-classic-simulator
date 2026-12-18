@@ -215,6 +215,7 @@ function publish(){
   require('./vnav-speed-displays/overlay.cjs').install(bytes);
   require('./instrument-motion/overlay.cjs').install({bytes,root:ROOT});
   require('./ch11-cdu/overlay.cjs').install({bytes,root:ROOT});
+  require('./test-labs/overlay.cjs').install({bytes,root:ROOT});
   require('./cdu-whole-temperature/overlay.cjs').install(bytes);
   require('./takeoff-ref/overlay.cjs').install({bytes,root:ROOT});
   require('./ch11-cdu/qrh-oei-build.cjs').install({bytes,root:ROOT});

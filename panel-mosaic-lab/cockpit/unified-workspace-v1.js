@@ -7,6 +7,13 @@
 (function(win,doc){
  'use strict';
  const $=id=>doc.getElementById(id);
+ // Use the cockpit's own directory, including any deployment path (GitHub
+ // project Pages, a nested mirror, or the root of the local trainer).
+ function cockpitLabBase(base){
+  const u=new URL(base);
+  if(/\/(?:cockpit|unified)$/.test(u.pathname))u.pathname+='/';
+  return new URL('../cockpit/index.html',u);
+ }
  const CHAPTERS=[
   [1,'Airplane General, Emergency Equipment, Doors, Windows'],
   [2,'Air Systems'],[3,'Anti-Ice, Rain'],[4,'Automatic Flight'],
@@ -168,7 +175,7 @@
    return a;
   }
   const finalPath=path.endsWith('/')?path+'index.html':path;
-  const cockpitBase=new URL('/panel-mosaic-lab/cockpit/index.html',doc.baseURI);
+  const cockpitBase=cockpitLabBase(doc.baseURI);
   a.href=new URL(finalPath,cockpitBase).href;a.target='_blank';a.rel='noopener';return a;
  }
  // Explicit accordion avoids native <details> clipping inside the floating grid.
@@ -243,7 +250,7 @@
   const host=$('workspaceLabsMenu');if(!host||host.dataset.overheadLoaded)return;
   host.dataset.overheadLoaded='loading';
   try{
-   const response=await fetch(new URL('./overhead-test-labs-catalog-v1.json',new URL('/panel-mosaic-lab/cockpit/index.html',doc.baseURI)).href);
+   const response=await fetch(new URL('./overhead-test-labs-catalog-v1.json',cockpitLabBase(doc.baseURI)).href);
    if(!response.ok)throw Error('Catalog is unavailable');
    const json=await response.json();
    if(!Array.isArray(json.panels))throw Error('Invalid catalog');
