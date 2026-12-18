@@ -23,18 +23,21 @@
  const enqueue=root.queueMicrotask?fn=>root.queueMicrotask(fn):fn=>Promise.resolve().then(fn);
  // Legacy observation listeners can arrive in clusters from independent
  // producers. A non-critical read must not trigger a full adapter sweep.
- let lastRefreshAt=-Infinity,pendingTimer=null,urgentRefresh=false;
- const adapterWindowMs=60;
+ let lastRefreshAt=-Infinity,pendingTimer=null,urgentRefresh=false,refreshMicrotask=false;
+ const browserCadence=typeof root.performance?.now==='function'&&typeof root.setTimeout==='function'&&typeof root.clearTimeout==='function';
+ const monotonicNow=()=>browserCadence?root.performance.now():Date.now();
+ const adapterWindowMs=browserCadence?60:0;
  function drainRefresh(){
   if(!refreshPending||refreshing)return;
-  const wait=adapterWindowMs-(root.performance.now()-lastRefreshAt);
+  const wait=adapterWindowMs-(monotonicNow()-lastRefreshAt);
   if(urgentRefresh||wait<=0)return refresh();
   if(pendingTimer===null)pendingTimer=root.setTimeout(()=>{pendingTimer=null;drainRefresh();},Math.max(1,Math.ceil(wait)));
  }
  function scheduleRefresh(urgent=false){
   if(urgent===true)urgentRefresh=true;
-  if(refreshPending&&!urgentRefresh)return;
-  refreshPending=true;enqueue(drainRefresh);
+  refreshPending=true;
+  if(refreshMicrotask||(pendingTimer!==null&&!urgentRefresh))return;
+  refreshMicrotask=true;enqueue(()=>{refreshMicrotask=false;drainRefresh();});
  }
  function flushRefresh(){drainRefresh();}
  const clone=x=>JSON.parse(JSON.stringify(x));
@@ -349,7 +352,7 @@
  function refresh(){
   if(refreshing)return;
   if(pendingTimer!==null){root.clearTimeout(pendingTimer);pendingTimer=null;}
-  refreshPending=false;urgentRefresh=false;refreshing=true;lastRefreshAt=root.performance.now();
+  refreshPending=false;urgentRefresh=false;refreshing=true;lastRefreshAt=monotonicNow();
   const sample={
    ecu:once(snapshotFns.ecu),
    propulsion:once(()=>root.B737ISNCockpitV1?.getPropulsionSnapshot?.()),
@@ -367,7 +370,7 @@
    computer.invalidate(); // Recheck TTL even when no sensor value changed.
   });}finally{refreshing=false;}
  }
- const computer=Computer.connect(network,{minimumProjectionMs:80,monotonicNow:()=>root.performance.now(),schedule:(fn,ms)=>root.setTimeout(fn,ms),cancel:id=>root.clearTimeout(id)});
+ const computer=Computer.connect(network,{minimumProjectionMs:browserCadence?80:0,monotonicNow,schedule:(fn,ms)=>root.setTimeout(fn,ms),cancel:id=>root.clearTimeout(id)});
  network.subscribe('*',record=>{
   if(record.revision>0)root.dispatchEvent(new CustomEvent('b737:avionics-data',{detail:record}));
  },{replay:false});
