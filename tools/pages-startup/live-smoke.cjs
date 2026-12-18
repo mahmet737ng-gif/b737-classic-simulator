@@ -43,6 +43,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   if(mode==='warm')await require('./fmc-browser-qa.cjs').verifyFmcBrowser(page);
   if(mode==='mobile'){
    await require('./simulation-rate-toolbar-qa.cjs').verifySimulationRateToolbar(page);
+   await require('./rte-origin-browser-qa.cjs').verifyRteOrigin(page);
    const bar=page.locator('header.unified-minimal-header .header-settings');
    const retired='#procedureTrainerOpen,#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
    await page.waitForFunction(sel=>document.querySelectorAll('#workspaceCockpitActions :is('+sel+')').length===4,retired);
@@ -221,7 +222,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
    assert.equal(await calc.locator('#original-chart .qrh-markup').count(),4,'reference, adjustment, taxi rule and cooling each need independent marked crops');
-   assert.match(await calc.locator('#original-chart').innerText(),/Add taxi and residual energy.*10 → 19 min.*12 → 32 min/s);
+   assert.equal(await calc.locator('#original-chart .qrh-step').filter({hasText:'Add taxi and residual energy'}).locator('.qrh-markup').count(),1);
+   assert.match(await calc.locator('#original-chart .qrh-legend').allTextContents().then(x=>x.join(' ')),/10 M ft·lb → 19 min ground.*12 M ft·lb → 32 min ground/);
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    await calc.getByRole('tab',{name:'Result',exact:true}).click();
@@ -258,7 +260,6 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_STRICT_BTI');
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
-   await require('./rte-origin-browser-qa.cjs').verifyRteOrigin(page);
    // Load each seat's actual public CDU core, then exercise its PERF INIT key handler.
    const cduWeights=[];
    for(const seat of ['CAPT','FO']){
