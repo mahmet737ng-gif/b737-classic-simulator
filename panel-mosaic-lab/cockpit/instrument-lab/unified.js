@@ -29,7 +29,7 @@
   function projectMotion(key,state,field,snap,now,adcRecord){
     const tape=window.B737UnifiedSpeedTapeV1;
     const create=tape?.createDisplayTrack;
-    let target=state[field],maxMs=110;
+    let target=state[field],maxMs=110,sampleKey;
     if(field==='ias'){
       // Reuse the tape's qualified 10 Hz visual source; the native ADC
       // value still owns Mach and all equipment/power/failure decisions.
@@ -37,9 +37,10 @@
       const usable=adcRecord?.quality==='VALID'&&adc?.powered!==false&&adc?.failed!==true&&adc?.valid!==false&&adc?.sensorValid!==false;
       if(adcRecord&&!usable){state={...state,airDataOff:true};snap=true;}
       if(usable&&Number.isFinite(adc.casKt))state={...state,ias:adc.casKt};
-      const visual=usable&&!state.airDataOff?tape?.presentationCasSample?.(adcRecord,
-       window.B737UnifiedFlightScenarioV1?.getDisplayState?.()):null;
+      const scene=usable&&!state.airDataOff?window.B737UnifiedFlightScenarioV1?.getDisplayState?.():null;
+      const visual=scene?tape?.presentationCasSample?.(adcRecord,scene):null;
       target=Number.isFinite(visual)?visual:state.ias;
+      sampleKey=Number.isFinite(visual)?scene:(adcRecord?.receivedAtMs??adcRecord);
       if(usable&&!Number.isFinite(visual))maxMs=320;
     }
     const gauge=gauges.get(key);
@@ -50,7 +51,7 @@
       record={field,track:create(field==='altitude'?{epsilon:.02,jump:250}:field==='vs'?{epsilon:.2,jump:600}:{})};
       motion.set(key,record);
     }
-    const frame=record.track.update(target,now,{snap:snap||record.snap===true,maxMs});
+    const frame=record.track.update(target,now,{snap:snap||record.snap===true,maxMs,sampleKey});
     record.snap=snap;
     record.state=state;record.visual=frame.value;record.drawn=state;
     gauge.render(state,false,frame.value===state[field]?state:{...state,[field]:frame.value});

@@ -24,10 +24,15 @@
  const stamps={CAPT:null,FO:null},fingerprints={CAPT:new Map(),FO:new Map()};
  function validateSeat(seat){if(!['CAPT','FO'].includes(seat))throw Error('INVALID_EADI_SEAT');}
  function getState(seat){validateSeat(seat);return JSON.parse(JSON.stringify(states[seat]));}
- function getView(seat){
+ function getView(seat,displayState){
   validateSeat(seat);
   const view=model().view(states[seat]);
-  const f=win?.B737UnifiedFlightScenarioV1?.getState?.();
+  const flight=win?.B737UnifiedFlightScenarioV1;
+  const reduced=displayState??flight?.getDisplayState?.();
+  // Avoid cloning the full flight/route object on every CAPT/FO paint.
+  // Read legacy takeoffTrainingProfile only when it can affect the tape.
+  if(reduced&&(reduced.preset!=='RUNWAY_READY'||reduced.airborne!==true))return view;
+  const f=flight?.getState?.();
   // Instructor RUNWAY_READY only; never override a certified ADC limit.
   const envelope=f?.preset==='RUNWAY_READY'&&f?.airborne===true?
    f.aeroEnvelope:null;
@@ -40,22 +45,27 @@
  }
  // Render-only interpolation. Retarget from the current pose, never extrapolate.
  function createDisplayTrack({epsilon=.001,jump=30,maxDurationMs=110}={}){
-  let from=null,target=null,start=0,end=0,stamp=null;
+  let from=null,target=null,start=0,end=0,stamp=null,observation=null;
   function sample(now){
    if(target===null||now>=end)return {value:target,moving:false};
    return {value:from+(target-from)*Math.max(0,Math.min(1,(now-start)/(end-start))),moving:true};
   }
-  function update(value,now,{snap=false,maxMs=maxDurationMs}={}){
-   if(!Number.isFinite(value)){from=target=stamp=null;start=end=now;return sample(now);}
+  function update(value,now,{snap=false,maxMs=maxDurationMs,sampleKey}={}){
+   if(!Number.isFinite(value)){from=target=stamp=observation=null;start=end=now;return sample(now);}
    if(snap||target===null||now<stamp||now-stamp>450||Math.abs(value-target)>jump){
-    from=target=value;start=end=now;stamp=now;return sample(now);
+    from=target=value;start=end=now;stamp=now;observation=sampleKey;return sample(now);
+   }
+   const elapsed=now-stamp;
+   if(sampleKey!==undefined&&sampleKey!==observation){
+    // Identical IAS readings still prove cadence while a pilot holds speed.
+    // Repeated paints of the same observation must NOT change the cadence.
+    stamp=now;observation=sampleKey;
    }
    if(Math.abs(value-target)<epsilon)return sample(now);
-   const elapsed=now-stamp;
    from=sample(now).value;target=value;start=now;end=now+Math.max(35,Math.min(maxMs,elapsed||100));stamp=now;
    return sample(now);
   }
-  return Object.freeze({sample,update,reset:()=>{from=target=stamp=null;start=end=0;}});
+  return Object.freeze({sample,update,reset:()=>{from=target=stamp=observation=null;start=end=0;}});
  }
  const casTracks={CAPT:createDisplayTrack(),FO:createDisplayTrack()};
  const acceptedAdc={CAPT:null,FO:null};
@@ -75,8 +85,9 @@
   return scene.iasKt;
  }
  function getRenderView(seat,requestFrame=()=>repaint(seat)){
-  const view=getView(seat),now=visualNow();
+  const now=visualNow();
   const scenario=win?.B737UnifiedFlightScenarioV1,scene=scenario?.getDisplayState?.();
+  const view=getView(seat,scene);
   const paused=scene?scene.paused===true:scenario?.getDiagnostics?.()?.paused===true;
   // Loss of valid CAS and the 45-kt display floor take effect immediately.
   if(!Number.isFinite(view.casKt)||view.casKt<=45||paused||win?.document?.hidden===true){
@@ -87,7 +98,8 @@
    presentationCasSample(adc,scene):null;
   // ADC-only renderers can receive the 250–300 ms packet cadence. Allow
   // interpolation over the observed cadence instead of stopping at 110 ms.
-  const motion=casTracks[seat].update(fast??view.casKt,now,{maxMs:fast===null?320:110});
+  const sampleKey=fast!==null?scene:adc??states[seat].adc.lastMs;
+  const motion=casTracks[seat].update(fast??view.casKt,now,{maxMs:fast===null?320:110,sampleKey});
   if(motion.moving)requestFrame?.();
   if(motion.value===view.casKt)return view;
   const casKt=Math.max(45,motion.value),tapeCenterKt=Math.min(420,casKt);

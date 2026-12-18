@@ -91,3 +91,12 @@ test('ADC-only tape interpolation follows the slower observation cadence without
  assert.equal(track.update(199,600).value,196);
  assert.equal(track.sample(850).value,198.5);
 });
+test('a change after steady ADC speed rolls instead of snapping because unchanged samples keep cadence',()=>{
+ const track=tape.createDisplayTrack({maxDurationMs:320});
+ track.update(199,0,{sampleKey:0});
+ for(let t=25;t<650;t+=25)
+  track.update(199,t,{sampleKey:Math.floor(t/300)});
+ assert.deepEqual(track.update(200,900,{sampleKey:3}),{value:199,moving:true});
+ assert.equal(track.sample(1050).value,199.5);
+ assert.equal(track.sample(1200).value,200);
+});
