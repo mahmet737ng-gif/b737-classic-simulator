@@ -106,7 +106,8 @@ test('Unified UI publishes field altitude from correct selected airport for CAB 
  assert.ok(js.includes('b737:airport-ground-context'));
  assert.ok(js.includes('setGroundAirport'));
  assert.ok(js.includes('b737:cold-dark-state'));
- assert.ok(js.includes('session.stepPhysics(1000'));
+ assert.ok(js.includes('nextElapsed-(pressureElapsed??nextElapsed)'));
+ assert.ok(js.includes('session.stepPhysics(ms,'));
  assert.ok(js.includes("key:'cabinAltitudeFt',value:measured"));
  const needle=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/cabin-dual-needles-unified.js'),'utf8');
  assert.ok(needle.includes('detail.output?.physical'));
