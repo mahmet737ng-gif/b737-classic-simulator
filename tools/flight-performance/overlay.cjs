@@ -24,7 +24,26 @@ function patchSelectedVsPanel(s){
  return once(s,"case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value;","case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value&&t.verticalAuthority===action.verticalAuthority;");
 }
 
+function patchRotationPolicy(s){
+ // Read the one speed setting from the canonical owner; the archived
+ // cockpit bundle owns scenario timing, so do not replace the whole module.
+ const fs=require('node:fs'),path=require('node:path');
+ const source=fs.readFileSync(path.resolve(__dirname,'../../engine/flight/flight-scenario-core-v1.js'),'utf8');
+ const speed=source.match(/const TRAINER_ROTATION_KT=(\d+);/)?.[1];
+ if(!speed)throw Error('Missing canonical trainer rotation speed');
+ s=once(s," const PRESETS=", " const TRAINER_ROTATION_KT="+speed+";\n const PRESETS=");
+ const prior=s.match(/takeoffAutoMode:(?:kind==='RUNWAY_READY'|\['RUNWAY_READY','READY_FOR_TAKEOFF'\]\.includes\(kind\)),/)?.[0];
+ if(!prior)throw Error('Pinned preset rotation gate drift');
+ s=once(s,prior,'takeoffAutoMode:false,');
+ s=once(s,'rotationSpeedKt:145,','rotationSpeedKt:TRAINER_ROTATION_KT,');
+ s=once(s,"next.phase='TAKEOFF_ROLL';next.groundRoll=true;break;",
+  "next.phase='TAKEOFF_ROLL';next.groundRoll=true;next.takeoffAutoMode=true;next.rotationStarted=false;next.rotationSpeedKt=TRAINER_ROTATION_KT;break;");
+ s=once(s,"next.phase='GROUND_READY';next.groundRoll=false;next.iasKt=0;next.gsKt=0;next.vsFpm=0;break;",
+  "next.phase='GROUND_READY';next.groundRoll=false;next.iasKt=0;next.tasKt=0;next.gsKt=0;next.vsFpm=0;next.pitchDeg=0;next.takeoffAutoMode=false;next.rotationStarted=false;break;");
+ return s.replace('VR=145 kt in this classroom scenario. No pre-rotation at 128 kt.','140 KIAS is this simulator’s takeoff-roll trigger, not a computed VR.');
+}
 function patchCore(s){
+ s=patchRotationPolicy(s);
  s=once(s,"next.target.lateralMode='HEADING';break;","next.target.lateralMode='HEADING';\n    if(action.source==='FCC_CMD'&&action.lateralAuthority==='FMC_LNAV')next.target.lateralAuthority='FMC_LNAV';\n    else delete next.target.lateralAuthority;break;");
  s=s.replaceAll("next.target.lateralMode='BANK';","next.target.lateralMode='BANK';delete next.target.lateralAuthority;");
  s=s.replace("lateralMode:'HEADING',headingDeg:headingHold.referenceDeg","lateralMode:'HEADING',lateralAuthority:null,headingDeg:headingHold.referenceDeg");
@@ -188,4 +207,4 @@ function install({bytes}){
  for(const [file,name,patch] of instrumentPatches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing instrument bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
  const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set([...patches,...instrumentPatches].map(p=>p[0]))){const basename=file.split('/').pop();const old=basename+'?';if(!h.includes(old))throw Error('Flight bundle not referenced '+basename);h=h.replaceAll(old,old+'flight=PERF-AFDS-INSTR-20261215&amp;');}bytes.set(entry,Buffer.from(h));
 }
-module.exports={install,patchCore,patchPanel,patchToga,patchScenarioGpsPacket};
+module.exports={install,patchCore,patchPanel,patchToga,patchScenarioGpsPacket,patchRotationPolicy};

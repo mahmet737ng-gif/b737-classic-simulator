@@ -16,30 +16,57 @@ test('Runway-ready instructor model uses 110 kt stall and an upper buffer no gre
  const manual=Aero.evaluate({iasKt:145,flapLever:30,flapActual:30,bankDeg:0,airborne:true});
  assert.notEqual(manual.stallKt,110,'Other flight presets retain mass/flap physics');
 });
-test('No pre-rotation: at 144 kt trainer pitch stays on ground and zero',()=>{
- let s={...flight(),iasKt:143.5,tasKt:143.5,gsKt:143.5};
- s=Core.step(s,.1,thrust);
- assert.ok(s.iasKt<145);assert.equal(s.pitchDeg,0);
- assert.equal(s.airborne,false);assert.equal(s.rotationStarted,false);
+const bootModes=['COLD_DARK','RUNWAY_READY','READY_FOR_START','READY_FOR_TAKEOFF','MANUAL'];
+function starting(preset){
+ return Core.newScenario({airport:'OIMM',preset,airborne:preset==='MANUAL'?false:undefined});
+}
+test('Strong observed thrust does not launch a stationary preset unless takeoff roll is underway',()=>{
+ for(const preset of bootModes){
+  const before=starting(preset);
+  assert.equal(before.takeoffAutoMode,false,preset);
+  const x=Core.step({...before,iasKt:145},.2,thrust);
+  assert.equal(x.airborne,false,preset);assert.equal(x.rotationStarted,false,preset);assert.equal(x.pitchDeg,0,preset);
+ }
 });
-test('Reaching VR=145 starts rate-limited rotation, not instant liftoff',()=>{
- let s={...flight(),iasKt:144.95,tasKt:144.95,gsKt:144.95};
- s=Core.step(s,.1,thrust);
- assert.ok(s.iasKt>=145);assert.ok(s.pitchDeg>0&&s.pitchDeg<1);
- assert.equal(s.airborne,false);
- assert.equal(s.flightControl.source,'TRAINER_AUTO_ROTATION_NOT_AP');
- for(let i=0;i<50&&!s.airborne;i++)s=Core.step(s,.1,thrust);
- assert.equal(s.airborne,true);
- assert.ok(s.pitchDeg>=8&&s.pitchDeg<=10);
- assert.equal(s.phase,'INITIAL_CLIMB');
- assert.equal(s.target.verticalMode,'PITCH');
- assert.equal(s.target.pitchDeg,15);
- const next=Core.step(s,.2,thrust);
- assert.ok(next.pitchDeg>=s.pitchDeg&&next.pitchDeg<=15);
- assert.ok(next.vsFpm>=0);
+test('COLD DARK, READY, and MANUAL ground all start smooth rotation at 140 KIAS on the takeoff roll',()=>{
+ for(const preset of bootModes){
+  const launch=Core.command(starting(preset),{type:'TAKEOFF_ROLL'});
+  assert.equal(launch.takeoffAutoMode,true,preset);
+  assert.equal(launch.rotationSpeedKt,140,preset);
+  let s=Core.step({...launch,iasKt:139.4,tasKt:139.4,gsKt:139.4},.1,thrust);
+  assert.ok(s.iasKt<140,preset);assert.equal(s.pitchDeg,0,preset);assert.equal(s.rotationStarted,false,preset);
+  let previous=s;
+  for(let i=0;i<30&&!s.rotationStarted;i++){previous=s;s=Core.step(s,.1,thrust);}
+  assert.ok(previous.iasKt<140&&s.iasKt>=140&&s.iasKt<141,preset);
+  assert.equal(s.rotationStarted,true,preset);
+  assert.ok(s.pitchDeg>0&&s.pitchDeg<1,preset);
+  assert.equal(s.airborne,false,preset);
+  assert.equal(s.flightControl.source,'TRAINER_AUTO_ROTATION_NOT_AP',preset);
+  for(let i=0;i<50&&!s.airborne;i++)s=Core.step(s,.1,thrust);
+  assert.equal(s.airborne,true,preset);
+  assert.ok(s.pitchDeg>=8&&s.pitchDeg<=10,preset);
+  assert.equal(s.phase,'INITIAL_CLIMB',preset);
+  assert.equal(s.target.verticalMode,'PITCH',preset);assert.equal(s.target.pitchDeg,15,preset);
+  const next=Core.step(s,.2,thrust);
+  assert.ok(next.pitchDeg>=s.pitchDeg&&next.pitchDeg<=15,preset);
+  assert.ok(next.vsFpm>0&&next.radioAltitudeFt>0,preset);
+ }
+});
+test('Brake, no observed takeoff thrust, landing roll and aborted takeoff do not auto-launch',()=>{
+ const s={...flight(),iasKt:145,tasKt:145,gsKt:145};
+ const braked=Core.step(s,.1,{...thrust,parkingBrake:true});
+ assert.equal(braked.airborne,false);assert.equal(braked.rotationStarted,false);assert.equal(braked.pitchDeg,0);
+ const noThrust=Core.step(flight(),.5,{valid:true,engines:[{running:false,n1Percent:0},{running:false,n1Percent:0}]});
+ assert.equal(noThrust.iasKt,0);assert.equal(noThrust.rotationStarted,false);
+ const landing=Core.step({...s,phase:'LANDING_ROLL',groundRoll:false},.1,thrust);
+ assert.equal(landing.rotationStarted,false);assert.equal(landing.airborne,false);
+ const aborted=Core.command({...s,rotationStarted:true,pitchDeg:2},{type:'STOP'});
+ assert.equal(aborted.takeoffAutoMode,false);assert.equal(aborted.rotationStarted,false);assert.equal(aborted.pitchDeg,0);
+ const retry=Core.command(aborted,{type:'TAKEOFF_ROLL'});
+ assert.equal(retry.takeoffAutoMode,true);assert.equal(retry.iasKt,0);
 });
 test('Manual pitch has authority over trainer rotation and can follow F/D without CMD',()=>{
- let s={...flight(),iasKt:144,tasKt:144,gsKt:144};
+ let s={...flight(),iasKt:139.8,tasKt:139.8,gsKt:139.8};
  s=Core.command(s,{type:'PITCH',value:10,source:'MANUAL_PILOT'});
  assert.equal(s.takeoffAutoMode,false);
  s=Core.step(s,.2,thrust);

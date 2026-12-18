@@ -41,6 +41,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   console.log('LIVE_ENTRY_EVIDENCE '+JSON.stringify({mode,entered,afterStartMs:Date.now()-start,totalMs:Date.now()-started,afterStart,errors:errors.slice(0,25),failed:failed.slice(0,40)}));
   assert.ok(entered,'Published cockpit failed to enter after START ('+mode+')');
   if(mode==='fresh')await require('./test-labs-browser-qa.cjs').verifyTestLabs(page);
+  if(mode==='fresh')await require('./takeoff-rotation-browser-qa.cjs').verifyTakeoffRotation(page);
   if(mode==='warm')await require('./fmc-browser-qa.cjs').verifyFmcBrowser(page);
   if(mode==='mobile'){
    await require('./simulation-rate-toolbar-qa.cjs').verifySimulationRateToolbar(page);

@@ -36,7 +36,8 @@
   OIFM:Object.freeze({icao:'OIFM',name:'Esfahan / Shahid Beheshti International',lat:32.75083333,lon:51.86277778,elevationFt:5058,defaultRunway:'25R',
    runways:Object.freeze({ '07L':77.93,'25R':257.96,'07R':77.93,'25L':257.96 })})
  });
- const PRESETS=Object.freeze(['RUNWAY_READY','COLD_DARK','FINAL_5','FINAL_10','MANUAL']);
+ const PRESETS=Object.freeze(['RUNWAY_READY','COLD_DARK','READY_FOR_START','READY_FOR_TAKEOFF','FINAL_5','FINAL_10','MANUAL']);
+ const TRAINER_ROTATION_KT=140;
  function move(lat,lon,heading,distNm){
   const d=distNm/EARTH_NM,br=heading*RAD,la=lat*RAD,lo=lon*RAD;
   const lat2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(br));
@@ -81,7 +82,7 @@
    tchFt=Number.isFinite(anchor.tchFt)?anchor.tchFt:50;
   const finalNm=kind==='FINAL_5'?5:kind==='FINAL_10'?10:0;
   const isFinal=finalNm>0, manual=kind==='MANUAL';
-  const ground=kind==='COLD_DARK'||kind==='RUNWAY_READY'||(manual&&config.airborne===false);
+  const ground=['COLD_DARK','RUNWAY_READY','READY_FOR_START','READY_FOR_TAKEOFF'].includes(kind)||(manual&&config.airborne===false);
   const latitude=manual&&config.lat!==undefined?finite(config.lat,-90,90,'LAT'):isFinal?move(anchor.lat,anchor.lon,wrap(hdg+180),finalNm).lat:anchor.lat;
   const longitude=manual&&config.lon!==undefined?finite(config.lon,-180,180,'LON'):isFinal?move(anchor.lat,anchor.lon,wrap(hdg+180),finalNm).lon:anchor.lon;
   // FINAL_10 training starts one GS dot BELOW the received ILS beam.
@@ -115,9 +116,9 @@
    bankDeg:bank,pitchDeg:ground?0:vs>100?3:vs< -100?-2:2,vsFpm:ground?0:vs,
    glideslopeBelowDots:gsBelowDots,flapLever:0,flapActual:0,slatsFull:false,autoSlatTrainingFraction:0,
    massKg:config.massKg===undefined?null:finite(config.massKg,30000,75000,'MASS_KG'),
-   // Instructor automation is independent of the aircraft's physical A/P.
-   takeoffAutoMode:kind==='RUNWAY_READY',
-   rotationSpeedKt:145,rotationRateDegSec:2.5,rotationTargetDeg:10,
+   // Arm on the takeoff roll, independently of startup preset and the A/P.
+   takeoffAutoMode:false,
+   rotationSpeedKt:TRAINER_ROTATION_KT,rotationRateDegSec:2.5,rotationTargetDeg:10,
    rotationStarted:false,
    autoSlatRequest:false,aeroEnvelope:null,altitudeCapture:null,
    target:guidance,windFromDeg:0,windKt:0,elapsedSec:0,georefQuality:anchor.quality,
@@ -183,7 +184,7 @@
      slatExtension:next.autoSlatTrainingFraction,
      bankDeg:next.bankDeg,airborne:next.airborne,
      autoSlatPreviouslyRequested:state.autoSlatRequest,
-     takeoffTrainingProfile:next.preset==='RUNWAY_READY'
+     takeoffTrainingProfile:['RUNWAY_READY','READY_FOR_TAKEOFF'].includes(next.preset)
     });
     break;
    case 'MANUAL_HOLD':
@@ -200,10 +201,13 @@
    case 'WIND':next.windFromDeg=wrap(finite(action.direction,0,360,'WIND_DIR'));next.windKt=finite(action.speed,0,150,'WIND_KT');break;
    case 'TAKEOFF_ROLL':
     if(state.phase!=='GROUND_READY')throw Error('NOT_GROUND_READY');
-    next.phase='TAKEOFF_ROLL';next.groundRoll=true;break;
+    next.phase='TAKEOFF_ROLL';next.groundRoll=true;
+    next.takeoffAutoMode=true;next.rotationStarted=false;
+    next.rotationSpeedKt=TRAINER_ROTATION_KT;break;
    case 'STOP':
     if(state.airborne)throw Error('CANNOT_STOP_AIRBORNE');
-    next.phase='GROUND_READY';next.groundRoll=false;next.iasKt=0;next.gsKt=0;next.vsFpm=0;break;
+    next.phase='GROUND_READY';next.groundRoll=false;next.iasKt=0;next.tasKt=0;next.gsKt=0;next.vsFpm=0;next.pitchDeg=0;
+    next.takeoffAutoMode=false;next.rotationStarted=false;break;
    case 'PAUSE':next.paused=!!action.value;break;
    default:throw RangeError('UNKNOWN_ACTION');
   }
@@ -219,7 +223,7 @@
    slatsFull:s.slatsFull,slatExtension:s.autoSlatTrainingFraction,
    bankDeg:s.bankDeg,airborne:s.airborne,
    autoSlatPreviouslyRequested:state.autoSlatRequest,
-   takeoffTrainingProfile:s.preset==='RUNWAY_READY'})??null;
+   takeoffTrainingProfile:['RUNWAY_READY','READY_FOR_TAKEOFF'].includes(s.preset)})??null;
   if(s.phase==='GROUND_READY'){
    s.altitudeCapture=null;
    s.airborne=false;s.iasKt=0;s.tasKt=0;s.gsKt=0;s.vsFpm=0;s.pitchDeg=0;s.bankDeg=0;
@@ -347,7 +351,7 @@
   s.aeroEnvelope=assessAero();
   s.autoSlatRequest=requested;
   if(groundRoll){
-   // VR=145 kt in this classroom scenario. No pre-rotation at 128 kt.
+   // 140 KIAS is this simulator's takeoff-roll trigger, not a computed VR.
    // Liftoff is conditional on actual pitch, NOT merely IAS >= VR.
    if(!brake&&s.takeoffAutoMode===true&&s.iasKt>=s.rotationSpeedKt){
     s.rotationStarted=true;
