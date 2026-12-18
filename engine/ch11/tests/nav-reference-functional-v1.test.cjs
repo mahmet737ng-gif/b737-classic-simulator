@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');const n=require('../../fmc/nav-reference-view-v1');
+const b={"enroute":{"airports":[{"icao":"TEST","runway":"09","lat":35,"lon":50,"alt":1234,"length_ft":9000,"heading_mag":90}],"fixes":[{"ident":"ABCDE","lat":35.1,"lon":50.1}],"navaids":[{"ident":"VOR1","type":"VORD","lat":35.2,"lon":50.2}]}};
+test('existing source is read-only and runway pair is exact',()=>{const before=JSON.stringify(b);a.equal(n.lookup(b,'RUNWAY','RW9','TEST').lengthFt,9000);a.equal(n.lookup(b,'RUNWAY','RW09','XXXX').status,'NOT_FOUND');a.equal(n.lookup(b,'RUNWAY','RW09').status,'ENTER_AIRPORT');a.equal(n.lookup(b,'WAYPOINT','ABCDE').lat,35.1);a.equal(JSON.stringify(b),before);});
+test('executed arrival runway length, no fabricated ILS or ARP',()=>{const r={connected:true,destination:'TEST',active:{runways:{'ARR@TEST':'09'}}};const s={routeActivated:true,active:{DEST:'TEST'}};a.equal(n.approach(b,r,s).lengthText,'9000FT 2743M');a.equal(n.approach(b,r,s).frontCourse,'');a.equal(n.lookup(b,'AIRPORT','TEST').lat,null);a.equal(n.approach(b,r,{...s,routeActivated:false}),null);});

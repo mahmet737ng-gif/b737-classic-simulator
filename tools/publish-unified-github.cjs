@@ -47,7 +47,9 @@ function installLocalNavdata(bytes){
   {input:archive,maxBuffer:4*1024*1024,stdio:['pipe','pipe','inherit']});
  bytes.set(catalogPath,bank);
  const identity=crypto.createHash('sha256').update(bank).digest('hex').slice(0,20);
- change("source:'PRIVATE_BROWSER_AIRAC_2611'","source:'PUBLIC_NAVRTE_AIRAC_2611'");
+ change("source:'PRIVATE_BROWSER_AIRAC_2611'","source:'PUBLIC_NAVRTE_AIRAC_2611',lookupReference:(kind,id,airport)=>root.B737NavReferenceViewV1.lookup(localBank,kind,id,airport),approachReference:(route,session)=>root.B737NavReferenceViewV1.approach(localBank,route,session)");
+ // Projection of existing bank only; the compiler, archive and data bytes remain untouched.
+ js=fs.readFileSync(path.join(ROOT,'engine/fmc/nav-reference-view-v1.js'),'utf8')+'\n'+js;
  change("FMC NOT READY - reopen NAV DATA to retry","FMC NOT READY · RELOAD UNIFIED");
  const setup=`
  const catalogueURL=new URL('./navrte-2611-v1.json?v=${identity}',doc.currentScript.src);

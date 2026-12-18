@@ -156,7 +156,53 @@
    pair('',mod?'<ERASE':'<INDEX','','CRZ>')
   ]};
  }
+ function navBridge(){return (root?.parent??root)?.B737CduSgBridgeV1;}
+ function coordText(value,lat){if(!finite(value))return '';const x=Math.abs(value),deg=Math.floor(x),minutes=(x-deg)*60;return (lat?(value<0?'S':'N'):(value<0?'W':'E'))+String(deg).padStart(lat?2:3,'0')+'°'+minutes.toFixed(1).padStart(4,'0');}
+ function navView(s){
+  const r=s.refNavSelection,rows=Array.from({length:6},()=>pair());
+  if(!r){rows[0]=pair('WPT IDENT','-----','NAVAID IDENT','-----');rows[1]=pair('AIRPORT IDENT','----','','');rows[5]=pair('','<INDEX','','NAV OPTIONS>');}
+  else if(r.kind==='RUNWAY'){
+   rows[0]=pair('RUNWAY IDENT',r.ident,'','');rows[1]=pair('AIRPORT IDENT',r.airport||'□□□□','', '');
+   rows[2]=pair('LATITUDE',coordText(r.lat,true),'LONGITUDE',coordText(r.lon,false));
+   rows[3]=pair('','','ELEVATION',finite(r.elevationFt)?whole(r.elevationFt)+'FT':'');
+   rows[4]=pair('','','LENGTH',finite(r.lengthFt)?whole(r.lengthFt)+'FT '+whole(r.lengthFt*.3048)+'M':'');rows[5]=pair('','<INDEX','','');
+  }else if(r.kind==='AIRPORT'){
+   rows[0]=pair('RUNWAY IDENT','-----','','');rows[1]=pair('AIRPORT IDENT',r.ident,'','');
+   rows[2]=pair('LATITUDE',coordText(r.lat,true),'LONGITUDE',coordText(r.lon,false));rows[3]=pair('','','ELEVATION',finite(r.elevationFt)?whole(r.elevationFt)+'FT':'');
+   rows[5]=pair('','<INDEX','','');
+  }else if(r.kind==='NAVAID'){
+   rows[0]=pair('','','NAVAID IDENT',r.ident);rows[1]=pair('','','CLASS',r.class??'');
+   rows[2]=pair('LATITUDE',coordText(r.lat,true),'LONGITUDE',coordText(r.lon,false));
+   rows[3]=pair('FREQ',finite(r.frequencyMHz)?r.frequencyMHz.toFixed(2):'','ELEVATION',finite(r.elevationFt)?whole(r.elevationFt)+'FT':'');
+   const mag=navBridge()?.magneticVariation?.(r);rows[4]=pair('MAG VAR',finite(mag)?(mag<0?'W ':'E ')+whole(Math.abs(mag))+'°':'','','');rows[5]=pair('','<INDEX','','');
+  }else{
+   rows[0]=pair('WPT IDENT',r.ident,'','');rows[1]=pair('LATITUDE',coordText(r.lat,true),'LONGITUDE',coordText(r.lon,false));
+   const mag=navBridge()?.magneticVariation?.(r);rows[2]=pair('MAG VAR',finite(mag)?(mag<0?'W ':'E ')+whole(Math.abs(mag))+'°':'','','');
+   rows[3]=pair('REF IDENT','','RADIAL/DIST','');rows[4]=pair('','<INDEX','','');
+  }
+  return {title:'REF NAV DATA',number:1,count:1,rows};
+ }
+ function navInvoke(s,pages,key,core){
+  const r=s.refNavSelection,input=String(s.scratch||'').trim().toUpperCase(),clear=()=>{s.scratch='';s.message='';return true;},invalid=m=>{core.addMessage(s,m);return true;};
+  if(key==='LSK_L6'||key==='LSK_L5'&&r?.kind==='WAYPOINT'){delete s.refNavSelection;core.choose(s,pages,'INDEX');return true;}
+  if(!r&&key==='LSK_R6'){core.choose(s,pages,'NAV_OPTIONS');return true;}
+  let kind=null,airport=null;
+  if(!r){kind=key==='LSK_L1'?'WAYPOINT':key==='LSK_R1'?'NAVAID':key==='LSK_L2'?'AIRPORT':null;}
+  else if(r.kind==='RUNWAY'||r.kind==='AIRPORT'){if(key==='LSK_L1'){kind='RUNWAY';airport=r.airport;}else if(key==='LSK_L2'){kind=r.kind==='RUNWAY'?'RUNWAY_AIRPORT':'AIRPORT';}}
+  else if(r.kind==='WAYPOINT'&&key==='LSK_L1')kind='WAYPOINT';
+  else if(r.kind==='NAVAID'&&key==='LSK_R1')kind='NAVAID';
+  if(!input){const row=navView(s).rows[Number(key.at(-1))-1],v=row?.[key[4]==='L'?'valueL':'valueR'];if(v&&!/^[-□]+$/.test(v))s.scratch=v;return true;}
+  if(!kind)return invalid('KEY INACTIVE');
+  if(input==='DELETE'){delete s.refNavSelection;return clear();}
+  const api=navBridge();if(!api?.lookupReference)return invalid('NAV DATA UNAVAILABLE');
+  if(kind==='WAYPOINT'&&/^RW\d{1,2}[LRC]?$/.test(input)){kind='RUNWAY';airport=null;}
+  const result=kind==='RUNWAY_AIRPORT'?api.lookupReference('RUNWAY',r.ident,input):api.lookupReference(kind,input,airport);
+  if(result?.status==='ENTER_AIRPORT'){s.refNavSelection={kind:'RUNWAY',ident:input,airport:''};return clear();}
+  if(result?.status!=='FOUND')return invalid(result?.status==='AMBIGUOUS'?'SELECT DESIRED WPT':result?.status==='UNAVAILABLE'?'NAV DATA UNAVAILABLE':'NOT IN DATA BASE');
+  s.refNavSelection=result;return clear();
+ }
  function view(s){
+  if(s.page==='NAV_DATA')return navView(s);
   if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page))return climbView(s);
   if(s.page==='APP_REF')return approachView(s);
   if(s.page==='ENG_OUT')return engineOutView(s);
@@ -201,6 +247,7 @@
   put(s,k,m[1]+'/'+h);s.scratch='';s.message='';return true;
  }
  function invoke(s,pages,key,core){
+  if(s.page==='NAV_DATA'&&/^LSK_[LR][1-6]$/.test(key))return navInvoke(s,pages,key,core);
   if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
    const input=String(s.scratch||'').trim().toUpperCase();
    const clear=()=>{s.scratch='';s.message='';return true;};

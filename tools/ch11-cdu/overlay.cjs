@@ -19,7 +19,7 @@ function install({bytes,root}){
  const source=fs.readFileSync(path.join(root,file),'utf8');new Function(source);
  bytes.set(file,Buffer.from(source));
  const coreFile='cdu-standalone-v6/engine/cdu-engine.js';let coreSource=String(bytes.get(coreFile));
- coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;st.page=page;st.message='';st.subpage=1;");
+ coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;if(from==='NAV_DATA'&&page!==from)delete st.refNavSelection;st.page=page;st.message='';st.subpage=1;");
  new Function(coreSource);bytes.set(coreFile,Buffer.from(coreSource));
  let route=bytes.get(owner).toString('utf8');
  route=once(route,' function invoke(s,pages,key,core){',' function invoke(s,pages,key,core){\n  if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;');
