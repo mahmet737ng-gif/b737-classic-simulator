@@ -146,10 +146,14 @@
    pitchDeg:state.pitchDeg,rollDeg:state.bankDeg,altitudeFt:state.altitudeFt,
    windFromDeg:state.windFromDeg,windKt:state.windKt,
    lat:state.lat,lon:state.lon,source:'UNIFIED_SCENARIO_ENGINE'};
-  win.dispatchEvent(new CustomEvent('b737:simulator-telemetry',{detail:sample}));
-  win.dispatchEvent(new CustomEvent('b737:flight-scenario-state',{detail:snapshot()}));
-  win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_LIVE_POSITION'});
-  sendAvionics();
+  const emit=()=>{
+   win.dispatchEvent(new CustomEvent('b737:simulator-telemetry',{detail:sample}));
+   win.dispatchEvent(new CustomEvent('b737:flight-scenario-state',{detail:snapshot()}));
+   win.B737UnifiedFlightLocationV1?.choose({lat:state.lat,lon:state.lon,icao:state.icao,source:'FLIGHT_SCENARIO_LIVE_POSITION'});
+   sendAvionics();
+  };
+  const n=win.B737UnifiedAvionicsNetworkV1;
+  if(n?.batchFlightTelemetry)n.batchFlightTelemetry(emit);else emit();
  }
  function togglePause(){
   if(!active||!state)return false;

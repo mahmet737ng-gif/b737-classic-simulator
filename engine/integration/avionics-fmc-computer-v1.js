@@ -66,7 +66,7 @@
   return s;
  }
  function project(network,phaseState=null){
-  const read=t=>network.read(t),inputs=Object.fromEntries(INPUTS.map(t=>[t,read(t)]));
+  const read=t=>typeof network.readView==='function'?network.readView(t):network.read(t),inputs=Object.fromEntries(INPUTS.map(t=>[t,read(t)]));
   const issues=[],data={};
   const pick=(arr)=>{
    const found=arr.map(t=>inputs[t]).find(x=>valid(x));
@@ -249,29 +249,42 @@
    route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,progressEstimate:projection?live.progressEstimate??null:null,progressMod:current?live.progressMod??null:null,
    guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,turbulenceReference,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:current&&(training||onGround===true)?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
- function connect(network){
+ function connect(network,{minimumProjectionMs=0,monotonicNow=()=>Date.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}={}){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
-  const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false,phaseState=initialPhase(),lastValue=null;
+  const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false,urgent=false,phaseState=initialPhase(),lastValue=null,at=-Infinity,timer=null;
+  const priority=new Set(['electrical.fmcFeeds','crew.flightplan','aircraft.profile']);
+  const interval=Number.isFinite(minimumProjectionMs)?Math.max(0,minimumProjectionMs):0;
+  let stopped=false;
   function refresh(){
-   if(batchDepth){dirty=true;return null;}
-   if(updating)return null;
-   updating=true;
+   if(stopped)return lastValue;
+   if(batchDepth||updating){dirty=true;return lastValue;}
+   if(timer!==null){cancel(timer);timer=null;}
+   updating=true;dirty=false;urgent=false;at=monotonicNow();
    try{const value=project(network,phaseState),fingerprint=JSON.stringify(value);phaseState={phase:value.flightPhase.phase,revision:value.flightPhase.revision,reason:value.flightPhase.reason};lastValue=value;
-    if(previous!==fingerprint||network.read('fmc.computed').quality!=='VALID'){previous=fingerprint;out.publish('fmc.computed',value,{origin:'TRAINING_SCENARIO'});}
+    if(previous!==fingerprint||(network.readView?.('fmc.computed')??network.read('fmc.computed')).quality!=='VALID'){previous=fingerprint;out.publish('fmc.computed',value,{origin:'TRAINING_SCENARIO'});}
     return value;
-   }finally{updating=false;}
+   }finally{updating=false;if(dirty)queue();}
+  }
+  function queue(immediate=false){
+   if(stopped)return;
+   dirty=true;urgent=urgent||immediate;
+   if(batchDepth||updating)return;
+   const wait=interval-(monotonicNow()-at);
+   if(urgent||wait<=0)return refresh();
+   if(timer===null)timer=schedule(()=>{timer=null;if(dirty)queue();},Math.max(1,Math.ceil(wait)));
   }
   function batch(apply){
    batchDepth++;
    try{return apply();}
-   finally{
-    batchDepth--;
-    if(!batchDepth&&dirty){dirty=false;refresh();}
-   }
+   finally{batchDepth--;if(!batchDepth&&dirty)queue();}
   }
-  const unsub=network.subscribe('*',msg=>{if(msg.topic!=='fmc.computed')refresh();},{replay:false});
+  // Derived trajectory/alert snapshots follow simulator cadence; low-level
+  // ADC, engine and control data still publish directly at their own rates.
+  // Route commits and proven power/config changes bypass the cadence gate.
+  const unsubs=INPUTS.map(topic=>network.subscribe(topic,()=>queue(priority.has(topic)),{replay:false}));
+  function disconnect(){stopped=true;if(timer!==null){cancel(timer);timer=null;}for(const release of unsubs)release();}
   refresh();
-  return Object.freeze({refresh,batch,getState:()=>copy(refresh()??lastValue??project(network,phaseState)),disconnect:unsub});
+  return Object.freeze({refresh,invalidate:()=>queue(),batch,getState:()=>copy(lastValue??project(network,phaseState)),disconnect});
  }
  return Object.freeze({INPUTS,project,connect,initialPhase,advancePhase,planKey,accuracy,pageInputs});
 });

@@ -10,8 +10,8 @@
  const VERSION='B737_UNIFIED_FCC_FLIGHT_RUNTIME_0001';
  let fcc=Guidance.createState(),protect=Protection.initial(),last=null;
  const fmcTrainer=win.B737FmcTrainingGuidanceV1?.create?.();let lastFmc=null,lastFmcSignature='',lastFmcAt=-Infinity;
- let sessionCache=null,sourceCache=null,sessionAttached=false,sourceAttached=false;
- function attachFmc(){if(!sessionAttached&&win.B737UnifiedFmc?.subscribe){sessionAttached=true;win.B737UnifiedFmc.subscribe(v=>{sessionCache=v;});}if(!sourceAttached&&win.B737CduSgRouteV1?.subscribe){sourceAttached=true;win.B737CduSgRouteV1.subscribe(v=>{sourceCache=v;});}}
+ let sessionCache=null,sourceCache=null,sessionKey=null,sessionAttached=false,sourceAttached=false;
+ function attachFmc(){if(!sessionAttached&&win.B737UnifiedFmc?.subscribe){sessionAttached=true;win.B737UnifiedFmc.subscribe(v=>{sessionCache=v;sessionKey=win.B737AvionicsFmcComputerV1?.planKey?.(v)??null;});}if(!sourceAttached&&win.B737CduSgRouteV1?.subscribe){sourceAttached=true;win.B737CduSgRouteV1.subscribe(v=>{sourceCache=v;});}}
  let directorServo={pitch:null,roll:null,lastMs:null};
  let owner=null,sourceError=null,lastAp=null,lastProtectionMs=0;
  let lastRetardAt=0,retardFeedback='NOT_REQUESTED',liftoffAt=null,wasAirborne=false;
@@ -40,11 +40,11 @@
   const t=win.B737UnifiedTOGACh4V1?.getState?.();
   const togaActive=output?.togaActive===true&&(t?.phase==='TO'||t?.phase==='GA');
   const net=win.B737UnifiedAvionicsNetworkV1;
-  const read=k=>{const r=net?.getSignal?.(k);return r?.quality==='VALID'?r:null;};
+  const read=k=>{const r=net?.getSignalView?.(k)??net?.getSignal?.(k);return r?.quality==='VALID'?r:null;};
   const value=read('fmc.computed')?.value;
-  const session=win.B737UnifiedFmc?.snapshot?.()??sessionCache;
-  const source=win.B737CduSgRouteV1?.snapshot?.()??sourceCache;
   attachFmc();
+  const session=sessionAttached?sessionCache:win.B737UnifiedFmc?.snapshot?.();
+  const source=sourceAttached?sourceCache:win.B737CduSgRouteV1?.snapshot?.();
   const power=value?.operational===true&&value.failed!==true;
   const fix=value?.position,hasFix=fix?.quality==='VALID'&&finiteNumber(fix.latitudeDeg)&&finiteNumber(fix.longitudeDeg);
   const adc=value?.airData,adcValid=adc?.quality==='VALID'&&finiteNumber(adc.pressureAltitudeFt)&&finiteNumber(adc.casKt);
@@ -83,7 +83,7 @@
   const lastPhase=value?.flightPhase?.verticalPhase;
   const forecastPhase=frame?.airborne===true?(['CLIMB','CRUISE','DESCENT'].includes(lastPhase)?lastPhase:
    finiteNumber(frame.vsFpm)&&frame.vsFpm>300?'CLIMB':finiteNumber(frame.vsFpm)&&frame.vsFpm< -300?'DESCENT':null):null;
-  const planKey=win.B737AvionicsFmcComputerV1?.planKey?.(session);
+  const planKey=sessionAttached?sessionKey:win.B737AvionicsFmcComputerV1?.planKey?.(session);
   const posField=win.B737WMM2025V1?.evaluate?.({lat:f?.lat,lon:f?.lon,altitudeFt:f?.altitudeFt});
   const navVariation=posField?.valid===true?posField.declinationDeg:variation;
   const accuracy=win.B737AvionicsFmcComputerV1?.accuracy;
@@ -388,8 +388,10 @@
  });
  win.B737UnifiedFccFlightV1=Object.freeze({
   VERSION,follow,refreshFmcGuidance:()=>refreshFmcGuidance(flight(),true),getFmcGuidance:()=>{
-   const n=win.B737UnifiedAvionicsNetworkV1,raw=n?.getSignal?.('fmc.guidance'),f=n?.getSignal?.('fmc.computed');
-   const k=win.B737AvionicsFmcComputerV1?.planKey?.(win.B737UnifiedFmc?.snapshot?.());
+   attachFmc();
+   const n=win.B737UnifiedAvionicsNetworkV1,view=t=>n?.getSignalView?.(t)??n?.getSignal?.(t);
+   const raw=view('fmc.guidance'),f=view('fmc.computed');
+   const k=sessionAttached?sessionKey:win.B737AvionicsFmcComputerV1?.planKey?.(win.B737UnifiedFmc?.snapshot?.());
    return raw?.quality==='VALID'&&f?.quality==='VALID'&&f.value?.operational===true&&k&&raw.value?.sequence?.planKey===k&&f.value?.guidance?.sequence?.planKey===k?clone(raw.value):null;
   },
   getDirector:seat=>{

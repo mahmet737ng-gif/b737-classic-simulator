@@ -77,6 +77,28 @@
     origin:stored.origin,value:copy(stored.value),revision:stored.revision,
     receivedAtMs:stored.receivedAtMs,reason:stale?'TIME_TO_LIVE_EXCEEDED':copy(stored.reason)};
   }
+  // Opt-in immutable view for hot in-process observers. Keep read() and
+  // subscriptions copy-on-read for legacy mutable callers.
+  function freezeView(value){
+   if(value&&typeof value==='object'&&!Object.isFrozen(value)){
+    for(const child of Object.values(value))freezeView(child);
+    Object.freeze(value);
+   }
+   return value;
+  }
+  function readView(topic){
+   if(!Object.hasOwn(CATALOG,topic))throw Error('UNKNOWN_TOPIC_'+topic);
+   const item=state.get(topic);
+   if(!item)return Object.freeze(read(topic));
+   if(!item.viewReady){
+    item.viewValue=freezeView(copy(item.value));item.viewReason=freezeView(copy(item.reason));
+    item.viewReady=true;
+   }
+   const stale=expired(topic,item,now());
+   return Object.freeze({topic,owner:item.owner,quality:stale?'STALE':item.quality,origin:item.origin,
+    value:item.viewValue,revision:item.revision,receivedAtMs:item.receivedAtMs,
+    reason:stale?'TIME_TO_LIVE_EXCEEDED':item.viewReason});
+  }
   function producer(owner){
    if(!/^[A-Z][A-Z_0-9]{1,32}$/.test(owner))throw Error('INVALID_OWNER');
    if(owners.has(owner))throw Error('DUPLICATE_OWNER_'+owner);
@@ -89,8 +111,8 @@
     if(quality==='VALID'&&origin==='UNVERIFIED')throw Error('UNVERIFIED_CANNOT_BE_VALID');
     if(quality==='VALID')validate(topic,value);
     else if(value!==null&&value!==undefined)validate(topic,value);
-    const old=state.get(topic),payload=quality==='VALID'?copy(value):copy(value??null);
-    const fingerprint=JSON.stringify([quality,origin,payload,reason]);
+    const old=state.get(topic);
+    const fingerprint=JSON.stringify([quality,origin,value??null,reason]);
     const stamp=now();
     if(!Number.isFinite(stamp)||stamp<0)throw Error('INVALID_CLOCK');
     // An air-data sample that becomes valid again after expiry must
@@ -102,7 +124,10 @@
      return read(topic);
     }
     revision++;
-    const next={topic,owner,quality,origin,value:payload,revision,receivedAtMs:stamp,reason,fingerprint};
+    // Parse the normalized, already encoded DTO only for a new revision.
+    // Same-value heartbeats need neither a round-trip copy nor emit.
+    const normalized=JSON.parse(fingerprint);
+    const next={topic,owner,quality,origin,value:normalized[2],revision,receivedAtMs:stamp,reason:normalized[3],fingerprint};
     state.set(topic,next);
     const record=read(topic);
     trace.push({topic,owner,quality,revision,receivedAtMs:stamp});
@@ -134,7 +159,7 @@
    return {schema:'B737_AVIONICS_NETWORK_V1',revision,totalTopics:topics.length,
     valid,stale,unavailable,invalid,owners:[...owners],errors:copy(errors),trace:copy(trace)};
   }
-  return Object.freeze({producer,read,subscribe,snapshot,audit,topics:()=>Object.keys(CATALOG),getRevision:()=>revision});
+  return Object.freeze({producer,read,readView,subscribe,snapshot,audit,topics:()=>Object.keys(CATALOG),getRevision:()=>revision});
  }
  return Object.freeze({CATALOG,QUALITIES,ORIGINS,createNetwork});
 });

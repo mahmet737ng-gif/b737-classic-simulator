@@ -396,6 +396,7 @@
    if(e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
    e.preventDefault();queueWheelZoom(e.deltaY,e.clientX,e.clientY,e.timeStamp,null,e.deltaMode);return;
   }
+  endParentDrag();endIframeDrag();
   finishWheelZoom();
   // Chrome's native scrolling handles ordinary wheel and precision trackpad
   // packets. Only frames unable to scroll this parent send custom pan events.
@@ -406,10 +407,12 @@
  function startDesktopPan(d){
   const width=vp.clientWidth,height=vp.clientHeight;
   window.B737ImageLoader.setTouchCameraActive?.(true);
-  d.camera={left:vp.scrollLeft,top:vp.scrollTop,clientWidth:width,clientHeight:height,
+  const left=vp.scrollLeft,top=vp.scrollTop;
+  const origin={left,top,offsetX:parseFloat(scene.style.left)||0,offsetY:parseFloat(scene.style.top)||0};
+  d.camera={left,top,origin,clientWidth:width,clientHeight:height,
    maxX:Math.max(0,vp.scrollWidth-width),maxY:Math.max(0,vp.scrollHeight-height)};
  }
- function paintDesktopPan(){
+ function paintDesktopPan(preview=true){
   panPaintFrame=0;
   const point=pendingPointerPosition;
   pendingPointerPosition=null;
@@ -422,7 +425,7 @@
   const left=model.clamp(c.left-step.dx,0,c.maxX),top=model.clamp(c.top-step.dy,0,c.maxY);
   if(left===c.left&&top===c.top)return;
   c.left=left;c.top=top;
-  vp.scrollTo(left,top);
+  if(preview!==false)paintTouchCamera(c.origin,zoom,{left,top,offsetX:c.origin.offsetX,offsetY:c.origin.offsetY});
  }
  function queueDesktopPan(x,y){
   pendingPointerPosition={x,y};
@@ -430,8 +433,13 @@
  }
  function finishDesktopPan(){
   if(panPaintFrame)cancelAnimationFrame(panPaintFrame);
-  paintDesktopPan();
-  if(drag?.camera)settleTouchCamera();
+  paintDesktopPan(false);
+  const c=drag?.camera;
+  if(c){
+   scene.style.transform='scale('+zoom+')';
+   if(c.left!==c.origin.left||c.top!==c.origin.top)vp.scrollTo(c.left,c.top);
+   settleTouchCamera();
+  }
   drag=null;
  }
  function endIframeDrag(){

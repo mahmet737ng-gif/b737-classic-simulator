@@ -190,23 +190,27 @@ function paint(spec){
   optical.correctionDeg:0;
  const parked=powerLostIndicators.has(spec.id)&&reading.value===null&&spec.signal==='n2';
   const renderAngle=a+correction-(parked?12:0);
- rotor.setAttribute('transform','translate('+spec.cx+' '+spec.cy+') rotate('+renderAngle.toFixed(3)+') scale('+spec.scale+')');
- rotor.dataset.renderAngle=renderAngle.toFixed(3);
- rotor.dataset.calibratedAngle=a.toFixed(3);
- rotor.dataset.opticalCorrectionDeg=String(correction);
- rotor.dataset.calibratedValue=String(renderValue);
- rotor.parentNode.dataset.source=reading.source;
-  rotor.parentNode.dataset.electricalPower=powerLostIndicators.has(spec.id)?'OFF':'ON_OR_UNKNOWN';
-  rotor.parentNode.dataset.pointerCondition=parked?'OFF_SCALE_TRAINING':'NORMAL';
- rotor.parentNode.dataset.state=reading.value===null?'BLANK':'TRACK';
- rotor.parentNode.dataset.value=reading.value===null?'BLANK':String(reading.value);
+ const shownAngle=renderAngle.toFixed(3);
+ const transform='translate('+spec.cx+' '+spec.cy+') rotate('+shownAngle+') scale('+spec.scale+')';
+ if(rotor.getAttribute('transform')!==transform)rotor.setAttribute('transform',transform);
+ const setData=(element,key,value)=>{if(element.dataset[key]!==value)element.dataset[key]=value;};
+ const group=rotor.parentNode;
+ setData(rotor,'renderAngle',shownAngle);
+ setData(rotor,'calibratedAngle',a.toFixed(3));
+ setData(rotor,'opticalCorrectionDeg',String(correction));
+ setData(rotor,'calibratedValue',String(renderValue));
+ setData(group,'source',reading.source);
+ setData(group,'electricalPower',powerLostIndicators.has(spec.id)?'OFF':'ON_OR_UNKNOWN');
+ setData(group,'pointerCondition',parked?'OFF_SCALE_TRAINING':'NORMAL');
+ setData(group,'state',reading.value===null?'BLANK':'TRACK');
+ setData(group,'value',reading.value===null?'BLANK':String(reading.value));
 }
 function mount(){
  const host=getMount(),layout=getLayout();
  if(!host||!layout)return false;
  calibrateNeedleImage();
  calibrateSourcePhoto(host);
- if(layer?.parentNode===host){layer.style.transform=layout.cssMatrix;return true;}
+ if(layer?.parentNode===host){if(layer.style.transform!==layout.cssMatrix)layer.style.transform=layout.cssMatrix;return true;}
  if(layer && layer.parentNode!==host){layer.remove();rotors.clear();}
  layer=node(host,'svg',{class:'conventional-engine-needle-layer-v1',
     'data-conventional-needles':'CONV-NEEDLE-FIT-0003',viewBox:'0 0 1463 1075',preserveAspectRatio:'none',

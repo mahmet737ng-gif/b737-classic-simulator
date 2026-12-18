@@ -9,13 +9,14 @@
   const supply=win.B737UnifiedBusConsumerLiveV1,training=win.B737UnifiedEfisSources?.trainingSupply;
   const bus=id=>{const known=supply?.getBus?.(id,'115VAC')?.powered;
    return known===false&&!training?.(id,'115VAC')?false:known===true||training?.(id,'115VAC')?true:null;};
-  const snapshot=win.B737UnifiedAvionicsNetworkV1?.getSnapshot?.();
-  const signal=id=>snapshot?.[id]?.quality==='VALID';
+  const network=win.B737UnifiedAvionicsNetworkV1,view=network?.getSignalView;
+  const snapshot=view?null:network?.getSnapshot?.(),haveSignals=!!(view||snapshot);
+  const signal=id=>(view?view(id):snapshot?.[id])?.quality==='VALID';
   const irs=win.B737IRSTrainerUnified?.getState?.();
   const closed=id=>win.B737UnifiedCB?.closed?.(id)!==false;
   return {xpdr1:closed('P18-1|ALL|B3')?bus('electronic1'):false,xpdr2:win.B737UnifiedCB?.closed?.('P6-1|ALL|D16')===false?false:bus('electronic2'),
-   adc1:snapshot?signal('airdata.adc1'):null,adc2:snapshot?signal('airdata.adc2'):null,
-   radioAlt:snapshot?signal('airdata.radioAltitude'+mode.altSource):null,
+   adc1:haveSignals?signal('airdata.adc1'):null,adc2:haveSignals?signal('airdata.adc2'):null,
+   radioAlt:haveSignals?signal('airdata.radioAltitude'+mode.altSource):null,
    aligned:irs?['L','R'].every(s=>irs.units?.[s]?.positionValid):null,
    irs:irs?Object.values(irs.units||{}).some(u=>u.positionValid):null,
    computer:closed('P18-1|ALL|B2')&&closed('P18-1|ALL|B6')&&!mode.failures.computer};

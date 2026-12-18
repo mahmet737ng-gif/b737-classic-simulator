@@ -1,0 +1,53 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createNetwork}=require('../../engine/runtime/avionics-data-network-v1.js');
+const {connect}=require('../../engine/integration/avionics-fmc-computer-v1.js');
+
+test('immutable view reuses payload, isolates legacy callers, and reflects ADC expiry and recovery',()=>{
+ let now=0;
+ const net=createNetwork({now:()=>now}), adc=net.producer('ADC'), topic='airdata.adc1';
+ const payload={casKt:223,detail:{source:'left'}};
+ let updates=0;
+ net.subscribe(topic,()=>updates++,{replay:false});
+ adc.publish(topic,payload);
+ const a=net.readView(topic);
+ assert.equal(a.value,net.readView(topic).value);
+ assert.ok(Object.isFrozen(a.value.detail));
+ net.read(topic).value.detail.source='changed';
+ payload.detail.source='changed';
+ assert.equal(a.value.detail.source,'left');
+ now=2001;
+ assert.equal(net.readView(topic).quality,'STALE');
+ adc.publish(topic,{casKt:223,detail:{source:'left'}});
+ assert.equal(net.readView(topic).quality,'VALID');
+ assert.ok(net.readView(topic).revision>a.revision);
+ assert.equal(updates,2);
+});
+
+test('one projection per telemetry batch; trailing update and critical route/power immediately available',()=>{
+ let ms=0,id=0;
+ const jobs=new Map(), schedule=(run,delay)=>{jobs.set(++id,{run,at:ms+delay});return id;};
+ const advance=to=>{ms=to;for(const [key,job] of jobs)if(job.at<=to){jobs.delete(key);job.run();}};
+ const net=createNetwork({now:()=>ms}), adc=net.producer('ADC'), clock=net.producer('CLOCK');
+ const route=net.producer('CDU'), power=net.producer('FMC_FEEDS');
+ const fmc=connect(net,{minimumProjectionMs:80,monotonicNow:()=>ms,schedule,cancel:key=>jobs.delete(key)});
+ let values=[];
+ net.subscribe('fmc.computed',r=>values.push(r.value),{replay:false});
+ advance(80);
+ fmc.batch(()=>{adc.publish('airdata.adc1',{casKt:220});adc.publish('airdata.adc2',{casKt:221});clock.publish('clock.utc',{epochMs:1000});assert.equal(values.length,0);});
+ assert.equal(values.length,1);
+ assert.equal(values.at(-1).airData.casKt,220);
+ advance(100);adc.publish('airdata.adc1',{casKt:230});
+ advance(159);assert.equal(values.length,1);
+ advance(160);assert.equal(values.at(-1).airData.casKt,230);
+ advance(165);adc.publish('airdata.adc1',{casKt:240});
+ fmc.batch(()=>{route.publish('crew.flightplan',{active:true,origin:'OIMM',dest:'OIII'});power.publish('electrical.fmcFeeds',{FMC1:{feed:'PRESENT'}});assert.equal(values.length,2);});
+ assert.equal(values.length,3);
+ assert.equal(values.at(-1).route.dest,'OIII');
+ assert.equal(values.at(-1).airData.casKt,240);
+ assert.equal(values.at(-1).operational,true);
+ adc.publish('airdata.adc1',{casKt:250});
+ fmc.disconnect();advance(300);
+ assert.equal(values.length,3);assert.equal(jobs.size,0);
+});

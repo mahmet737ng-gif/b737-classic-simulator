@@ -19,13 +19,24 @@
   irsMotion=structuredClone(f);
   scheduleRefresh();
  });
- let refreshPending=false;
+ let refreshPending=false,refreshing=false;
  const enqueue=root.queueMicrotask?fn=>root.queueMicrotask(fn):fn=>Promise.resolve().then(fn);
- function scheduleRefresh(){
-  if(refreshPending)return;refreshPending=true;
-  enqueue(()=>{if(refreshPending){refreshPending=false;refresh();}});
+ // Legacy observation listeners can arrive in clusters from independent
+ // producers. A non-critical read must not trigger a full adapter sweep.
+ let lastRefreshAt=-Infinity,pendingTimer=null,urgentRefresh=false;
+ const adapterWindowMs=60;
+ function drainRefresh(){
+  if(!refreshPending||refreshing)return;
+  const wait=adapterWindowMs-(root.performance.now()-lastRefreshAt);
+  if(urgentRefresh||wait<=0)return refresh();
+  if(pendingTimer===null)pendingTimer=root.setTimeout(()=>{pendingTimer=null;drainRefresh();},Math.max(1,Math.ceil(wait)));
  }
- function flushRefresh(){if(refreshPending){refreshPending=false;refresh();}}
+ function scheduleRefresh(urgent=false){
+  if(urgent===true)urgentRefresh=true;
+  if(refreshPending&&!urgentRefresh)return;
+  refreshPending=true;enqueue(drainRefresh);
+ }
+ function flushRefresh(){drainRefresh();}
  const clone=x=>JSON.parse(JSON.stringify(x));
  const bool=v=>typeof v==='boolean'?v:null;
  const getOwner=id=>{if(!owners.has(id))owners.set(id,network.producer(id));return owners.get(id)};
@@ -315,8 +326,14 @@
   if(s&&typeof s==='object')send('PROFILE','aircraft.profile',{aircraftFamily:s.aircraftFamily??null,
    pressurization:s.pressurization??null,engineInstruments:s.engineInstruments??null},'CREW_ENTRY');
  }
+ let lastClockSecond=null;
  function clock(){
-  const time=new Date();
+  const second=Math.floor(Date.now()/1000);
+  // GMT, RTA and ETA use seconds or minutes; electronic refreshes are not
+  // new clock ticks. One publisher heartbeat per second stays under TTL.
+  if(second===lastClockSecond)return;
+  lastClockSecond=second;
+  const time=new Date(second*1000);
   send('CLOCK','clock.utc',{isoUtc:time.toISOString(),epochMs:time.valueOf()},'LIVE_SYSTEM');
  }
  const adapters=[electrical,irs,mcp,fmcFeedsAndRoute,engine,auxiliarySystems,fuelQuantity,airGround,pneumatics,antiice,tatTemperature,circuitBreakers,databases,profile,clock];
@@ -330,7 +347,9 @@
   };
  }
  function refresh(){
-  refreshPending=false;
+  if(refreshing)return;
+  if(pendingTimer!==null){root.clearTimeout(pendingTimer);pendingTimer=null;}
+  refreshPending=false;urgentRefresh=false;refreshing=true;lastRefreshAt=root.performance.now();
   const sample={
    ecu:once(snapshotFns.ecu),
    propulsion:once(()=>root.B737ISNCockpitV1?.getPropulsionSnapshot?.()),
@@ -341,14 +360,14 @@
     return api?.getDiagnostics?.()?.active===true?api.getState?.():null;
    })
   };
-  computer.batch(()=>{
+  try{computer.batch(()=>{
    for(const f of adapters)try{f(sample)}catch(e){
     faults.push({source:f.name,error:String(e.message||e)});if(faults.length>32)faults.shift();
    }
-   computer.refresh(); // Recheck TTL even when no sensor value changed.
-  });
+   computer.invalidate(); // Recheck TTL even when no sensor value changed.
+  });}finally{refreshing=false;}
  }
- const computer=Computer.connect(network);
+ const computer=Computer.connect(network,{minimumProjectionMs:80,monotonicNow:()=>root.performance.now(),schedule:(fn,ms)=>root.setTimeout(fn,ms),cancel:id=>root.clearTimeout(id)});
  network.subscribe('*',record=>{
   if(record.revision>0)root.dispatchEvent(new CustomEvent('b737:avionics-data',{detail:record}));
  },{replay:false});
@@ -369,7 +388,12 @@
  }
  // Non-mutating registration, readable by all authorized same-context consumers.
  root.B737UnifiedAvionicsNetworkV1=Object.freeze({
-  getSignal:topic=>{flushRefresh();return network.read(topic)},getSnapshot:()=>{flushRefresh();return network.snapshot()},
+  getSignal:topic=>{flushRefresh();return network.read(topic)},
+  getSignalView:topic=>{flushRefresh();return network.readView(topic)},
+  // One observation produces ADC L/R, radio altitude L/R, GPS L/R and
+  // its linked events. Project the FMC only after that complete packet.
+  batchFlightTelemetry:fn=>{if(typeof fn!=='function')throw TypeError('TELEMETRY_BATCH_CALLBACK_REQUIRED');return computer.batch(fn);},
+  getSnapshot:()=>{flushRefresh();return network.snapshot()},
   getDiagnostics:()=>{flushRefresh();return {...network.audit(),adapterErrors:clone(faults)}},
   getFmcInputs:()=>{flushRefresh();return computer.getState()},subscribe:(...args)=>{flushRefresh();return network.subscribe(...args)},
   connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,
@@ -399,12 +423,13 @@
  // Consume existing change events, with a 250ms health poll for non-event sources.
  for(const event of ['b737:irs-trainer-state','b737:mcp-afds-state','b737:isn-start-indications',
   'b737:cb-state-change','b737:autothrottle-speed-state','b737:tat-probe-output','b737:fmc-systems-state','b737:aircraft-profile-change','b737:bus-consumer-snapshot','b737:efis-preset-change']){
-  root.addEventListener(event,scheduleRefresh);
+  const urgent=['b737:cb-state-change','b737:fmc-systems-state','b737:aircraft-profile-change','b737:efis-preset-change'].includes(event);
+  root.addEventListener(event,()=>scheduleRefresh(urgent));
  }
  root.addEventListener('b737:cockpit-mounted',refresh);
  // Shared state changes settle immediately even when a CDU is on a different
  // page or its iframe messages have not arrived yet.
- const bindSession=()=>{if(!bindSession.bound&&root.B737UnifiedFmc?.subscribe){bindSession.bound=true;root.B737UnifiedFmc.subscribe(scheduleRefresh);}};
+ const bindSession=()=>{if(!bindSession.bound&&root.B737UnifiedFmc?.subscribe){bindSession.bound=true;root.B737UnifiedFmc.subscribe(()=>scheduleRefresh(true));}};
  bindSession();root.addEventListener('b737:cockpit-mounted',bindSession);
  if(root.document?.readyState==='loading')root.document.addEventListener('DOMContentLoaded',refresh,{once:true});
  refresh();

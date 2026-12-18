@@ -29,7 +29,7 @@
   const ground=network?.getSignal('aircraft.airground');
   state.fmcOnGroundVerified=ground?.quality==='VALID'&&typeof ground.value?.onGround==='boolean'?ground.value.onGround:null;
   const refCleared=core.onAirGround?.(state,state.fmcOnGroundVerified)===true;
-  const data=network?.getSignal('fmc.computed');
+  const data=network?.getSignalView?.('fmc.computed')??network?.getSignal('fmc.computed');
   const next=feed==='ABSENT'?{}:parent.B737AvionicsFmcComputerV1?.pageInputs?.(data,state)??{};
   const seq=next.sequence,seqKey=JSON.stringify([seq?.planKey,seq?.activeIndex,seq?.lastPassed?.ataMs]);
   const sequenced=seqKey!==lastSequenceKey;lastSequenceKey=seqKey;

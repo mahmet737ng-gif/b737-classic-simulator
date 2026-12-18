@@ -85,14 +85,18 @@
   function schedule(delay=115){
    if(!timer)timer=win.setTimeout(refresh,delay);
   }
+  function cameraBusy(){
+   return touchCameraActive||win.top!==win&&win.top.B737ImageLoader?.touchCameraActive?.();
+  }
   function complete(url,ok){
    const job=inflight.get(url);if(!job)return;
    inflight.delete(url);activeDecodes--;if(job.upgrade)activeUpgrades--;
    if(ok)readyURLs.add(url);
    for(const w of job.waiters){
     w.item.loading=null;
-    if(ok)apply(w.img,w.item,url,w.level);
-    else fallback(w.img,w.item);
+    if(ok){
+     if(!job.upgrade||!cameraBusy())apply(w.img,w.item,url,w.level);
+    }else fallback(w.img,w.item);
    }
    // Fill freed slots promptly instead of waiting 115 ms per decode wave.
    schedule(0);
@@ -125,7 +129,7 @@
    timer=0;
    // Camera paints must not compete with recursive geometry/texture scans.
    // The top browser schedules a fresh pass for itself and its child frames on release.
-   if(touchCameraActive||win.top!==win&&win.top.B737ImageLoader?.touchCameraActive?.()){
+   if(cameraBusy()){
     if(win.top!==win)schedule(160); // child may finish after the parent has refreshed
     return;
    }

@@ -3,7 +3,7 @@
 // Leave other pinned behavior and the protected panel artwork untouched.
 const fs=require('node:fs'),path=require('node:path');
 const vm=require('node:vm');
-const CAMERA='DESKTOP-CAMERA-0003',prefix='panel-mosaic-lab/cockpit/';
+const CAMERA='DESKTOP-CAMERA-0004',prefix='panel-mosaic-lab/cockpit/';
 function install({bytes,root,release}){
  const movedBundles=[];
  const read=name=>fs.readFileSync(path.join(root,prefix,name),'utf8').trim();
@@ -45,7 +45,7 @@ function install({bytes,root,release}){
     app=app.slice(0,a)+replaceSpan(app.slice(a),source.slice(b),start,end);
    }else app=replaceSpan(app,source,start,end);
   }
-  return app.replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0003&ledev');
+  return app.replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0004&ledev');
  });
  for(const name of ['wheel-pan-model-v1.js','pan-stability-v1.js'])write(prefix+name,read(name));
  for(const name of ['unified-pinch-v1.js','overhead-pinch-bridge-v1.js','overhead-bridge.js'])module(name,()=>read(name));
@@ -66,7 +66,7 @@ function install({bytes,root,release}){
   return replaceSpan(fmc,source,' function connect(network){',end);
  });
  module('avionics-network-runtime-v1.js',adapter=>replaceSpan(adapter,read('avionics-network-runtime-v1.js'),
-  ' function fmcFeedsAndRoute(){',' const computer=Computer.connect(network);')
+  ' function fmcFeedsAndRoute(){',' const computer=Computer.connect(network')
   .replace('  connectExternal,refresh,topics:network.topics,','  connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,'));
  // The pinned runtime APU display uses the same getter. Carry over just
  // its snapshot-copy path, leaving start timing and all model logic pinned.
@@ -102,7 +102,7 @@ function install({bytes,root,release}){
  write(prefix+'performance-loader.js',read('performance-loader.js'));
  for(const name of ['index.html','overhead-stage.html','cdu-stage.html']){
   const f=prefix+name;
-  let s=get(f).replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0003&ledev');
+  let s=get(f).replace('photoInput=PHOTO-INPUT-0001&ledev','photoInput=PHOTO-INPUT-0001&camera=0004&ledev');
   s=s.replace(/((?:src|href)="[^"]*(?:desktop-bundle-[a-f0-9]+|performance-loader)\.js)([^"]*)"/g,(match,base,query)=>{
    if(!base.endsWith('performance-loader.js')&&!movedBundles.some(name=>base.endsWith(name)))return match;
    return base+query+(query?'&amp;':'?')+'camera='+CAMERA+'"';

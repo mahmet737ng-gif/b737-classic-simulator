@@ -603,6 +603,8 @@
    // Lightweight readonly horn demand snapshot — no 250-event diagnostic cloning.
    getWarningSnapshot:()=>({variant:session.warningEngine.variant,sensors:{...session.sensors},warnings:session.getLive().warnings}),
    getStartState:()=>chain.get(),getECUState:()=>ecu.get(),
+   getAircraftEnvironment:()=>{const {pressureAltitudeFt,oatC,iasKt,onGround}=ecu.aircraft;
+    return {pressureAltitudeFt,oatC,iasKt,onGround};},
   // A verified electrical snapshot is required for startup. The optional APU
   // training preset is NOT a prerequisite; it completes after Battery guard
   // mounting, and can never lock the Welcome screen.
