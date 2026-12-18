@@ -7,6 +7,19 @@
 if(typeof state==='undefined'||typeof update!=='function'||typeof send!=='function')return;
 if(!new URLSearchParams(location.search).get('seat'))return;
 const original=send,originalUpdate=update;
+const irsPolicy=window.B737IrsPosInitPolicyV1;
+function syncEnteredPosition(){
+ const t=parentIRS(),snap=t?.getState?.(),raw=t?.getCoreState?.();
+ const evidence=irsPolicy?.evidence(snap,raw)??{required:false,reference:null};
+ const reference=evidence.reference?fmt(evidence.reference).join(' '):'';
+ const display=evidence.required?'□□□□':reference;
+ const changed=(state.active.IRS_POS||'')!==reference||state.irsPositionRequired!==evidence.required||state.irsPositionDisplay!==display;
+ // state.active holds a crew entry, not the current coordinates of any IRU.
+ if(reference)state.active.IRS_POS=reference;else delete state.active.IRS_POS;
+ delete state.pending.IRS_POS;
+ state.irsPositionRequired=evidence.required;state.irsPositionDisplay=display;
+ return changed;
+}
 function parentIRS(){try{return parent.B737IRSTrainerUnified||null}catch{return null}}
 function inputFormat(raw){
  const s=String(raw||'').trim().toUpperCase().replace(/[\s./]+/g,'');
@@ -33,7 +46,7 @@ function syncPosInitEvidence(){
   const u=snap.units[side],r=raw?.units?.[side];
   if(!u)continue;
   stateUnits[side]={mode:u.mode||'OFF',powered:u.powered===true,
-   positionEntered:!!r?.enteredPosition};
+   positionEntered:!!irsPolicy?.crewEntry(r)};
  }
  const previous=JSON.stringify(state.preflightEvidence?.irs||{});
  state.preflightEvidence={...(state.preflightEvidence||{}),irs:stateUnits};
@@ -50,11 +63,11 @@ function patchPositionPages(){
  };
  if(state.page==='POS_REF'&&pairs.length>=12){
   const L=snapshot.units.L,R=snapshot.units.R;
-  const position=u=>u?.positionValid&&u.position?fmt(u.position).join(' '):'-----';
-  const speed=u=>u?.positionValid&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';
-  const trainingRef=(()=>{try{return parent.B737UnifiedFlightLocationV1?.getLocation?.()}catch{return null}})();
-  paint(0,trainingRef?'FLT PHASE REF':'FMC POS','GS');
-  paint(1,trainingRef?fmt(trainingRef).join(' '):'-----','-----');
+  const position=u=>irsPolicy?.navPosition(u)?fmt(irsPolicy.navPosition(u)).join(' '):'-----';
+  const speed=u=>irsPolicy?.navPosition(u)&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';
+  const p=state.fmcPageInputs?.position;
+  const fmc=p?.quality==='VALID'&&irsPolicy?.validPosition({lat:p.latitudeDeg,lon:p.longitudeDeg})?fmt({lat:p.latitudeDeg,lon:p.longitudeDeg}).join(' '):'-----';
+  paint(0,'FMC POS','GS');paint(1,fmc,'-----');
   paint(2,'IRS L','GS');paint(3,position(L),speed(L));
   paint(4,'IRS R','GS');paint(5,position(R),speed(R));
   paint(6,'GPS L','');paint(7,'-----','');
@@ -82,18 +95,20 @@ function syncIrsAlerts(snapshot){
  }
  irsOwnedMessage='';return false;
 }
-update=function(){syncPosInitEvidence();originalUpdate();patchPositionPages();};
+update=function(){syncPosInitEvidence();syncEnteredPosition();originalUpdate();patchPositionPages();};
 window.updateStage5View=update;
 send=function(key){
- const normalized=String(key).replace(/^CDU_CAPT_/,'');
+ const normalized=String(key).replace(/^CDU_(?:CAPT|FO)_/,'');
  if(state.page==='POS_INIT'&&normalized==='LSK_R4'){
   try{
+   if(!state.scratch){syncEnteredPosition();if(state.active.IRS_POS)state.scratch=state.active.IRS_POS;else state.message=state.irsPositionRequired?'ENTER IRS POS':'KEY INACTIVE';update();return;}
    const input=inputFormat(state.scratch);
    const t=parentIRS();if(!t)throw Error('IRS TRAINER NOT READY');
    const result=t.setFmcPosition(input);
-   if(!result.ok)throw Error('IRS POSITION NOT ACCEPTED');
-   // LSK 4R commits without CDU EXEC, as on the FCOM POS INIT page.
-   state.active.IRS_POS=input;delete state.pending.IRS_POS;
+   const raw=t.getCoreState?.();
+   const accepted=(result?.sides??[]).some(id=>irsPolicy?.crewEntry(raw?.units?.[id])&&raw.units[id].entrySource==='FMC');
+   if(!result?.ok||!accepted)throw Error('ENTER IRS POS');
+   // LSK 4R commits without CDU EXEC; the accepted entry belongs to the IRU.
    state.scratch='';state.message='';
   }catch(e){state.message=String(e.message||e).slice(0,32);}
   update();return;
@@ -107,12 +122,12 @@ setInterval(()=>{
  const alertChanged=syncIrsAlerts(data);
  if(['POS_REF','POS_INIT'].includes(state.page)){
   const signature=JSON.stringify({L:data.units.L,R:data.units.R,last:data.lastCDUSource});
-  if(signature!==lastSig){lastSig=signature;if(state.page==='POS_INIT'&&syncPosInitEvidence())update();else patchPositionPages();}
+  if(signature!==lastSig){lastSig=signature;if(state.page==='POS_INIT'&&(syncPosInitEvidence()||syncEnteredPosition()))update();else patchPositionPages();}
  }
  if(alertChanged)update();
 },1100);
 try{parent.addEventListener('b737:flight-location-reference',()=>{
  if(state.page==='POS_REF')patchPositionPages();
 });}catch(_){/* CDU iframe on a different origin cannot read the parent */ }
-window.B737CDUIRSAdapterV1=Object.freeze({inputFormat,patchPositionPages,syncIrsAlerts,syncPosInitEvidence});
+window.B737CDUIRSAdapterV1=Object.freeze({inputFormat,patchPositionPages,syncIrsAlerts,syncPosInitEvidence,syncEnteredPosition});
 })();

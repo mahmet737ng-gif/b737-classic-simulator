@@ -470,6 +470,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const refreshed=await page.evaluate(()=>window.B737PressurizationIntegration.read('CPCS'));
    assert.equal(refreshed.lamps.autoFail,false);assert.equal(refreshed.controller.autoFailureLatched,false);
    console.log('LIVE_CPCS_REFRESH '+JSON.stringify(refreshed.controller));
+   await require('./irs-pos-init-browser-qa.cjs').verifyIrsPosEntry(page);
   }
   }catch(error){caseFailures.push({mode,error:String(error.stack||error)});console.error('LIVE_CPCS_CASE_FAILURE '+JSON.stringify(caseFailures.at(-1)));}finally{await ctx.close();}
  }

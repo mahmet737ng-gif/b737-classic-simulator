@@ -58,9 +58,11 @@
   const number=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max?v:null;
   for(const [side,topic] of [['L','irs.left'],['R','irs.right']]){
    const u=state.units[side];if(!u)continue;
-   const position=u.positionValid===true?u.position:null;
+   // ALIGN / NAV-in-alignment does not export navigation coordinates,
+   // even when an inertial sample or a crew reference is already present.
+   const nav=u.powered===true&&u.mode==='NAV'&&u.phase==='NAV_READY'&&u.positionValid===true;
+   const position=nav?u.position:null;
    const sample=frame?.iru?.[side]??frame;
-   const nav=u.powered===true&&u.positionValid===true;
    const att=nav||u.powered===true&&u.phase==='ATT'&&sample?.attRecoveryValid===true;
    const pitchDeg=att?number(sample?.pitchDeg??(bench?0:null),-90,90):null;
    const rollDeg=att?number(sample?.rollDeg??(bench?0:null),-180,180):null;

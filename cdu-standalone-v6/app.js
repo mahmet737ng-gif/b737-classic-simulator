@@ -302,7 +302,7 @@ function update(){const box=$('fmc-lines'); const frame=document.createElement('
      const sources=state.preflightEvidence||{};
      if(row===1){valueL=preflight.lastPosition(sources);valueR='';}
      if(row===3&&!core.readValue(state,'REF_AIRPORT','POS_INIT'))valueL='-----';
-     if(row===4){valueR=preflight.irsPositionPrompt(sources);}
+     if(row===4){valueR=typeof state.irsPositionDisplay==='string'?state.irsPositionDisplay:preflight.irsPositionPrompt(sources);}
      if(row===5){
        valueL=preflight.clock(sources);
        if(!preflight.irsHeadingAvailable(sources)){labelR='';valueR='';}

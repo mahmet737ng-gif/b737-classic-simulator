@@ -1,0 +1,56 @@
+'use strict';
+// Preserve the late deployed ARP, seat routing, and scenario transaction.
+const fs=require('node:fs'),path=require('node:path');
+const adapter='panel-mosaic-lab/cockpit/cdu-irs-adapter-v1.js',policy='engine/ch11/irs-pos-init-policy-v1.js';
+const renderer='cdu-standalone-v6/app.js',stage='panel-mosaic-lab/cockpit/cdu-stage.html';
+const bridge='panel-mosaic-lab/cockpit/flight-phase-position-bridge-v1.js',bundle='engine/afds/desktop-bundle-041e2850eaa0172a.js';
+const mount='<script src="../engine/ch11/irs-pos-init-policy-v1.js?v=IRS-POS-ENTRY-01"></script>';
+function once(s,a,b){if(s.split(a).length!==2)throw Error('IRS CDU marker '+a);return s.replace(a,()=>b);}
+function adapterOverlay(s,canonical){
+ const shared=canonical.match(/const irsPolicy=window\.B737IrsPosInitPolicyV1;\nfunction syncEnteredPosition\(\)\{[\s\S]*?\n\}/)?.[0];
+ if(!shared)throw Error('Missing canonical IRS initialization projection');
+ const existing=s.match(/function sharedPosition\(\)\{[^\n]*\}[\s\S]*?\n\}(?=\nfunction parentIRS)/)?.[0];
+ if(!existing)throw Error('Missing pinned IRS initialization producer');
+ s=once(s,existing,shared);
+ s=once(s,'positionEntered:!!r?.enteredPosition','positionEntered:!!irsPolicy?.crewEntry(r)');
+ s=once(s,"const position=u=>u?.positionValid&&u.position?fmt(u.position).join(' '):'-----';","const position=u=>irsPolicy?.navPosition(u)?fmt(irsPolicy.navPosition(u)).join(' '):'-----';");
+ s=once(s,"const speed=u=>u?.positionValid&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';","const speed=u=>irsPolicy?.navPosition(u)&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';");
+ const fake=s.match(/  const trainingRef=[^\n]*\n[^\n]*\n[^\n]*(?=\n  paint\(2,)/)?.[0];
+ if(!fake)throw Error('Missing source-only training location override');
+ const real=canonical.match(/  const p=state.fmcPageInputs\?\.position;[\s\S]*?(?=\n  paint\(2,)/)?.[0];
+ if(!real)throw Error('Missing qualified FMC position readout');
+ s=once(s,fake,real);
+ s=once(s,"if(state.irsPositionDisplay||state.active.IRS_POS){state.scratch=state.irsPositionDisplay||state.active.IRS_POS;state.message='';}\n   else state.message='ENTER IRS POS';",
+   "if(state.active.IRS_POS){state.scratch=state.active.IRS_POS;state.message='';}\n   else state.message=state.irsPositionRequired?'ENTER IRS POS':'KEY INACTIVE';");
+ s=once(s,'accepted=(result.sides||[]).filter(s=>matches(raw?.units?.[s]?.enteredPosition));',
+   "accepted=(result.sides||[]).filter(s=>raw?.units?.[s]?.entrySource==='FMC'&&matches(irsPolicy?.crewEntry(raw.units[s])));");
+ s=once(s,"accepted=['L','R'].filter(s=>snap?.units?.[s]?.powered===true&&snap.units[s].mode==='NAV'&&snap.units[s].positionValid===true&&matches(raw?.units?.[s]?.enteredPosition));",
+   "accepted=['L','R'].filter(s=>irsPolicy?.navPosition(snap?.units?.[s])&&matches(irsPolicy.crewEntry(raw?.units?.[s])));");
+ return s;
+}
+function renderOverlay(s){
+ return once(s,"valueR=state.irsPositionDisplay||state.active.IRS_POS||preflight.irsPositionPrompt(sources)||(state.fmcOnGroundVerified!==false?'□□□□':'');",
+  "valueR=typeof state.irsPositionDisplay==='string'?state.irsPositionDisplay:preflight.irsPositionPrompt(sources);");
+}
+function mountOverlay(s){
+ const m=s.match(/<script src="\.\.\/panel-mosaic-lab\/cockpit\/cdu-irs-adapter-v1\.js[^"]*"[^>]*><\/script>/)?.[0];
+ if(!m)throw Error('Missing pinned IRS CDU adapter mount');
+ return once(s,m,mount+m);
+}
+function referenceOverlay(s,source){
+ const old=s.match(/\/\* Additive Unified FLT PHASE -> IRS initialization bridge\.[\s\S]*?\n\}\)\(window\);/)?.[0];
+ if(!old||!old.includes('trainer.setFmcPosition'))throw Error('Missing scenario-to-IRS write owner');
+ const result=once(s,old,source.trimEnd());new Function(result);return result;
+}
+function install({bytes,root}){
+ const canonical=fs.readFileSync(path.join(root,adapter),'utf8'),code=fs.readFileSync(path.join(root,policy),'utf8');
+ new Function(code);bytes.set(policy,Buffer.from(code));
+ const pin=adapterOverlay(String(bytes.get(adapter)),canonical),app=renderOverlay(String(bytes.get(renderer)));
+ new Function(pin);new Function(app);
+ bytes.set(adapter,Buffer.from(pin));bytes.set(renderer,Buffer.from(app));
+ bytes.set(stage,Buffer.from(mountOverlay(String(bytes.get(stage)))));
+ const reference=fs.readFileSync(path.join(root,bridge),'utf8');
+ bytes.set(bundle,Buffer.from(referenceOverlay(String(bytes.get(bundle)),reference)));
+ if(bytes.has(bridge))bytes.set(bridge,Buffer.from(reference));
+}
+module.exports={install,adapterOverlay,renderOverlay,mountOverlay,referenceOverlay};
