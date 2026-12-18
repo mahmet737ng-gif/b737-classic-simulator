@@ -566,6 +566,25 @@ function followHold(points,step,frame,gs){
  }
  return {done:false,step:j,track:bearing(vec(frame,target)),xtk:s?.xtk??null};
 }
+ // Display-only copy of qualified normal LEGS predictions for the same
+ // compiled EXEC plan. Never feed these to VNAV or OEI trip calculations.
+ const normalLegPlans=new WeakMap();
+ function retainedLegPlan(plan,forecast,index){
+  if(forecast?.quality==='TRAINING_ESTIMATE'&&Array.isArray(forecast.waypoints)){
+   const rows=normalLegPlans.get(plan)??new Map();
+   for(const p of forecast.waypoints){
+    const l=plan.legs[p.index];
+    if(!l||l.type==='GAP'||l.ident!==p.ident||!coord(p))continue;
+    const {ident,lat,lon,index,predictedIasKt,predictedMach,speedMode,altitudeFt}=p;
+    const previous=rows.get(index)??{};
+    if(finite(predictedIasKt)||finite(altitudeFt))rows.set(index,{...previous,ident,lat,lon,index,
+     ...(finite(predictedIasKt)?{predictedIasKt,predictedMach,speedMode}:{}),
+     ...(finite(altitudeFt)?{altitudeFt}:{})});
+   }
+   normalLegPlans.set(plan,rows);
+  }
+  return [...(normalLegPlans.get(plan)?.values()??[])].filter(p=>p.index>=index);
+ }
  function create(){
   let holding=null,completed=new Map();
   let plan=null,signature='',index=0,from=null,previousAltitude=null,previousCondition=null,directed=null,lastElapsed=null,wasDescending=false,priorAirborne=false,history=[],turnHistory=new Map();
@@ -582,7 +601,7 @@ function followHold(points,step,frame,gs){
     routeStart:coord(start)?{lat:start.lat,lon:start.lon}:null,
     remainingLegs:plan.legs.slice(index).map((p,i)=>row(p,index+i)),
     flownLegs:plan.legs.slice(0,index).map(row),lastPassed:history.at(-1)??null,history:history.slice(),
-    directedTurns:[...turnHistory.values()]};
+    directedTurns:[...turnHistory.values()],retainedLegPlan:retainedLegPlan(plan,null,index)};
   }
   function pass(l,frame,conditions){if(!l?.ident||frame.airborne!==true)return;const ms=finite(conditions.utcMs)?conditions.utcMs:null;history.push({ident:l.ident,index,routeRevision:plan.revision,type:l.type,altitudeFt:finite(frame.altitudeFt)?frame.altitudeFt:null,ataMs:ms,ata:ms===null?null:new Date(ms).toISOString().slice(11,16).replace(':','')+'Z',fuelKg:finite(conditions.fuelKg)&&conditions.fuelKg>=0?conditions.fuelKg:null,lat:frame.lat,lon:frame.lon,elapsedSec:frame.elapsedSec??null});if(history.length>501)history.shift();}
   function reset(){directed=null;turnHistory.clear();holding=null;completed.clear();plan=null;signature='';index=0;from=null;previousAltitude=null;previousCondition=null;lastElapsed=null;wasDescending=false;priorAirborne=false;history=[];}
@@ -594,7 +613,7 @@ function followHold(points,step,frame,gs){
    if(source?.connected!==true){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'NAV_SOURCE_LOST',sequence:sequenceState()};}
    if((source.activeContext?.origin??source.origin)===a.ORIGIN&&(source.activeContext?.destination??source.destination)===a.DEST){
     const sig=JSON.stringify([revision,a,source.activeRevision??source.active]);
-    if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];priorAirborne=false;}const old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));index=newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(!sameGeometry){directed=null;turnHistory.clear();from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}plan=next;}else{plan=null;index=0;}signature=sig;}
+    if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];priorAirborne=false;}const old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));index=newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(sameGeometry&&plan.planKey===next.planKey&&plan.revision===next.revision&&normalLegPlans.has(plan))normalLegPlans.set(next,normalLegPlans.get(plan));if(!sameGeometry){directed=null;turnHistory.clear();from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}plan=next;}else{plan=null;index=0;}signature=sig;}
    }else{previousCondition=null;previousAltitude=null;priorAirborne=false;if(!plan||plan.origin!==a.ORIGIN||plan.dest!==a.DEST||plan.revision!==revision)reset();return {...off,reason:'EXECUTED_NAV_CONTEXT_MISMATCH',sequence:sequenceState()};}
    if(!plan)return off;
    if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt)){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};}
@@ -747,9 +766,9 @@ function followHold(points,step,frame,gs){
      norm(frame.trueHeadingDeg+delta(motion,track)):vectorWind(frame,track).heading):null,lnavEngage:engage&&finite(track),
     fmcVerticalValid:v.valid===true,vnavEngage:v.engage===true,
     vsFpm:v.vsFpm,vnavMode:v.mode,targetKt:v.targetKt,thrust:v.thrust,targetAltitudeFt:v.targetAltitudeFt,
-    sequence:{...sequence,liveAltitudePoints},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:v.rta??null};
+    sequence:{...sequence,liveAltitudePoints,retainedLegPlan:retainedLegPlan(plan,forecast,index)},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:v.rta??null};
   }
   return {evaluate,reset};
  }
- return Object.freeze({compile,segment,vertical,perfInputs,phaseSpeed,sharedEconomy,climbReference,speedCap,routeForecast,rtaCommand,casAtMach,tasAtCas,holdGeometry,holdEntry,holdStats,holdBestSpeed,create});
+ return Object.freeze({compile,segment,vertical,perfInputs,phaseSpeed,sharedEconomy,climbReference,speedCap,routeForecast,retainedLegPlan,rtaCommand,casAtMach,tasAtCas,holdGeometry,holdEntry,holdStats,holdBestSpeed,create});
 });

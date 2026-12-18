@@ -35,6 +35,7 @@ function install({bytes,root}){
  // Publish only the source-qualified OEI destination prediction on PROGRESS.
  route=once(route,"const f=s.fmcPageInputs??{},p=f.predictions?.quality==='VALID'?f.predictions:f.trainingPerformance?.quality==='TRAINING_ESTIMATE'?f.trainingPerformance:{};","const f=s.fmcPageInputs??{},oe=f.trainingPerformance?.quality==='QRH_OEI_ADVISORY'&&f.engineOut?.actualSide&&f.trainingPerformance.origin===s.active.ORIGIN&&f.trainingPerformance.dest===s.active.DEST&&f.trainingPerformance.routeRevision===(s.routeRevision??0)&&!Object.keys(s.pending||{}).length,p=oe?f.trainingPerformance:f.predictions?.quality==='VALID'?f.predictions:f.trainingPerformance?.quality==='TRAINING_ESTIMATE'?f.trainingPerformance:{};");
  route=require('./rnp-legs.cjs').installRoute(route);
+ route=require('./retained-legs.cjs').installRoute(route);
  new Function(route);bytes.set(owner,Buffer.from(route));
  const app='cdu-standalone-v6/app.js';let renderer=bytes.get(app).toString('utf8');
  renderer=once(renderer,'activeWaypoint,fullLabel,footerRule},index)=>{','activeWaypoint,fullLabel,footerRule,reverseL,reverseR},index)=>{');
