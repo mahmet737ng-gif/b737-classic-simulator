@@ -282,8 +282,15 @@ jobs:
           node tools/peer-room/peer-authority-v4.test.cjs
           node tools/nonpropulsion-audio/test-overlay.cjs
           node tools/nonpropulsion-audio/test-controls.cjs
-          npm install --prefix "$RUNNER_TEMP/unified-peerjs" --no-save --ignore-scripts --no-audit --no-fund peerjs@1.5.5 mqtt@5.10.4
-          UNIFIED_MQTT_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/mqtt/dist/mqtt.min.js" UNIFIED_PEERJS_BUNDLE="$RUNNER_TEMP/unified-peerjs/node_modules/peerjs/dist/peerjs.min.js" node tools/publish-unified-github.cjs
+          # Pages only consumes the exact prebuilt browser files. Fetch the
+          # same pinned packages without resolving unrelated Node dependencies.
+          bundles="$RUNNER_TEMP/unified-browser-bundles"
+          mkdir -p "$bundles"
+          npm pack --ignore-scripts --pack-destination "$bundles" --silent peerjs@1.5.5 mqtt@5.10.4
+          tar -xOzf "$bundles/peerjs-1.5.5.tgz" package/dist/peerjs.min.js > "$bundles/peerjs.min.js"
+          tar -xOzf "$bundles/mqtt-5.10.4.tgz" package/dist/mqtt.min.js > "$bundles/mqtt.min.js"
+          test -s "$bundles/peerjs.min.js" && test -s "$bundles/mqtt.min.js"
+          UNIFIED_MQTT_BUNDLE="$bundles/mqtt.min.js" UNIFIED_PEERJS_BUNDLE="$bundles/peerjs.min.js" node tools/publish-unified-github.cjs
       - name: Install individual QRH chart images for Calculator
         run: |
           node tools/qrh-chart-anchors/unpack-atlas.cjs
