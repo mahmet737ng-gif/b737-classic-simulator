@@ -1,6 +1,6 @@
 /* B737 Classic frontal FO brake accumulator gauge.
  * FCOM gauge display 0..4 x1000 PSI; calibrated physical photo pivot
- * 473,568 on FO-INNER 918x1713. OH17 lab is an EDUCATIONAL model,
+ * 473,568 on FO-INNER 918x1713. The ATA29 indication projection reuses the EDUCATIONAL model,
  * not the certified hydraulic ECU; its output is the only numeric source.
  */
 (function(root,factory){
@@ -35,7 +35,7 @@
    if(!piece)return false;
    if(canvas?.parentNode===piece)return true;
    canvas?.remove();
-   canvas=E(piece,'svg',{viewBox:'0 0 918 1713','data-brake-gauge-main':'FRONTAL-0001',
+   canvas=E(piece,'svg',{viewBox:'0 0 918 1713','data-brake-gauge-main':'FRONTAL-0002',
     role:'img','aria-label':'Hydraulic brake accumulator pressure'});
    Object.assign(canvas.style,{position:'absolute',left:'0',top:'0',width:'100%',height:'100%',
     overflow:'hidden',pointerEvents:'none',zIndex:'7'});
@@ -68,8 +68,7 @@
    pressure=undefined;return true;
   }
   function source(){
-   const output=win.B737HydraulicLabV1?.getOutput?.();
-   const n=output?.indications?.['fo.hyd_brake_pressure'];
+   const n=win.B737HydraulicNeedleSourceV1?.get?.()?.BRAKE;
    return Number.isFinite(n)?n:null;
   }
   function update(){
@@ -78,29 +77,29 @@
    if(n===pressure)return n;
    pressure=n;updates++;
    if(n===null){
-    rotor.setAttribute('visibility','visible');flag.setAttribute('visibility','visible');
-    tip.textContent='Brake pressure sensor invalid';
+    rotor.setAttribute('visibility','hidden');flag.setAttribute('visibility','visible');
+    tip.textContent='Brake accumulator indication unavailable';
    }else{
     rotor.setAttribute('visibility','visible');flag.setAttribute('visibility','hidden');
     rotor.setAttribute('transform','rotate('+angle(n)+' '+CAL.cx+' '+CAL.cy+')');
-    tip.textContent='Brake pressure '+Math.round(n)+' PSI, OH17 hydraulic training model';
+    tip.textContent='Brake pressure '+Math.round(n)+' PSI, ATA29 hydraulic training model';
    }
    canvas.dataset.pressurePsi=n===null?'INVALID':String(Math.round(n));
    return n;
   }
   function applyBrake(count=1){
    if(!Number.isInteger(count)||count<1||count>12)throw Error('Invalid brake press count');
-   const core=win.B737HydraulicLabV1;
-   if(!core?.command)throw Error('OH17 hydraulic core unavailable');
-   core.command({type:'BRAKE',count});return update();
+   const source=win.B737HydraulicNeedleSourceV1;
+   if(!source?.applyBrake)throw Error('ATA29 indication source unavailable');
+   source.applyBrake(count);return update();
   }
   win.addEventListener('b737:cockpit-mounted',update);
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',update,{once:true});
   else update();
   const interval=win.setInterval(update,250);
-  const api=Object.freeze({version:'BRAKE-FRONTAL-0001',update,applyBrake,
+  const api=Object.freeze({version:'BRAKE-FRONTAL-0002',update,applyBrake,
    getState:()=>({mounted:!!canvas?.isConnected,pressurePsi:pressure,updates,
-    source:'OH17_HYDRAULIC_TRAINING_LAB'}),stop:()=>win.clearInterval(interval)});
+    source:'ATA29_INDICATION_TRAINING_PROJECTION'}),stop:()=>win.clearInterval(interval)});
   win.B737BrakePressureGaugeMainV1=api;return api;
  }
  return Object.freeze({CAL,DETENTS,angle,polar,mount});

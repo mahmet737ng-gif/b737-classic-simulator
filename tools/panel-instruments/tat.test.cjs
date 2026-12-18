@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {read}=require('../../panel-mosaic-lab/cockpit/tat-flight-display-v2.js');
+const packet=(tatC,quality='VALID')=>({quality,value:{tatC}});
+const power={transfer1:true};
+assert.equal(read(packet(15.49),power),'+15');
+assert.equal(read(packet(15.5),power),'+16');
+assert.equal(read(packet(-11.5),power),'−12');
+assert.equal(read(packet(-.4),power),'+0');
+assert.equal(read(packet(-24),{main2:true}),'−24');
+for(const n of [null,NaN,'15',101,-101])assert.equal(read(packet(n),power),null);
+for(const status of ['UNKNOWN','INVALID','STALE'])assert.equal(read(packet(15,status),power),null);
+for(const none of [undefined,{battery:true},{acStandby:true},{transfer1:false,main2:false}])assert.equal(read(packet(15),none),null);
+console.log('PASS TAT quality / AC availability / signed whole °C');

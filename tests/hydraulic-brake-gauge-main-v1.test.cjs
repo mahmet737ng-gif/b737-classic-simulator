@@ -9,12 +9,12 @@ test('Frontal brake source has 0 to 4 thousand PSI detents at FO gauge pivot',()
  assert.equal(G.angle(null),null);
  for(let p=0;p<=4000;p+=25)assert.ok(Number.isFinite(G.angle(p)));
 });
-test('FO photo untouched, live indicator reads OH17 accumulator and brake actions',()=>{
+test('FO photo untouched, live indicator reads ATA29 accumulator and brake actions',()=>{
  const f=path.join(__dirname,'../panel-mosaic-lab/cockpit');
  const s=fs.readFileSync(path.join(f,'hydraulic-brake-gauge-main-v1.js'),'utf8');
  const html=fs.readFileSync(path.join(f,'index.html'),'utf8');
  assert.ok(html.includes('hydraulic-brake-gauge-main-v1.js'));
  assert.ok(s.includes('data-piece="fo-inner"'));
- assert.ok(s.includes("output?.indications?.['fo.hyd_brake_pressure']"));
- assert.ok(s.includes("core.command({type:'BRAKE',count})"));
+ assert.ok(s.includes("win.B737HydraulicNeedleSourceV1?.get?.()?.BRAKE"));
+ assert.ok(s.includes("source.applyBrake(count)"));
 });

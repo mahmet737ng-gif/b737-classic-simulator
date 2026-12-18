@@ -35,9 +35,29 @@
   layer=svg;paint();
   window.performance?.mark?.('b737:eis-needles-mounted');
  }
+ function paintHydraulics(spec,part){
+  const bank=spec.engine==='engine1'?'A':'B';
+  const value=window.B737HydraulicNeedleSourceV1?.get?.()?.[bank]??null;
+  const angle=window.B737HydraulicGaugeCalibrationV2?.angle(bank,value)??null;
+  const source=angle===null?'UNAVAILABLE':'ATA29_INDICATION_TRAINING_PROJECTION';
+  const prev=readings.get(spec.id);
+  if(prev.value!==value||prev.source!==source)readings.set(spec.id,{value,source});
+  if(part.group.dataset.source!==source)part.group.dataset.source=source;
+  const visibility=angle===null?'hidden':'visible';
+  if(part.pointer.getAttribute('visibility')!==visibility)part.pointer.setAttribute('visibility',visibility);
+  if(angle===null)return;
+  const transform=`translate(${spec.cx} ${spec.cy}) rotate(${angle})`;
+  if(part.pointer.getAttribute('transform')!==transform)part.pointer.setAttribute('transform',transform);
+ }
+ function refreshHydraulics(){
+  if(!layer)return;
+  for(const spec of hydSpecs)paintHydraulics(spec,parts.get(spec.id));
+ }
+ const hydSpecs=model.eisGauges.filter(spec=>spec.signal==='hydPressure');
  function paint(){if(!layer)return;
   for(const spec of model.eisGauges){
    const reading=readings.get(spec.id),part=parts.get(spec.id);
+   if(spec.signal==='hydPressure'){paintHydraulics(spec,part);continue;}
    const degrees=model.eisAngle(spec,reading.value)??spec.start;
    part.pointer.setAttribute('transform',`translate(${spec.cx} ${spec.cy}) rotate(${degrees})`);
    part.group.dataset.source=reading.source;
@@ -51,7 +71,7 @@
  function render(indications){
   if(window.B737UnifiedEngineIndicationsV2?.ownsPresentation?.())return;
   last=indications||last;
-  for(const spec of model.eisGauges){const value=last?.engines?.[spec.engine]?.[spec.signal]?.value;
+  for(const spec of model.eisGauges){if(spec.signal==='hydPressure')continue;const value=last?.engines?.[spec.engine]?.[spec.signal]?.value;
    if(Number.isFinite(value))setReading(spec.engine,spec.signal,value,'ISN_START_SOURCE');
   }
   paint();
@@ -61,8 +81,7 @@
   // belong to the installed indication backend, not this SVG layer.
   if(window.B737UnifiedEngineIndicationsV2?.ownsPresentation?.())return;
   const paths={n1:'n1Percent',n2:'n2Percent',egt:'egtC',fuelFlow:'fuelFlowKgHr',
-   oilPressure:'oil.pressurePsi',oilTemperature:'oil.temperatureC',
-   hydPressure:'hydraulic.engineDrivenPressurePsi'};
+   oilPressure:'oil.pressurePsi',oilTemperature:'oil.temperatureC'};
   for(const spec of model.eisGauges){
    const path=paths[spec.signal];if(!path)continue;
    const value=path.split('.').reduce((obj,key)=>obj?.[key],live?.engines?.[spec.engine]);
@@ -80,7 +99,7 @@
  window.B737EISNeedlesV1=Object.freeze({
   getSpecs:()=>model.eisGauges.map(spec=>({...spec})),
   getReadings:()=>Object.fromEntries([...readings].map(([id,r])=>[id,{...r}])),
-  setReading:(engine,signal,value)=>{setReading(engine,signal,value);paint();},mount
+  setReading:(engine,signal,value)=>{if(signal!=='hydPressure'){setReading(engine,signal,value);paint();}},mount,refreshHydraulics
  });
  render(last);
  if(document.querySelector('#region-main'))mount();

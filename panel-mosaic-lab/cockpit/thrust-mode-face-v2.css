@@ -1,0 +1,20 @@
+/* SHI FCOM 4.10.25–27: EIS window above MAN SET; Non-EIS annunciator
+   first row TO/CLB, second CRZ/G/A/CON; existing white A/T LIM is separate. */
+.texture-piece[data-piece="engine"] .unified-tmd-fcom[data-face="EIS"] {
+ left:46.10%;top:26.52%;width:10.20%;height:2.44%;
+ font:700 8px/1 "Lucida Console",Consolas,monospace;letter-spacing:.07em;
+ color:#a7f2b1;text-shadow:0 0 2px #8de5a055;
+}
+.conventional-engine-photo-wrap-v1 .unified-tmd-fcom[data-face="CONVENTIONAL"] {
+ position:absolute;box-sizing:border-box;left:29.39166%;top:17.86047%;width:11.89337%;height:4.48%;
+ display:flex;align-items:flex-start;justify-content:center;margin:0;padding:0;
+ font:700 8px/1 "Lucida Console",Consolas,monospace;letter-spacing:.045em;
+ color:#f0f4e8;text-shadow:0 0 2px #d1e2b355;white-space:nowrap;overflow:hidden;
+ pointer-events:none;z-index:5;
+}
+ .conventional-engine-photo-wrap-v1 .unified-tmd-fcom:is([data-mode="TO"],[data-mode="R-TO"]) {justify-content:flex-start;padding-inline-start:10px}
+.conventional-engine-photo-wrap-v1 .unified-tmd-fcom:is([data-mode="CLB"],[data-mode="R-CLB"]) {justify-content:flex-end;padding-inline-end:10px}
+.conventional-engine-photo-wrap-v1 .unified-tmd-fcom:is([data-mode="CRZ"],[data-mode="G/A"],[data-mode="CON"],[data-mode="----"]) {align-items:flex-end}
+.conventional-engine-photo-wrap-v1 .unified-tmd-fcom[data-mode="CRZ"] {justify-content:flex-start;padding-inline-start:5px}
+.conventional-engine-photo-wrap-v1 .unified-tmd-fcom[data-mode="CON"] {justify-content:flex-end;padding-inline-end:5px}
+#unifiedThrustModeDisplayFcom[hidden],.reference-mode #unifiedThrustModeDisplayFcom {display:none!important}

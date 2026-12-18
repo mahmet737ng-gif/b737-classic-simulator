@@ -212,6 +212,8 @@ function publish(){
   require('./standby-airdata/overlay.cjs').install({bytes,root:ROOT});
   require('./cockpit-toolbar/overlay.cjs').install({bytes,root:ROOT,out:OUT});
   installColdDark({bytes});
+  require('./hydraulic-needles/overlay.cjs').install({bytes,root:ROOT});
+  require('./panel-instruments/conventional-hyd-overlay.cjs').install(bytes,ROOT);
   require('./vnav-speed-displays/overlay.cjs').install(bytes);
   require('./instrument-motion/overlay.cjs').install({bytes,root:ROOT});
   require('./steady-perf/install.cjs').install({bytes,root:ROOT});
@@ -248,6 +250,9 @@ function publish(){
   require('./cpcs-panel/overlay.cjs').install({bytes,root:ROOT});
   require('./steady-perf/thrust-context.cjs').install(bytes);
   require('./steady-perf/structural-paint.cjs').install(bytes);
+  require('./panel-instruments/tat-overlay.cjs').install(bytes,ROOT);
+  require('./panel-instruments/thrust-overlay.cjs').install(bytes,ROOT);
+  require('./panel-instruments/gear-overlay.cjs').install(bytes,ROOT);
   require('./missed-approach/overlay.cjs').install(bytes);
   require('./ch11-cdu/direct-entry.cjs').install(bytes);
   require('./fix-info/overlay.cjs').install(bytes,ROOT);

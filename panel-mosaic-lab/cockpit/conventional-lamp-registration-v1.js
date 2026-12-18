@@ -6,7 +6,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;if(root.document)api.install(root);})(typeof window==='object'?window:globalThis,function(){
 'use strict';
 const sockets=Object.freeze({
- 'main-at-lim':[430,192,174,74],
+ 'main-at-lim':[476,241,82,23],
  'main-reverser-1':[390,300,80,37], 'main-reverser-2':[565,300,81,37],
  'main-start-valve-1':[764,264,78,36], 'main-start-valve-2':[932,264,78,36],
  'main-low-oil-1':[722,303,81,37], 'main-oil-filter-1':[806,303,79,37],

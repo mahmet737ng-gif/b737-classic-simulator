@@ -1,0 +1,10 @@
+/* Independent overlay in the unmodified F/O glass: x39–125, y386–427
+   in the approved native 1286 × 1223 photograph. */
+#fo-owner-panel-v1 .unified-tat-v2 {
+ position:absolute;left:3.03266%;top:31.56173%;width:6.68740%;height:3.35241%;
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ font:700 15px/1 "Lucida Console",Consolas,monospace;font-variant-numeric:tabular-nums;
+ color:#5ce990;text-shadow:0 0 2px #3cd2776b;white-space:nowrap;overflow:hidden;
+ pointer-events:none;z-index:60;
+}
+#unifiedTatFlightDisplay[hidden],.reference-mode #unifiedTatFlightDisplay {display:none!important}

@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const model=require('../panel-mosaic-lab/cockpit/isn-engine-gauge-model');
 class Element{
  constructor(tag){this.tag=tag;this.attrs={};this.children=[];this.dataset={};this.style={};this.classList={add(){}};}
+ getAttribute(k){return this.attrs[k]??null;}
  setAttribute(k,v){this.attrs[k]=String(v);}
  append(child){child.parentNode=this;this.children.push(child);}
  remove(){this.parentNode.children=this.parentNode.children.filter(n=>n!==this);this.parentNode=null;}
@@ -32,7 +33,15 @@ events['b737:unified-ecu-observation']({detail:{engines:{engine1:{n1Percent:60,n
  fuelFlowKgHr:1200,oil:{pressurePsi:50,temperatureC:100},hydraulic:{engineDrivenPressurePsi:3000}}}}});
 assert.notEqual(pointer('oilPressure_1').attrs.transform,before,'Engine 1 uses its own live pressure');
 assert.equal(pointer('oilPressure_2').attrs.transform,before,'Engine 2 is independent');
-assert.equal(api.getReadings().hydPressure_1.value,3000);
+assert.equal(api.getReadings().hydPressure_1.value,null,'EDP alone is not system pressure');
+assert.equal(pointer('hydPressure_1').attrs.visibility,'hidden');
+window.B737HydraulicNeedleSourceV1={get:()=>({A:3000,B:0})};
+window.B737HydraulicGaugeCalibrationV2=require('../engine/instruments/hydraulic-gauge-calibration-v2.js');
+api.refreshHydraulics();
+assert.equal(pointer('hydPressure_1').attrs.transform,'translate(982 991) rotate(319)');
+assert.equal(pointer('hydPressure_2').attrs.transform,'translate(1118 991) rotate(133)');
+api.setReading('engine1','hydPressure',4000);
+assert.equal(api.getReadings().hydPressure_1.value,3000,'generic writer cannot overwrite ATA29');
 assert.equal(api.getReadings().fuelFlow_1.value,1200);
 assert.equal(api.getReadings().vibration_1.value,null,'No invented vibration sensor');
 assert.throws(()=>api.setReading('engine1','n1',NaN));
