@@ -40,8 +40,14 @@
   function climbAirNm(ft){const h=clamp(ft,0,37000),v=climbRef(h,2);return (f(v)?v:h/340)*climbScale;}
   function descentAirNm(ft){const h=clamp(ft,0,37000),rows=ref?.descent;if(!rows?.length)return h/350;const first=rows[0],last=rows.at(-1),prev=rows.at(-2);if(h<first[0])return h*first[1]/first[0];if(h>last[0]&&prev)return last[1]+(h-last[0])*(last[1]-prev[1])/(last[0]-prev[0]);return line(rows,h,0,[1])?.[0]??h/350;}
   function windFactor(course,phase){const tas=phase==="CLIMB"?330:370,head=wind*Math.cos((windFrom-course)*rad),cross=wind*Math.sin((windFrom-course)*rad);return clamp((Math.sqrt(Math.max(0,tas*tas-cross*cross))-head)/tas,.5,1.7);}
+  function cruiseFuel(l,cas){
+   const ratio=clamp(cas/l.iasKt,.65,1.35),bestRangeRatio=.97;
+   // Training-only smooth fuel-per-mile parabola centered just below the LRC reference.
+   // At the exact LRC speed the source fuel flow is preserved without correction.
+   return l.fuelFlowPerEngineKgHr*engines*ratio*(1+3*(ratio-bestRangeRatio)**2)/(1+3*(1-bestRangeRatio)**2);
+  }
   function fuelFlow(phase,ft,cas,mach,mass){if(engines===1){const eo=root.B737QrhOeiV1,side=input.failedSide;const r=phase==="CRUISE"&&eo?.evaluate(eo.runtimeContext(side,{variant:eo.variant({model,rating}),massKg:mass,isa,altitudeFt:ft}));return {kgHr:r?.lrc?.fuelKgHr??null,source:r?.lrc?"QRH_OEI_LRC":"QRH_OEI_FLOW_UNAVAILABLE"};}const l=phase==="CRUISE"?lrc(ft,mass):null;let v=null,kind="";
-   if(phase==="CRUISE"&&l){const ratio=clamp(cas/l.iasKt,.75,1.25);v=l.fuelFlowPerEngineKgHr*engines*(1+.65*Math.max(0,ratio-1)+1.4*(ratio-1)**2);kind=l.source+(Math.abs(ratio-1)>.01?":OFF_LRC_TRAINING_CORRECTION":":LRC");}
+   if(phase==="CRUISE"&&l){const ratio=cas/l.iasKt;v=cruiseFuel(l,cas);kind=l.source+(Math.abs(ratio-1)>.001?":OFF_LRC_TRAINING_CORRECTION":":LRC");}
    else if(phase==="CLIMB"&&raw){const lo=Math.max(1500,ft-3000),hi=Math.min(37000,ft+3000),t1=climbRef(lo,3),t2=climbRef(hi,3),b1=climbRef(lo,4),b2=climbRef(hi,4);if([t1,t2,b1,b2].every(f)&&t2>t1&&b2>b1){v=(b2-b1)/(t2-t1)*60*clamp(mass/60000,.65,1.4)*(engines/2);kind=nativeFppm?"FPPM_400_22K_60T_CLIMB_DERIVATIVE_TRAINING":"FPPM_400_22K_CLIMB_PROXY_DERIVATIVE_TRAINING";}}
    if(phase==="DESCENT"&&ref?.descent?.length>1){
     const rows=ref.descent,last=rows.at(-1),first=rows[0],prev=rows.at(-2);
@@ -66,9 +72,9 @@
      const temp=Math.max(180,288.15-.0019812*Math.min(ft,36089)+isa),speedOfSound=Math.sqrt(1.4*287.05287*temp)/.514444;
      let best=null;
      for(const cas of [...new Set([min,max,clamp(l.iasKt,min,max),...Array.from({length:Math.ceil((max-min)/4)+1},(_,i)=>Math.min(max,min+i*4))])]){
-      const ratio=clamp(cas/l.iasKt,.75,1.25),tas=l.mach*speedOfSound*cas/l.iasKt;
+      const tas=l.mach*speedOfSound*cas/l.iasKt;
       const gs=Math.sqrt(Math.max(0,tas*tas-cross*cross))-head;
-      const flow=l.fuelFlowPerEngineKgHr*engines*(1+.65*Math.max(0,ratio-1)+1.4*(ratio-1)**2);
+      const flow=cruiseFuel(l,cas);
       if(gs<=30)continue;const cost=(flow+ci*12)/gs;
       if(!best||cost<best.cost)best={cas,cost};
      }

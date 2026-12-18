@@ -107,7 +107,27 @@
    pair('','<INDEX','',''),pair()
   ]};
  }
+ const climbKeys=['CLB_MODE','CLB_SPEED','CLB_REST','CRZ_ALT'];
+ function climbMode(s){return entered(s,'CLB_MODE')||'ECON';}
+ function climbView(s){
+  const mode=climbMode(s),manual=entered(s,'CLB_SPEED'),mod=climbKeys.some(k=>has(s.pending,k));
+  const ref=s.fmcPageInputs?.climbReference,p=validForecast(s),selected=mode==='MAX_RATE'||mode==='MAX_ANGLE';
+  const phase=s.fmcPageInputs?.flightPhase?.phase;
+  const modeTitle=manual?(/^\./.test(manual)?'M'+manual:manual+'KT'):selected?mode.replace('_',' '):'ECON';
+  const previewSafe=!Object.keys(s.pending||{}).some(k=>['GW_CG','ZFW','FUEL','CLB_REST','CLB_MIN','CLB_MAX','ORIGIN'].includes(k));
+  const target=manual||(selected&&previewSafe&&ref?.quality==='TRAINING_ESTIMATE'?whole(mode==='MAX_RATE'?ref.maxRateKt:ref.maxAngleKt):whole(p?.phaseSpeeds?.CLIMB));
+  const limit=s.fmcPageInputs?.normalLimits?.CLB?.n1Pct;
+  return {title:(mod?'MOD ':phase==='CLIMB'?'ACT ':'')+modeTitle+' CLB',number:1,count:1,rows:[
+   pair('CRZ ALT',entered(s,'CRZ_ALT'),selected?'TGT SPD EST':'TGT SPD',target),
+   pair('SPD REST',entered(s,'CLB_REST')||'250/10000','TO T/C',stamp(p?.topOfClimb)),
+   pair('CLB THRUST',finite(limit)?limit.toFixed(1)+'%':'','',''),
+   pair(),
+   pair('',mode==='MAX_RATE'?'<ECON':'<MAX RATE','',mode==='MAX_ANGLE'?'ECON>':'MAX ANGLE>'),
+   pair('',mod?'<ERASE':'<INDEX','','CRZ>')
+  ]};
+ }
  function view(s){
+  if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page))return climbView(s);
   if(s.page==='APP_REF'&&approachData(s))return approachView(s);
   if(s.page==='ENG_OUT')return engineOutView(s);
   if(['CRZ','CRZ_LRC'].includes(s.page))return crzView(s);
@@ -134,6 +154,20 @@
   return true;
  }
  function invoke(s,pages,key,core){
+  if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
+   const input=String(s.scratch||'').trim().toUpperCase();
+   const clear=()=>{s.scratch='';s.message='';return true;};
+   if(key==='LSK_L1'){core.field(s,{field:'CRZ_ALT',format:'FL'});return true;}
+   if(key==='LSK_R1'){if(!input){s.scratch=climbView(s).rows[0].valueR;return true;}core.field(s,{field:'CLB_SPEED',format:'IASMACH'});if(input&&!s.scratch&&!s.message)put(s,'CLB_MODE','');return true;}
+   if(key==='LSK_L2'){core.field(s,{field:'CLB_REST',format:'CONSTRAINT'});return true;}
+   if(key==='LSK_L5'||key==='LSK_R5'){
+    const requested=key==='LSK_L5'?'MAX_RATE':'MAX_ANGLE';
+    put(s,'CLB_MODE',climbMode(s)===requested?'':requested);put(s,'CLB_SPEED','');return clear();
+   }
+   if(key==='LSK_L6'){if(climbKeys.some(k=>has(s.pending,k))){for(const k of climbKeys)delete s.pending[k];return clear();}core.choose(s,pages,'INDEX');return true;}
+   if(key==='LSK_R6'){core.choose(s,pages,'CRZ');return true;}
+   core.addMessage(s,'KEY INACTIVE');return true;
+  }
   if(s.page==='APP_REF'&&/^LSK_R[123]$/.test(key)&&!String(s.scratch||'').trim()){
    const flap=[15,30,40][Number(key.at(-1))-1],r=approachData(s),speed=r?.speeds?.[flap]?.speedKt;
    if(!entered(s,'VREF'+flap)&&finite(speed)){s.scratch=String(Math.round(speed));s.message='';return true;}

@@ -172,6 +172,14 @@
   const cap=Math.min(standard,entered);
   return Math.min(cap,finite(leg?.speed)&&leg.speed>0?leg.speed:Infinity);
  }
+ function climbReference(a,massKg,ft,leg){
+  const b=speedBounds(a,'CLIMB',ft);if(!b||!finite(massKg)||massKg<30000||massKg>75000||!finite(ft))return null;
+  const clean=220*Math.sqrt(massKg/55000),limit=Math.min(b.max,speedCap(a,'CLIMB',ft,leg));
+  if(!finite(limit)||limit<100)return null;
+  const rate=Math.min(clean+50,casAtMach(.74,ft)),angle=Math.min(clean,casAtMach(.74,ft));
+  return {quality:'TRAINING_ESTIMATE',source:'CLASSIC_FCTM_3_3_3_4_APPROX_WITH_UNIFIED_CLEAN_CUE',massKg,altitudeFt:ft,cleanKt:Math.round(clean),
+   maxRateKt:Math.round(Math.min(limit,clamp(rate,b.min,b.max))),maxAngleKt:Math.round(Math.min(limit,clamp(angle,b.min,b.max)))};
+ }
  function phaseSpeed(a,d,phase,ft,track,leg){
   const b=speedBounds(a,phase,ft);if(!b||!d.ready)return null;
   const raw=String(a[b.prefix+'_SPEED']||'').split('/')[0];
@@ -186,9 +194,12 @@
   const lrcData=lrc?globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt})?.lrc(ft,d.gw):null;
   if(lrc&&!finite(lrcData?.iasKt))return null;
   let target=manual!==null?Math.min(manual,340,casAtMach(.82,ft)):lrc?clamp(lrcData.iasKt,b.min,b.max):clamp(econ,b.min,b.max);
+  const reference=phase==='CLIMB'&&manual===null&&['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE)?climbReference(a,d.gw,ft,leg):null;
+  if(phase==='CLIMB'&&manual===null&&['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE)&&!reference)return null;
+  if(reference)target=a.CLB_MODE==='MAX_RATE'?reference.maxRateKt:reference.maxAngleKt;
   const cap=speedCap(a,phase,ft,leg);
   target=Math.min(target,cap);
-  return {targetKt:Math.round(target),limitKt:finite(cap)?cap:null,source:manual!==null?'MANUAL':lrc?'LRC':'ECON_TRAINING',bounds:b,wind};
+  return {targetKt:Math.round(target),limitKt:finite(cap)?cap:null,source:manual!==null?'MANUAL':reference?a.CLB_MODE+'_TRAINING':lrc?'LRC':'ECON_TRAINING',bounds:b,wind};
  }
  const forecastCache=new WeakMap();
  function conditionalFix(prev,l,prevFt,d,conditions,provider){
@@ -567,5 +578,5 @@ function followHold(points,step,frame,gs){
   }
   return {evaluate,reset};
  }
- return Object.freeze({compile,segment,vertical,perfInputs,phaseSpeed,speedCap,routeForecast,rtaCommand,casAtMach,tasAtCas,holdGeometry,holdEntry,holdStats,holdBestSpeed,create});
+ return Object.freeze({compile,segment,vertical,perfInputs,phaseSpeed,climbReference,speedCap,routeForecast,rtaCommand,casAtMach,tasAtCas,holdGeometry,holdEntry,holdStats,holdBestSpeed,create});
 });
