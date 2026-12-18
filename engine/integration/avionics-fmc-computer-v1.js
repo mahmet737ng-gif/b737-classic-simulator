@@ -35,7 +35,7 @@
    route.origin===state.active?.ORIGIN&&route.dest===state.active?.DEST&&
    route.routeRevision===(state.routeRevision??0)&&route.planKey===planKey(state);
   return {position:value.position?.quality==='VALID'?value.position:null,airData:value.airData,
-   motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,navigationAccuracy:value.navigationAccuracy,
+   motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,navigationAccuracy:value.navigationAccuracy,anpSampleEligible:value.anpSampleEligible===true,
    fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,approachNavigation:matching?value.approachNavigation??null:null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,climbReference:value.climbReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
    route,routeMatches:matching,predictions:matching?value.predictions:null,
    trainingPerformance:matching?value.trainingPerformance:null,engineOut:value.engineOut??null,
@@ -154,6 +154,7 @@
   const scenario=host?.B737UnifiedFlightScenarioV1;
   const frame=scenario?.getDiagnostics?.()?.active===true?scenario.getState?.():null;
   const scenarioPhase=frame?.phase??null;
+  const anpSampleEligible=operational&&!!frame&&fix?.quality==='VALID'&&fix.value.anpNm===undefined&&fix.value.anpQuality===undefined;
   const onGround=valid(ground)&&typeof ground.value?.onGround==='boolean'?ground.value.onGround:null;
   const verticalPhase=current&&live.fmcVerticalValid===true?live.vertical?.phase??null:null;
   // Do not infer an FMC approach/go-around phase from altitude or a generic
@@ -233,7 +234,7 @@
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
    radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
    route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,
-   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,climbReference,flightPhase,navigationAccuracy,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');

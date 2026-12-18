@@ -117,3 +117,29 @@ test('Mashhad altitude legs 3670→6000 keep the connection to MSD without PERF 
   delete globalThis.B737IranRoutePreviewV2;
  }
 });
+test('EHSI replaces the 6000-to-MSD chord with the exact predicted/captured LNAV arc',()=>{
+ globalThis.B737RouteEngine=root.B737RouteEngine;
+ const origin={lat:36.224014,lon:59.657142};
+ const turnAt={lat:36.253,lon:59.612};
+ const msd={lat:36.23116666666667,lon:59.65055556666667};
+ const raw=[
+  {Type:'ConstHdgtoAlt',Hdg_Crs:'TRK',Hdg_Crs_value:305,Altitude:6000},
+  {Type:'Normal',Name:'MSD',Latitude:msd.lat,Longitude:msd.lon,Sp_Turn:'Right'}
+ ];
+ const source={connected:true,activeContext:{origin:'OIMM',destination:'OIII'},active:{
+  geometries:{'SID@OIMM':{program:{version:'IRAN-ROUTE-PREVIEW-V2',input:{legs:raw}}}},selections:{'SID@OIMM':true}}};
+ const session={routeActivated:true,routeRevision:1,active:{ORIGIN:'OIMM',DEST:'OIII'},activeNavFixEvidence:{ORIGIN:origin}};
+ const sim=create(),conditions={power:true,positionValid:true,variation:4.5};
+ const frame={...turnAt,altitudeFt:5990,airborne:true,trueHeadingDeg:309.5,trueTrackDeg:309.5,gsKt:250,iasKt:250,vsFpm:1600,elapsedSec:1};
+ try {
+  for(const [altitudeFt,elapsedSec,status] of [[5990,1,'PREDICTED'],[6005,2,'CAPTURED']]){
+   const own={...frame,altitudeFt,elapsedSec};
+   const n=sim.evaluate(session,source,own,null,conditions);
+   const out=makeRoute(n.sequence,n.performance,own,null,'MAP',offset,source);
+   const turn=n.sequence.directedTurns.find(x=>x.ident==='MSD'&&x.status===status);
+   assert.ok(turn);
+   const actual=out.displayPaths.find(x=>x.turnRadiusNm===turn.radiusNm);
+   assert.deepEqual(actual.points,turn.points.map(x=>offset(own,x)));
+  }
+ }finally {delete globalThis.B737RouteEngine;}
+});

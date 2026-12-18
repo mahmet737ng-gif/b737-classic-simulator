@@ -3,7 +3,8 @@
 function formatAccuracy(state){
  const q=state.fmcPageInputs?.navigationAccuracy??{},entry=state.active?.RNP_MANUAL_NM;
  const fmt=v=>Number.isFinite(v)&&v>0?v.toFixed(2):'--.--';
- return fmt(entry?Number(entry):q.rnpNm)+'/'+fmt(q.anpNm)+'NM';
+ const sample=state.fmcPageInputs?.anpSampleEligible===true&&q.anpNm==null;
+ return fmt(entry?Number(entry):q.rnpNm)+'/'+(sample?'0.30NM SAMPLE':fmt(q.anpNm)+'NM');
 }
 function enterAccuracy(state,core){
  const input=String(state.scratch||'').trim();

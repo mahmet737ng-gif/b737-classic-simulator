@@ -69,14 +69,14 @@ test('published HDG remains a heading while published TRK receives wind correcti
  assert.equal(heading.steeringHeadingDeg,314.5);
  assert.ok(Math.abs(track.steeringHeadingDeg-heading.steeringHeadingDeg)>3);
 });
-test('CMD LNAV + VNAV stay coupled during the right turn despite optimistic straight-chord altitude timing',()=>{
+test('CMD LNAV + VNAV stay coupled during the right turn using the curved flight profile',()=>{
  require('../engine/fmc/trajectory-performance-v2.js');
  require('../engine/fmc/trajectory-predictor-v1.js');
  const m={...mode,values:{altitude:24000},modes:{...mode.modes,vertical:'VNAV'}};
  const perf={...rte,active:{...rte.active,GW_CG:'54/20',FUEL:'5',CI:'50',RESERVES:'2',CRZ_ALT:'FL240',CLB_SPEED:'291',CRZ_SPEED:'310'}};
  const source=src(),nav=Fmc.create();let fcc=Fcc.createState(),f={...seed(),altitudeFt:3715,radioAltitudeFt:460};
  const thrust={valid:true,engines:[{running:true,n1Percent:90},{running:true,n1Percent:90}],gearExtension:0};
- let advisory=false,end=false,maxBelow=0;
+ let curvedProfile=false,end=false,maxBelow=0;
  for(let i=0;i<1400;i++){
   const n=nav.evaluate(perf,source,f,m,{...cond,engines:2,n1Ready:true,fuelKg:5000,utcMs:i*250});
   assert.equal(n.fmcTrackValid,true);
@@ -84,11 +84,50 @@ test('CMD LNAV + VNAV stay coupled during the right turn despite optimistic stra
   assert.equal(n.targetKt,f.altitudeFt<10000?250:291);
   if(f.altitudeFt<10000)maxBelow=Math.max(maxBelow,f.iasKt);
   if(n.activeIdent==='ORDOB'){end=true;break;}
-  advisory ||= n.verticalReason==='TURN_ALTITUDE_FORECAST_LIMITED';
+  curvedProfile ||= n.performance?.ready===true&&n.performance.waypoints.some(p=>p.ident==='MSD'&&p.pathPoints?.length>5)&&n.performance.profile.length>0;
   const g=Fcc.evaluate(fcc,m,f,n);fcc=g.state;
   for(const a of g.actions)f=Flight.command(f,{...a,source:'FCC_CMD'});
   f=Flight.step(f,.25,thrust);
  }
- assert.ok(advisory&&end&&f.altitudeFt>=9000&&f.iasKt>=287);
+ assert.ok(curvedProfile&&end&&f.altitudeFt>=9000&&f.iasKt>=287);
  assert.ok(maxBelow<250.5);
+});
+test('ORDO1A uses nominal 250 kt and 25 degrees, then locks a tangent on crossing 6000',()=>{
+ const g=Fmc.create(),start=seed();
+ const report=(vsFpm)=>Fmc.create().evaluate(rte,src(),{...start,altitudeFt:4800,vsFpm},mode,cond);
+ const slow=report(850).sequence.directedTurns[0],fast=report(1800).sequence.directedTurns[0];
+ assert.equal(fast.turnSpeedKt,250);assert.equal(fast.bankDeg,25);
+ assert.ok(Math.abs(fast.radiusNm-1.954)<.01);
+ assert.equal(slow.radiusNm,fast.radiusNm);
+ assert.notDeepEqual(slow.points[0],fast.points[0]);
+ const withConstraint={...rte,active:{...rte.active,LEG_CONSTRAINT_OIMM_OIII_2_MSD:'210/9000A'}};
+ const a=Fmc.create().evaluate(withConstraint,src(),{...start,altitudeFt:4800,vsFpm:1800},mode,cond);
+ assert.equal(a.sequence.directedTurns[0].turnSpeedKt,210);
+ assert.ok(Math.abs(a.sequence.directedTurns[0].radiusNm/fast.radiusNm-(210/250)**2)<1e-10);
+ const crossing={...start,lat:36.253,lon:59.612,altitudeFt:6001,gsKt:250,trueTrackDeg:309.5,elapsedSec:10};
+ g.evaluate(rte,src(),{...crossing,altitudeFt:5900,elapsedSec:9},mode,cond);
+ const b=g.evaluate(rte,src(),crossing,mode,cond);
+ const committed=b.sequence.directedTurns[0];
+ assert.equal(committed.status,'CAPTURED');assert.equal(b.activeIdent,'MSD');
+ assert.equal(committed.points[0].lat,crossing.lat);
+ const c=g.evaluate(rte,src(),{...crossing,gsKt:211,vsFpm:970,elapsedSec:11},mode,cond);
+ assert.deepEqual(c.sequence.directedTurns[0],committed);
+ assert.ok(Number.isFinite(c.steeringHeadingDeg));
+});
+test('straight LNAV responds promptly to a half-mile lateral disturbance then recenters',()=>{
+ const plan={routeActivated:true,routeRevision:1,active:{ORIGIN:'OIMM',DEST:'OIII',TO1:'TEST'},
+  activeNavFixEvidence:{ORIGIN:runway,TO1:{ident:'TEST',lat:runway.lat+.36,lon:runway.lon}}};
+ const source={connected:true,activeContext:{origin:'OIMM',destination:'OIII'},active:{}};
+ const nav=Fmc.create();let fcc=Fcc.createState();
+ let f={...seed(),lat:runway.lat+.04,lon:runway.lon+.01,trueHeadingDeg:0,trueTrackDeg:0,windKt:0};
+ let capturedAt=null;
+ for(let i=0;i<320;i++){
+  const n=nav.evaluate(plan,source,f,mode,cond);
+  if(i===0){assert.ok(n.crossTrackNm<-.4);assert.ok(Math.abs(Flight.angle(0,n.trackDeg))>=20);}
+  if(Math.abs(n.crossTrackNm)<.1){capturedAt=i*.25;break;}
+  let g=Fcc.evaluate(fcc,mode,f,n);fcc=g.state;
+  for(const a of g.actions)f=Flight.command(f,{...a,source:'FCC_CMD'});
+  f=Flight.step(f,.25);
+ }
+ assert.ok(capturedAt!==null&&capturedAt<=55,'recentered within 55 simulated seconds: '+capturedAt);
 });

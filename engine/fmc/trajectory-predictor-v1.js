@@ -15,7 +15,20 @@
  function casAtMach(m,ft){const {p}=atmosphere(ft,0),q=p*((1+.2*m*m)**3.5-1);return 661.4788*Math.sqrt(5*((1+q/101325)**(2/7)-1))}
  function crossover(cas,mach){if(!f(cas)||!f(mach)||cas<=0||mach<=0)return null;let lo=0,hi=37000;if(casAtMach(mach,hi)>cas)return null;for(let i=0;i<32;i++){const m=(lo+hi)/2;if(casAtMach(mach,m)>cas)lo=m;else hi=m;}return (lo+hi)/2;}
  function geoAt(a,b,t){if(!coord(a)||!coord(b)||!f(t))return null;t=clamp(t,0,1);if(t===0)return {lat:a.lat,lon:a.lon};if(t===1)return {lat:b.lat,lon:b.lon};const u=p=>[Math.cos(p.lat*rad)*Math.cos(p.lon*rad),Math.cos(p.lat*rad)*Math.sin(p.lon*rad),Math.sin(p.lat*rad)],p=u(a),q=u(b),angle=Math.acos(clamp(p.reduce((s,v,i)=>s+v*q[i],0),-1,1));if(angle<1e-8)return {lat:a.lat+(b.lat-a.lat)*t,lon:normLon(a.lon+normLon(b.lon-a.lon)*t)};if(Math.abs(Math.sin(angle))<1e-8)return null;const v=p.map((x,i)=>(Math.sin((1-t)*angle)*x+Math.sin(t*angle)*q[i])/Math.sin(angle));return {lat:Math.atan2(v[2],Math.hypot(v[0],v[1]))/rad,lon:normLon(Math.atan2(v[1],v[0])/rad)};}
- function positionAtDistance(start,legs,distance){if(!coord(start)||!f(distance)||distance<0)return null;let previous=start,total=0;for(const l of legs){const n=l.segmentNm;if(!coord(l)||!f(n)||n<0)return null;if(distance<=total+n+1e-6&&n>1e-8)return geoAt(previous,l,(distance-total)/n);previous=l;total+=n;}return Math.abs(total-distance)<1e-5?{lat:previous.lat,lon:previous.lon}:null;}
+ function positionAtDistance(start,legs,distance){if(!coord(start)||!f(distance)||distance<0)return null;let previous=start,total=0;for(const l of legs){const n=l.segmentNm;if(!coord(l)||!f(n)||n<0)return null;if(distance<=total+n+1e-6&&n>1e-8){
+   if(Array.isArray(l.pathPoints)&&l.pathPoints.length>=2&&l.pathPoints.every(coord)){
+    const points=l.pathPoints,lengths=points.slice(1).map((b,i)=>{
+     const a=points[i];return Math.hypot(normLon(b.lon-a.lon)*60*Math.cos(a.lat*rad),(b.lat-a.lat)*60);
+    });
+    let d=clamp((distance-total)/n,0,1)*lengths.reduce((sum,n)=>sum+n,0);
+    for(let i=0;i<lengths.length;i++){
+     if(lengths[i]>1e-8&&d<=lengths[i]+1e-8)return geoAt(points[i],points[i+1],d/lengths[i]);
+     d-=lengths[i];
+    }
+    return geoAt(points.at(-2),points.at(-1),1);
+   }
+   return geoAt(previous,l,(distance-total)/n);
+  }previous=l;total+=n;}return Math.abs(total-distance)<1e-5?{lat:previous.lat,lon:previous.lon}:null;}
  function makeCurve(fn,gradient){const heights=[-1000,0,...Array.from({length:37},(_,i)=>(i+1)*1000)],ds=heights.map(h=>h<0?h/gradient:(fn?fn(h):h/gradient));for(let i=0;i<ds.length;i++){if(!f(ds[i]))ds[i]=heights[i]/gradient;if(i&&ds[i]<=ds[i-1])ds[i]=ds[i-1]+(heights[i]-heights[i-1])/gradient;}
   function interp(xs,ys,x){if(x<=xs[0])return ys[0];if(x>=xs.at(-1))return ys.at(-1);let lo=0,hi=xs.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(xs[m]<=x)lo=m;else hi=m;}return ys[lo]+(ys[hi]-ys[lo])*(x-xs[lo])/(xs[hi]-xs[lo]);}return {d:h=>interp(heights,ds,h),h:x=>interp(ds,heights,x)};}
  // Forecast winds use vector interpolation (not linear compass degrees).
@@ -60,7 +73,17 @@
   const phaseSpeeds=Object.fromEntries(["CLIMB","CRUISE","DESCENT"].map(p=>[p,Math.round(schedule(p,p===currentPhase?startFt:p==="CRUISE"?cap:Math.min(cap,12000),legs[0].courseTrueDeg,gw,null))]));
   const first=cs[1],firstSp=schedule(currentPhase,startFt,legs[0].courseTrueDeg,gw,{speed:first.speed===null?null:Math.sqrt(first.speed**2+3500*dist[1]),mach:dist[1]<2?first.mach:null});
   const guide={phase:currentPhase,plannedAltitudeFt:hi[0],descentPathFt:pathAltitudeFt,verticalDeviationFt:startFt-pathAltitudeFt,descentGradientFtNm,profileGradientFtNm:currentGradient,targetKt:Math.round(firstSp),nextAltitudeFt:hi[1],nextMinimumFt:first.lo,nextMaximumFt:first.hi,nextSpeedKt:first.speed,cruiseTargetFt:cap,source:"UNIFIED_TRAJECTORY_V2",recoverable:conflicts.length===1&&conflicts[0].kind==="ABOVE_PATH",complete};
-  if(conflicts.length&&!onGround)return {...base,quality:"UNABLE",reason:guide.recoverable?"ABOVE_DESCENT_PATH":"ALTITUDE_CONSTRAINT_UNREACHABLE",conflicts,waypoints:[],profile:[],destination:null,ready:false,guidance:guide,phaseSpeeds};
+  if(conflicts.length&&!onGround){
+   // A vertical conflict inhibits VNAV and trip predictions, not the
+   // independent LEGS speed schedule for the executed, known route.
+   const waypoints=legs.map((l,j)=>{
+    const i=j+1,ft=hi[i],phase=ft>hi[i-1]+1?"CLIMB":ft<hi[i-1]-1?"DESCENT":ft>=cap-100?"CRUISE":"LEVEL";
+    const cas=schedule(phase,ft,l.courseTrueDeg,gw,cs[i]),spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa);
+    const speedMode=f(cs[i].speed)&&cas<=cs[i].speed+.5?"IAS":f(cs[i].mach)?"MACH":ft>=(crossover((phase==="CLIMB"?280:phase==="DESCENT"?250:290)+ci*.08,.74+ci*.0002)??Infinity)?"MACH":"IAS";
+    return {ident:l.ident,index:l.index??j,lat:l.lat,lon:l.lon,phase,predictedIasKt:Math.round(cas),predictedMach:spd.mach,speedMode};
+   });
+   return {...base,quality:"UNABLE",reason:guide.recoverable?"ABOVE_DESCENT_PATH":"ALTITUDE_CONSTRAINT_UNREACHABLE",advisory:true,conflicts,waypoints,profile:[],destination:null,ready:false,guidance:guide,phaseSpeeds};
+  }
   const advisory=conflicts.length>0;
   const records=[],samples=[],markers={},fuelSources=new Set();let burn=onGround?100:0,seconds=0,previousPhase=null,seenCruise=hi[0]>=cap-100,peak=hi[0];
   const utc=ms=>f(ms)?new Date(ms).toISOString().slice(11,16).replace(":","")+"Z":null;

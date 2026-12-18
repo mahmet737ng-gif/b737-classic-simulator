@@ -8,3 +8,27 @@ test('CRZ uses one shared page, STEP pending only with valid cruise forecast, an
  assert.equal(s.active.CRZ_STEP,undefined);api.invoke(s,{},'LSK_L6',core);assert.deepEqual(s.pending,{});
  s.fmcPageInputs.trainingPerformance.topOfDescent.distanceNm=80;assert.equal(api.view(s).rows[0].labelR,'');
 });
+test('ENG OUT MAX ALT rounds only the displayed altitude for LT and RT, including DRIFT, LRC, and CLB',()=>{
+ const stage={LT:{drift:{levelOffAltitudeFt:22449},capability:{maxAltitudeFt:25150}},RT:{drift:{levelOffAltitudeFt:22450},capability:{maxAltitudeFt:25149}}};
+ const s={page:'CRZ',active:{CRZ_ALT:'FL310'},pending:{},fmcPageInputs:{engineOut:{options:stage}}};
+ const core={choose(state,pages,page){state.page=page;}};
+ const max=()=>api.view(s).rows[0].valueR;
+ api.invoke(s,{},'LSK_R5',core);
+ assert.equal(max(),'');
+ api.invoke(s,{},'LSK_L4',core);
+ assert.equal(max(),'FL224');
+ api.invoke(s,{},'LSK_L6',core);
+ assert.equal(max(),'FL252');
+ api.invoke(s,{},'LSK_R4',core);
+ assert.equal(max(),'FL225');
+ api.invoke(s,{},'LSK_L6',core);
+ assert.equal(max(),'FL251');
+ s.engineOutReturn='CLB';
+ assert.equal(max(),'FL225');
+ assert.deepEqual(stage,{LT:{drift:{levelOffAltitudeFt:22449},capability:{maxAltitudeFt:25150}},RT:{drift:{levelOffAltitudeFt:22450},capability:{maxAltitudeFt:25149}}});
+ stage.RT={alternateCeiling:{altitudeFt:17049}};
+ assert.equal(api.view(s).rows[0].labelR,'MAX ALT REF');
+ assert.equal(max(),'FL170');
+ stage.RT={};
+ assert.equal(max(),'');
+});

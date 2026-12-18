@@ -33,3 +33,27 @@ test('only healthy, explicitly accurate position source can report ANP',()=>{
  signals['electrical.fmcFeeds'].failed=true;
  assert.deepEqual(project().navigationAccuracy,{rnpNm:null,anpNm:null,status:'UNKNOWN'});
 });
+test('active training without estimated ANP shows a labeled sample only on LEGS',()=>{
+ const signals={'electrical.fmcFeeds':{FMC1:{feed:'PRESENT'}},'aircraft.airground':{onGround:true},
+  'navigation.gps1':{fixValid:true,lat:35,lon:51}};
+ const bus={read:topic=>signals[topic]?{topic,quality:'VALID',origin:'TRAINING_SCENARIO',value:signals[topic]}:{topic,quality:'UNKNOWN',value:null}};
+ let active=true;
+ const host={B737UnifiedFlightScenarioV1:{getDiagnostics:()=>({active}),getState:()=>({phase:'GROUND_READY'})}};
+ function check(expect) {
+  const previous=globalThis.B737UnifiedFlightScenarioV1;
+  let snapshot;
+  try {globalThis.B737UnifiedFlightScenarioV1=host.B737UnifiedFlightScenarioV1;snapshot=fmc.project(bus);}
+  finally {if(previous===undefined)delete globalThis.B737UnifiedFlightScenarioV1;else globalThis.B737UnifiedFlightScenarioV1=previous;}
+  const input={navigationAccuracy:snapshot.navigationAccuracy,anpSampleEligible:snapshot.anpSampleEligible};
+  assert.equal(formatAccuracy({fmcPageInputs:input}),expect);
+  return snapshot;
+ }
+ const sample=check('1.00/0.30NM SAMPLE');
+ assert.equal(sample.navigationAccuracy.anpNm,null);
+ assert.notEqual(sample.navigationAccuracy.status,'WITHIN_RNP');
+ active=false;check('1.00/--.--NM');
+ active=true;signals['navigation.gps1'].anpNm=.23;check('1.00/0.23NM');
+ signals['navigation.gps1'].anpNm=null;check('1.00/--.--NM');
+ delete signals['navigation.gps1'].anpNm;
+ signals['navigation.gps1'].anpQuality='INVALID';check('1.00/--.--NM');
+});

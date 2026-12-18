@@ -86,7 +86,7 @@
   const max=(cruise?r?.capability?.maxAltitudeFt??p?.instantaneous100FpmAltitudeFt:r?.drift?.levelOffAltitudeFt??p?.plannedLevelOffFt)??r?.alternateCeiling?.altitudeFt;
   const title=chosen?'MOD ENG OUT '+(climb?'CLB':'CRZ'):climb?'CLB':'CRZ';
   const rows=[
-   pair('CRZ ALT',s.active?.CRZ_ALT??'',chosen?(r?.alternateCeiling&&!r?.drift?'MAX ALT REF':'MAX ALT'):'',finite(max)?fl(max):''),
+   pair('CRZ ALT',s.active?.CRZ_ALT??'',chosen?(r?.alternateCeiling&&!r?.drift?'MAX ALT REF':'MAX ALT'):'',finite(max)?fl(Math.round(max/100)*100):''),
    pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',climb&&chosen?'N1':'',climb&&finite(n1)?n1.toFixed(1)+'%':''),
    pair(!climb&&chosen?(finite(r?.mct?.n1Pct)?'CON N1':'CON N1 EST'):'',!climb&&finite(n1)?n1.toFixed(1):'','',''),
    {...pair('','<LT ENG OUT','','RT ENG OUT>'),reverseL:side==='LT',reverseR:side==='RT'},

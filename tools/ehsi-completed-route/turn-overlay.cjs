@@ -10,7 +10,8 @@ function replace(s,from,to){
 function patchNav(s){
  s=replace(s,' function bankFor(l){return Math.min(p.bankDeg,l.bank>0?l.bank:p.bankDeg);}',
   ' function bankFor(l){return Math.min(p.bankDeg,l.bank>0?l.bank:p.bankDeg);}\n // Planned IAS is a speed proxy for display-only preview geometry.\n const speedFor=l=>Number.isFinite(l?.speed)&&l.speed>=100&&l.speed<=350?l.speed:p.gsKt;');
- s=replace(s,'r=radius(p.gsKt,b),wanted=', 'r=radius(speedFor(l),b),wanted=');
+ s=replace(s,'r=radius(p.gsKt,b),wanted=',
+  "r=radius(afterConditional&&['Left','Right'].includes(l.turn)&&!Number.isFinite(l.speed)?250:speedFor(l),b),wanted=");
  s=replace(s,'rr=radius(p.gsKt,bankFor(l||{}))','rr=radius(speedFor(l),bankFor(l||{}))');
  const start=s.indexOf(' // Do not use ground speed zero at the threshold or a descent rate for SID.');
  const end=s.indexOf(' const key=JSON.stringify(perf);',start);

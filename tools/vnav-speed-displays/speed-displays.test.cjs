@@ -15,7 +15,7 @@ test('CAS source rejects stale non-coupled, unpowered, and TOGA guidance',()=>{
  assert.equal(model.vnavCommandCasKt(mode(250,{fmcGuidance:{vertical:false,targetKt:250}})),null);
  assert.equal(model.vnavCommandCasKt(mode(.62)),null);
 });
-test('real MCP mode events drive both tapes; FMC number is drawn on scale; MCP resumes',()=>{
+test('real MCP mode events drive both tapes; FMC number is drawn only off scale; MCP resumes',()=>{
  let actual=mode(240);
  const handlers={},seats=['CAPT','FO'];
  tape.bind({B737ClassicSpeedTapeEngineV1:model,
@@ -24,19 +24,28 @@ test('real MCP mode events drive both tapes; FMC number is drawn on scale; MCP r
  const send=(event,detail)=>{for(const fn of handlers[event]||[])fn({detail});};
  const actualCas=208;
  for(const seat of seats)tape.observe(seat,{type:'TRAINING_CAS',origin:'TRAINING_SCENARIO',casKt:actualCas,timeMs:1});
- for(const command of [240,250,291]){
+ for(const [command,position] of [[165,'BELOW'],[166,'ON_TAPE'],[240,'ON_TAPE'],
+                                  [250,'ON_TAPE'],[251,'ABOVE'],[291,'ABOVE']]){
   actual=mode(command);send('b737:mcp-afds-state',actual);
   for(const seat of seats){
-   const view=tape.getView(seat),values=[];
+   const view=tape.getView(seat);
    assert.equal(view.casKt,actualCas);
    assert.deepEqual(view.command,{source:'FMC',speedKt:command});
-   const ctx=new Proxy({},{
-    get(o,key){return key in o?o[key]:()=>{};},set(o,key,val){o[key]=val;return true;}
-   });
-   ctx.fillText=(v,x,y)=>values.push({v,x,y,color:ctx.fillStyle});
-   tape.draw(ctx,view);
-   assert.ok(values.some(x=>x.v===String(command)&&x.color===tape.COLOR.magenta));
-   assert.ok(values.every(x=>!String(x.v).startsWith('TRN')));
+   assert.equal(view.commandedPosition,position);
+   for(const reference of [false,true]){
+    const values=[],bugStrokes=[];
+    const ctx=new Proxy({},{
+     get(o,key){return key in o?o[key]:()=>{};},set(o,key,val){o[key]=val;return true;}
+    });
+    ctx.fillText=(v,x,y)=>values.push({v,x,y,color:ctx.fillStyle});
+    ctx.stroke=()=>{if([tape.COLOR.magenta,'#ee43e7'].includes(ctx.strokeStyle))bugStrokes.push(ctx.strokeStyle);};
+    tape.draw(ctx,view,{reference,glyph:{canvas:(_ctx,v,x,y,_size,color)=>values.push({v,x,y,color})}});
+    const marker=values.filter(x=>String(x.v)===String(command)&&x.color===tape.COLOR.magenta);
+    assert.equal(marker.length,position==='ON_TAPE'?0:1);
+    assert.equal(bugStrokes.length,position==='ON_TAPE'?(reference?1:2):0);
+    if(marker.length)assert.equal(marker[0].y,position==='ABOVE'?tape.TAPE.top+13:tape.TAPE.bottom-14);
+    assert.ok(values.every(x=>!String(x.v).startsWith('TRN')));
+   }
   }
  }
  actual=mode(291,{modes:{vertical:'LVL_CHG'},displayBlank:{speed:false}});
@@ -62,7 +71,7 @@ const runAnalog=source=>{
   B737ClassicSpeedTapeEngineV1:model,
   B737McpAFDSBridgeV1:{getOutput:()=>actual}
  };
- const document={readyState:'complete',querySelector:selector=>selector==='.asi'?host:null};
+ const document={readyState:'complete',addEventListener:()=>{},querySelector:selector=>selector==='.asi'?host:null};
  vm.runInNewContext(source,{window,document,requestAnimationFrame:fn=>fn()});
  const verify=expected=>{
   for(const seat of ['captain','firstOfficer'])

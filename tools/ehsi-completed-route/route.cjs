@@ -13,6 +13,8 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  const isConditional=l=>['ALTITUDE','DME','RADIAL'].includes(l?.type);
  const keyOf=l=>l.kind+'|'+l.ident;
  const estimates=new Map();
+ const sharedTurns=new Map((q.directedTurns||[]).filter(t=>t?.points?.length>2&&
+  t.points.every(valid)&&Number.isFinite(t.radiusNm)).map(t=>[t.index,t]));
  // Altitude/intercept legs do not carry a fixed coordinate. Even after
  // sequencing, retain their source-qualified chart preview when PERF lacks
  // a forecast. Never grant that preview to the actual guidance engine.
@@ -55,7 +57,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  const append=(l,p,eta)=>{
   if(l.type==='GAP'||!valid(p)){gap=true;return -1;}
   points.push({lat:p.lat,lon:p.lon,name:l.ident??'',leg:gap?'DISCONTINUITY':'ACTIVE',
-   estimated:p.estimated===true,turnDir:l.turnDir,
+   estimated:p.estimated===true,turnDir:l.turnDir,sharedTurn:!gap?sharedTurns.get(l.index):null,
    turnSpeedKt:l.type==='FIX'&&legSpeed(l.turnSpeedKt)&&!l.turnFlyOver&&!l.holdKey?l.turnSpeedKt:null,
    altitude:l.altitude?.ft?String(l.altitude.ft)+(l.altitude.restriction??''):null,eta:eta??null});
   gap=false;return points.length-1;
@@ -93,19 +95,29 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  // Cache the geographic turn geometry independently of either EHSI's position.
  let displayPaths=null;
  const engine=globalThis.B737RouteEngine;
- if(valid(anchor)&&typeof engine?.build==='function'&&points.slice(1).some(p=>legSpeed(p.turnSpeedKt)||['Left','Right'].includes(p.turnDir))){
+ if(valid(anchor)&&typeof engine?.build==='function'&&points.slice(1).some(p=>p.sharedTurn||legSpeed(p.turnSpeedKt)||['Left','Right'].includes(p.turnDir))){
   const input=[];
   for(const [i,p] of points.entries()){
    if(i>0&&p.leg==='DISCONTINUITY')input.push({Type:'Discontinuity'});
    input.push({Type:'Normal',Name:p.name||'(ROUTE START)',Latitude:p.lat,Longitude:p.lon,
-    Speed:p.turnSpeedKt??'',Sp_Turn:p.turnDir,Flytype:legSpeed(p.turnSpeedKt)?'Fly-by':'Fly-over'});
+    Speed:p.turnSpeedKt??'',Sp_Turn:p.sharedTurn?'Auto':p.turnDir,
+    Flytype:!p.sharedTurn&&legSpeed(p.turnSpeedKt)?'Fly-by':'Fly-over'});
   }
   const key=JSON.stringify(input),cached=makeSequencedDisplayRoute.turnCache;
   const segments=cached?.key===key&&cached.engine===engine?cached.segments:engine.build({legs:input}).segments;
   makeSequencedDisplayRoute.turnCache={key,engine,segments};
-  if(segments.some(s=>s.type==='FLY_BY'||s.type==='TURN'))displayPaths=segments.map(s=>({
-   turnRadiusNm:s.type==='FLY_BY'?s.radiusNm:null,points:s.points.map(p=>offset(anchor,p))
-  }));
+  // Replace only the matching straight chord with the exact arc held by LNAV.
+  // Match by coordinates and ident to avoid borrowing a leg's curve for a
+  // repeated waypoint name. The direct continuation starts at the same tangent.
+  if(sharedTurns.size||segments.some(s=>s.type==='FLY_BY'||s.type==='TURN'))displayPaths=segments.flatMap(s=>{
+   const tail=s.points.at(-1),start=s.points[0];
+   const p=s.type==='DIRECT'?points.find((p,i)=>p.sharedTurn&&p.name===s.ident&&same(p,tail)&&same(points[i-1],start)):null;
+   if(p)return [
+    {turnRadiusNm:p.sharedTurn.radiusNm,points:p.sharedTurn.points.map(x=>offset(anchor,x))},
+    {turnRadiusNm:null,points:[p.sharedTurn.exit,tail].map(x=>offset(anchor,x))}
+   ];
+   return [{turnRadiusNm:['FLY_BY','TURN'].includes(s.type)?s.radiusNm:null,points:s.points.map(p=>offset(anchor,p))}];
+  });
  }
  // Preserve the established source preview before sequencing when there is
  // no executed LEGS turn to project.

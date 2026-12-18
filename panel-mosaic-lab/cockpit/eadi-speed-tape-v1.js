@@ -344,11 +344,8 @@
      segment(ctx,199,y-4,228,y-4,COLOR.magenta,3);
      segment(ctx,199,y+4,228,y+4,COLOR.magenta,3);
     }
-   }
-   // FMC target remains numeric when the bug itself is visible on the scale.
-   // Preserve the original MCP/TOGA behavior and give digital V1 its own slot.
-   const onTape=view.commandedPosition==='ON_TAPE';
-   if(!onTape||view.command.source==='FMC'){
+   }else if(view.commandedPosition==='ABOVE'||view.commandedPosition==='BELOW'){
+    // Outside the visible scale, the selected-speed bug becomes a number.
     const y=view.commandedPosition==='BELOW'?TAPE.bottom-14:TAPE.top+(v1OffScale?62:13);
     write(String(Math.round(k)),TAPE.axis+51,y,COLOR.magenta,23,'right');
    }
