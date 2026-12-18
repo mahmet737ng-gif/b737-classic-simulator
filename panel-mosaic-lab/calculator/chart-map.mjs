@@ -1,3 +1,8 @@
+import {lrcApuChart,lrcAntiIceChart} from './lrc-source-chart.mjs?v=128';
+import {gaTemperatureChart} from './ga-temperature-chart.mjs?v=128';
+import {uasSourceChart} from './uas-source-chart.mjs?v=128';
+import {maneuverChart,additionalVrefChart} from './maneuver-chart.mjs?v=128';
+import {brakeOriginalChart,brakeSourceChart,brakeTaxiChart} from './brake-chart-path.mjs?v=128';
 import {oeiLrcChart} from './oei-lrc-chart.mjs?v=127';
 import {uasDescentChart} from './uas-descent-chart.mjs?v=115';
 import {driftRangeChart} from './drift-range-chart.mjs?v=124';
@@ -43,6 +48,7 @@ const zone618={
  FUSE_PLUG_MELT_ZONE:[337.2,45,'Fuse plug melt zone'],
 };
 function blockedChart(s){
+ const brake=brakeSourceChart(s);if(brake)return brake;
  const spec={page:s.page,name:s.name,title:s.title,text:s.text,blocked:true};
  if(s.page===617&&s.coords){
   const m=ref617(s.coords,'Suspect printed cell · no verified result');
@@ -73,9 +79,14 @@ export function originalChart(trace,{onlyPage,training=false}={}){
  let crop,marks,title,value;
  const exact=cells.filter(c=>c.page===page);
  if(!exact.length)return null;
+ const brake=brakeOriginalChart(trace,page,exact);if(brake)return brake;
  if(/^drift_(air_nm|fuel_only|time_only)$/.test(k))return driftRangeChart(trace,page,exact);
  if(/^uas_descent_/.test(k))return uasDescentChart(trace,page,exact);
+ if(/^uas_(climb|cruise|holding|terminal|final|go)/.test(k))return uasSourceChart(trace,page,exact);
+ if(k.startsWith('maneuver_'))return maneuverChart(trace,page,exact);
+ const vrefSpec=additionalVrefChart(trace,page,exact);if(vrefSpec)return vrefSpec;
  if(k==='oei_lrc')return oeiLrcChart(trace,page,exact);
+ if(k==='ga_oat_to_tat')return gaTemperatureChart(trace,page,exact);
  if(/^pmc_(weight|obstacle|speed)$/.test(k)){
   if(exact.some(c=>!Array.isArray(c.proof_cells)||c.proof_cells.length!==c.values.length))return null;
   title={pmc_weight:'PMC OFF takeoff weight adjustment',pmc_obstacle:'PMC OFF obstacle weight adjustment',pmc_speed:'PMC OFF takeoff speed adjustment'}[k];
@@ -86,13 +97,13 @@ export function originalChart(trace,{onlyPage,training=false}={}){
   }));
   return {page,marks,title,name:k};
  }
- if(k==='oei_holding_flaps_up'&&page===629&&exact.some(c=>c.quality==='owner_confirmed_source_correction_109')){
+ if(k==='oei_holding_flaps_up'&&page===629&&exact.every(c=>c.quality==='owner_confirmed_source_correction_109')){
   crop=[31,55,339,444];title='Read holding N1, IAS and fuel flow';
   marks=exact.filter(c=>c.quality==='owner_confirmed_source_correction_109').map(c=>{
    const x=235.1,n1Y=132.8,iasY=140.8,fuelY=149.2;
    return {page,boxes:[box(52.4,140.8,16,8),box(x,124,23,8),box(x,n1Y,19,7),box(x,iasY,19,7),box(x,fuelY,19,7)],from:[73,iasY],to:[x,128],target:[x,iasY],label:'241 KIAS · owner-confirmed correction'};
   });
- }else if(k==='n1_MCT_OEI'&&page===622&&exact.some(c=>c.coords.alt_ft===18000&&c.coords.kias===240&&c.coords.tat_c===-30)){
+ }else if(k==='n1_MCT_OEI'&&page===622&&exact.every(c=>c.coords.alt_ft===18000&&c.coords.kias===240&&c.coords.tat_c===-30)){
   crop=[60,112,365,430];title='Read the printed engine-out MCT N1';
   const x=140,y=260.6;
   marks=[{page,boxes:[box(97,228.2,62,7),box(77,y,14,7),box(x,236,14,7),box(x,y,16,7)],from:[84,y],to:[x,239.5],target:[x,y],label:'83.4% N1 · printed value'}];
@@ -162,21 +173,40 @@ export function originalChart(trace,{onlyPage,training=false}={}){
  if(marks.some(x=>!x)||!safe(crop,marks))return null;
  return {page,crop,marks,title,value,name:k};
 }
+const routeView={
+ gear_descent:{414:[430,481],588:[430,481],634:[431,477],804:[432,481]},
+ gear_adjust:{414:[340,432],588:[340,432],634:[332,431],804:[342,433]},
+ diversion_adjust:{628:[347,442]}
+};
 export function lookupChart(trace,page,atlas){
- const map=atlas?.[page]?.[trace.name];
- if(!map)return null;
+ const map=atlas?.[page]?.[trace.name]??{};
+ const key=trace.name==='gear_descent' ? 'gear_descent' : trace.name==='gear_adjust' ? 'gear_adjust' : trace.name==='diversion_adjust' ? 'diversion_adjust' : '';
+ const viewY=key?routeView[key]?.[page]:null;
  const cells=sourceCells(trace.node).filter(c=>c.page===page);
  const marks=cells.map(c=>{
-  const boxes=map[JSON.stringify([...trace.axes.map(a=>c.coords[a]),...c.values])];
-  if(!boxes)return null;
-  const center=b=>[b[0]+b[2]/2,b[1]+b[3]/2],target=center(boxes.at(-1)),a=center(boxes[0]),b=center(boxes[boxes.length-2]);
+  const sourceKey=JSON.stringify([...trace.axes.map(a=>c.coords[a]),...c.values]);
+  const verified=map[sourceKey];
+  // These two separately reviewed owner/QRH cells also need to survive
+  // interpolation when mixed with normally registered adjacent cells.
+  const owner=trace.name==='oei_holding_flaps_up'&&page===629&&c.quality==='owner_confirmed_source_correction_109' ?
+   [box(52.4,140.8,16,8),box(235.1,124,23,8),box(235.1,132.8,19,7),box(235.1,140.8,19,7),box(235.1,149.2,19,7)] : null;
+  const reviewed=trace.name==='n1_MCT_OEI'&&page===622&&c.coords.alt_ft===18000&&c.coords.kias===240&&c.coords.tat_c===-30&&c.values[0]===83.4 ?
+   [box(97,228.2,62,7),box(77,260.6,14,7),box(140,236,14,7),box(140,260.6,16,7)] : null;
+  const boxes=owner??reviewed??verified;
+  if(!Array.isArray(boxes)||!boxes.length)return null;
+  const center=b=>[b[0]+b[2]/2,b[1]+b[3]/2],target=center(boxes.at(-1)),a=center(boxes[0]);
+  const b=center(boxes[Math.max(0,boxes.length-2)]);
+  if(/^(gear|diversion)_air_nm$/.test(trace.name)&&c.coords.headwind_kt===0)
+   return {page,boxes,from:target,to:target,target,label:num(c.coords.ground_nm)+' NM · no wind: ground distance equals air distance'};
   return {page,boxes,from:[a[0],target[1]],to:boxes.length>2?[target[0],Math.min(a[1],b[1])]:target,target,label:c.values.map(num).join(' / ')};
  });
- if(!marks.length||marks.some(m=>!m))return null;
- return {page,name:trace.name,title:qrhTitle(trace.name)?.detail??qrhTitle(trace.name)?.heading??'Original QRH chart',marks};
+ const verified=marks.filter(Boolean);
+ if(!verified.length)return null;
+ return {page,name:trace.name,title:qrhTitle(trace.name)?.detail??qrhTitle(trace.name)?.heading??'Original QRH chart',
+  marks:verified,missingCells:marks.length-verified.length,...(viewY?{viewY}:{})};
 }
 export function lookupTraces(data){
- return data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
+ return [...(data.input_lookup_trace?[data.input_lookup_trace]:[]),...(data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]))];
 }
 export function chartSpecs(data,anchors){
  const tables=lookupTraces(data);
@@ -198,6 +228,13 @@ export function chartSpecs(data,anchors){
      ...(ref?.detail?{text:ref.heading}:{}),name:t.name,trace:t});
    }
   }
+ }
+ const method=lrcApuChart(data.method_trace)??lrcAntiIceChart(data.method_trace);
+ if(method)specs.push(method);
+ const taxi=brakeTaxiChart(data);
+ if(taxi){
+  const cooling=specs.findIndex(s=>/^brake_cooling_/.test(s.name));
+  specs.splice(cooling<0?specs.length:cooling,0,taxi);
  }
  for(const stop of data.source_stops??[])specs.push(blockedChart(stop));
  const coolingPage=data.cooling_source?.pdf_page;
@@ -227,12 +264,13 @@ export function landingChart(map,data,inputs={}){
 
 export function plateKey(name='',operation='',surface=''){
  if(name==='landing'||operation.startsWith('landing:'))return 'land-'+surface.toLowerCase();
+ if(name==='oei_lrc_apu_allowance')return 'lrc-apu';
  if(name==='brake_reference')return 'brake-reference';
  if(name==='brake_cooling_a'||name==='brake_cooling_bti_a'||operation==='coolBti')return 'cool-a';
  if(name==='brake_cooling_b')return 'cool-b';
  if(name.startsWith('brake_two_'))return 'brake-two';
  if(name.startsWith('brake_none_'))return 'brake-none';
- if(name.startsWith('n1_'))return 'n1';
+ if(name.startsWith('n1_')||name==='ga_oat_to_tat')return 'n1';
  if(name.startsWith('bleed_'))return 'bleed';
  if(name.startsWith('drift_time')||name.startsWith('drift_fuel')||operation==='driftTime')return 'drift-time';
  if(name.startsWith('gear_air')||name.startsWith('diversion_air'))return 'drift-air';

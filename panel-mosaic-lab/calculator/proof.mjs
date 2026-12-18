@@ -1,5 +1,5 @@
 import {aircraftLabel} from './aircraft-labels.mjs?v=118';
-import {createOriginalChart} from './original-chart.mjs?v=127';
+import {createOriginalChart} from './original-chart.mjs?v=128';
 import {signedSum} from './walkthrough.mjs?v=101';
 import {qrhTitle,landingPlate} from './qrh-titles.mjs?v=126';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
@@ -88,7 +88,7 @@ export function renderProof(root,data,ctx,onReady){
  }else if(data.status==='OUTSIDE_PUBLISHED_QRH_RANGE'){
   headline={status:'Outside published QRH range'};
  }else{
-  if(operation==='n1:GA'&&inputs.temperature_type==='OAT'){
+  if(operation==='n1:GA'&&inputs.temperature_type==='OAT'&&!data.input_lookup_trace){
    const x=inputs.temperature_c,i=gaPairs.findIndex(row=>row[0]>=x);
    const upper=gaPairs[i],lower=upper?.[0]===x?null:gaPairs[i-1];
    if(upper)pre.push({title:'Convert OAT to TAT',lines:[lower?f(lower[1])+' + (('+f(x)+' − '+f(lower[0])+') ÷ ('+f(upper[0])+' − '+f(lower[0])+')) × ('+f(upper[1])+' − '+f(lower[1])+') = '+f(data.tat_c)+' °C TAT':f(x)+' °C OAT → '+f(data.tat_c)+' °C TAT']});

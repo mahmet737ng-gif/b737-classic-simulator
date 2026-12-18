@@ -1,13 +1,13 @@
 import {aircraftLabel} from './aircraft-labels.mjs?v=118';
-import {createPerformance094} from './pi_v094.mjs?v=109';
+import {createPerformance094} from './pi_v094.mjs?v=128';
 import {createPerformance} from './performance.mjs?v=102';
-import {createYellowAudit} from './pi_yellow_audit.mjs?v=102';
+import {createYellowAudit} from './pi_yellow_audit.mjs?v=128';
 import {pmcWeight,pmcObstacle,pmcSpeed} from './pmc_review088.mjs?v=103';
-import {extendCooling,readCoolingBTI} from './brake-cooling.mjs?v=110';
+import {extendCooling,readCoolingBTI} from './brake-cooling.mjs?v=128';
 import {calculateBrakeChain,brakeEventOptions,brakeReverseOptions} from './brake-chain.mjs?v=110';
-import {maneuverLookup} from './maneuver.mjs?v=103';
+import {maneuverLookup} from './maneuver.mjs?v=128';
 import {routeFuel} from './route-fuel.mjs?v=103';
-import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
+import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=128';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
 import {renderResultCards} from './result-cards.mjs?v=122';
@@ -109,7 +109,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=127').then(({renderProof})=>{
+  import('./proof.mjs?v=128').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();
@@ -157,7 +157,7 @@ const catalog=[
  {id:'oeiFuel',axes:['mass_kg','alt_ft','apu_allowance'],run:(v,x)=>oeiLrcControl(core,v,x)},
  {id:'gear',axes:['mass_kg','isa_delta_c'],run:(v,x)=>audit.gearCapability(v,x)},
  ...['gear','diversion'].map(mode=>({id:'route:'+mode,axes:['ground_nm','headwind_kt','alt_ft','mass_kg'],run:(v,x)=>routeFuel(core,v,mode,x)})),
- {id:'pmcWeight',axes:['flaps','alt_ft','oat_c'],run:pmcWeight},
+ {id:'pmcWeight',axes:['flaps','alt_ft','oat_c'],run:(v,x)=>pmcWeight(v,x,trace)},
  {id:'pmcObstacle',axes:['flaps','alt_ft','normal_limit_kg'],run:(v,x)=>pmcObstacle(v,x,trace)},
  {id:'pmcSpeed',axes:['flaps','alt_ft','oat_c'],run:(v,x)=>pmcSpeed(v,x,trace)},
  {id:'maneuver',axes:['flaps','mass_kg','rsep'],needsTable:'maneuver_f0_le53070',run:(v,x)=>maneuverLookup(core,v,x)},

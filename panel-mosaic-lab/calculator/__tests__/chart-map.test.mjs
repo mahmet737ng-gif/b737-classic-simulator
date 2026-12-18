@@ -9,7 +9,9 @@ test('55 t / 80 kt / 4000 ft / 15 C points to the printed 11.4 source cell',()=>
  const m=originalChart(t).marks[0];
  assert.equal(m.label,'11.4 M ft·lb');
  assert(Math.abs(m.target[0]-166.25)<.2&&Math.abs(m.target[1]-281.85)<.3);
- assert.equal(originalChart({...t,node:{...t.node,page:441}}),null);
+ const scanned=originalChart({...t,node:{...t.node,page:441}}).marks[0];
+ assert.equal(scanned.label,'11.4 M ft·lb');
+ assert(Math.abs(scanned.target[0]-170.5)<.2&&Math.abs(scanned.target[1]-294.25)<.3);
  assert.equal(originalChart({...t,node:{...t.node,coords:{...t.node.coords,alt_ft:3900}}}),null);
 });
 test('cooling trace keeps two printed cells and labels only the simulated result',()=>{
@@ -23,7 +25,7 @@ test('cooling trace keeps two printed cells and labels only the simulated result
 });
 test('normal landing uses the matched row on the original page; unmapped rows never get fake lines',()=>{
  const map=JSON.parse(gunzipSync(readFileSync(new URL('../landing-map.json.gz',import.meta.url))));
- assert.equal(Object.keys(map).length,81);
+ assert.equal(Object.keys(map).length,137);
  const d={id:'737-500@20000/549/Dry/normal_f30/max_manual',terms_ft:{reference:2530,altitude:50,reverse:40},distance_ft:2620,pdf_page:549};
  const s=landingChart(map,d,{reversers:1});
  assert.equal(s.marks[0].boxes.length,4);

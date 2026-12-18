@@ -4,7 +4,21 @@ const check=(x,s)=>{if(!x)throw new RangeError(s)};
 const finite=Number.isFinite;
 const tag={simulation_only:true,approved:false,independent_human_review:false,limits_checked:false};
 const gaTemp=[[55,58],[50,53],[45,48],[40,43],[35,38],[30,33],[25,28],[20,23],[15,18],[10,13],[5,8],[0,3],[-10,-8],[-20,-18],[-30,-28],[-40,-38],[-50,-48]].reverse();
-function interp(a,x){check(finite(x)&&x>=a[0][0]&&x<=a.at(-1)[0],'OUT_OF_RANGE');const i=a.findIndex(r=>r[0]>=x);if(a[i][0]===x)return a[i][1];const [l,h]=[a[i-1],a[i]];return l[1]+(h[1]-l[1])*(x-l[0])/(h[0]-l[0]);}
+function gaTemperature(oat_c){
+ const a=gaTemp;check(finite(oat_c)&&oat_c>=a[0][0]&&oat_c<=a.at(-1)[0],'OUT_OF_RANGE');
+ const i=a.findIndex(r=>r[0]>=oat_c),h=a[i];
+ if(h[0]===oat_c)return {tat_c:h[1],upper:h};
+ const l=a[i-1];
+ return {tat_c:l[1]+(h[1]-l[1])*(oat_c-l[0])/(h[0]-l[0]),lower:l,upper:h};
+}
+// These two columns belong to the same printed Go-around %N1 table as
+// the base lookup, on all seven source pages. Conversion is a first stage.
+function gaTemperatureTrace(conversion,oat_c,page){
+ const {tat_c,lower,upper}=conversion;
+ const cell=([value,tat])=>({kind:'cell',page,coords:{oat_c:value},values:[tat]});
+ return {name:'ga_oat_to_tat',axes:['oat_c'],fields:['tat_c'],node:lower?
+  {kind:'between',axis:'oat_c',x:oat_c,lo:lower[0],hi:upper[0],values:[tat_c],lower:cell(lower),upper:cell(upper)}:cell(upper)};
+}
 export function createReviewed090(base,review,drift,{allowProvisional=false,normalizePrintedDecimal=false,trace=false}={}){
  check(allowProvisional===true,'TRAINING_REVIEW_OPT_IN_REQUIRED');
  const sha=base.meta.sources.QRH.sha256;
@@ -38,14 +52,16 @@ export function createReviewed090(base,review,drift,{allowProvisional=false,norm
   check(mode==='GA'||oat_c===undefined,'OAT_ONLY_FOR_GA');
   check(mode==='MCT_INITIAL'?mach===.74:mach===undefined,'MACH_CONFIG');
   check(mode==='MCT_OEI'?finite(kias):kias===undefined,'KIAS_CONFIG');
-  const tat=mode==='GA'&&finite(oat_c)?interp(gaTemp,oat_c):tat_c;check(finite(tat),'TAT');
+  const temperature=mode==='GA'&&finite(oat_c)?gaTemperature(oat_c):null;
+  const tat=temperature?.tat_c??tat_c;check(finite(tat),'TAT');
   const c=corrections(v,mode,{alt_ft,tat_c:tat,engines,packs,engine_ai,wing_ai});
   // Keep the published 737-300/20K cell; unrelated review safeguards remain.
   const a={alt_ft,tat_c:tat};if(mode==='MCT_OEI')a.kias=kias;
   const r=read(v,'n1_'+mode,a);const base_n1_pct=r.values.n1_pct;
   const anomaly=(mode==='MCT_INITIAL'&&r.quality.some(q=>q.includes('normalization')))?decimalNotes.filter(x=>x.variant===v):[];
   const schedule=mode==='CLB'?(alt_ft<=10000?'250 KIAS':alt_ft>=15000&&alt_ft<=25000?'280 KIAS':alt_ft>=30000?'M0.74':'BETWEEN_PUBLISHED_SPEED_SCHEDULES'):mode==='MCT_INITIAL'?'M0.74':mode==='MCT_OEI'?'KIAS':'GO_AROUND';
-  return {...tag,...c,...(trace?{proof_tables:[r.lookup_trace,...c.correction_tables]}:{}),base_n1_pct,n1_pct:base_n1_pct+c.delta_n1_pct,tat_c:tat,schedule,source_normalizations:anomaly,pages:[...new Set([...c.pages,...r.pages])],interpolated:c.interpolated||r.interpolated,quality:r.quality};
+  return {...tag,...c,...(trace?{proof_tables:[r.lookup_trace,...c.correction_tables],
+   ...(temperature&&r.pages.length===1?{input_lookup_trace:gaTemperatureTrace(temperature,oat_c,r.pages[0])}:{})}:{}),base_n1_pct,n1_pct:base_n1_pct+c.delta_n1_pct,tat_c:tat,schedule,source_normalizations:anomaly,pages:[...new Set([...c.pages,...r.pages])],interpolated:c.interpolated||r.interpolated,quality:r.quality};
  }
  // MCT OEI base tables contain known suspect source numbers even where the old table did not block them.
  for(const t of Object.values(tables).filter(t=>t.name==='n1_MCT_OEI')){

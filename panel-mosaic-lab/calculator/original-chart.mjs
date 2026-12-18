@@ -1,7 +1,7 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=127';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=128';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
 import {qrhTitle} from './qrh-titles.mjs?v=115';
-import {sourceHash} from './brake-cooling.mjs?v=107';
+import {sourceHash} from './brake-cooling.mjs?v=128';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n};
@@ -58,9 +58,16 @@ async function readCompressedMap(file){
  if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  return JSON.parse(new TextDecoder().decode(buf));
 }
+const splitBleed={401:431.9,402:431.7,403:431.9,426:208.2,427:278.8,445:450.5,446:443.5,447:454.2,
+ 575:431.9,576:431.7,577:431.9,621:406.6,622:424.6,623:406.9,675:408.5,676:429.6,
+ 677:408.2,732:258.1,733:424.3,734:415.4,735:426.2,791:433.3,792:433.2,793:433.3};
 function sheet(asset,spec,alt,onError){
  const [l,t,r,b]=asset.box;
- const [top,bottom]=spec?.viewY?[Math.max(t,spec.viewY[0]),Math.min(b,spec.viewY[1])]:[t,b];
+ const split=splitBleed[spec?.page];
+ const splitView=split&&/^bleed_/.test(spec?.name??'')?[split-1,b]:split&&/^n1_/.test(spec?.name??'')?[t,split-1]:null;
+ const request=spec?.viewY??splitView;
+ const limits=request?[Math.max(t,request[0]),Math.min(b,request[1])]:[t,b];
+ const [top,bottom]=spec?.marks?.some(m=>m.boxes.some(([,y,,h])=>y<limits[0]||y+h>limits[1]))?[t,b]:limits;
  const view=bottom>top?[l,top,r,bottom]:asset.box;
  const box=el('div',null,'qrh-sheet');
  const h=view[3]-view[1];
@@ -92,6 +99,7 @@ function draw(slot,spec,{plate,header}) {
   slot.append(el('p',spec.trace.fields.map((k,i)=>caption(k)+': '+formatValue(spec.trace.node.values[i])).join('  ·  '),'qrh-lead'));
  slot.append(zoom,frame);
  if(legend)slot.append(legend);
+ if(spec.missingCells)slot.append(el('p','Some required source cells could not be verified and are not highlighted.','qrh-legend qrh-unmapped'));
  if(spec.value&&!spec.terms&&spec.name!=='brake_cooling_a')slot.append(el('strong',spec.value,'qrh-answer'));
  return frame;
 }
@@ -168,8 +176,8 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
     if(spec)specs=[spec];
    }catch{landingMapPromise=undefined}
   }
-  if(atlas&&lookupTraces(data).some(t=>/^(n1_|vref_|gear_capability$|oei_driftdown$)/.test(t.name))){
-   lookupMapPromise??=readCompressedMap("lookup-anchors.json.gz?v=102");
+  if(atlas&&lookupTraces(data).length&&specs.some(s=>s.trace&&!s.marks?.length)){
+   lookupMapPromise??=readCompressedMap("lookup-anchors.json.gz?v=128");
    try{const map=await lookupMapPromise;if(!section.isConnected)return;specs=chartSpecs(data,map)}catch{lookupMapPromise=undefined}
   }
   const op=context?.operation??'';
@@ -189,12 +197,16 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
     qrh?.detail??qrh?.heading??spec.title).replace(/^\d+\. /,'');
    const card=addCard(title,spec.page);
    if(selection){
-    if(spec.marks)marked++;else unmapped++;
+    if(spec.marks)marked++;if(!spec.marks||spec.missingCells)unmapped++;
     const frame=draw(card,spec,selection);
     if(spec.terms)attachLandingTerms(card,spec,frame,context);
    }else{
     unmapped++;
     card.append(el('p','No matching image is available for this calculation step.','qrh-unmapped'));
+   }
+   if(spec.name==='brake_taxi_note'&&energyPending){
+    const step=brakeEnergyStep(data,context.inputs);
+    card.append(equation('',step.lines));energyPending=false;
    }
    const next=specs[i+1];
    const allowed=!isCooling(spec.name)||data.status==='TRAINING_INTERPOLATION';

@@ -18,8 +18,25 @@ try{
  const out=path.resolve(__dirname,'../../web-dist/panel-mosaic-lab/calculator/qrh-extra');
  fs.rmSync(out,{force:true,recursive:true});fs.mkdirSync(out,{recursive:true});
  execFileSync('unzip',['-q','-o',z,'-d',out]);
+ // Only the relevant printed LRC rule excerpts supplement the original
+ // atlas; the private QRH PDF is never a Pages asset.
+ const sourceNotes=path.join(__dirname,'lrc-notes');
+ const notes=JSON.parse(fs.readFileSync(path.join(sourceNotes,'index.json'),'utf8'));
+ const notePages=['419','463','593','639','693','751','809'];
+ if(notes.version!=='103'||notes.sourceHash!==m.sourceHash||
+  JSON.stringify(Object.keys(notes.pages).sort())!==JSON.stringify(notePages))throw Error('LRC notes scope mismatch');
+ for(const p of notePages){
+  const n=notes.pages[p],a=n['lrc-apu'];
+  if(Object.keys(n).length!==1||a.file!==p+'-lrc-apu.webp'||a.folder!=='qrh-extra'||m.pages[p]?.['lrc-apu'])
+   throw Error('LRC source note plate mismatch: '+p);
+  fs.copyFileSync(path.join(sourceNotes,a.file),path.join(out,a.file));
+  m.pages[p]={...m.pages[p],...n};
+ }
+ fs.writeFileSync(path.join(out,'index.json'),JSON.stringify(m));
+
  console.log('Verified QRH extra pages:',pages.length,'crops:',wanted.length);
 }finally{fs.rmSync(tmp,{force:true,recursive:true})}
 
 // The same Pages preparation step packages the original QRH startup tables.
 execFileSync(process.execPath,[path.join(__dirname,'../build-calculator-startup.mjs'),path.resolve(__dirname,'../../web-dist/panel-mosaic-lab/calculator')],{stdio:'inherit'});
+

@@ -33,19 +33,38 @@ const zoneActions={
   lines:['Clear the runway immediately.','Do not set the parking brake unless necessary.','For one hour, do not approach the landing gear or attempt to taxi.','The tires, wheels and brakes may need replacement.','If the overheat occurs after takeoff, extend the landing gear promptly for at least 12 minutes.'],
  },
 };
-function zoneResult(base,variant,status,entry){
+function zoneDecision(base,status,entry,input){
+ const z=base.cooling_source,axis=entry==='energy'?'energy':'bti';
+ const within=z['caution_'+axis]??[];
+ const match={
+  NO_SPECIAL_PROCEDURE_TABLE:{operator:'<=',limit:z['no_special_'+axis+'_max']},
+  CAUTION:{operator:'inclusive_range',min:within[0],max:within[1]},
+  FUSE_PLUG_MELT_ZONE:{operator:'>=',limit:z['fuse_'+axis+'_min']}
+ };
+ const names=base.printed_zone_matches??[status];
+ return {entry,input,page:z.pdf_page,folio:z.printed_folio,category:z.category,
+  printed_matches:names.map(label=>({label,...match[label]})),selection:base.possible_statuses?null:status,
+  basis:base.decision_basis??'PUBLISHED_QRH_ZONE',is_cooling_time:false};
+}
+function zoneResult(base,variant,status,entry,input){
  const z=base.cooling_source,note=zoneActions[status];
  if(!verifiedZonePages.has(z?.pdf_page)||z.category!=='A'||!note)return {...base,status};
- return {...base,status,zone_actions:{pdf_page:z.pdf_page,printed_folio:z.printed_folio,...note},
-   ...(entry==='energy'?{source_stops:[{name:'brake_cooling_a',page:z.pdf_page,energyZone:status,title:note.label+' · adjusted energy'}]}:{})};
+ return {...base,status,cooling_decision:zoneDecision(base,status,entry,input),
+   zone_actions:{pdf_page:z.pdf_page,printed_folio:z.printed_folio,...note},
+   ...(entry==='energy'?{source_stops:[{name:'brake_cooling_a',page:z.pdf_page,energyZone:status,title:note.label+' · total energy'}]}:{})};
 }
 export function readCooling(core,zones,variant,category,energy,method){
  const source=zones[variant+'/'+category];
  if(!source)return {status:'COOLING_SOURCE_NOT_AVAILABLE',cooling_explanation:'No matching cooling table is loaded for this aircraft and engine.'};
  const common={cooling_source:{...source,category}};
- if(energy<=source.no_special_energy_max)return {...common,status:'NO_SPECIAL_PROCEDURE_TABLE',cooling_explanation:'The published range requires no special procedure; no cooling time is printed.'};
- if(energy>=source.fuse_energy_min)return zoneResult(common,variant,'FUSE_PLUG_MELT_ZONE','energy');
- if(energy>=source.caution_energy[0]&&energy<=source.caution_energy[1])return zoneResult(common,variant,'CAUTION','energy');
+ if(energy<=source.no_special_energy_max){
+  const status='NO_SPECIAL_PROCEDURE_TABLE';
+  return {...common,status,cooling_decision:zoneDecision(common,status,'energy',energy),
+   cooling_explanation:'The published range requires no special procedure; no cooling time is printed.',
+   ...(category==='A'?{source_stops:[{name:'brake_cooling_a',page:source.pdf_page,energyZone:status,title:'No special procedure range'}]}:{})};
+ }
+ if(energy>=source.fuse_energy_min)return zoneResult(common,variant,'FUSE_PLUG_MELT_ZONE','energy',energy);
+ if(energy>=source.caution_energy[0]&&energy<=source.caution_energy[1])return zoneResult(common,variant,'CAUTION','energy',energy);
  const axis='adjusted_million_ft_lb',name='brake_cooling_'+category.toLowerCase();
  // Only remove binary roundoff; no rounding of a measured non-print value.
  const fp=8*Number.EPSILON*Math.max(1,Math.abs(energy));
@@ -61,7 +80,12 @@ export function readCooling(core,zones,variant,category,energy,method){
    category==='A'&&at>18&&at<source.caution_energy[0]?'The last numeric column is 18 and Caution begins at 18.5. No result is printed in this gap.':
    at>source.caution_energy[1]&&at<source.fuse_energy_min?'The printed Caution and Fuse Plug Melt ranges do not cover this precision. No boundary or time was inferred.':
    'No verified numeric columns bracket this value. No result was extrapolated.';
-  return {...common,status:absent?'COOLING_SOURCE_NOT_AVAILABLE':'NO_PRINTED_VALUE',cooling_explanation:why};
+  const energyBounds=category!=='A'||absent?null:
+   at>source.no_special_energy_max&&at<10?['NO_SPECIAL_PROCEDURE_TABLE',10]:
+   at>18&&at<source.caution_energy[0]?[18,'CAUTION']:
+   at>source.caution_energy[1]&&at<source.fuse_energy_min?['CAUTION','FUSE_PLUG_MELT_ZONE']:null;
+  return {...common,status:absent?'COOLING_SOURCE_NOT_AVAILABLE':'NO_PRINTED_VALUE',cooling_explanation:why,
+   ...(energyBounds?{source_stops:[{name:'brake_cooling_a',page:source.pdf_page,energyBounds,title:'No numeric value printed between these columns'}]}:{})};
  }
  const result={...common,cooling_trace:c.lookup_trace};
  if(!c.interpolated)return {...result,status:'PRINTED_CELL',...c.values};
@@ -91,7 +115,8 @@ export function readCoolingBTI(tables,zones,variant,bti){
  const z=zones[variant+'/A'],table=tables[variant+'/brake_cooling_a'];
  if(!z||!table)return {status:'COOLING_SOURCE_NOT_AVAILABLE',bti,cooling_explanation:'No matching Category A BTI table is loaded for this aircraft and engine.'};
  const pages=[z.pdf_page],base={bti,pages,cooling_source:{...z,category:'A'},simulation_only:true};
- if(bti<=z.no_special_bti_max)return {...base,status:'NO_SPECIAL_PROCEDURE_TABLE',cooling_explanation:'The published range requires no special procedure; no cooling time is printed.',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'NO_SPECIAL_PROCEDURE_TABLE',title:'No special procedure range'}]};
+ if(bti<=z.no_special_bti_max)return {...base,status:'NO_SPECIAL_PROCEDURE_TABLE',
+  cooling_decision:zoneDecision(base,'NO_SPECIAL_PROCEDURE_TABLE','bti',bti),cooling_explanation:'The published range requires no special procedure; no cooling time is printed.',source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'NO_SPECIAL_PROCEDURE_TABLE',title:'No special procedure range'}]};
  const [lo,hi]=z.caution_bti;
  if(bti>=lo&&bti<=hi&&bti>=z.fuse_bti_min){
   const source_stops=[{name:'brake_cooling_bti_a',page:z.pdf_page,btiBoundary:true,title:'BTI '+bti+' is printed in both zones'}];
@@ -99,17 +124,22 @@ export function readCoolingBTI(tables,zones,variant,bti){
   // Calculator policy for this simulator/variant, not a QRH precedence claim.
   if(variant==='737-300@20000'&&z.pdf_page===618)return zoneResult({...base,
     decision_basis:'SIMULATOR_CAUTION_AT_BTI_BOUNDARY',printed_zone_matches,
-    source_stops:source_stops.map(s=>({...s,selectedZone:'CAUTION'}))},variant,'CAUTION','bti');
-  return {...base,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY',possible_statuses:printed_zone_matches,source_stops};
+    source_stops:source_stops.map(s=>({...s,selectedZone:'CAUTION'}))},variant,'CAUTION','bti',bti);
+  const overlap={...base,possible_statuses:printed_zone_matches,printed_zone_matches};
+  return {...overlap,status:'AMBIGUOUS_PRINTED_BTI_BOUNDARY',
+   cooling_decision:zoneDecision(overlap,null,'bti',bti),source_stops};
  }
- if(bti>=z.fuse_bti_min)return zoneResult({...base,source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'FUSE_PLUG_MELT_ZONE',title:'Fuse plug melt range'}]},variant,'FUSE_PLUG_MELT_ZONE','bti');
- if(bti>=lo&&bti<=hi)return zoneResult({...base,source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'CAUTION',title:'Caution range'}]},variant,'CAUTION','bti');
+ if(bti>=z.fuse_bti_min)return zoneResult({...base,source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'FUSE_PLUG_MELT_ZONE',title:'Fuse plug melt range'}]},variant,'FUSE_PLUG_MELT_ZONE','bti',bti);
+ if(bti>=lo&&bti<=hi)return zoneResult({...base,source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiStatus:'CAUTION',title:'Caution range'}]},variant,'CAUTION','bti',bti);
  const row=table.records.find(r=>r[3]===bti);
  if(!row){
   const list=table.records.filter(r=>r[4]===z.pdf_page&&[r[1],r[2],r[3]].every(Number.isFinite)).sort((a,b)=>a[3]-b[3]);
   const index=list.findIndex(r=>r[3]>bti),bracket=index>0?[list[index-1],list[index]]:null;
+  const btiBounds=bracket?bracket.map(r=>r[3]):bti>z.no_special_bti_max&&bti<2.8?['NO_SPECIAL_PROCEDURE_TABLE',2.8]:
+   bti>4.8&&bti<lo?[4.8,'CAUTION']:null;
   return {...base,status:'NO_EXACT_PRINTED_COOLING_CELL',
    cooling_explanation:bracket?'This BTI reading falls between two published numeric columns. No BTI interpolation was performed.':'This BTI reading matches neither a numeric column nor a published zone.',
+   ...(btiBounds?{source_stops:[{name:'brake_cooling_bti_a',page:z.pdf_page,btiBounds,title:'No exact result printed for this BTI'}]}:{}),
    ...(bracket?{cooling_columns:bracket.map(r=>({input:r[3],ground_min:r[1],inflight_gear_down_min:r[2]}))}:{})};
  }
  const [matching_energy_column,ground_min,inflight_gear_down_min]=row;

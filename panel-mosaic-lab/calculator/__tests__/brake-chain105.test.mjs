@@ -14,13 +14,13 @@ const {tables,zones}=extendCooling(read('batch10'),sourceHash);
 const core=createPerformance({...base,tables:{...base.tables,...tables}});
 const v='737-300@20000';
 const x={mass_kg:40000,oat_c:0,corrected_kias:80,alt_ft:4000,reverse:'none',event:'rto',taxi_miles:1,residual_million_ft_lb:1,category:'A',cooling_method:'printed'};
-const plates={pages:{617:{chart:{box:[31,55,348,402],file:'full-617'},'brake-reference':{box:[31,67,348,329],file:'short-617'}},618:{'brake-none':{box:[54,93,376,187]},'brake-two':{box:[54,184,376,250]},'cool-a':{box:[62.8,250,366.1,323.14]}}}};
+const plates={pages:{617:{chart:{box:[31,55,348,402],file:'full-617'},'brake-reference':{box:[31,67,348,329],file:'short-617'}},618:{chart:{box:[54,55,376,417],file:'full-618'},'brake-none':{box:[54,93,376,187]},'brake-two':{box:[54,184,376,250]},'cool-a':{box:[62.8,250,366.1,323.14]}}}};
 test('20K chain carries reference → adjustment → taxi + residual → ground and inflight cooling + BTI',()=>{
  const r=calculateBrakeChain(core,audit,zones,v,x);
  assert.deepEqual([r.reference_million_ft_lb,r.adjusted_million_ft_lb,r.total_million_ft_lb,r.ground_min,r.inflight_gear_down_min,r.bti],[10,10,12,32,3,3.2]);
  assert.deepEqual(r.pages,[617,618]);
  const specs=chartSpecs(r);
- assert.deepEqual(specs.map(s=>s.name),['brake_reference','brake_none_rto','brake_cooling_a']);
+ assert.deepEqual(specs.map(s=>s.name),['brake_reference','brake_none_rto','brake_taxi_note','brake_cooling_a']);
  assert.equal(selectPlate(plates,specs[0],'brake').plate.file,'full-617'); // original short crop clips lighter rows
  assert.ok(specs.every(s=>s.marks?.length&&selectPlate(plates,s,'brake')));
 });

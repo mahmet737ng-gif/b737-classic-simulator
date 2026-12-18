@@ -20,7 +20,10 @@ export function createYellowAudit(data,{trace=false}={}){
  function taxiResidual(v,{adjusted_million_ft_lb,taxi_miles,residual_million_ft_lb}){
   checkVariant(v);requireValue([adjusted_million_ft_lb,taxi_miles,residual_million_ft_lb].every(x=>finite(x)&&x>=0),'INPUT');
   const total=adjusted_million_ft_lb+taxi_miles+residual_million_ft_lb; requireValue(finite(total),'OVERFLOW');
-  return {...tag,variant:v,pages:[brakePages[variants.indexOf(v)]],adjusted_million_ft_lb,taxi_million_ft_lb:taxi_miles,residual_million_ft_lb,total_million_ft_lb:total,quick_turnaround_checked:false};
+  const page=brakePages[variants.indexOf(v)];
+  return {...tag,variant:v,pages:[page],adjusted_million_ft_lb,taxi_million_ft_lb:taxi_miles,residual_million_ft_lb,total_million_ft_lb:total,quick_turnaround_checked:false,
+   ...(trace?{taxi_trace:{name:'brake_total_energy',page,taxi_miles,energy_per_mile:1,adjusted_million_ft_lb,
+    taxi_million_ft_lb:taxi_miles,residual_million_ft_lb,total_million_ft_lb:total}}:{})};
  }
  return {driftDown,gearCapability,taxiResidual};
 }

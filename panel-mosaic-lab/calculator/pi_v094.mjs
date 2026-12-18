@@ -1,6 +1,6 @@
 // Source-only QRH printed chart components. Offline simulator use, not operational.
 import {createLanding090} from './landing090.mjs';
-import {createReviewed090} from './pi_review090.mjs?v=109';
+import {createReviewed090} from './pi_review090.mjs?v=128';
 const approvedQuality=new Set(['visual_source_reread_v092','visual_source_reread_v093','visual_source_reread_v094','native_source_reread_v090']);
 export function landingGroup(condition){
  const c=condition.toLowerCase();
@@ -35,7 +35,7 @@ export function createPerformance094(base,landing,review,drift,{trainingOnly=fal
   landing:(id,x)=>{
    const r=checkedId.get(id);
    if(!r||!checked(r))throw new RangeError('SOURCE_REREAD_REQUIRED');
-   return {...api.calculate(id,x),group:landingGroup(r.condition),source_reread:true,operational_use:false,printed_chart_component_only:true};
+   return {...api.calculate(id,x,{trace}),group:landingGroup(r.condition),source_reread:true,operational_use:false,printed_chart_component_only:true};
   },
   // All unprinted corrections are rejected by landing090; blocked modes listed separately.
   blockedLanding:()=>api.blocked(),

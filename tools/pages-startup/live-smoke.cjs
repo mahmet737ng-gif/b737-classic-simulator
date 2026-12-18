@@ -89,6 +89,20 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(await lrc.locator('.qrh-unmapped').count(),0);
    console.log('LIVE_UNIFIED_LRC_SOURCE_PATH '+JSON.stringify({pdf:407,weight:50000,alt:15000,sourceCells:4,markedFields:16}));
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
+   const routePath=async(variant,op,input,plates)=>{
+    await calc.locator('#variant').selectOption(variant);
+    await calc.locator('#operation-heading').selectOption(op);
+    for(const [key,value] of Object.entries(input))await calc.locator('[name='+key+']').fill(String(value));
+    await calc.locator('#calculate').click();
+    await calc.getByRole('tab',{name:'Path',exact:true}).click();
+    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:20000});
+    assert.equal(await calc.locator('#original-chart .qrh-markup').count(),plates);
+    assert.equal(await calc.locator('#original-chart .qrh-unmapped').count(),0);
+    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
+   };
+   await routePath('737-300W@20000','route:gear',{ground_nm:800,headwind_kt:20,alt_ft:14000,mass_kg:50000},3);
+   await routePath('737-300@22000','route:diversion',{ground_nm:800,headwind_kt:0,alt_ft:14000,mass_kg:45000},3);
+   console.log('LIVE_UNIFIED_FULL_PATH128 '+JSON.stringify({gearStages:3,diversionStages:3,aircraft:2}));
    // Reported Driftdown example, with original source imagery and marked cells at every stage.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('driftRange');
@@ -458,3 +472,4 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
  assert.equal(caseFailures.length,0,'Live CPCS and welcome cases failed: '+JSON.stringify(caseFailures));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

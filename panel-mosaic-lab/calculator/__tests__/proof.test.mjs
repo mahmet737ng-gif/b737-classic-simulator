@@ -50,8 +50,13 @@ test('N1 proof preserves result and references only contributing lookup tables',
  const normal=createPerformance094(base,...variants,{trainingOnly:true});
  const traced=createPerformance094(base,...variants,{trainingOnly:true,trace:true});
  const x={alt_ft:0,oat_c:13,engines:2,packs:'OFF',engine_ai:false,wing_ai:false};
- const {proof_tables,correction_tables,...r}=traced.n1(id,'GA',x);
+ const {proof_tables,correction_tables,input_lookup_trace,...r}=traced.n1(id,'GA',x);
  assert.deepEqual(r,normal.n1(id,'GA',x));
+ assert.deepEqual(input_lookup_trace,{name:'ga_oat_to_tat',axes:['oat_c'],fields:['tat_c'],
+  node:{kind:'between',axis:'oat_c',x:13,lo:10,hi:15,values:[16],
+   lower:{kind:'cell',page:372,coords:{oat_c:10},values:[13]},
+   upper:{kind:'cell',page:372,coords:{oat_c:15},values:[18]}}});
+ assert.equal(traced.n1(id,'GA',{...x,oat_c:undefined,tat_c:18}).input_lookup_trace,undefined);
  assert.deepEqual(proof_tables.map(p=>p.name),['n1_GA','bleed_GA_packs_off']);
  assert.equal(correction_tables.length,1);
 });

@@ -1,7 +1,7 @@
 /** QRH Rev.06, simulator only. Carry each full-precision result to the next
  * stage. BTI is a readout/alternate entry, not a brake-energy correction. */
 import {brakeInputs} from './qrh-completion.mjs?v=104';
-import {readCooling} from './brake-cooling.mjs?v=110';
+import {readCooling} from './brake-cooling.mjs?v=128';
 const review20='737-300@20000';
 export const brakeReverseOptions=[['two','Two engine detent reverse'],['none','No reverse'],['one','One reverser (no published row)']];
 export const brakeEventOptions=(v,reverse)=>{
