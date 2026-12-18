@@ -22,7 +22,8 @@ const pinned=overlay.html('<!DOCTYPE html><head></head><body><header class="unif
 assert.match(pinned,/id="performanceCalculatorOpen"/);
 for(const entry of [header,pinned]){
  assert.equal((entry.match(/id="cockpitSimControls"/g)||[]).length,1);
- assert.deepEqual([...entry.matchAll(/data-flight-rate="(\d+)"/g)].map(m=>Number(m[1])),[1,2,4]);
+ assert.deepEqual([...entry.matchAll(/data-flight-rate="(\d+)"/g)].map(m=>Number(m[1])),[2,4]);
+ assert.match(entry,/<span id="cockpitSimNormalRate"[^>]*>1×<\/span>/);
 }
 assert.match(dock,/flightScenarioSceneToggle/);
 
