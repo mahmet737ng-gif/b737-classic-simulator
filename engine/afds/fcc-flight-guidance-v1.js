@@ -112,7 +112,7 @@
     out.rollValid=true;
    }else out.reasons.push('HDG_SEL_MAGNETIC_VARIATION_UNAVAILABLE');
   }else if(direction==='LNAV'){
-   if(nav?.fmcTrackValid===true&&valid(nav.trackDeg)){
+   if(nav?.fmcTrackValid===true&&nav.lnavEngage!==false&&valid(nav.trackDeg)){
     const heading=valid(nav.steeringHeadingDeg)?nav.steeringHeadingDeg:nav.trackDeg;
     out.actions.push({type:'HEADING',value:norm(heading),lateralAuthority:nav.hold?.active===true?undefined:'FMC_LNAV'});
     out.actions.push({type:'BANK_LIMIT',value:lnavBank});
@@ -186,12 +186,15 @@
     out.pitchValid=true;
    }else out.reasons.push('LVL_CHG_VALID_IAS_MACH_AND_ALTITUDE_REQUIRED');
   }else if(pitchMode==='VNAV'){
-   if(nav?.fmcVerticalValid===true&&valid(nav.vsFpm)&&valid(nav.targetKt)){
+   if(nav?.fmcVerticalValid===true&&nav.vnavEngage!==false&&valid(nav.vsFpm)&&valid(nav.targetKt)){
     if(valid(nav.targetKt))out.actions.push({type:'SPEED',value:nav.targetKt});
-    if(valid(nav.targetAltitudeFt)&&Math.abs(nav.targetAltitudeFt-flight.altitudeFt)<=80)out.actions.push({type:'ALTITUDE',value:nav.targetAltitudeFt});
-    else out.actions.push({type:'VS',value:clamp(nav.vsFpm,-5000,5000),
+    const now=flight.altitudeFt,selected=v.altitude;
+    const rate=valid(now)&&valid(selected)?nav.vsFpm>0?Math.min(nav.vsFpm,Math.max(0,(selected-now)*2)):nav.vsFpm<0?Math.max(nav.vsFpm,Math.min(0,(selected-now)*2)):0:0;
+    const target=valid(nav.targetAltitudeFt)&&valid(now)&&valid(selected)?nav.targetAltitudeFt>now?Math.max(now,Math.min(selected,nav.targetAltitudeFt)):Math.min(now,Math.max(selected,nav.targetAltitudeFt)):null;
+    if(valid(target)&&Math.abs(target-now)<=80)out.actions.push({type:'ALTITUDE',value:target});
+    else out.actions.push({type:'VS',value:clamp(rate,-5000,5000),
      ...(nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='CLIMB'?{verticalAuthority:'FMC_VNAV_CLIMB_SPEED'}:{})});
-    out.pitchCommandDeg=pitchForVs(clamp(nav.vsFpm,-5000,5000));
+    out.pitchCommandDeg=pitchForVs(clamp(rate,-5000,5000));
     out.pitchValid=true;
    }else out.reasons.push('VNAV_FMC_VERTICAL_PROFILE_UNVERIFIED');
   }else if(mcp.capture?.pitch==='ALT_ACQ'&&valid(v.altitude)){

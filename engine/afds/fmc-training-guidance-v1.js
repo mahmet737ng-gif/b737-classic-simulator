@@ -226,7 +226,7 @@
   const a=plan.performance,d=perfInputs(a,conditions.fuelKg),api=globalThis.B737TrajectoryPredictorV1;
   const empty={quality:'UNAVAILABLE',ready:false,reason:!api?'TRAJECTORY_ENGINE_NOT_LOADED':!d.ready?'PERF_INIT_REQUIRED':!coord(frame)||!finite(frame.altitudeFt)?'POSITION_OR_ALTITUDE_REQUIRED':'ROUTE_GEOMETRY_REQUIRED',waypoints:[],destination:null};
   if(!d.ready||!coord(frame)||!finite(frame.altitudeFt)||!api)return empty;
-  const selected=globalThis.B737AircraftProfileStore?.get?.(),key=JSON.stringify([index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),speedCap(a,'CLIMB',frame.altitudeFt,null),speedCap(a,'DESCENT',frame.altitudeFt,null),speedCap(a,'CRUISE',frame.altitudeFt,null),Math.round(d.fuelKg/10),Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,conditions.engineAI,conditions.wingAI,selected?.aircraftModel,selected?.engineVariant,conditions.variation]);
+  const selected=globalThis.B737AircraftProfileStore?.get?.(),key=JSON.stringify([index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),speedCap(a,'CLIMB',frame.altitudeFt,null),speedCap(a,'DESCENT',frame.altitudeFt,null),speedCap(a,'CRUISE',frame.altitudeFt,null),Math.round(d.fuelKg/10),Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,conditions.engineAI,conditions.wingAI,selected?.aircraftModel,selected?.engineVariant,globalThis.B737PerformanceEngineV07?.selectedRating?.(selected?.aircraftModel),conditions.variation,frame.airborne]);
   const cached=forecastCache.get(plan);if(cached?.key===key)return cached.value;
   const provider=globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt,engines:conditions.engines,engineAI:conditions.engineAI,wingAI:conditions.wingAI});
   let prev=frame,prevFt=frame.altitudeFt,complete=true,stopReason=null;const legs=[];
@@ -258,9 +258,11 @@
    const result=context?eo.evaluate(context):null;
    if(result&&context){result.continuousPoint=eo.point(context);result.driftProfile=eo.profile(context);}
    const trip=result?.trip,etaMs=finite(trip?.timeMin)&&finite(conditions.utcMs)?conditions.utcMs+trip.timeMin*60000:null;
-   const remaining=finite(trip?.fuelKg)?d.fuelKg-trip.fuelKg:null;
-   const value={...empty,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,quality:'QRH_OEI_ADVISORY',reason:result?.quality==='QRH_SOURCE_ADVISORY'?'ENGINE_OUT_QRH_ADVISORY':'QRH_ENGINE_OUT_UNAVAILABLE',engineOut:result??null,complete:complete&&!!trip,
-    fuelAtDestinationKg:finite(remaining)?remaining:null,destination:complete&&trip?{ident:plan.dest,distanceNm:total,etaMs,eta:finite(etaMs)?new Date(etaMs).toISOString().slice(11,16).replace(':','')+'Z':null,fuelKg:remaining}:null};
+   const remaining=complete&&finite(trip?.fuelKg)?d.fuelKg-trip.fuelKg:null;
+   const tripReady=complete&&finite(total)&&total>0&&finite(trip?.fuelKg)&&trip.fuelKg>=0&&finite(trip?.timeMin)&&trip.timeMin>0;
+   const warnings=tripReady&&finite(remaining)?remaining<0?['INSUFFICIENT FUEL']:remaining<d.res*1000?['USING RSV FUEL']:[]:[];
+   const value={...empty,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,quality:'QRH_OEI_ADVISORY',reason:result?.quality==='QRH_SOURCE_ADVISORY'?'ENGINE_OUT_QRH_ADVISORY':'QRH_ENGINE_OUT_UNAVAILABLE',engineOut:result??null,actualFailedSide:side,complete:tripReady,ready:tripReady,routeStopReason:stopReason,requiredFuelKg:tripReady?trip.fuelKg:null,remainingFuelRawKg:tripReady?remaining:null,reserveWarnings:warnings,
+    fuelAtDestinationKg:tripReady?Math.max(0,remaining):null,destination:tripReady?{ident:plan.dest,distanceNm:total,etaMs,eta:finite(etaMs)?new Date(etaMs).toISOString().slice(11,16).replace(':','')+'Z':null,fuelKg:Math.max(0,remaining)}:null};
    forecastCache.set(plan,{key,value});return value;
   }
   const terminal=legs.at(-1),runwayHeight=/^RW(?:Y)?\d{2}[LRC]?$/i.test(terminal?.ident||'')?api.limits(terminal.constraint):null;
@@ -301,7 +303,7 @@
  }
 
  function vertical(plan,leg,frame,mcp,index,remaining,liveFuel,conditions={}){
-  if(conditions.engines===1||conditions.engines===0)return {valid:false,engage:false,reason:conditions.engines===1?'ENGINE_OUT_ADVISORY_MANUAL_VERTICAL_MODE':'ALL_ENGINES_INOPERATIVE'};
+  if(conditions.engines===1||conditions.engines===0||conditions.engines===null)return {valid:false,engage:false,reason:conditions.engines===1?'ENGINE_OUT_ADVISORY_MANUAL_VERTICAL_MODE':conditions.engines===0?'ALL_ENGINES_INOPERATIVE':'ENGINE_STATE_UNAVAILABLE'};
   const a=plan.performance,crz=alt(a.CRZ_ALT),m=mcp?.values?.altitude,now=frame.altitudeFt;
   const numeric=x=>/^\d+(?:\.\d+)?$/.test(String(x??'').split('/')[0])?Number(String(x).split('/')[0]):null;
   const z=numeric(a.ZFW),gw=numeric(a.GW_CG),fuel=finite(liveFuel)&&liveFuel>=0?liveFuel/1000:numeric(a.FUEL);
@@ -333,8 +335,9 @@
   const scheduled=phase==='CLIMB'?Math.min(selected.targetKt,g.targetKt):g.targetKt;
   const targetKt=Math.min(rta?rta.targetKt:scheduled,cap);let vs=0;
   if(phase==='DESCENT'){
-   if(m>=now-50){phase='LEVEL';reason='RESET_MCP_ALT';}
-   else{commanded=Math.min(now,Math.max(m,g.nextMinimumFt,g.nextAltitudeFt));const err=commanded-now;
+   if(m>=now-50){phase='LEVEL';commanded=now;vs=0;reason='RESET_MCP_ALT';}
+   else{if(![g.nextMinimumFt,g.nextAltitudeFt,g.descentGradientFtNm,g.verticalDeviationFt].every(finite))return {valid:false,engage:false,reason:'DESCENT_PATH_DATA_UNAVAILABLE'};
+    commanded=Math.min(now,Math.max(m,g.nextMinimumFt,g.nextAltitudeFt));const err=commanded-now;
     const pathVs=clamp(g.descentGradientFtNm*gs/60-g.verticalDeviationFt*1.2,-3000,0);
     vs=Math.abs(err)<=80?clamp(err*2,-160,0):Math.max(pathVs,err*2);if(g.verticalDeviationFt>300)reason='DRAG_REQUIRED';}
   }else if(phase==='CLIMB'){
@@ -350,6 +353,7 @@
     Math.min(clamp(available+speedError*90+accel*80,0,5000),err*2);
    if(err<=50){phase='LEVEL';reason='MCP_OR_CONSTRAINT_LEVEL';}
   }else{commanded=phase==='CRUISE'?g.cruiseTargetFt:g.plannedAltitudeFt;
+   if(!finite(commanded))return {valid:false,engage:false,reason:'LEVEL_TARGET_UNAVAILABLE'};
    if((commanded-now)*(m-now)<0||Math.abs(m-now)<50)commanded=now;
    else if(commanded>now)commanded=Math.min(commanded,m);else commanded=Math.max(commanded,m);
    vs=clamp((commanded-now)*2,-800,800);}
@@ -451,13 +455,13 @@ function followHold(points,step,frame,gs){
    if(!session?.routeActivated){reset();return off;}
    const a=session.active||{},revision=session.routeRevision||0;
    // Pending changes to the reference context cannot replace the committed plan.
-   if(source?.connected!==true){return {...off,reason:'NAV_SOURCE_LOST',sequence:sequenceState()};}
+   if(source?.connected!==true){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'NAV_SOURCE_LOST',sequence:sequenceState()};}
    if((source.activeContext?.origin??source.origin)===a.ORIGIN&&(source.activeContext?.destination??source.destination)===a.DEST){
     const sig=JSON.stringify([revision,a,source.activeRevision??source.active]);
     if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];priorAirborne=false;}const old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));index=newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(!sameGeometry){directed=null;from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}plan=next;}else{plan=null;index=0;}signature=sig;}
-   }else if(!plan||plan.origin!==a.ORIGIN||plan.dest!==a.DEST||plan.revision!==revision){reset();return off;}
+   }else{previousCondition=null;previousAltitude=null;priorAirborne=false;if(!plan||plan.origin!==a.ORIGIN||plan.dest!==a.DEST||plan.revision!==revision)reset();return {...off,reason:'EXECUTED_NAV_CONTEXT_MISMATCH',sequence:sequenceState()};}
    if(!plan)return off;
-   if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt))return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};
+   if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt)){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};}
    if(finite(lastElapsed)&&finite(frame.elapsedSec)&&frame.elapsedSec<lastElapsed){directed=null;index=0;from=null;previousAltitude=null;previousCondition=null;wasDescending=false;holding=null;completed.clear();history=[];priorAirborne=false;}
    lastElapsed=frame.elapsedSec;
    let leg=plan.legs[index];
@@ -555,14 +559,14 @@ function followHold(points,step,frame,gs){
        track=norm(motion+desiredTurn*Math.min(55,Math.max(14,norm(desiredTurn*error))));
       }
      }
-     if(!directed.turning&&s){track=s.track;course=s.course;xtk=s.xtk;engage=s.engage;}
+     if(!directed.turning&&s){track=s.track;course=s.course;xtk=s.xtk;engage=segment(from,leg,frame,frame.trueHeadingDeg)?.engage===true;}
     }
    }
    const forecast=routeForecast(plan,index,frame,conditions);
    const v=conditions.adcValid===false?{valid:false,engage:false,reason:'ADC_SIGNAL_UNAVAILABLE'}:vertical(plan,leg,frame,mcp,index,remaining??0,conditions.fuelKg,{...conditions,wasDescending,forecast,directedTurn:directed?.index===index&&directed.turning===true});
    const metrics=holdStats(plan,index,frame,conditions,holding),nextHold=plan.legs.slice(index).find(l=>l.hold);
    if(v.valid&&nextHold?.hold){const h=nextHold.hold,best=metrics[h.key]?.bestKt,target=h.speed??best,eta=metrics[h.key]?.eta;const close=holdStatus||leg===nextHold&&finite(remaining)&&finite(frame.gsKt)&&remaining/frame.gsKt*60<=3;if(close&&finite(target)){v.targetKt=Math.min(target,speedCap(plan.performance,v.phase==='LEVEL'?'CRUISE':v.phase,frame.altitudeFt,leg));}}
-   if(holdStatus&&v.valid){const holdAltitude=finite(mcp?.values?.altitude)?mcp.values.altitude:frame.altitudeFt;v.targetAltitudeFt=holdAltitude;v.vsFpm=clamp((holdAltitude-frame.altitudeFt)*2,-1200,1200);v.mode='VNAV PTH';v.thrust='FMC SPD';}
+   if(holdStatus&&v.valid){const holdAltitude=frame.altitudeFt;v.targetAltitudeFt=holdAltitude;v.vsFpm=0;v.mode='VNAV PTH';v.thrust='FMC SPD';}
    // Chapter 11.31.44: evidence for the selected approach entry, not an altitude guess.
    const approachIndex=plan.legs.findIndex(l=>l.kind==='APP'&&l.type==='FIX'&&coord(l));
    const approachEntry=approachIndex>=0&&index<=approachIndex&&

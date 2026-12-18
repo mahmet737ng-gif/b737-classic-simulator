@@ -82,13 +82,14 @@
   const speed=cruise?r?.lrc?.speedKt??p?.driftSpeedKt:r?.drift?.speedKt??p?.driftSpeedKt,n1=r?.mct?.n1Pct??p?.mctN1Pct;
   const max=cruise?r?.capability?.maxAltitudeFt??p?.instantaneous100FpmAltitudeFt:r?.drift?.levelOffAltitudeFt??p?.plannedLevelOffFt;
   const trip=chosen&&data?.actualSide===side?data?.routePrediction?.trip:null;
+  const forecast=s.fmcPageInputs?.trainingPerformance,qualified=chosen&&data?.actualSide===side&&forecast?.quality==='QRH_OEI_ADVISORY'&&forecast?.actualFailedSide===side&&forecast.complete===true&&s.routeActivated===true&&forecast.origin===s.active?.ORIGIN&&forecast.dest===s.active?.DEST&&forecast.routeRevision===(s.routeRevision??0)&&!Object.keys(s.pending||{}).length;
   const title=chosen?'ENG OUT CRZ':'CRZ';
   const rows=[
    pair('CRZ ALT',entered(s,'CRZ_ALT'),chosen?'MAX ALT':'',finite(max)?fl(max):''),
-   pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',chosen&&r?.phase?'':'',''),
-   pair(chosen?(finite(r?.mct?.n1Pct)?'CON N1':'CON N1 EST'):'',finite(n1)?n1.toFixed(1):'','',''),
+   pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',qualified?'ETA '+forecast.dest:'',qualified?forecast.destination?.eta??'':''),
+   pair(chosen?(finite(r?.mct?.n1Pct)?'CON N1':'CON N1 EST'):'',finite(n1)?n1.toFixed(1):'',qualified?'FUEL AT '+forecast.dest:'',qualified&&finite(forecast.fuelAtDestinationKg)?(forecast.fuelAtDestinationKg/1000).toFixed(1):''),
    {...pair('','<LT ENG OUT','','RT ENG OUT>'),reverseL:side==='LT',reverseR:side==='RT'},
-   pair('',chosen&&cruise?'<ECON':'','',''),
+   pair('',chosen&&cruise?'<ECON':'',qualified&&finite(trip?.timeMin)?'TRIP TIME':'',qualified&&finite(trip?.timeMin)?whole(trip.timeMin)+'MIN':''),
    pair('',chosen&&!cruise?'<LRC':'','','ERASE>')
   ];
   return {title,number:1,count:1,rows};

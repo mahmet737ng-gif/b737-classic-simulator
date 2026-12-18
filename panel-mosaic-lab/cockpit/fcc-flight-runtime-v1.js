@@ -78,8 +78,8 @@
    n1Ready,idle,engines:engineCount,engineAI,wingAI,
    failedSide:win.B737QrhOeiV1?.failedSide({engines:{engine1:engineSignals[0],engine2:engineSignals[1]}},f?.airborne===true)??null,
    utcMs:utc,fuelFlowKgHr:engineSignals.every(x=>finiteNumber(x?.fuelFlowKgHr))?engineSignals.reduce((sum,x)=>sum+x.fuelFlowKgHr,0):null,fuelKg};
-  const key=JSON.stringify([planKey,source?.activeRevision??source?.revision,source?.connected,
-   activeScenario,preview,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.gsKt,
+  const key=JSON.stringify([planKey,source?.activeRevision??source?.revision,source?.connected,source?.activeContext?.origin??source?.origin,source?.activeContext?.destination??source?.destination,conditions.failedSide,navVariation,
+   activeScenario,preview,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.trueTrackDeg,f?.gsKt,f?.windKt,f?.windFromDeg,
    output?.values?.altitude,output?.modes?.vertical,n1Ready,idle,engineCount,engineAI,wingAI,fuelKg,value?.navigationAccuracy?.anpNm,Math.floor((utc??0)/1000)]);
   let sample;
   if(sampleCache&&key===sampleKey&&Date.now()-sampleAt<500)sample=sampleCache;

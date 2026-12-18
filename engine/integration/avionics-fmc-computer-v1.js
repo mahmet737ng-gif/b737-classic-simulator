@@ -183,7 +183,7 @@
   const oat=/^([+-]?\d+)(?:°?C)?$/i.exec(String(a.OAT??'').trim()),departure=onGround===true?host?.B737PerformanceEngineV07?.takeoffContext?.(a.ORIGIN,oat?{oatC:Number(oat[1])}:{}):null;
   const climbReference=operational?host?.B737FmcTrainingGuidanceV1?.climbReference?.(a,eoInput?.massKg,eoInput?.altitudeFt,null)??null:null;
   const takeoffReference=operational&&departure?.departureMatched!==false&&departure?.onGround===true&&qr&&approachVariant&&Number.isFinite(eoInput?.massKg)?qr.takeoff(approachVariant,{massKg:eoInput.massKg,flaps:Number(a.FLAPS||5),altFt:departure.altFt,oatC:departure.oatC}):null;
-  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,(()=>{const context=eo.runtimeContext(side,eoInput,network),r=eo.evaluate(context);return {...r,continuousPoint:eo.point(context)};})()])),routePrediction:current&&actualSide?forecast?.engineOut??null:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
+  const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,(()=>{const context=eo.runtimeContext(side,eoInput,network),r=eo.evaluate(context);return {...r,continuousPoint:eo.point(context)};})()])),routePrediction:current&&actualSide&&forecast?.actualFailedSide===actualSide&&forecast?.engineOut?.failedSide===actualSide?forecast.engineOut:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
   const descentMode=mcp?.value?.verticalMode;
   const evidence={power:operational,onGround,scenarioPhase,
    togaTakeoff:toga?.phase==='TO'&&toga.presses>0,
@@ -205,7 +205,7 @@
    {rnpNm:null,anpNm:null,status:'UNKNOWN'};
   const alerts=[];
   if(navigationAccuracy.status==='EXCEEDED')alerts.push('UNABLE REQD NAV PERF-RNP');
-  const reserve=performance?.quality==='TRAINING_ESTIMATE'?performance.reserveWarnings??[]:[];
+  const reserve=['TRAINING_ESTIMATE','QRH_OEI_ADVISORY'].includes(performance?.quality)?performance.reserveWarnings??[]:[];
   for(const warning of reserve)if(typeof warning==='string'&&!alerts.includes(warning))alerts.push(warning);
   if(current&&live.rta?.status==='UNABLE RTA')alerts.push('UNABLE RTA');
   // Forecast comes from the same FCC trajectory, even on partial routes;
@@ -216,6 +216,7 @@
     destination:performance.complete===true?performance.destination??null:null,
     fuelAtDestinationKg:performance.complete===true?performance.fuelAtDestinationKg??null:null};
   }
+  if(performance?.quality==='QRH_OEI_ADVISORY'&&performance.complete===true&&actualSide===performance.actualFailedSide){data.predictions={quality:'VALID',modelQuality:'QRH_OEI_ADVISORY',source:'QRH_EXISTING_ROUTE_OEI',origin:performance.origin,dest:performance.dest,routeRevision:performance.routeRevision,from:sequence?.lastPassed??null,waypoints:[],destination:performance.destination??null,fuelAtDestinationKg:performance.fuelAtDestinationKg??null};}
   data.guidance={routeEvidenceReady:ready||training,canCommandAircraft:false,authority:training?'SIMULATOR_FCC_ONLY':'ADVISORY_ONLY',
    simulatorCoupled:training,sequence,activeLeg:navActive,hold:training?live.hold??null:null,
    holdMetrics:training?live.holdMetrics??null:null,holdExited:current?live.holdExited??null:null,
