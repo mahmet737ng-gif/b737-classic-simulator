@@ -39,10 +39,10 @@ function perfDerivedMass(v){
  c=exact(c,"return {gw,z,cg,f,crz,trip,isa,oat,trans,wind,res,ci,ready:gw","return {gw,z,cg,f,crz,trip,isa,oat,trans,wind,res,ci,weightWarning,ready:!weightWarning&&gw");
  c=exact(c,"if(d.f.n===null||d.z===null||d.z<=0)return false;","if(d.f.n===null||d.z===null||d.z<=0||d.weightWarning)return false;");
  c=exact(c,"s.active.ZFW=d.z.toFixed(1);","s.active.ZFW=perfDerivedMass(d.z);");
- c=exact(c,"  const old=d.gw===null?'':d.gw.toFixed(1);","  const warning=g===null?'':perfWeightWarning(s,{gw:g,z:d.f.n===null?null:g-d.f.n});\n  if(warning){addMessage(s,warning);return true;}\n  const old=d.gw===null?'':perfDerivedMass(d.gw);");
+ c=exact(c,"  const old=d.gw===null?'':d.gw.toFixed(1);","  const warning=g===null?'':perfWeightWarning(s,{gw:g,z:d.f.n===null?null:g-d.f.n});\n  if(warning){addMessage(s,'INVALID ENTRY');return true;}\n  const old=d.gw===null?'':perfDerivedMass(d.gw);");
  c=exact(c,"patch.ZFW=(g-d.f.n).toFixed(1);","patch.ZFW=perfDerivedMass(g-d.f.n);");
- c=exact(c,"  patch[k]=n.toFixed(1);if(k==='ZFW')","  if(k!=='RESERVES'){\n   const candidate=k==='ZFW'?{z:n,gw:d.f.n===null?null:n+d.f.n}:d.z!==null?{z:d.z,gw:d.z+n}:{gw:d.gw,z:d.gw===null?null:d.gw-n};\n   const warning=perfWeightWarning(s,candidate);if(warning){addMessage(s,warning);return true;}\n  }\n  patch[k]=n.toFixed(1);if(k==='ZFW')");
- c=exact(c,"  const keys=executableKeys(st);","  const keys=executableKeys(st);\n  if(keys.some(f=>['GW_CG','ZFW','FUEL'].includes(f))){\n   const warning=perfData(st).weightWarning;if(warning){addMessage(st,warning);return st;}\n  }");
+ c=exact(c,"  patch[k]=n.toFixed(1);if(k==='ZFW')","  if(k!=='RESERVES'){\n   const candidate=k==='ZFW'?{z:n,gw:d.f.n===null?null:n+d.f.n}:d.z!==null?{z:d.z,gw:d.z+n}:{gw:d.gw,z:d.gw===null?null:d.gw-n};\n   const warning=perfWeightWarning(s,candidate);if(warning){addMessage(s,'INVALID ENTRY');return true;}\n  }\n  patch[k]=n.toFixed(1);if(k==='ZFW')");
+ c=exact(c,"  const keys=executableKeys(st);","  const keys=executableKeys(st);\n  if(keys.some(f=>['GW_CG','ZFW','FUEL'].includes(f))){\n   const warning=perfData(st).weightWarning;if(warning){addMessage(st,'INVALID ENTRY');return st;}\n  }");
  bytes.set(core,Buffer.from(c));
 }
 module.exports={install,weights,core};

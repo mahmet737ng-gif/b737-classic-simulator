@@ -28,18 +28,18 @@ test('all transcribed registrations reject the next tenth above their exact sepa
   const z=st(tail),g=st(tail);
   const maxEntry=kg=>Math.floor(kg/100)/10;
   assert.equal(key(z,3,maxEntry(maxZ)),'',tail);
-  assert.equal(key(z,3,(maxEntry(maxZ)+.1).toFixed(1)),'MAX ZFW EXCEEDED',tail);
+  assert.equal(key(z,3,(maxEntry(maxZ)+.1).toFixed(1)),'INVALID ENTRY',tail);
   assert.equal(z.active.ZFW,maxEntry(maxZ).toFixed(1));
   assert.equal(key(g,1,maxEntry(maxG)),'',tail);
-  assert.equal(key(g,1,(maxEntry(maxG)+.1).toFixed(1)),'MAX TOW EXCEEDED',tail);
+  assert.equal(key(g,1,(maxEntry(maxG)+.1).toFixed(1)),'INVALID ENTRY',tail);
  }
 });
 test('a valid entry is still rejected if fuel makes the other weight exceed its ceiling',()=>{
  const z=setFuel(st('EP-FSG'),10000);
- assert.equal(key(z,3,'46.0'),'MAX TOW EXCEEDED');
+ assert.equal(key(z,3,'46.0'),'INVALID ENTRY');
  assert.equal(z.active.ZFW,undefined);
  const g=setFuel(st('EP-FSG'),6000);
- assert.equal(key(g,1,'53.0/18.5'),'MAX ZFW EXCEEDED');
+ assert.equal(key(g,1,'53.0/18.5'),'INVALID ENTRY');
  assert.equal(g.active.GW_CG,undefined);
  const normal=setFuel(st('EP-FSG'),9999);assert.equal(key(normal,3,'46.0'),'');
  assert.equal(engine.perfData(normal).gw,55.999);
@@ -53,7 +53,7 @@ test('derived ZFW keeps precision; an invalid pending weight never EXECs',()=>{
  const mod=st('EP-FSA',false);
  assert.equal(key(mod,3,'46.0'),''); assert.equal(key(mod,2,'10.0'),'');
  mod.engineInstallation={registration:'EP-FSG'};
- engine.press(mod,pages,'EXEC');assert.equal(mod.message,'MAX TOW EXCEEDED');
+ engine.press(mod,pages,'EXEC');assert.equal(mod.message,'INVALID ENTRY');
  assert.equal(mod.active.ZFW,undefined);assert.equal(mod.pending.ZFW,'46.0');
 });
 test('no cap is invented for registrations absent from the source',()=>{

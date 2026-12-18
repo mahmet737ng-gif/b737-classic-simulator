@@ -240,7 +240,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
       const set=(i,value)=>{s.scratch=value;s.message='';e.press(s,pages,'LSK_L'+i);return s.message;};
       return {reg:s.engineInstallation.registration,zfw:set(3,'46.5'),derivedTow:set(3,'46.0'),directTow:set(1,'56.0')};
      });
-     assert.deepEqual(result,{reg:'EP-FSG',zfw:'MAX ZFW EXCEEDED',derivedTow:'MAX TOW EXCEEDED',directTow:'MAX TOW EXCEEDED'});
+     assert.deepEqual(result,{reg:'EP-FSG',zfw:'INVALID ENTRY',derivedTow:'INVALID ENTRY',directTow:'INVALID ENTRY'});
      cduWeights.push({seat,...result});
     }finally{await cdu.close();}
    }
