@@ -20,6 +20,12 @@ assert.match(dock,/area\.append\(node\)/);
 new vm.Script(dock);
 const pinned=overlay.html('<!DOCTYPE html><head></head><body><header class="unified-minimal-header"><div class="header-settings"></div></header></body>');
 assert.match(pinned,/id="performanceCalculatorOpen"/);
+for(const entry of [header,pinned]){
+ assert.equal((entry.match(/id="cockpitSimControls"/g)||[]).length,1);
+ assert.deepEqual([...entry.matchAll(/data-flight-rate="(\d+)"/g)].map(m=>Number(m[1])),[1,2,4]);
+}
+assert.match(dock,/flightScenarioSceneToggle/);
+
 assert.throws(()=>overlay.html(pinned),/Duplicate Calculator/);
 assert.match(header,/<button[^>]*id="unifiedEfisHeader"[^>]*aria-controls="unifiedEfisDialog"[^>]*>EFIS CONTROL<\/button>/);
 for(const preset of ['FULL_ALIGN','COLD_DARK','LIVE'])
