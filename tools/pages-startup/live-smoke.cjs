@@ -54,6 +54,9 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const startupResponse=ctx.waitForEvent('response',{predicate:r=>r.url().includes('/qrh-startup-117.json.gz'),timeout:30000});
    const [calc]=await Promise.all([page.waitForEvent('popup'),calculator.click()]);
    assert.equal((await startupResponse).status(),200);
+   assert.equal((await calc.locator('body > header').innerText()).trim(),'B737 Classic QRH Calculator');
+   assert.equal((await calc.locator('body > footer').innerText()).trim(),'NOT APPROVED FOR ACTUAL FLIGHT');
+   assert.ok((await calc.locator('#tab-entry').boundingBox()).y<150,'compact Calculator opens directly to the tabs');
    await calc.waitForURL(/\/panel-mosaic-lab\/calculator\//,{timeout:15000});
    await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
    const supported=await calc.locator('#variant option').evaluateAll(options=>options.map(o=>o.value));
@@ -134,6 +137,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
    await calc.locator('#variant').selectOption('737-300W@22000');
    await calc.locator('#operation-heading').selectOption('route:diversion');
+   if(await calc.locator('#qrh-chart option[value="Main Table"]').count())await calc.locator('#qrh-chart').selectOption('Main Table');
    for(const [name,value] of Object.entries({ground_nm:1200,headwind_kt:0,alt_ft:10000,mass_kg:45000})){
     await calc.locator('[name='+name+']').fill(String(value));
    }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101a26"><title>CALCULATOR · B737 Classic Unified</title><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101a26"><title>B737 Classic QRH Calculator</title><style>
 :root{color-scheme:dark;--bg:#0c141f;--panel:#142231;--line:#35485d;--ink:#edf5fc;--muted:#a9bacb;--blue:#77d6e8;--gold:#ffcf80}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}a{color:var(--blue)}header{display:flex;justify-content:space-between;align-items:center;padding:18px max(20px,calc((100vw - 1060px)/2));border-bottom:1px solid var(--line);gap:12px}header b{letter-spacing:1px}main{max-width:1100px;margin:auto;padding:28px 20px}h1{font-size:clamp(28px,5vw,44px);margin:0 0 8px}p{margin:0 0 14px;color:var(--muted)}.warning{border-left:3px solid var(--gold);background:#352a20;padding:12px 15px;color:#ffdfa9;margin-bottom:24px}.workspace{display:grid;grid-template-columns:1fr 1fr;gap:15px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}h2{font-size:17px;margin:0 0 18px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}select,input,button{width:100%;min-height:44px;background:#0e1926;color:var(--ink);border:1px solid #486077;border-radius:8px;padding:9px 10px;font:inherit}select:focus,input:focus,button:focus{outline:2px solid var(--blue)}.full{grid-column:1/-1}small{color:var(--muted)}button{margin-top:18px;background:#67d2e4;color:#07141e;font-weight:800;cursor:pointer}button:disabled{opacity:.5;cursor:default}.result{font-size:28px;font-weight:750;color:var(--blue);overflow-wrap:anywhere}.kv{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.kv span{color:var(--muted)}.error{color:#ffb7a7}.pill{font-size:12px;color:#91d9bd}details{margin-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}footer{margin-top:20px;color:var(--muted);font-size:12px}@media(max-width:720px){.workspace{grid-template-columns:1fr}main{padding:18px 12px}.card{padding:16px}}@media(max-width:390px){.fields{grid-template-columns:1fr}}
 
 .signed-field{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -44,6 +44,12 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
 #calc-startup[data-state="failed"]{background:#fff3dd;border-color:#e3a650}
 #calc-retry{display:inline-block;margin-top:5px;color:#124b7d;font-weight:650}
 #calc-retry[hidden]{display:none}
+
+body{display:flex;flex-direction:column;min-height:100vh}
+body>.calc-shell-header{display:flex;align-items:center;padding:11px max(16px,calc((100vw - 1060px)/2));min-height:46px}
+.calc-shell-header h1{color:inherit;font-size:clamp(16px,3vw,20px);font-weight:750;line-height:1.2;letter-spacing:0;margin:0}
+body>.calc-shell-main{width:100%;margin:0 auto;padding-top:14px;padding-bottom:15px}
+body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.045em;font-weight:650}
 </style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=118">
 <script>
 (() => {
@@ -54,7 +60,7 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  document.head.append(link);
 })();
 </script></head><body>
-<header><b>B737 CLASSIC / UNIFIED</b><a href="../cockpit/">Back to cockpit</a></header><main><div class="masthead"><span>FLIGHT LAB / 737 CLASSIC</span><h1>CALCULATOR</h1><p>Performance Inflight · QRH · 737-300 / 737-500 families</p></div><div class="warning">SIMULATOR TRAINING ONLY — Not for real-world flight, dispatch or takeoff/landing decisions. Operational limits and independent human review are not verified. Missing source data will not be estimated.</div>
+<header class="calc-shell-header"><h1>B737 Classic QRH Calculator</h1></header><main class="calc-shell-main">
 <div class="calc-tabs" role="tablist" aria-label="Calculation steps">
  <button id="tab-entry" type="button" role="tab" aria-selected="true" aria-controls="panel-entry">Data Entry</button>
  <button id="tab-result" type="button" role="tab" aria-selected="false" aria-controls="panel-result" tabindex="-1" disabled>Result</button>
@@ -71,7 +77,7 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  <p id="path-loading" role="status" hidden>Preparing original charts…</p>
  <article id="proof" class="proof" hidden aria-label="Calculation proof"></article>
 </section>
-</div><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script>
+</div></main><footer class="calc-shell-footer">NOT APPROVED FOR ACTUAL FLIGHT</footer><script>
 (() => {
  const byId = id => document.getElementById(id);
  const status = byId('calc-startup'), message = byId('calc-startup-message');
