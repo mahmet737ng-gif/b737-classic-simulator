@@ -19,21 +19,26 @@ test('TO/GA is not mistaken for an FMC limit or the four-column FMA',()=>{
  assert.equal(T.resolve({phase:'INITIAL_CLIMB',elapsedSec:60}).mode,'CLB');
  assert.equal(T.resolve({phase:'CRUISE'}).mode,'CRZ');
 });
-test('TMD remains EIS-only while Conventional TAT is registered on the F/O photo',()=>{
+test('Both TMD installations use their own windows; Conventional keeps the A/T LIM row separate',()=>{
  const base=path.join(__dirname,'../panel-mosaic-lab/cockpit');
  const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
  const css=fs.readFileSync(path.join(base,'thrust-mode-annunciator-v1.css'),'utf8');
  const js=fs.readFileSync(path.join(base,'thrust-mode-annunciator-v1.js'),'utf8');
+ const lamps=require(path.join(base,'conventional-lamp-registration-v1.js')).sockets;
  assert.ok(html.includes('thrust-mode-annunciator-v1.js'));
- assert.ok(css.includes('.texture-piece[data-piece="engine"]'));
+ assert.ok(css.includes('.texture-piece[data-piece="engine"] .unified-tmd-fcom[data-face="EIS"]'));
+ assert.ok(css.includes('.conventional-engine-photo-wrap-v1 .unified-tmd-fcom[data-face="CONVENTIONAL"]'));
  assert.ok(js.includes("dataset.engineIndication==='CONVENTIONAL'"));
- assert.ok(js.includes('const tmdVisible=eis&&!dark'));
- assert.ok(js.includes("doc.getElementById('fo-owner-panel-v1')"));
- assert.ok(css.includes('#fo-owner-panel-v1 .unified-tat-eis'));
+ assert.ok(js.includes('const visible=!!host&&!dark'));
+ assert.deepEqual(lamps['main-at-lim'],[476,241,82,23]);
  assert.ok(!js.includes('B737McpAFDSBridgeV1?.command'));
 });
 
-test('Both EIS N1 PULL TO SET knobs occupy lower FF/FU sockets, not oil quantity',()=>{
- const source=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/manual-n1-live-v1.js'),'utf8');
- assert.match(source,/const coords=conventional\?\[\[\.318,\.404\],\[\.412,\.404\]\]:\[\[\.125,\.890\],\[\.690,\.890\]\]/);
+test('Both EIS N1 PULL TO SET knobs use the existing owner photo registration',()=>{
+ const base=path.join(__dirname,'../panel-mosaic-lab/cockpit');
+ const source=fs.readFileSync(path.join(base,'manual-n1-live-v1.js'),'utf8');
+ const reg=require(path.join(base,'engine-photo-four-control-registration-v1.js'));
+ assert.ok(source.includes("REG.apply(knobs[n],'N1_MANUAL_'+n,rectangle)"));
+ assert.deepEqual([reg.controls.N1_MANUAL_1.diameter,reg.controls.N1_MANUAL_2.diameter],[25,25]);
+ assert.notEqual(reg.controls.N1_MANUAL_1.cx,reg.controls.N1_MANUAL_2.cx);
 });
