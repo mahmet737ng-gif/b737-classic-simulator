@@ -729,9 +729,12 @@ function followHold(points,step,frame,gs){
  // compiled EXEC plan. Never feed these to VNAV or OEI trip calculations.
  const normalLegPlans=new WeakMap();
  function retainedLegPlan(plan,forecast,index){
-  if(forecast?.quality==='TRAINING_ESTIMATE'&&Array.isArray(forecast.waypoints)){
+  const qualified=forecast?.quality==='TRAINING_ESTIMATE'?forecast.waypoints:
+   forecast?.quality==='UNABLE'&&forecast.progressPrefix?.source==='VERIFIED_REACHABLE_PREFIX'?
+    forecast.progressPrefix.waypoints:null;
+  if(Array.isArray(qualified)){
    const rows=normalLegPlans.get(plan)??new Map();
-   for(const p of forecast.waypoints){
+   for(const p of qualified){
     const l=plan.legs[p.index];
     if(!l||l.type==='GAP'||l.ident!==p.ident||!coord(p))continue;
     const {ident,lat,lon,index,predictedIasKt,predictedMach,speedMode,altitudeFt}=p;
@@ -789,7 +792,7 @@ function followHold(points,step,frame,gs){
    const groundForecast=()=>routeForecast(plan,0,groundStart,groundConditions);
    if(groundStart&&(!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt))){
     const forecast=groundForecast();
-    return {...off,reason:'GROUND_ADVISORY_ONLY',sequence:sequenceState(),performance:forecast,rta:progressRta(plan,0,groundStart,groundConditions,forecast)};
+    return {...off,reason:'GROUND_ADVISORY_ONLY',sequence:{...sequenceState(),retainedLegPlan:retainedLegPlan(plan,forecast,0)},performance:forecast,rta:progressRta(plan,0,groundStart,groundConditions,forecast)};
    }
    if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt)){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};}
    if(finite(lastElapsed)&&finite(frame.elapsedSec)&&frame.elapsedSec<lastElapsed){directed=null;turnHistory.clear();index=0;from=null;previousAltitude=null;previousCondition=null;wasDescending=false;holding=null;completed.clear();history=[];priorAirborne=false;}
