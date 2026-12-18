@@ -47,7 +47,7 @@ test('CMD VNAV SPD sheds observed-engine overspeed, then accelerates only after 
  assert.ok(Math.abs(crossing.f.iasKt-291)<2, JSON.stringify({ias:crossing.f.iasKt,alt:crossing.f.altitudeFt}));
 });
 test('VNAV PTH and untrusted commands cannot get VNAV speed-on-pitch authority',()=>{
- const f=seed(13000,275),o=Fcc.evaluate(Fcc.createState(),mcp,f,{fmcVerticalValid:true,vnavMode:'VNAV PTH',
+ const f=seed(13000,275),descentMcp={...mcp,values:{...mcp.values,altitude:9000}},o=Fcc.evaluate(Fcc.createState(),descentMcp,f,{fmcVerticalValid:true,vnavMode:'VNAV PTH',
   vertical:{phase:'DESCENT'},vsFpm:-1500,targetKt:270,targetAltitudeFt:9000});
  assert.equal(o.actions.find(a=>a.type==='VS').verticalAuthority,undefined);
  assert.equal(Flight.command(f,{type:'VS',value:4000,verticalAuthority:'FMC_VNAV_CLIMB_SPEED'}).target.verticalAuthority,undefined);

@@ -12,3 +12,5 @@ FCOM source: SHI 4.10.13 (LNAV capture), 11.31.35–42 (path descent), 11.31.49 
 - Added focused tests and earlier LNAV/VNAV replay tests to Pages build, pending current CI results.
 
 - SPD DES selection and EXEC are distinct from PATH; simulated descent pitch uses speed error/observed excess power and MCP floor, with deceleration at the entered speed restriction. No automatic reversion. Existing PATH remains default. Early-descent DES NOW and missing-path speed descent are not yet qualified.
+
+- Release replay initially passed 12/13; the former PTH authority fixture had MCP 24,000 while descending from 13,000 to 9,000. That contradictory command is now correctly inhibited. Corrected fixture MCP to 9,000 for the actual PTH authority test, preserving the separate explicit MCP-inhibit regression. Current release validation pending.
