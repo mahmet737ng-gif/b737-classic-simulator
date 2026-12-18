@@ -10,7 +10,7 @@
   const doc=frame?.contentDocument,host=doc?.getElementById('atlasAbsolute');if(!host)return false;
   const piece=host.querySelector(`.atlas-piece[data-key="${model.source.piece}"]`);if(!piece)return false;
   if(host.querySelector('[data-cabin-rate-needle]'))return true;
-  const layer=svg(doc,host,'svg',{'data-cabin-rate-needle':'OH19',viewBox:`0 0 ${model.source.width} ${model.source.height}`,preserveAspectRatio:'none',role:'img','aria-label':'Cabin climb rate needle, zero by default'});
+  const layer=svg(doc,host,'svg',{'data-cabin-rate-needle':'OH19',viewBox:`0 0 ${model.source.width} ${model.source.height}`,preserveAspectRatio:'none',role:'img','aria-label':'Cabin climb rate needle'});
   Object.assign(layer.style,{position:'absolute',left:piece.style.left,top:piece.style.top,width:piece.style.width,height:piece.style.height,zIndex:'1003',pointerEvents:'none',overflow:'hidden'});
   const assembly=svg(doc,layer,'g',{transform:`translate(${model.pivot.x} ${model.pivot.y}) scale(${model.needle.tipRadius/220}) translate(-256 -256)`});
   blade=svg(doc,assembly,'g',{'data-cabin-rate-blade':''});Object.assign(blade.style,{transformOrigin:'256px 256px',transition:'transform 320ms ease-out'});
@@ -21,7 +21,7 @@
  function controls(){
   const section=document.createElement('section');section.id='unifiedCabinRateNeedle';
   const title=document.createElement('h2');title.textContent='Cabin rate · CABIN CLIMB';section.append(title);
-  const note=document.createElement('p');note.className='muted';note.textContent='Independent lower-gauge needle defaults precisely to zero. Movement is for visual testing only.';section.append(note);
+  const note=document.createElement('p');note.className='muted';note.textContent='Independent lower-gauge needle defaults precisely to zero. During a simulation the selected pressure model drives it; the slider is for visual testing.';section.append(note);
   const label=document.createElement('label');label.textContent='Angle offset from ZERO';label.style.display='block';label.style.direction='ltr';
   input=document.createElement('input');Object.assign(input,{type:'range',min:'-145',max:'145',step:'1'});input.style.width='100%';input.style.accentColor='#edf0e8';input.addEventListener('input',()=>setOffset(Number(input.value)));
   output=document.createElement('output');output.style.display='block';output.style.textAlign='left';output.style.direction='ltr';label.append(input,output);section.append(label);
@@ -29,6 +29,15 @@
   const previous=document.querySelector('#unifiedCabinDualNeedles');if(previous)previous.after(section);else document.querySelector('.overhead-tools').before(section);paint();
  }
  window.B737UnifiedCabinRateNeedle=Object.freeze({getOffset:()=>currentOffset,setOffset});
+ // The photographed gauge calibration is provisional; mirror the same
+ // existing OH19 visualization used by the rapid-decompression exercise.
+ window.addEventListener('b737:pressurization-state',event=>{
+  if(window.B737UnifiedInstructorNonNormalV1?.pressureState?.()?.rapid)return;
+  const {system,output}=event.detail||{};
+  if(!['CPCS','DCPCS'].includes(system)||system!==window.B737PressurizationIntegration?.getSelected())return;
+  const rate=output?.physical?.cabinRateFtMin;
+  if(Number.isFinite(rate))setOffset(Math.round(rate/40));
+ });
  window.addEventListener('b737:cabin-rate-needle-offset',event=>{try{setOffset(event.detail);}catch(error){console.error(error);}});
  window.addEventListener('b737:cockpit-mounted',connect);connect();if(document.querySelector('.inspector'))controls();
 })();

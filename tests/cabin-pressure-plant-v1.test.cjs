@@ -52,7 +52,21 @@ assert.equal(plain.physical(),null,'Old controller-only integrations must remain
 const html=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/index.html'),'utf8');
 assert.ok(html.includes('cabin-pressure-plant-v1.js'),'Unified must load training plant');
 const runtime=fs.readFileSync(path.join(__dirname,'../panel-mosaic-lab/cockpit/aircraft-settings.js'),'utf8');
-assert.ok(runtime.includes('session.stepPhysics(1000,'),'Unified must advance physical time');
+assert.ok(runtime.includes('session.stepPhysics(ms,'),'Unified must advance physical time');
 assert.ok(runtime.includes('publishPressureState(active)'),'Unified must publish pressure state to OH22');
 assert.ok(runtime.includes('PRESSURE PHYSICS STOPPED'),'Faulty physics must surface diagnostic');
+// Simulated DCPCS uses a coherent air/ground input and preflight equalization.
+const live=profile.createPressurizationSession({...profile.DEFAULTS,pressurization:'DCPCS'},
+  {B737DCPCSV4:dcpcs,B737CabinPressurePlantV1:plant},{fieldElevationFt:3963});
+live.initializeDcpcsGround(3265);
+assert.equal(live.physical().cabinAltitudeFt,3265);
+const ground=live.stepPhysics(1000,{aircraftAltitudeFt:3265,onGround:true,packsAvailable:true,unifiedAirflow:true});
+assert.ok(Math.abs(ground.physical.differentialPsid)<1e-8);
+assert.equal(ground.physical.cabinRateFtMin,0);
+live.initializeDcpcsGround(4000);
+assert.equal(live.groundReference().fieldElevationFt,3265,'A running cabin must not be rebased');
+const dcpcsClimb=live.stepPhysics(1000,{aircraftAltitudeFt:3290,onGround:false,packsAvailable:true,unifiedAirflow:true});
+assert.ok(dcpcsClimb.physical.differentialPsid>0);
+assert.equal(dcpcsClimb.clockMs,2000);
+assert.equal(live.snapshot().input.onGround,false);
 console.log('PASS: CPCS/DCPCS isolated pressure feedback, reversible outflow, pack dependency, relief, diagnostics and fault containment.');

@@ -92,13 +92,14 @@
     if(system!==selectedPressure())return;
     const session=getPressureSession(system);
     if(system==='CPCS')syncCpcs(session);
+    const output=session.read(),state=session.snapshot();
     const target=byId('overheadFrame')?.contentWindow;
     if(target)target.postMessage({
       type:'b737:cockpit-command',action:'pressurization-state',
-      system,output:session.read(),state:session.snapshot()
+      system,output,state
     },location.origin);
     window.dispatchEvent(new CustomEvent('b737:pressurization-state',{
-      detail:{system,output:session.read(),state:session.snapshot()}
+      detail:{system,output,state}
     }));
   }
   function applyPressureCommand(system,cmd){
@@ -137,34 +138,40 @@
       }
     }
   });
-  // Future simulator sensor adapters can inject sourced inputs to the selected
-  // pressure engine; no made-up shared physical pressure model is introduced.
-  // Standalone Unified trainer environment: explicit instructor inputs until
-  // the upstream flight and PACK systems publish validated live adapters.
-  // Do NOT silently interpret missing PACK data as a real electrical bus state.
+  // FLT PHASE owns altitude, air/ground and elapsed simulation time.
+  // Manual diagnostics still work in isolation before a scenario is loaded.
   const pressureEnvironment={aircraftAltitudeFt:groundSelection.fieldElevationFt??0,
     onGround:true,packsAvailable:false,bleedAirAvailable:false};
-  // Apply a loaded FLT PHASE scenario to the physical pressure trainer BEFORE
-   // the next one-second plant update. The CPCS FLT/GRD selector must reflect
-   // airborne scenarios even when the aircraft did not start on the ground.
-   window.addEventListener('b737:flight-scenario-state',event=>{
-     const flight=event.detail;
-     if(typeof flight?.airborne!=='boolean')return;
-     const onGround=!flight.airborne;
-     const altitude=Number.isFinite(flight.altitudeFt)?flight.altitudeFt:null;
-     const changed=pressureEnvironment.onGround!==onGround;
-     const altitudeChanged=altitude!==null&&Math.abs(pressureEnvironment.aircraftAltitudeFt-altitude)>1;
-     if(!changed&&!altitudeChanged)return;
-     pressureEnvironment.onGround=onGround;
-     if(altitude!==null)pressureEnvironment.aircraftAltitudeFt=altitude;
-     if(groundBox)groundBox.checked=onGround;
-     if(altitudeBox&&altitude!==null)altitudeBox.value=String(Math.round(altitude));
-     if(changed&&selectedPressure()==='CPCS'){
-       getPressureSession('CPCS').dispatch({type:'FLIGHT_GROUND',value:onGround?'GRD':'FLT'});
-     }
-     publishPressureState();
-   });
-   let pressureRunning=true,packInstructorOverride=false,packSource='COLD_DARK_NO_BLEED';
+  let flightClock=null,pressureElapsed=null;
+  function acceptFlight(flight){
+    if(typeof flight?.airborne!=='boolean'||!Number.isFinite(flight.altitudeFt)||
+       flight.altitudeFt< -2000||flight.altitudeFt>60000||
+       !Number.isFinite(flight.elapsedSec)||flight.elapsedSec<0)return;
+    const origin=flight.icao||flight.airport||null;
+    const identity=JSON.stringify([origin,flight.runway,flight.preset]);
+    const fresh=!flightClock||flightClock.identity!==identity||flight.elapsedSec<flightClock.elapsed;
+    if(fresh)pressureElapsed=flight.elapsedSec;
+    if(fresh&&!flight.airborne&&flight.altitudeFt<=14000&&selectedPressure()==='DCPCS'){
+      // Seed a pristine DCPCS cabin at the real simulated field. A landed
+      // or already running cabin retains its volume, pressure and fault state.
+      const session=getPressureSession('DCPCS');
+      if(session.snapshot().clockMs===0)session.initializeDcpcsGround(flight.altitudeFt);
+    }
+    flightClock={identity,elapsed:flight.elapsedSec};
+    const onGround=!flight.airborne,changed=pressureEnvironment.onGround!==onGround;
+    pressureEnvironment.onGround=onGround;
+    pressureEnvironment.aircraftAltitudeFt=flight.altitudeFt;
+    if(groundBox)groundBox.checked=onGround;
+    if(altitudeBox&&altitudeBox.value!==String(Math.round(flight.altitudeFt)))
+      altitudeBox.value=String(Math.round(flight.altitudeFt));
+    if(changed&&selectedPressure()==='CPCS'){
+      getPressureSession('CPCS').dispatch({type:'FLIGHT_GROUND',value:onGround?'GRD':'FLT'});
+      publishPressureState();
+    }
+  }
+  window.addEventListener('b737:flight-scenario-state',event=>acceptFlight(event.detail));
+  window.addEventListener('b737:flight-scenario-stopped',()=>{flightClock=null;pressureElapsed=null;});
+  let pressureRunning=true,packInstructorOverride=false,packSource='COLD_DARK_NO_BLEED';
   const pressureMount=byId('pressurePhysicsDiagnostics');
   const details=document.createElement('details');
   details.innerHTML='<summary>Cabin pressure · physical trainer / diagnostics</summary>'+
@@ -290,7 +297,12 @@
   // Keep cabin physics isolated to the selected installation; browser tabs
   // in the background must not simulate a giant elapsed interval on return.
   window.setInterval(()=>{
-    if(!pressureRunning||document.hidden)return;
+    const nextElapsed=flightClock?.elapsed??null;
+    // Keep a rolling baseline even while suspended; no catch-up spike.
+    const ms=nextElapsed===null?1000:Math.min(5000,Math.max(0,Math.round((nextElapsed-(pressureElapsed??nextElapsed))*1000)));
+    pressureElapsed=nextElapsed;
+    if(!pressureRunning||document.hidden||ms===0||
+       document.documentElement.dataset.unifiedWelcome==='active')return;
     try{
       // ISN-03 pneumatic output is only trusted if its source observations
       // are complete. Unknown does NOT mean PACK OFF.
@@ -298,10 +310,13 @@
       const conditioned=air?.packConditionedAirAvailable;
       if(!packInstructorOverride&&typeof conditioned==='boolean'){
         pressureEnvironment.packsAvailable=conditioned;
-        pressureEnvironment.bleedAirAvailable=conditioned;
         packsBox.checked=conditioned;
         packSource='SOURCE_GATED_PNEUMATICS_V6';
       }
+      if(!packInstructorOverride&&typeof air?.ductAirAvailable==='boolean')
+        pressureEnvironment.bleedAirAvailable=air.ductAirAvailable;
+      else if(!packInstructorOverride&&typeof conditioned==='boolean')
+        pressureEnvironment.bleedAirAvailable=conditioned;
       const active=selectedPressure(),session=getPressureSession(active);
       if(active==='DCPCS'){
         // Functional signal only. Stall Management / ISN signal pin mapping
@@ -316,17 +331,16 @@
         }
       }
       if(active==='CPCS'){
-        // Do not advance a cabin at a provisional field altitude during an
-        // open AGS initialization transaction. No operational simulation has
-        // begun yet, and no elapsed-time delay is used for failure detection.
-        if(document.documentElement.dataset.unifiedWelcome==='active')return;
         syncCpcs(session);
+        if(session.snapshot().inputs.bleedAirAvailable!==pressureEnvironment.bleedAirAvailable)
+          session.dispatch({type:'INPUT',key:'bleedAirAvailable',value:pressureEnvironment.bleedAirAvailable});
       }
-      session.stepPhysics(1000,{...pressureEnvironment});
-      // Send measured cabin altitude to the ALREADY EXISTING ISN warning
-      // engine. No second horn instance or duplicate audio timer is created.
+      session.stepPhysics(ms,{...pressureEnvironment,unifiedAirflow:true});
+      // The scripted rapid-decompression exercise owns its warning/needle
+      // samples during that exercise. Do not mask them with normal physics.
       const measured=session.physical()?.cabinAltitudeFt;
-      if(Number.isFinite(measured)&&typeof window.B737ISNCockpitV1?.instructor==='function'){
+      if(!window.B737UnifiedInstructorNonNormalV1?.pressureState?.()?.rapid&&
+         Number.isFinite(measured)&&typeof window.B737ISNCockpitV1?.instructor==='function'){
         window.B737ISNCockpitV1.instructor({type:'WARNING_SENSOR',key:'cabinAltitudeFt',value:measured});
       }
       publishPressureState(active);

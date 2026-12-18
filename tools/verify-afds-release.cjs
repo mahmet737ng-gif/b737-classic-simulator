@@ -22,7 +22,8 @@ const modules=[
  'panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js','engine/efis/classic-speed-tape-engine-v1.js',
  // CPCS must use the live electrical/CB bridge in both published entry paths.
  'engine/systems/cpcs-v5.js','engine/systems/cabin-pressure-plant-v1.js','engine/config/aircraft-profile-v1.js',
- 'panel-mosaic-lab/cockpit/aircraft-settings.js','panel-mosaic-lab/cockpit/sixpack-live-integration-v1.js'
+ 'panel-mosaic-lab/cockpit/aircraft-settings.js','panel-mosaic-lab/cockpit/cabin-rate-needle-unified.js',
+ 'panel-mosaic-lab/cockpit/sixpack-live-integration-v1.js'
 ];
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
 function enginePorts(text){

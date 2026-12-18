@@ -416,6 +416,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   await page.evaluate(()=>window.B737AircraftProfileStore.set({pressurization:'CPCS'}));
   await page.waitForFunction(()=>{const o=window.B737PressurizationIntegration.read('CPCS');return o.controller.lifecycle==='NORMAL'&&!o.lamps.autoFail&&o.operatingMode==='AUTO'},null,{timeout:10000});
   console.log('LIVE_CPCS_EVIDENCE '+JSON.stringify({mode,requested,actualPreset:afterStart.scenario,initial:initialCpcs.controller,powered:before.controller,failure:failure.controller,powerLoss:realPowerLoss.controller,recovered:recovered.output.controller}));
+  if(mode==='mobile')await require('./cabin-pressure-browser-qa.cjs').verifyCabinPressure(page);
   await page.screenshot({path:'live-unified-'+mode+'-entry.png'});
   if(mode==='fresh'){
    await page.reload({waitUntil:'domcontentloaded'});

@@ -63,6 +63,13 @@ test('LAN ATA36 cart enters RIGHT duct; isolation controls LEFT crossover only',
  assert.equal(out(s).duct.L.anySupply,true);
 });
 test('pump/supply available is functional metadata not cabin pressure',()=>{const d=out(P.initial());assert.equal(d.toPressurization.cabinPressureCalculated,false);assert.equal(d.toPressurization.packConditionedAirAvailable,true)});
+test('duct air and conditioned pack air are distinct',()=>{
+ const first=P.initial();
+ let s=P.apply(first,{type:'CONTROL',key:'packL',value:'OFF'});
+ s=P.apply(s,{type:'CONTROL',key:'packR',value:'OFF'});
+ const d=out(s).toPressurization;
+ assert.equal(d.ductAirAvailable,true);assert.equal(d.packConditionedAirAvailable,false);
+});
 test('instructor flag required for fault',()=>assert.throws(()=>P.apply(P.initial(),{type:'FAULT',id:'packLValveFailed',active:true}),/Instructor/));
 test('input and control enum validation',()=>{assert.throws(()=>sw(P.initial(),'isolation','INVALID'),/Invalid/);assert.throws(()=>sensor(P.initial(),'ductLeftPsi',-2),/nonnegative/)});
 test('deterministic replay without input mutation',()=>{const s=P.initial();const commands=[{type:'CONTROL',key:'packL',value:'OFF'},{type:'SENSOR',key:'engine1Running',value:false}];assert.deepEqual(P.replay(commands),P.replay(commands));assert.equal(s.controls.packL,'AUTO')});

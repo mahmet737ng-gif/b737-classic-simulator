@@ -42,7 +42,7 @@
   const s={...old,aircraftAltitudeFt:altitudeFt};
   if(ms===0)return s;
   const command=String(env.outflowCommand||'HOLD');
-  const failed=/NO_AUTO_COMMAND|NO_ACTUATION|UNDETERMINED|HOLD_OR_UNDETERMINED/.test(command);
+  const failed=/NO_AUTO_COMMAND|NO_ACTUATION|NO_DRIVE_AVAILABLE|UNDETERMINED|HOLD_OR_UNDETERMINED/.test(command);
   const opening=/DRIVE_FULL_OPEN|SLOWLY_OPEN_FULL/.test(command);
   const prepress=/PREPRESS|MODULATE_TOWARD_CLOSE/.test(command);
   const manual=env.mode==='MAN'||env.mode==='MAN_AC'||env.mode==='MAN_DC';

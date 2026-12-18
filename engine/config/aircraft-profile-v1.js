@@ -182,11 +182,13 @@
       const aircraftAltitudeFt = environment.aircraftAltitudeFt ?? sensor.airplaneAltitudeFt;
       const onGround = environment.onGround ?? sensor.onGround;
       const cpcs=selected.id==='CPCS';
-      // A single CPCS cycle uses the same air/ground and aircraft altitude
-      // for valve demand and delivered pressure. Leave DCPCS unchanged.
+      // A live cycle uses the same air/ground and altitude for valve
+      // demand and delivered pressure; standalone DCPCS lab stays intact.
+      const coherent=cpcs||environment.unifiedAirflow===true;
+      const coupledFlow=cpcs&&state.livePower===true||environment.unifiedAirflow===true;
       let working=state;
-      if(cpcs&&onGround!==sensor.onGround)working=engine.apply(working,{type:'INPUT',key:'onGround',value:onGround});
-      if(cpcs&&aircraftAltitudeFt!==sensor.airplaneAltitudeFt)
+      if(coherent&&onGround!==sensor.onGround)working=engine.apply(working,{type:'INPUT',key:'onGround',value:onGround});
+      if(coherent&&aircraftAltitudeFt!==sensor.airplaneAltitudeFt)
         working=engine.apply(working,{type:'INPUT',key:'airplaneAltitudeFt',value:aircraftAltitudeFt});
       const logical=engine.derive(working);
       const plantInput = {
@@ -200,8 +202,8 @@
         standbyCabinAltitudeFt: state.settings?.standbyCabinAltitudeFt,
         cabinTargetFt: logical.outflow?.cabinTargetFt,
         prepressurized: Boolean(logical.prepressQualified),
-        cpcsFlowModel:cpcs&&state.livePower===true,
-        cpcsGroundVent:cpcs&&state.livePower===true&&logical.flightGroundEffective==='GRD'
+        cpcsFlowModel:coupledFlow,
+        cpcsGroundVent:coupledFlow&&(!cpcs||logical.flightGroundEffective==='GRD')
       };
       // Compute before mutating the controller, so failure cannot leave a
       // partly-applied input set on a malformed instructor environment.
@@ -227,6 +229,16 @@
       read, snapshot: () => JSON.parse(JSON.stringify(state)),
       physical: () => hasPlant ? plant.observe(plantState) : null,
       dispatch, stepPhysics,
+      initializeDcpcsGround(fieldElevationFt){
+        if(selected.id!=='DCPCS'||state.clockMs!==0||state.input.onGround!==true||
+           !Number.isFinite(fieldElevationFt)||fieldElevationFt< -2000||fieldElevationFt>14000)return read();
+        groundFieldElevationFt=fieldElevationFt;
+        for(const [key,value] of [['airplaneAltitudeFt',fieldElevationFt],['cabinAltitudeFt',fieldElevationFt],
+          ['cabinDifferentialPsid',0],['cabinRateFtMin',0]])
+          state=engine.apply(state,{type:'INPUT',key,value});
+        if(hasPlant)plantState=makeInitialPlant();
+        return read();
+      },
       initializeCpcsGround(fieldElevationFt){
         // This is a new installation's initial equalized pressure boundary,
         // not an in-service reset or suppression of a detected fault.
