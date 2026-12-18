@@ -214,6 +214,7 @@ function publish(){
   require('./ch11-cdu/qrh-oei-build.cjs').install({bytes,root:ROOT});
   installLocalNavdata(bytes);
   require('./ehsi-completed-route/overlay.cjs').install(bytes);
+  require('./ehsi-active-eta/overlay.cjs').install(bytes);
   const navScript='engine/fmc/iran-navdata-client-v2.js';
   const navRev=crypto.createHash('sha256').update(bytes.get(navScript)).digest('hex').slice(0,16);
   bytes.set(entry,Buffer.from(bytes.get(entry).toString('utf8').replace(/(iran-navdata-client-v2\.js)(\?[^"']*)?/,(_m,file,q)=>file+(q?q+'&amp;':'?')+'navRev='+navRev)));
