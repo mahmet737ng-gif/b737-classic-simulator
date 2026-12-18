@@ -305,7 +305,7 @@
  // Simulator-only FCOM 11.31.37 and 11.43.7–8: DES NOW is an EXECuted
  // request tied to the current flight; it is not an actuator command.
  const descentToken=(origin,dest,reset)=>[origin,dest,reset??0].join('/');
- function speedDescentCommand(a,d,leg,frame,m,track,reason){
+ function speedDescentCommand(a,d,leg,frame,m,track,reason,conditions={}){
   const now=frame.altitudeFt,selected=phaseSpeed(a,d,'DESCENT',now,track,leg);
   if(!selected||!finite(frame.iasKt)||!finite(m))return {valid:false,engage:false,reason:'DESCENT_SPEED_UNAVAILABLE'};
   const restriction=leg?.altitude,lower=finite(restriction?.ft)&&restriction.restriction!=='B'?restriction.ft:-1000;
@@ -319,7 +319,7 @@
   const available=finite(p?.thrustN)&&finite(p?.dragN)&&finite(p?.massKg)&&p.massKg>0?(p.thrustN-p.dragN)*velocity/(p.massKg*9.80665)*60/.3048:-1200;
   const accel=finite(p?.accelerationKtSec)?clamp(p.accelerationKtSec,-6,5):0,level=now-target<=50;
   const vs=level?0:Math.max(clamp(available+(frame.iasKt-speed)*90+accel*80,-5000,0),(target-now)*2);
-  return {valid:true,engage:true,phase:level?'LEVEL':'DESCENT',targetKt:speed,targetAltitudeFt:target,vsFpm:vs,mode:level?'VNAV PTH':'VNAV SPD',thrust:level?'FMC SPD':p?.idle===true?'ARM':'RETARD',reason:level?'MCP_OR_CONSTRAINT_LEVEL':reason,guidanceSource:'TRAINING_SPEED_DESCENT',pathAltitudeFt:null,verticalDeviationFt:null};
+  return {valid:true,engage:true,phase:level?'LEVEL':'DESCENT',targetKt:speed,targetAltitudeFt:target,vsFpm:vs,mode:level?'VNAV PTH':'VNAV SPD',thrust:level?'FMC SPD':conditions.idle===true?'ARM':'RETARD',reason:level?'MCP_OR_CONSTRAINT_LEVEL':reason,guidanceSource:'TRAINING_SPEED_DESCENT',pathAltitudeFt:null,verticalDeviationFt:null};
  }
  function vertical(plan,leg,frame,mcp,index,remaining,liveFuel,conditions={}){
   if(conditions.engines===1||conditions.engines===0||conditions.engines===null)return {valid:false,engage:false,reason:conditions.engines===1?'ENGINE_OUT_ADVISORY_MANUAL_VERTICAL_MODE':conditions.engines===0?'ALL_ENGINES_INOPERATIVE':'ENGINE_STATE_UNAVAILABLE'};
@@ -332,13 +332,13 @@
   const forecast=conditions.forecast??routeForecast(plan,index,frame,{...conditions,fuelKg:liveFuel}),g=forecast?.guidance;
   const d=perfInputs(a,liveFuel),track=coord(leg)?bearing(vec(frame,leg)):frame.trueHeadingDeg;
   const early=a.DES_NOW===descentToken(plan.origin,plan.dest,plan.originResetRevision)&&!!plan.origin&&!!plan.dest;
-  const pathAvailable=!!g&&finite(g.descentPathFt)&&forecast.complete===true;
+  const pathAvailable=!!g&&finite(g.descentPathFt)&&(forecast.complete===true||g.complete===true&&forecast.reason==='ABOVE_DESCENT_PATH'&&g.recoverable===true);
   const speedRequested=a.DES_MODE==='SPEED';
   const descending=conditions.wasDescending===true||g?.phase==='DESCENT'||early;
   const verifiedLeg=leg?.type==='FIX'&&coord(leg)&&!leg.hold;
   // Without E/D, speed guidance is possible on an observed executed leg,
   // but must not synthesize a route, TOD, ETA, or a vertical path.
-  if(verifiedLeg&&descending&&(speedRequested||!pathAvailable)&&(!g||!pathAvailable||early&&g.phase!=='DESCENT'))return speedDescentCommand(a,d,leg,frame,m,track,'SPD_DESCENT_WITHOUT_PATH');
+  if(verifiedLeg&&descending&&(speedRequested||!pathAvailable)&&(!g||!pathAvailable||early&&g.phase!=='DESCENT'))return speedDescentCommand(a,d,leg,frame,m,track,'SPD_DESCENT_WITHOUT_PATH',conditions);
   // Early path descent intercept: approximately 1000 fpm until computed path.
   if(early&&!speedRequested&&pathAvailable&&g.phase!=='DESCENT'&&verifiedLeg&&m<now-50&&now<=g.descentPathFt+100){
    const sp=phaseSpeed(a,d,'DESCENT',now,track,leg),floor=leg.altitude?.restriction!=='B'&&finite(leg.altitude?.ft)?leg.altitude.ft:-1000;

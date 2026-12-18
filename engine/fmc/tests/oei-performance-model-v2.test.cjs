@@ -6,7 +6,7 @@ vm.runInContext(build(root),ctx);vm.runInContext(fs.readFileSync(path.join(root,
 const api=ctx.B737QrhOeiV1,plant=ctx.B737FlightScenarioCoreV1;
 const base={side:'LT',massKg:55000,isa:10,altitudeFt:33000,iasKt:220,engineAI:false,wingAI:false,packs:'AUTO',packCount:1,apuRunning:true};
 test('seven independent source surfaces, symmetric and signed high-altitude performance',()=>{
- const db=api.database();assert.equal(db.variants.length,7);
+ const db=api.database();assert.equal(db.variants.length,9);assert.equal(api.variants.length,7);assert.equal(api.supplementalVariants.length,2);
  for(const variant of api.variants){
   const x={...base,variant},p=api.point(x),r=api.point({...x,side:'RT'});
   assert.ok(p&&r,variant);assert.equal(p.thrustN,r.thrustN);assert.equal(p.signedExcessFpm,r.signedExcessFpm);
@@ -19,7 +19,7 @@ test('seven independent source surfaces, symmetric and signed high-altitude perf
   assert.ok(c.rows.every((p,i)=>!i||p.altitudeFt<c.rows[i-1].altitudeFt&&p.elapsedSec>c.rows[i-1].elapsedSec&&p.massKg<c.rows[i-1].massKg));
   assert.ok(c.fuelBurnKg>0&&c.groundNm>0);assert.equal(c.simulationOnly,true);
  }
- assert.equal(api.point({...base,variant:'737-400@22000'}),null);
+ assert.equal(api.point({...base,variant:'737-400@20000'}),null);
 });
 test('source residual climb, weight/temperature/bleed and wind sensitivity',()=>{
  const x={...base,variant:'737-300@20000'},p=api.point(x);
@@ -48,4 +48,15 @@ test('heavy extension follows upper mass cells rather than extrapolating the lig
  assert.ok(a.instantaneous100FpmAltitudeFt>b.instantaneous100FpmAltitudeFt);
  assert.ok(b.instantaneous100FpmAltitudeFt>c.instantaneous100FpmAltitudeFt);
  assert.equal(c.provenance.anchor,'DERIVED_EXTENSION');
+});
+
+test('both 400 ratings use the same signed continuous model in the actual plant on either engine',()=>{
+ for(const variant of api.supplementalVariants)for(const side of ['LT','RT']){
+  const x={...base,variant,side,massKg:56000},p=api.point(x);
+  assert.ok(p&&p.source==='FCOM_400_SUPPLEMENT');assert.ok(p.signedExcessFpm<0);
+  const s=plant.newScenario({preset:'MANUAL',airport:'OIII',airborne:true,altitudeFt:x.altitudeFt,speedKt:x.iasKt,massKg:x.massKg,vsFpm:0});
+  const eng=[{running:side==='RT',n1Percent:side==='RT'?p.mctN1Pct:0},{running:side==='LT',n1Percent:side==='LT'?p.mctN1Pct:0}];
+  const r=plant.step(s,.1,{valid:true,engines:eng,gearExtension:0,oeiContext:x,ratedThrustLbf:Number(variant.split('@')[1])}).propulsion;
+  assert.ok(r.signedExcessFpm<0);assert.equal(r.oeiPerformance.failedSide,side);
+ }
 });

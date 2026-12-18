@@ -24,7 +24,7 @@
  const desFields=['DES_SPEED','DES_REST','DES_WPT_ALT','DES_MODE','DES_NOW'];
  const desToken=s=>[s.active?.ORIGIN,s.active?.DEST,s.originResetRevision??0].join('/');
  function desBase(s){return Object.keys(s.pending||{}).every(k=>desFields.includes(k))?validForecast({...s,pending:{}}):null;}
- function canDesNow(s){const p=desBase(s),phase=s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase;return s.routeActivated===true&&!!s.active?.ORIGIN&&!!s.active?.DEST&&!['DESCENT','APPROACH','GO_AROUND','TAKEOFF','PREFLIGHT','CLIMB'].includes(phase)&&p?.guidance?.phase==='CRUISE'&&s.active.DES_NOW!==desToken(s);}
+ function canDesNow(s){const p=desBase(s),f=s.fmcPageInputs||{},phase=f.flightPhase?.phase??p?.guidance?.phase,l=f.sequence?.remainingLegs?.[0];const speedOnly=entered(s,'DES_MODE')==='SPEED'&&f.routeMatches===true&&phase==='CRUISE'&&l?.type==='FIX'&&finite(l.lat)&&finite(l.lon)&&!l.holdKey;return s.routeActivated===true&&!!s.active?.ORIGIN&&!!s.active?.DEST&&!['DESCENT','APPROACH','GO_AROUND','TAKEOFF','PREFLIGHT','CLIMB'].includes(phase)&&(p?.guidance?.phase==='CRUISE'||speedOnly)&&s.active.DES_NOW!==desToken(s);}
  function desView(s){
   const p=validForecast(s),v=p?.guidance,f=s.fmcPageInputs||{},phase=f.flightPhase?.phase??v?.phase;
   const active=phase==='DESCENT'||phase==='APPROACH',mod=desFields.some(k=>has(s.pending,k));
