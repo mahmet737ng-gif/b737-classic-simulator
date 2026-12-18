@@ -3668,7 +3668,7 @@
         "page": "PROG2",
         "key": "L1",
         "dispatch": "NO_EXCEPTION",
-        "outcome": "NO_VISIBLE_CHANGE",
+        "outcome": "MESSAGE_OR_RECALL",
         "screenRows": 6
       }
     },
@@ -3859,7 +3859,7 @@
         "key": "L6",
         "dispatch": "NO_EXCEPTION",
         "outcome": "PAGE_CHANGE",
-        "screenRows": null
+        "screenRows": 6
       }
     },
     {
@@ -3877,7 +3877,7 @@
         "page": "PROG2",
         "key": "R6",
         "dispatch": "NO_EXCEPTION",
-        "outcome": "MESSAGE_OR_RECALL",
+        "outcome": "PAGE_CHANGE",
         "screenRows": 6
       }
     },
@@ -4750,8 +4750,9 @@
       "isolatedDispatch": {
         "page": "CRZ",
         "key": "R5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "PAGE_CHANGE",
+        "screenRows": 6
       }
     },
     {
@@ -4977,8 +4978,9 @@
       "isolatedDispatch": {
         "page": "CRZ_LRC",
         "key": "R5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "PAGE_CHANGE",
+        "screenRows": 6
       }
     },
     {
@@ -5033,8 +5035,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "L1",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5051,8 +5054,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "R1",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5069,8 +5073,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "L2",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5087,8 +5092,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "R2",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5105,8 +5111,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "L3",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5123,8 +5130,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "R3",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5179,8 +5187,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "L5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5197,8 +5206,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "R5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -5215,8 +5225,9 @@
       "isolatedDispatch": {
         "page": "ENG_OUT",
         "key": "L6",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
+        "dispatch": "NO_EXCEPTION",
+        "outcome": "MESSAGE_OR_RECALL",
+        "screenRows": 6
       }
     },
     {
@@ -8663,81 +8674,20 @@
     "Baseline/dispatch smoke is not source or data-flow proof for remaining fields. Dynamic RTE/LEGS/PROG/FIX/DEP ARR states need further tests.",
     "REF NAV DATA reads installed source; temporary/supplemental creation, ambiguous selection and summary are not completed.",
     "Approach ILS frequency/course absent in current projection; never substitute runway heading or invented values.",
-    "Simulation only; no navigation bank/compiler edits."
+    "Simulation only; no navigation bank/compiler edits.",
+    "Empty-input smoke excludes asynchronous browser integrations and all conditional scenarios. RTA automatic clearing after sequencing, source-specific fields and live FIX/HOLD/LEGS editing still need full validation."
   ],
   "runtimePinnedSha": "159b868108df49f598c8c1ab620c610ad0f845e2",
   "runtimePages": 38,
   "runtimeSlots": 456,
   "smokeSummary": {
     "attempts": 456,
-    "noException": 445,
-    "exceptions": [
-      {
-        "page": "CRZ",
-        "key": "R5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "CRZ_LRC",
-        "key": "R5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "L1",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "R1",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "L2",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "R2",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "L3",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "R3",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "L5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "R5",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      },
-      {
-        "page": "ENG_OUT",
-        "key": "L6",
-        "dispatch": "EXCEPTION",
-        "error": "TypeError: Cannot read properties of undefined (reading 'routePrediction')"
-      }
-    ]
-  }
+    "noException": 456,
+    "exceptions": [],
+    "previousExceptionsResolved": 11
+  },
+  "additionalFunctionalTests": [
+    "ENG OUT without FMC data no crash",
+    "RTA page 3 navigation and complete transaction"
+  ]
 }

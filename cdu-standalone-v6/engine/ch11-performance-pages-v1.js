@@ -46,7 +46,7 @@
    pair('SPD REST',rest,'WPT/ALT',ref||'-----/-----'),
    pair(active?'VERT DEV':'',dev,ref?'FPA V/B V/S':'',ref?angles:''),
    pair('',speed?'<ECON':'','',''),
-   pair('','<FORECAST','',mod?'ERASE>':active&&f.rta?'RTA>':'')
+   pair('','<FORECAST','',mod?'ERASE>':s.routeActivated===true?'RTA>':'')
   ];
   return {title,number:1,count:1,rows};
  }
@@ -81,8 +81,8 @@
   const p=r?.continuousPoint;
   const speed=cruise?r?.lrc?.speedKt??p?.driftSpeedKt:r?.drift?.speedKt??p?.driftSpeedKt,n1=r?.mct?.n1Pct??p?.mctN1Pct;
   const max=cruise?r?.capability?.maxAltitudeFt??p?.instantaneous100FpmAltitudeFt:r?.drift?.levelOffAltitudeFt??p?.plannedLevelOffFt;
-  const trip=data?.actualSide===side?data.routePrediction?.trip:null;
-  const title=chosen?'MOD ENG OUT CRZ':'CRZ';
+  const trip=chosen&&data?.actualSide===side?data?.routePrediction?.trip:null;
+  const title=chosen?'ENG OUT CRZ':'CRZ';
   const rows=[
    pair('CRZ ALT',entered(s,'CRZ_ALT'),chosen?'MAX ALT':'',finite(max)?fl(max):''),
    pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',chosen&&r?.phase?'':'',''),
@@ -263,8 +263,14 @@
    core.addMessage(s,'KEY INACTIVE');return true;
   }
   if(s.page==='APP_REF'&&/^LSK_[LR][1-6]$/.test(key))return approachInvoke(s,pages,key,core);
-  // EXEC validation applies even after leaving the forecast page.
-  if(key==='EXEC'&&keys.some(k=>has(s.pending,k)))return !normalize(s,core);
+  // Validate both transactions before the shared CDU core commits them.
+  if(key==='EXEC'){
+   if(has(s.pending,'RTA_WPT')||has(s.pending,'RTA_TIME')){
+    const w=entered(s,'RTA_WPT'),t=entered(s,'RTA_TIME');
+    if(w&&!t||!w&&t){core.addMessage(s,'ENTER RTA WPT/TIME');return true;}
+   }
+   if(keys.some(k=>has(s.pending,k)))return !normalize(s,core);
+  }
   if(s.page==='ENG_OUT'&&/^LSK_[LR][1-6]$/.test(key)){
    if(key==='LSK_L4'||key==='LSK_R4'){s.engineOutSide=key==='LSK_L4'?'LT':'RT';s.engineOutSchedule='DRIFT';s.scratch='';s.message='';return true;}
    if(key==='LSK_L5'&&s.engineOutSide){s.engineOutSchedule='DRIFT';return true;}
@@ -290,7 +296,7 @@
    }
    if(key==='LSK_L5'){const econ=!entered(s,'CRZ_SPEED')&&entered(s,'CRZ_MODE')!=='LRC';put(s,'CRZ_SPEED','');put(s,'CRZ_MODE',econ?'LRC':'');return clear();}
    if(key==='LSK_R5'){delete s.engineOutSide;delete s.engineOutSchedule;core.choose(s,pages,'ENG_OUT');return true;}
-   if(key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
+   if(key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=3;return true;}
    if(key==='LSK_L6'){for(const k of cruiseKeys)delete s.pending[k];return clear();}
    core.addMessage(s,'KEY INACTIVE');return true;
   }
@@ -309,7 +315,7 @@
    }
    if(key==='LSK_R6'){
     const fields=['DES_SPEED','DES_REST','DES_WPT_ALT'];if(fields.some(k=>has(s.pending,k))){for(const k of fields)delete s.pending[k];s.scratch='';s.message='';return true;}
-    if(s.fmcPageInputs?.rta){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
+    if(s.routeActivated===true){core.choose(s,pages,'PROG2');s.subpage=3;return true;}
    }
    core.addMessage(s,'KEY INACTIVE');return true;
   }
