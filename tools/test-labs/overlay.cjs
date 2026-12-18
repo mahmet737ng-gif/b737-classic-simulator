@@ -14,9 +14,12 @@ function transform(bundle,source){
 }
 function install({bytes,root}){
  const source=fs.readFileSync(path.join(root,canonical),'utf8');
- const file=[...bytes].filter(([name,b])=>/desktop-bundle-[a-f0-9]+\.js$/.test(name)&&b.includes('UNIFIED WORKSPACE V1:'));
- if(file.length!==1)throw Error('Expected exactly one pinned Unified workspace owner');
- bytes.set(file[0][0],Buffer.from(transform(String(file[0][1]),source)));
+ // The pinned artifact also retains historical workspace copies; patch the
+ // exact bundle referenced by the public cockpit entry, not dormant copies.
+ const file='panel-mosaic-lab/cockpit/desktop-bundle-c0721da98ea446b1.js';
+ const current=bytes.get(file);
+ if(!current?.includes('UNIFIED WORKSPACE V1:'))throw Error('Missing published cockpit Test Labs owner: '+file);
+ bytes.set(file,Buffer.from(transform(String(current),source)));
  if(bytes.has(canonical))bytes.set(canonical,Buffer.from(source));
 }
 module.exports={install,transform};
