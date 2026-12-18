@@ -250,6 +250,7 @@ function publish(){
   require('./steady-perf/structural-paint.cjs').install(bytes);
   require('./missed-approach/overlay.cjs').install(bytes);
   require('./ch11-cdu/direct-entry.cjs').install(bytes);
+  require('./fix-info/overlay.cjs').install(bytes,ROOT);
   require('./flt-phase-zfw/overlay.cjs').install(bytes);
   bytes.set(COCKPIT+'unified-workspace-v1.js',fs.readFileSync(path.join(ROOT,COCKPIT+'unified-workspace-v1.js')));
   console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));

@@ -58,8 +58,7 @@
   nextTuneAt=now+3500;
   const snapshot=root.B737UnifiedAvionicsNetworkV1?.getSnapshot?.();
   const feeds=snapshot?.['electrical.fmcFeeds'],mcp=snapshot?.['mcp.state'];
-  if(feeds?.quality!=='VALID'||feeds.value?.failed===true||
-     ![feeds.value?.FMC1?.feed,feeds.value?.FMC2?.feed].includes('PRESENT'))return;
+  if(feeds?.quality!=='VALID'||!root.B737TrainingRadioPositionV1.canUseFmcRadioPower(feeds.value))return;
   // Do not retune a receiver being used for VOR/LOC or APP guidance.
   if(mcp?.quality!=='VALID'||mcp.value?.powered!==true)return;
   const m=mcp.value,isGuidance=v=>['VOR_LOC','VOR/LOC','LOC','APP'].includes(v);
@@ -105,14 +104,19 @@
     radialTrueDeg:GEO.ground(vor,aircraft).bearingTrue,radioSampleMs,
     toFrom:calculated.toFrom,deviationDots:calculated.deviationDots,
     trainingOnly:true,source:calculated.source}:null;
-   const ilsData=ilsValid?{
+   // The existing manual receiver presentation may use reference artwork geometry.
+   // FMC LOC correction has an independent, surveyed antenna and only scenario truth
+   // may synthesize its signal; never synthesize an update from the IRS being corrected.
+   const loc=aircraft.source==='FLIGHT_SCENARIO'&&ils?
+    root.B737TrainingRadioPositionV1?.locObservation(aircraft,ils):null;
+   const ilsData=(ilsValid||loc)?{
     stationIdent:ils.ident,stationLat:ils.lat,stationLon:ils.lon,
-    tunedFrequencyMHz:ils.freqKhz/1000,localizerDots:calculated.localizerDots,
-    glideslopeDots:calculated.glideslopeDots,frontCourse:true,
+    tunedFrequencyMHz:ils.freqKhz/1000,localizerDots:calculated?.localizerDots??null,
+    glideslopeDots:calculated?.glideslopeDots??null,frontCourse:ilsValid,
     courseTrueDeg:ils.courseTrueDeg,courseMagDeg:ils.courseMagDeg??null,
     glideDeg:ils.glideDeg,tchFt:ils.tchFt??50,runway:ils.runway,
-    trainingOnly:true,positionQuality:calculated.positionQuality,
-    source:calculated.source}:null;
+    trainingOnly:true,positionQuality:calculated?.positionQuality??null,radioSampleMs,
+    qualifiedTrainingLocalizer:loc,source:calculated?.source??ils.source}:null;
    const dmeData=(vorValid||ilsValid)?{
     stationIdent:source.ident,stationLat:source.lat,stationLon:source.lon,
     distanceNm:calculated.distanceNm,tunedFrequencyMHz:source.freqKhz/1000,

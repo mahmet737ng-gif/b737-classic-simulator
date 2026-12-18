@@ -4,7 +4,7 @@
 (function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.B737AvionicsFmcComputerV1=api;})(typeof globalThis!=='undefined'?globalThis:null,function(){
  'use strict';
  const INPUTS=Object.freeze(['electrical.buses','electrical.fmcFeeds','irs.left','irs.right','airdata.adc1','airdata.adc2',
-  'navigation.gps1','navigation.gps2','navigation.vor1','navigation.vor2','navigation.dme1','navigation.dme2',
+  'navigation.gps1','navigation.gps2','navigation.vor1','navigation.vor2','navigation.dme1','navigation.dme2','navigation.ils1','navigation.ils2',
   'fuel.quantity','fuel.pumps','flightcontext.state','apu.state','hydraulics.state',
   'propulsion.engine1','propulsion.engine2','pneumatics.state','antiice.state',
   'aircraft.airground','environment.tat','clock.utc','crew.flightplan','aircraft.profile',
@@ -77,7 +77,7 @@
    (x.value.mode===undefined||x.value.mode==='NAV')&&(x.value.phase===undefined||x.value.phase==='NAV_READY')&&x.value.powered!==false)||null;
   const adc=pick(['airdata.adc1','airdata.adc2']);
   const fuel=inputs['fuel.quantity'],plan=inputs['crew.flightplan'],feeds=inputs['electrical.fmcFeeds'];
-  const radioCandidates=['navigation.dme1','navigation.dme2','navigation.vor1','navigation.vor2'].filter(t=>valid(inputs[t]));
+  const radioCandidates=['navigation.dme1','navigation.dme2','navigation.vor1','navigation.vor2','navigation.ils1','navigation.ils2'].filter(t=>valid(inputs[t]));
   const gpsFix=gps&&coord(gps.value)&&gps.value.fixValid===true;
   const irsFix=irs&&coord(irs.value)&&irs.value.positionValid===true;
   const fix=gpsFix?gps:irsFix?irs:null;
@@ -90,7 +90,7 @@
    if(!/^[A-Z0-9]{1,5}$/.test(v?.stationIdent??'')||!Number.isFinite(v?.tunedFrequencyMHz)||selected?.activeFrequencyKhz!==Math.round(v.tunedFrequencyMHz*1000))return null;
    return {quality:'VALID',ident:v.stationIdent,frequencyMHz:v.tunedFrequencyMHz,tuning:selected?.mode==='auto'?'A':'M',usedForPosition:false};
   };
-  data.radioUpdate={left:tuned(1),right:tuned(2),availableCandidates:radioCandidates,fixComputed:false,
+  data.radioUpdate={left:tuned(1),right:tuned(2),availableCandidates:radioCandidates,fixComputed:false,positionApplied:false,
     reason:'RADIO_FIX_REQUIRES_VALIDATED_NAVAID_GEOMETRY_AND_TUNING'};
   if(!fix)issues.push('POSITION_SOURCE_MISSING');
   data.airData=adc?{source:adc.topic,pressureAltitudeFt:adc.value.pressureAltitudeFt??null,
@@ -117,7 +117,7 @@
   const powerReady=provenPower&&fmcFeed?.failed!==true;
   if(!powerReady)issues.push('FMC_EQUIPMENT_FEED_NOT_PROVEN_PRESENT');
   const radioSolver=globalThis.B737TrainingRadioPositionV1,stations=globalThis.B737IranRadioNavaidsV1?.STATIONS;
-  if(powerReady&&radioSolver&&stations){
+  if(operational&&radioSolver?.canUseFmcRadioPower(fmcFeed)&&stations){
    const controls=['CAPT','FO'].map(s=>globalThis.B737UnifiedVHFNavControlsV1?.getState?.(s));
    const radio=radioSolver.solve({records:inputs,controls,stations,anchor:irsFix?irs.value:gpsFix?gps.value:null,
     altitudeFt:adc?.value?.pressureAltitudeFt??null,now:Date.now()});
@@ -128,7 +128,17 @@
     const recv=data.radioUpdate[side]??tuned(i+1);
     data.radioUpdate[side]=recv?{...recv,usedForPosition:!!(applied&&radio.channels.includes(i))}:null;
    }
-   if(applied)data.position={latitudeDeg:radio.fix.lat,longitudeDeg:radio.fix.lon,source:'TRAINING_RADIO',
+   const loc=!gpsFix&&irsFix?radioSolver.locCorrection({records:inputs,controls,anchor:irs.value,now:Date.now()}):null;
+   if(loc){
+    const side=loc.channel===0?'left':'right';
+    data.radioUpdate={...data.radioUpdate,positionApplied:true,fixComputed:false,method:'LOC_CROSS_COURSE',
+     fix:null,channels:[loc.channel],localizer:loc,reason:'TRAINING_LOC_CROSS_COURSE_ONLY'};
+    for(const s of ['left','right'])if(data.radioUpdate[s])data.radioUpdate[s].usedForPosition=false;
+    data.radioUpdate[side]={quality:'VALID',ident:loc.ident,frequencyMHz:loc.frequencyMHz,
+     tuning:'M',mode:'LOC',usedForPosition:true};
+    data.position={latitudeDeg:loc.position.lat,longitudeDeg:loc.position.lon,source:'TRAINING_IRS_LOC',
+     origin:'TRAINING_SCENARIO',quality:'VALID',method:'LOC_CROSS_COURSE'};
+   }else if(applied)data.position={latitudeDeg:radio.fix.lat,longitudeDeg:radio.fix.lon,source:'TRAINING_RADIO',
     origin:'TRAINING_SCENARIO',quality:'VALID',method:radio.method};
   }
   const route=valid(plan)?plan.value:{};

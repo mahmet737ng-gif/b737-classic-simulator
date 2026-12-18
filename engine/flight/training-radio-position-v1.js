@@ -13,6 +13,47 @@
  const fromVector=v=>({lat:Math.atan2(v[2],Math.hypot(v[0],v[1]))/rad,lon:Math.atan2(v[1],v[0])/rad});
  const tangent=(a,b)=>{const l=a.lat*rad,L=a.lon*rad,k=b*rad;return [-Math.sin(l)*Math.cos(L)*Math.cos(k)-Math.sin(L)*Math.sin(k),-Math.sin(l)*Math.sin(L)*Math.cos(k)+Math.cos(L)*Math.sin(k),Math.cos(l)*Math.cos(k)];};
  const earthNm=3440.065;
+ // Iran AIM AD 2 OIMM IAC 1-1 (WEF 27 NOV 25), ILS Z or LOC Z RWY 31R:
+ // IMSD 109.90, 309°M final and VAR 4°E, independently checked on the chart.
+ // Owner-approved 2611 NavAID.txt type ILS, not the separate ILSD antenna.
+ // https://ais.airport.ir/documents/452631/186839618/AD%2B2%2BOIMM%2BIAC%2B1-1.pdf
+ const locSite=Object.freeze({ident:'IMSD',airport:'OIMM',runway:'31R',freqKhz:109900,
+  lat:36.250167,lon:59.623250,courseMagDeg:309,courseTrueDeg:313});
+ const locFrame=()=>{const A=toVector(locSite),U=tangent(locSite,locSite.courseTrueDeg+180);return [A,U,vx(A,U)];};
+ function locObservation(aircraft,station){
+  if(!valid(aircraft)||station?.ident!==locSite.ident||station.airport!==locSite.airport||
+     station.runway!==locSite.runway||station.freqKhz!==locSite.freqKhz)return null;
+  const [A,U,S]=locFrame(),P=toVector(aircraft),front=scalar(P,U);
+  const off=Math.atan2(scalar(P,S),front)/rad;
+  const range=Math.atan2(Math.hypot(scalar(P,U),scalar(P,S)),scalar(P,A))*earthNm;
+  if(front<=0||Math.abs(off)>3||range<1||range>18)return null;
+  return {ident:locSite.ident,frequencyKhz:locSite.freqKhz,crossNm:Math.asin(scalar(P,S))*earthNm};
+ }
+ function locCorrection({records,controls,anchor,now=Date.now()}){
+  const g=records['aircraft.airground'],m=records['mcp.state'],mc=m?.value;
+  if(!valid(anchor)||g?.quality!=='VALID'||g.value?.onGround!==false||
+     m?.quality!=='VALID'||mc?.powered!==true)return null;
+  const captured=['APP','LOC','VOR_LOC','VOR/LOC'].some(x=>x===mc.capture?.roll||x===mc.lateralMode);
+  const approach=[mc.armed?.pitch,mc.capture?.pitch,mc.verticalMode].some(v=>['GS','G/S','GLIDESLOPE','APP'].includes(v))||
+   mc.pending?.approach===true||mc.lateralMode==='APP';
+  if(!captured||!approach)return null;
+  const [A,U,S]=locFrame(),P=toVector(anchor),along=Math.atan2(scalar(P,U),scalar(P,A)),cross0=Math.asin(scalar(P,S))*earthNm;
+  if(along*earthNm<1||along*earthNm>18)return null;
+  for(let i=0;i<2;i++){
+   const ctl=controls[i],rec=records['navigation.ils'+(i+1)],v=rec?.value,c=v?.qualifiedTrainingLocalizer;
+   const course=i===0?mc.courseL:mc.courseR,age=now-v?.radioSampleMs;
+   if(ctl?.mode!=='manual'||ctl.activeFrequencyKhz!==locSite.freqKhz||course!==locSite.courseMagDeg||
+      (i===1&&mc.course2Powered!==true)||rec?.quality!=='VALID'||rec.origin!=='TRAINING_SCENARIO'||
+      v.trainingOnly!==true||!finite(age)||age<0||age>2500||
+      c?.ident!==locSite.ident||c.frequencyKhz!==locSite.freqKhz||
+      !finite(c.crossNm)||Math.abs(c.crossNm)>1||Math.abs(c.crossNm-cross0)>2)continue;
+   const cross=c.crossNm/earthNm,C=Math.cos(cross),D=Math.sin(cross);
+   const p=fromVector(A.map((x,j)=>C*(x*Math.cos(along)+U[j]*Math.sin(along))+D*S[j]));
+   return {position:p,channel:i,ident:locSite.ident,frequencyMHz:locSite.freqKhz/1000,
+    alongTrackAdjusted:false,crossTrackCorrectionNm:c.crossNm-cross0};
+  }
+  return null;
+ }
  const subtract=(a,b)=>[a[0]-b[0],a[1]-b[1]];
  const distance=(a,b)=>Math.hypot(...subtract(a,b));
  function projection(origin){const byLon=nmPerDegree*Math.cos(origin.lat*rad);
@@ -29,6 +70,14 @@
  function angle(quo,a,b){
   const u=subtract(a,quo),v=subtract(b,quo),norm=Math.hypot(...u)*Math.hypot(...v);
   return norm>0?Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/norm)))/rad:NaN;
+ }
+ // Trainer supply is not proof of an individual physical feed. Explicit dual
+ // absence and FMC failure always preempt modeled aggregate availability.
+ function canUseFmcRadioPower(feed){
+  if(!feed||feed.failed===true)return false;
+  const states=[feed.FMC1?.feed??'UNKNOWN',feed.FMC2?.feed??'UNKNOWN'];
+  if(states.includes('PRESENT'))return true;
+  return states.includes('UNKNOWN')&&(feed.trainingEfisSupply===true||feed.modeledSupply===true);
  }
  const safeAngle=a=>a>=30&&a<=150;
  // Nearest qualified pair by combined slant-range proxy, not simply two nearest.
@@ -90,7 +139,7 @@
    }
   }
   // The collocated frequency/station range and true outbound radial define one point.
-  for(const a of d)for(const b of v)if(a.i===b.i&&a.s===b.s&&coh(a,b)){
+  for(const a of d)for(const b of v)if(a.i===b.i&&a.s===b.s&&coh(a,b)&&a.v.distanceNm<=25){
    const r=inner(a)/earthNm,U=tangent(a.s,b.v.radialTrueDeg),A=toVector(a.s),xy=p.xy(fromVector(A.map((v,i)=>v*Math.cos(r)+U[i]*Math.sin(r))));
    if(okay(xy,[a]))return result(xy,'VOR/DME',[a],null);
   }
@@ -104,5 +153,5 @@
   }
   return {...base,reason:'NO_QUALIFIED_AUTO_RADIO_PAIR_OR_GEOMETRY'};
  }
- return Object.freeze({select,solve,eligible});
+ return Object.freeze({select,solve,eligible,canUseFmcRadioPower,locObservation,locCorrection});
 });
