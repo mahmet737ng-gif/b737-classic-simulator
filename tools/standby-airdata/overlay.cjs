@@ -7,6 +7,10 @@ function install({bytes,root}){
  if(src.split('</head>').length!==2||src.includes(tag))throw Error('Standby airdata Pages entry marker changed');
  const source=fs.readFileSync(path.join(root,modulePath));
  bytes.set(modulePath,source);
+ for(const name of ["face","needle","baro-knob","alt-stripes","ias-stripes"]){
+  const file=prefix+"instrument-lab/standby/"+name+".png";
+  bytes.set(file,fs.readFileSync(path.join(root,file)));
+ }
  bytes.set(entry,Buffer.from(src.replace('</head>',tag+'</head>')));
 }
 module.exports={install,tag,modulePath};

@@ -5,7 +5,7 @@
 'use strict';
 const STD=1013.25,MIN=800,MAX=1100,H=145442.16,P=5.2558797,T=36089.24,K=20805.7;
 const PRESS=STD*(1-T/H)**P,INHG=33.8638866667;
-const SITE=Object.freeze({sw:3942,sh:3591,x:3451,y:670,width:540,height:546,knob:[3459,1151,86,86]});
+const SITE=Object.freeze({sw:3942,sh:3591,x:3451,y:670,width:505,height:546,knob:[3459,1151,86,86]});
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x)),ok=Number.isFinite;
 function dialRect({x=0,y=0,width,height},rect=[SITE.x,SITE.y,SITE.width,SITE.height]){
  const [a,b,c,d]=rect;return {x:x+width*a/SITE.sw,y:y+height*b/SITE.sh,width:width*c/SITE.sw,height:height*d/SITE.sh};
@@ -34,70 +34,69 @@ function view(data,qnh){
 if(typeof module==='object'&&module.exports){module.exports={STD,MIN,MAX,SITE,dialRect,indicated,input,view};return;}
 const d=w.document,s={qnh:STD,latest:null,display:null,bench:null,lastSmooth:-Infinity};
 let glass,knob,home,parent,queued=0,repaint=false,previous='';
+// The instrument-lab has the calibrated Classic standby photograph and
+// separate spindle, pressure knob, flags and tape sprites. Mount its glass
+// inside the original Captain-panel bezel, not over the cabinet hardware.
+const artwork=new URL('./instrument-lab/standby/',d.currentScript.src);
+const asset=name=>new URL(name+'.png',artwork).href;
 const face=(tag,attrs='',body='')=>'<'+tag+' '+attrs+'>'+body+'</'+tag+'>';
+const photo=(name,x,y,width,height,cls='')=>'<image class="'+cls+'" href="'+asset(name)+'" x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'"/>';
 const tick=(x,y,x2,y2,stroke)=>'<path d="M'+x+' '+y+'L'+x2+' '+y2+'" stroke-width="'+stroke+'"/>';
-const polar=(a,r)=>[120+Math.sin(a*Math.PI/180)*r,82-Math.cos(a*Math.PI/180)*r];
-const altMarks=Array.from({length:50},(_,i)=>{
- const a=i*7.2,major=i%5===0,outer=polar(a,61),inner=polar(a,major?54:57),p=polar(a,52);
- return tick(...outer,...inner,major?1.85:1.04)+(major?face('text','x="'+p[0]+'" y="'+(p[1]+4)+'" class="sbpa-figure"',String(i/5)):'');
-}).join('');
-const speeds=Array.from({length:44},(_,i)=>i*10).filter(n=>n===0||n>=40);
-function tapeX(n){return n<=40?n*1.35:54+(n-40)*2.12;}
+const speeds=[0,...Array.from({length:40},(_,i)=>60+i*10)];
+function tapeX(n){return n<=60?n*68/60:68+(n-60)*4.2;}
 const ticks=speeds.map(n=>{
- const x=tapeX(n),major=n%20===0;
- return tick(x,major?31:37,x,43,major?1.8:1.2)+(major?face('text','x="'+x+'" y="25" class="sbpa-speed-number"',String(n)):'');
+ const x=tapeX(n),major=n<=220?n%20===0:n===250||n%50===0;
+ return tick(x,major?54:78,x,106,major?5:3)+
+ (major?face('text','x="'+x+'" y="46" class="sbpa-speed-number"',String(n)):'');
 }).join('');
-const digits=Array.from({length:5},(_,i)=>{
- const x=87+i*16.5;
- return '<clipPath id="sbpaCol'+i+'"><rect x="'+(x-8)+'" y="46" width="16" height="23"/></clipPath>'+
- '<g clip-path="url(#sbpaCol'+i+')"><g data-sbpa-drum="'+i+'">'+[-1,0,1].map(n=>face('text','x="'+x+'" y="'+(63+n*20)+'" class="sbpa-digit"','0')).join('')+'</g></g>';
+const digits=[379,446,504,547,589].map((x,i)=>{
+ const y=i===1?258:288, height=i===1?116:57, step=i===1?70:57;
+ return '<clipPath id="sbpaCol'+i+'"><rect x="'+(x-22)+'" y="'+y+'" width="44" height="'+height+'"/></clipPath>'+
+ '<g clip-path="url(#sbpaCol'+i+')"><g data-sbpa-drum="'+i+'" data-step="'+step+'">'+
+ [-1,0,1].map(n=>face('text','x="'+x+'" y="'+(336+n*step)+'" class="sbpa-digit"','0')).join('')+'</g></g>';
 }).join('');
 function svg(){
- return '<svg viewBox="0 0 240 240" aria-hidden="true"><defs>'+
- '<radialGradient id="sbpaGlow" cx=".49" cy=".29" r=".75"><stop stop-color="#343331"/><stop offset="1" stop-color="#141414"/></radialGradient>'+
- '<linearGradient id="sbpaInset" x2="0" y2="1"><stop stop-color="#090909"/><stop offset="1" stop-color="#202223"/></linearGradient>'+
- '<clipPath id="sbpaGlass"><ellipse cx="120" cy="120" rx="119" ry="118"/></clipPath>'+
- '<clipPath id="sbpaTape"><rect x="61" y="159" width="119" height="48" rx="1"/></clipPath>'+
- '<linearGradient id="sbpaTapeFade"><stop stop-color="#000"/><stop offset=".14" stop-color="#fff"/><stop offset=".86" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>'+
- '<mask id="sbpaTapeFadeMask" maskUnits="userSpaceOnUse" x="61" y="157" width="119" height="51"><rect x="61" y="157" width="119" height="51" fill="url(#sbpaTapeFade)"/></mask>'+
- '<pattern id="sbpaStripes" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(33)"><rect width="2.25" height="5" fill="#ddd8bd"/></pattern>'+
- '</defs><g clip-path="url(#sbpaGlass)"><ellipse cx="120" cy="120" rx="120" ry="120" fill="url(#sbpaGlow)" stroke="#0f1010" stroke-width="4"/>'+
- '<g class="sbpa-scale">'+altMarks+'</g>'+
- '<path d="M116 37h8l-4 6z" fill="#eee9d9"/>'+
- '<text x="120" y="105" class="sbpa-alt">ALT</text><text x="120" y="116" class="sbpa-small">100 FEET</text>'+
- '<path d="M74 46h24v-3h14v3h54v23h-54v3H98v-3H74z" fill="url(#sbpaInset)" stroke="#e4dfcb" stroke-width="1.25"/>'+
- digits+'<rect class="sbpa-stripe" x="76" y="48" width="17" height="19" fill="url(#sbpaStripes)"/>'+
- '<text class="sbpa-neg" x="83" y="61">NEG</text><text class="sbpa-unknown" x="120" y="62">–––––</text>'+
- '<g class="sbpa-needle"><path d="M120 18l3.25 14-1.6 67H118.4l-1.65-67Z" fill="#eeecdc" stroke="#1b1915" stroke-width=".8"/><circle cx="120" cy="82" r="6.3" fill="#403931" stroke="#1a1918" stroke-width="1.1"/><circle cx="120" cy="82" r="2.4" fill="#8b887b"/></g>'+
- '<text x="44" y="114" class="sbpa-small">MB</text><text x="196" y="114" class="sbpa-small">IN HG</text>'+
- '<rect x="24" y="118" width="40" height="19" rx="1.2" fill="url(#sbpaInset)" stroke="#bdbbad" stroke-width=".8"/>'+
- '<rect x="176" y="118" width="40" height="19" rx="1.2" fill="url(#sbpaInset)" stroke="#bdbbad" stroke-width=".8"/>'+
- '<text x="44" y="132" class="sbpa-pressure sbpa-mb">1013</text><text x="196" y="132" class="sbpa-pressure sbpa-in">29.92</text>'+
- '<path d="M25 151h190" stroke="#e9e3cb" stroke-width="1.65"/>'+
- '<rect x="60" y="158" width="120" height="50" rx="1.5" fill="url(#sbpaInset)" stroke="#6b685e" stroke-width="1.25"/>'+
- '<g clip-path="url(#sbpaTape)"><g mask="url(#sbpaTapeFadeMask)"><g class="sbpa-ticks sbpa-scale">'+ticks+'</g></g><text class="sbpa-s-unknown" x="120" y="188">---</text></g>'+
- '<path d="M120 204l-5 15h10Z" fill="#f3eddb"/><text x="89" y="223" class="sbpa-alt">IAS</text><text x="152" y="223" class="sbpa-small">KNOTS</text>'+
+ return '<svg viewBox="77 66 921 920" preserveAspectRatio="none" aria-hidden="true"><defs>'+
+ '<clipPath id="sbpaGlass"><ellipse cx="527" cy="521" rx="450" ry="454"/></clipPath>'+
+ '<clipPath id="sbpaTape"><rect x="295" y="735" width="438" height="106"/></clipPath>'+
+ '<linearGradient id="sbpaDrumWell" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#111212"/><stop offset=".38" stop-color="#292927"/><stop offset=".73" stop-color="#252524"/><stop offset="1" stop-color="#111212"/></linearGradient>'+
+ '<linearGradient id="sbpaSteelSide"><stop stop-color="#000" stop-opacity=".58"/><stop offset=".10" stop-color="#000" stop-opacity=".1"/><stop offset=".9" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".58"/></linearGradient>'+
+ '<radialGradient id="sbpaGlassTone" cx=".28" cy=".18" r=".83"><stop stop-color="#b2b9bc" stop-opacity=".12"/><stop offset=".62" stop-color="#9d8e7a" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient>'+
+ '</defs><g clip-path="url(#sbpaGlass)">'+
+ photo('face',0,0,1081,1067,'sbpa-stock-face')+
+ // This is the one worn/absent legend on the repo-native photo.
+ '<text x="321" y="315" class="sbpa-figure">8</text>'+
+ '<path d="M356 287h62v-25h59v25h129v60H477v25h-59v-25h-62z" fill="url(#sbpaDrumWell)"/>'+
+ digits+photo('alt-stripes',357,289,49,53,'sbpa-stripe')+
+ '<text class="sbpa-neg" x="380" y="327">NEG</text><text class="sbpa-unknown" x="482" y="328">––––</text>'+
+ '<g class="sbpa-needle">'+photo('needle',475,166,56,360)+'</g>'+
+ '<rect x="170" y="527" width="139" height="54" fill="url(#sbpaDrumWell)"/>'+
+ '<rect x="725" y="527" width="146" height="54" fill="url(#sbpaDrumWell)"/>'+
+ '<text x="240" y="567" class="sbpa-pressure sbpa-mb">1013</text><text x="799" y="567" class="sbpa-pressure sbpa-in">2992</text>'+
+ '<g clip-path="url(#sbpaTape)"><rect x="295" y="735" width="438" height="106" fill="url(#sbpaDrumWell)"/>'+
+ '<g class="sbpa-ticks sbpa-scale">'+photo('ias-stripes',-68,7,69,97)+ticks+'</g><text class="sbpa-s-unknown" x="518" y="809">–––</text>'+
+ '<rect x="295" y="735" width="438" height="106" fill="url(#sbpaSteelSide)"/></g>'+
+ '<ellipse cx="527" cy="521" rx="439" ry="446" fill="url(#sbpaGlassTone)"/>'+
  '</g></svg>';
 }
 const css=`
 #region-main .sbpa-face{position:absolute;box-sizing:border-box;pointer-events:none;z-index:5}
 .sbpa-face svg{width:100%;height:100%;display:block;overflow:hidden}
-.sbpa-scale{fill:none;stroke:#e6e3d6;stroke-linecap:round}
-.sbpa-face text{font-family:Arial,sans-serif;stroke:none;fill:#f4f0e2;text-anchor:middle;font-weight:650}
-.sbpa-face .sbpa-figure,.sbpa-alt{font-size:12px}
-.sbpa-pressure,.sbpa-digit,.sbpa-speed-number{font-variant-numeric:tabular-nums;font-size:13px;font-weight:700}
-.sbpa-digit{font-size:15px}
-.sbpa-small{font-size:7.5px;letter-spacing:.35px}
-.sbpa-face .sbpa-neg{fill:#fc645b;font-size:7px;visibility:hidden}
-.sbpa-unknown,.sbpa-s-unknown{font-size:12px;visibility:hidden}
+.sbpa-scale{fill:none;stroke:#e1e1dc;stroke-linecap:butt}
+.sbpa-face text{font-family:"Arial Narrow",Arial,sans-serif;stroke:none;fill:#dcdcd5;text-anchor:middle;font-weight:600}
+.sbpa-figure{font-style:italic;font-size:48px}
+.sbpa-pressure,.sbpa-digit,.sbpa-speed-number{font-variant-numeric:tabular-nums;font-size:43px;letter-spacing:1.6px}
+.sbpa-speed-number{font-size:41px;font-weight:500;letter-spacing:1px}
+.sbpa-digit{font-size:52px;font-weight:550;letter-spacing:0}
+.sbpa-face .sbpa-neg{fill:#e36455;font-size:22px;visibility:hidden}
+.sbpa-unknown,.sbpa-s-unknown{font-size:42px;visibility:hidden}
 .sbpa-face[data-alt-valid="false"] :is([data-sbpa-drum],.sbpa-needle,.sbpa-stripe){visibility:hidden}
 .sbpa-face[data-alt-valid="false"] .sbpa-unknown,.sbpa-face[data-ias-valid="false"] .sbpa-s-unknown{visibility:visible}
 .sbpa-face[data-ias-valid="false"] .sbpa-ticks{visibility:hidden}
 .sbpa-face[data-stripes="false"] .sbpa-stripe{visibility:hidden}
 .sbpa-face[data-negative="true"] .sbpa-neg{visibility:visible}
-#region-main .sbpa-knob{position:absolute;z-index:6;border:0;border-radius:50%;overflow:hidden;touch-action:none;cursor:grab;
- padding:0;background:radial-gradient(circle at 34% 26%,#76716a 0 10%,#3f3c37 28%,#2b2a28 58%,#1d1b19 88%);box-shadow:0 1px 2px #1a1713a0,inset 0 0 0 1px #34312c}
-.sbpa-knob:after{content:'';position:absolute;left:48%;top:7%;width:7%;height:24%;background:#c9c4a4b8;border-radius:1px;transform-origin:50% 179%;transform:rotate(var(--sbpa-turn,0deg))}
+#region-main .sbpa-knob{position:absolute;z-index:6;border:0;border-radius:50%;touch-action:none;cursor:grab;
+ padding:0;background:transparent center/contain no-repeat;transform:rotate(var(--sbpa-turn,0deg));filter:drop-shadow(0 .6px .6px #050403ab)}
 .sbpa-knob:active{cursor:grabbing!important}.sbpa-knob:focus-visible{outline:2px solid #e8ba6e}
 .pan-mode #region-main .sbpa-knob,.reference-mode #region-main .sbpa-knob{pointer-events:none}
 .reference-mode .sbpa-face,.reference-mode .sbpa-knob{display:none}`;
@@ -112,11 +111,11 @@ function paint(){
  glass.dataset.source=m.source;
  glass.setAttribute('aria-label','Standby altimeter and airspeed; '+(m.altitudeFt===null?'altitude unavailable':Math.round(m.altitudeFt)+' feet')+
   ', '+(m.iasKt===null?'airspeed unavailable':Math.round(m.iasKt)+' knots')+', '+m.mb+' hectopascals, '+m.inHg+' inches mercury');
- glass.querySelector('.sbpa-mb').textContent=m.mb;glass.querySelector('.sbpa-in').textContent=m.inHg;
+ glass.querySelector('.sbpa-mb').textContent=m.mb;glass.querySelector('.sbpa-in').textContent=m.inHg.replace('.','');
  knob.style.setProperty('--sbpa-turn',((m.qnh-STD)*11%360)+'deg');
  knob.setAttribute('aria-valuenow',m.mb);knob.setAttribute('aria-valuetext',m.mb+' hPa / '+m.inHg+' inHg');
  if(m.pointer!==null){
-  glass.querySelector('.sbpa-needle').setAttribute('transform','rotate('+m.pointer+' 120 82)');
+  glass.querySelector('.sbpa-needle').setAttribute('transform','rotate('+m.pointer+' 503 381)');
   const drums=glass.querySelectorAll('[data-sbpa-drum]'),value=Math.abs(m.altitudeFt);
   const frames=w.B737MechanicalNumberWheelsV1?.framesTwenty?.(value,5);
   for(const [i,node] of drums.entries()){
@@ -124,10 +123,10 @@ function paint(){
    let glyphs=f?[f.next,f.digit,f.previous]:[0,String(Math.floor(value/20)*20).padStart(5,'0')[i],0];
    if(i===0&&(m.stripe||m.negative))glyphs=['','',''];
    for(const [j,glyph] of [...node.children].entries()){const t=String(glyphs[j]);if(glyph.textContent!==t)glyph.textContent=t;}
-   node.setAttribute('transform','translate(0 '+((f?.fraction??0)*20)+')');
+   node.setAttribute('transform','translate(0 '+((f?.fraction??0)*Number(node.dataset.step))+')');
   }
  }
- if(m.iasKt!==null)glass.querySelector('.sbpa-ticks').setAttribute('transform','translate('+(120-tapeX(m.iasKt))+' 163)');
+ if(m.iasKt!==null)glass.querySelector('.sbpa-ticks').setAttribute('transform','translate('+(518-tapeX(m.iasKt))+' 735)');
 }
 function schedule(){if(!queued)queued=w.requestAnimationFrame(paint);}
 function setQnh(n){
@@ -143,7 +142,7 @@ function mount(){
  if(!glass?.isConnected||glass.parentNode!==parent){
   glass?.remove();knob?.remove();glass=d.createElement('div');glass.className='sbpa-face';glass.dataset.standbyAirdata='combined';
   glass.setAttribute('role','img');glass.innerHTML=svg();
-  knob=d.createElement('button');knob.type='button';knob.className='sbpa-knob';knob.title='Standby BARO';
+  knob=d.createElement('button');knob.type='button';knob.className='sbpa-knob';knob.title='Standby BARO';knob.style.backgroundImage='url('+JSON.stringify(asset('baro-knob'))+')';
   knob.setAttribute('role','slider');knob.setAttribute('aria-label','Standby BARO');knob.setAttribute('aria-valuemin',String(MIN));knob.setAttribute('aria-valuemax',String(MAX));
   let drag=null;
   knob.addEventListener('keydown',e=>{
