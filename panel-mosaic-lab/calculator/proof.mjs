@@ -1,5 +1,6 @@
 import {createOriginalChart} from './original-chart.mjs?v=109';
 import {signedSum} from './walkthrough.mjs?v=101';
+import {qrhTitle,landingPlate} from './qrh-titles.mjs?v=114';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
 const labels={bti:'Brake temperature indicator (index, not °C)',possible_statuses:'Printed zones',anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',kias:'Indicated airspeed (kt)',rsep:'RSEP installed',cooling_method:'Cooling readout',printed_folio:'QRH folio',brake_cooling_a:'Category A cooling time',reverse:'Reverse thrust',event:'Braking mode',category:'Brake category',status:'Cooling status',pdf_page:'PDF page',inflight_gear_down_min:'In-flight, gear down (min)',brake_two_rto:'RTO · two reversers',
  mass_kg:'Weight (kg)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',corrected_kias:'Corrected brake-on speed (kt)',oat_c:'OAT (°C)',tat_c:'TAT (°C)',temperature_c:'Temperature (°C)',isa_delta_c:'ISA deviation (°C)',reference_million_ft_lb:'Reference energy (M ft·lb / brake)',million_ft_lb:'Energy (M ft·lb / brake)',adjusted_million_ft_lb:'Adjusted energy (M ft·lb / brake)',total_million_ft_lb:'Total energy (M ft·lb / brake)',residual_million_ft_lb:'Residual energy (M ft·lb / brake)',taxi_miles:'Taxi distance (mi)',taxi_million_ft_lb:'Taxi energy (M ft·lb / brake)',n1_pct:'N1 (%)',delta_n1_pct:'N1 correction (percentage points)',base_n1_pct:'Base N1 (%)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',time_min:'Time (min)',ground_min:'Ground cooling (min)',inflight_min:'In-flight cooling (min)',delta_kg:'Weight correction (kg)',kg:'Weight (kg)',cg_mac_pct:'CG (% MAC)',headwind_kt:'Headwind (kt)',downhill_pct:'Downhill slope (%)',above_chart_speed_kt:'Above chart reference (kt)',air_nm:'Air distance (NM)',normal_limit_kg:'Normal obstacle limit (kg)',brake_reference:'Reference brake energy',pmc_obstacle:'PMC OFF obstacle table',reference:'Reference landing distance',approach_speed:'Approach speed correction',profile:'Landing profile',fuel_kg:'Adjusted fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Fuel adjustment (kg)',reference_kg:'Reference fuel (kg)',ground_nm:'Ground distance (NM)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',temperature_type:'Temperature source'};
@@ -68,14 +69,14 @@ export function renderProof(root,data,ctx,onReady){
  const {inputs,operation,variant,landing,gaPairs}=ctx;
  const mode=operation.split(':')[0];const steps=el('div',null,'p-steps');
  const pages=data.pages||[data.pdf_page].filter(Boolean);
- const header=el('header',null,'p-banner');header.append(el('span','UNIFIED  /  QRH VISUAL WALKTHROUGH','p-kicker'),el('h2',titles[mode]||'Calculation trace'),el('p',ctx.title+' · '+variant.replace('@',' / ')+' · FLYSEPEHRAN QRH Rev.06'));
- const input=el('section',null,'p-input');input.append(el('h3','Inputs'),chips({...inputs,...(landing?{profile:[landing.condition,landing.surface,landing.braking,landing.vref].join(' · ')}:{})}));
+ const header=el('header',null,'p-banner');header.append(el('span','UNIFIED  /  QRH VISUAL WALKTHROUGH','p-kicker'),el('h2',ctx.title||titles[mode]||'Calculation trace'),el('p',variant.replace('@',' / ')+' · FLYSEPEHRAN QRH Rev.06'));
+ const input=el('section',null,'p-input');input.append(el('h3','Inputs'),chips({...inputs,...(landing?{profile:landingPlate(landing,operation.split(':')[1])}:{})}));
  let index=0;
  function step(title,...content){const item=el('section',null,'p-step');const h=el('div',null,'p-step-title');h.append(el('span',String(++index),'p-index'),el('h3',title));item.append(h,...content.filter(Boolean));steps.append(item)}
  const ts=data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
  let headline={};const pre=[],post=[];if(data.proof_entry_step)pre.push(data.proof_entry_step);if(data.calculation_steps)post.push(...data.calculation_steps);
  if(landing){
-  step('Selected reference row',chips({profile:[data.condition,data.surface,data.braking,data.vref].join(' · '),pdf_page:data.pdf_page}));
+  step('Selected reference row',chips({profile:landingPlate(landing,operation.split(':')[1]),pdf_page:data.pdf_page}));
   step('Apply corrections',landingTable(landing,data,inputs));
   step('Add the distance corrections',sumRecord(data.terms_ft,data.distance_ft,'ft'),line(f(data.distance_ft)+' × 0.3048 = '+f(data.distance_m)+' m'));
   post.push({title:'Add the distance corrections',lines:[
@@ -92,7 +93,7 @@ export function renderProof(root,data,ctx,onReady){
    if(upper)pre.push({title:'Convert OAT to TAT',lines:[lower?f(lower[1])+' + (('+f(x)+' − '+f(lower[0])+') ÷ ('+f(upper[0])+' − '+f(lower[0])+')) × ('+f(upper[1])+' − '+f(lower[1])+') = '+f(data.tat_c)+' °C TAT':f(x)+' °C OAT → '+f(data.tat_c)+' °C TAT']});
    if(upper)step('Convert OAT to TAT',showLookup({name:'GA temperature conversion',axes:['oat_c'],fields:['tat_c'],node:lower?{kind:'between',axis:'oat_c',x,lo:lower[0],hi:upper[0],values:[data.tat_c],lower:{kind:'cell',coords:{oat_c:lower[0]},values:[lower[1]],page:'—'},upper:{kind:'cell',coords:{oat_c:upper[0]},values:[upper[1]],page:'—'}}:{kind:'cell',coords:{oat_c:x},values:[data.tat_c],page:'—'}}));
   }
-  for(const t of ts)step('Table · '+label(t.name),showLookup(t));
+  for(const t of ts)step(qrhTitle(t.name,variant)?.title??label(t.name),showLookup(t));
   if(mode==='n1'){
    const c=data.corrections??{};
    step('Apply corrections to base N1',chips({base_n1_pct:data.base_n1_pct,...c,schedule:data.schedule}),sumRecord({base:data.base_n1_pct,...c},data.n1_pct,'%'));

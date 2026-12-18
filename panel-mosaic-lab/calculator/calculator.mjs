@@ -9,7 +9,8 @@ import {routeFuel} from './route-fuel.mjs?v=103';
 import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
-import {renderProof} from './proof.mjs?v=112';
+import {renderProof} from './proof.mjs?v=114';
+import {qrhTitle,sections,landingGroups,landingPlate} from './qrh-titles.mjs?v=114';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
@@ -19,7 +20,6 @@ const trace={trace:true};
 const gaPairs=[[-50,-48],[-40,-38],[-30,-28],[-20,-18],[-10,-8],[0,3],[5,8],[10,13],[15,18],[20,23],[25,28],[30,33],[35,38],[40,43],[45,48],[50,53],[55,58]];
 function gaOat(t){const i=gaPairs.findIndex(p=>p[1]>=t);if(i<0||t<gaPairs[0][1])throw Error('TAT outside printed GA conversion range');if(gaPairs[i][1]===t)return gaPairs[i][0];const [a,b]=[gaPairs[i-1],gaPairs[i]];return a[0]+(t-a[1])*(b[0]-a[0])/(b[1]-a[1]);}
 const pretty=k=>titles[k]||k.replaceAll('_',' ');
-const groupTitles={normal:'Normal landing distance',all_flaps_up:'All flaps up landing',antiskid_inop:'Anti-skid inoperative',hyd_a:'Hydraulic system A loss',hyd_b:'Hydraulic system B loss',manual_reversion:'Manual reversion',jammed:'Jammed flight controls',stabilizer_trim:'Stabilizer trim inoperative',le_transit:'Leading edge flaps transit',engine_inop:'One engine inoperative',te_asym:'Trailing edge flap asymmetry',te_disagree:'Trailing edge flap disagree',te_flaps_up:'Trailing edge flaps up'};
 const element=(tag,txt,cls)=>{let e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
 function options(el,items){el.replaceChildren();for(const [v,t] of items){let o=element('option',t);o.value=v;el.append(o)}}
 const tabIds=['entry','result','path'];
@@ -139,25 +139,24 @@ if([route,cruise,uas].some(d=>d.meta.source_sha256!==base.meta.sources.QRH.sha25
 const all={...base.tables,...coolingData.tables,...drift.tables,...pmc.tables,...n1.tables,...route.tables,...cruise.tables,...uas.tables};const coreTables=Object.fromEntries(Object.entries(all).filter(([k,t])=>!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1)))));const core=createPerformance({...base,tables:coreTables});
 const variants=[...new Set(landing.rows.map(r=>r.variant))];const rawRows=new Map(landing.rows.map(r=>[r.id,r]));options($('variant'),variants.map(v=>[v,v.replace('@',' / ')]));$('variant').disabled=false;
 const catalog=[
- ...Object.entries(groupTitles).map(([id,title])=>({id:'landing:'+id,title,landing:id})),
- ...['CLB','GA','MCT_INITIAL','MCT_OEI'].map(mode=>({id:'n1:'+mode,title:({'CLB':'Max climb N1','GA':'Go-around N1','MCT_INITIAL':'MCT initial N1 (partial)','MCT_OEI':'MCT engine-out N1 (partial)'})[mode],mode})),
- {id:'brake',title:'Brake energy → adjustments → cooling (Category A)',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,{...x,cooling_method:'training'})},
- {id:'coolBti',title:'Brake cooling · Category A (indicator reading)',axes:['bti'],run:(v,x)=>readCoolingBTI(coolingData.tables,coolingData.zones,v,x.bti)},
- {id:'taxi',title:'Taxi & residual brake energy',axes:['adjusted_million_ft_lb','taxi_miles','residual_million_ft_lb'],run:(v,x)=>audit.taxiResidual(v,x)},
- {id:'drift',title:'Drift down speed / level-off altitude',axes:['start_kg','isa_delta_c'],run:(v,x)=>audit.driftDown(v,x)},
- {id:'driftRange',title:'Drift down / LRC · Fuel and time',run:(v,x)=>driftRange(core,v,x)},
- {id:'driftTime',title:'Drift down time (air distance)',axes:['air_nm'],run:(v,x)=>api.driftTime(v,x)},
- {id:'oeiCapability',title:'Engine-out · LRC altitude with anti-ice',axes:['mass_kg','isa_delta_c','anti_ice'],run:(v,x)=>oeiLrcCapability(core,v,x)},
- {id:'oeiFuel',title:'Engine-out · LRC fuel flow with APU allowance',axes:['mass_kg','alt_ft','apu_allowance'],run:(v,x)=>oeiLrcControl(core,v,x)},
- {id:'gear',title:'Gear down cruise altitude capability',axes:['mass_kg','isa_delta_c'],run:(v,x)=>audit.gearCapability(v,x)},
- ...[['gear','Gear down · Enroute fuel and time'],['diversion','Engine-out · Diversion fuel and time']].map(([mode,title])=>({id:'route:'+mode,title,axes:['ground_nm','headwind_kt','alt_ft','mass_kg'],run:(v,x)=>routeFuel(core,v,mode,x)})),
- {id:'pmcWeight',title:'PMC OFF takeoff weight correction',axes:['flaps','alt_ft','oat_c'],run:pmcWeight},
- {id:'pmcObstacle',title:'PMC OFF obstacle weight correction',axes:['flaps','alt_ft','normal_limit_kg'],run:(v,x)=>pmcObstacle(v,x,trace)},
- {id:'pmcSpeed',title:'PMC OFF speed correction (partial)',axes:['flaps','alt_ft','oat_c'],run:(v,x)=>pmcSpeed(v,x,trace)},
- {id:'maneuver',title:'Recommended maneuvering speed',axes:['flaps','mass_kg','rsep'],needsTable:'maneuver_f0_le53070',run:(v,x)=>maneuverLookup(core,v,x)},
+ ...landingGroups.map(id=>({id:'landing:'+id,landing:id})),
+ ...['CLB','GA','MCT_INITIAL','MCT_OEI'].map(mode=>({id:'n1:'+mode,mode})),
+ {id:'brake',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,{...x,cooling_method:'training'})},
+ {id:'coolBti',axes:['bti'],run:(v,x)=>readCoolingBTI(coolingData.tables,coolingData.zones,v,x.bti)},
+ {id:'taxi',axes:['adjusted_million_ft_lb','taxi_miles','residual_million_ft_lb'],run:(v,x)=>audit.taxiResidual(v,x)},
+ {id:'drift',axes:['start_kg','isa_delta_c'],run:(v,x)=>audit.driftDown(v,x)},
+ {id:'driftRange',run:(v,x)=>driftRange(core,v,x)},
+ {id:'driftTime',axes:['air_nm'],run:(v,x)=>api.driftTime(v,x)},
+ {id:'oeiCapability',axes:['mass_kg','isa_delta_c','anti_ice'],run:(v,x)=>oeiLrcCapability(core,v,x)},
+ {id:'oeiFuel',axes:['mass_kg','alt_ft','apu_allowance'],run:(v,x)=>oeiLrcControl(core,v,x)},
+ {id:'gear',axes:['mass_kg','isa_delta_c'],run:(v,x)=>audit.gearCapability(v,x)},
+ ...['gear','diversion'].map(mode=>({id:'route:'+mode,axes:['ground_nm','headwind_kt','alt_ft','mass_kg'],run:(v,x)=>routeFuel(core,v,mode,x)})),
+ {id:'pmcWeight',axes:['flaps','alt_ft','oat_c'],run:pmcWeight},
+ {id:'pmcObstacle',axes:['flaps','alt_ft','normal_limit_kg'],run:(v,x)=>pmcObstacle(v,x,trace)},
+ {id:'pmcSpeed',axes:['flaps','alt_ft','oat_c'],run:(v,x)=>pmcSpeed(v,x,trace)},
+ {id:'maneuver',axes:['flaps','mass_kg','rsep'],needsTable:'maneuver_f0_le53070',run:(v,x)=>maneuverLookup(core,v,x)},
  ];
 const rawAllowed=/^(vref_f|bleed_|drift_air_nm$|drift_fuel_only$|pmc_off_n1_|brake_reference$|brake_(none|two)_|oei_lrc|gear_cruise|gear_hold|gear_descent|gear_reference|gear_adjust|gear_air_nm$|diversion_air_nm$|diversion_reference|diversion_adjust|oei_holding_flaps_up$|uas_)/;
-const names={oei_lrc:'Engine-out · Long-range cruise control',oei_holding_flaps_up:'Engine-out · Holding, flaps up',gear_cruise:'Gear down · Cruise control',gear_hold:'Gear down · Holding, flaps up',gear_descent:'Gear down · Descent at 220 KIAS',drift_air_nm:'Drift down air distance / wind correction',drift_fuel_only:'Drift down fuel',pmc_off_n1_auto:'PMC OFF N1 · packs AUTO',pmc_off_n1_off:'PMC OFF N1 · packs OFF (partial)'};
 let active,controls={},selectedRow;
 function field(k,values,def){
  const lab=element('label',pretty(k)),e=element(values?'select':'input'),signed=!values&&signedFields.has(k);
@@ -187,11 +186,19 @@ function field(k,values,def){
  controls[k]=e;return e;
 }
 function config(){
- const v=$('variant').value, prev=$('operation').value;const entries=catalog.map(o=>v==='737-300@20000'&&o.id==='n1:MCT_OEI'?{...o,title:'MCT engine-out N1'}:o);
- for(const t of Object.values(all))if(t.variant===v&&rawAllowed.test(t.name)&&!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1))))entries.push({id:'raw:'+t.name,title:names[t.name]||pretty(t.name),axes:t.axes,table:t});
- options($('operation'),entries.map(t=>[t.id,t.title]));if(entries.some(t=>t.id===prev))$('operation').value=prev;$('operation').disabled=false;
- $('operation').onchange=()=>render(entries.find(t=>t.id===$('operation').value));render(entries.find(t=>t.id===$('operation').value));
+ const v=$('variant').value,menu=$('operation'),prev=menu.value;
+ const entries=catalog.slice();
+ for(const t of Object.values(all))if(t.variant===v&&rawAllowed.test(t.name)&&!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1))))entries.push({id:'raw:'+t.name,axes:t.axes,table:t});
+ const named=entries.map(op=>({...op,...qrhTitle(op.id,v)})).filter(op=>op.title);
+ const groups=new Map(sections.map(section=>[section,element('optgroup')]));
+ for(const [section,g] of groups)g.label=section;
+ for(const op of named.sort((a,b)=>a.rank-b.rank)){
+  const option=element('option',op.title);option.value=op.id;groups.get(op.section).append(option);
  }
+ menu.replaceChildren(...[...groups.values()].filter(g=>g.childElementCount));menu.disabled=!named.length;
+ menu.value=named.some(o=>o.id===prev)?prev:named.some(o=>o.id==='landing:normal')?'landing:normal':named[0]?.id??'';
+ menu.onchange=()=>render(named.find(t=>t.id===menu.value));render(named.find(t=>t.id===menu.value));
+}
 function render(op){clearResult();active=op;controls={};selectedRow=null;$('fields').replaceChildren();$('note').textContent='';$('calculate').disabled=!!op.blocked;if(op.blocked){$('note').textContent=op.blocked;return}
  const v=$('variant').value;
  if(op.needsTable&&!Object.hasOwn(coreTables,v+'/'+op.needsTable)){
@@ -199,7 +206,7 @@ function render(op){clearResult();active=op;controls={};selectedRow=null;$('fiel
   $('calculate').disabled=true;return;
  }
  if(op.landing){const rows=api.reviewedLandingRows({variant:v,group:op.landing});if(!rows.length){$('note').textContent='No printed table for this variant.';$('calculate').disabled=true;return}
- const sel=field('landing_row',rows.map(r=>[r.id,r.condition+' · '+r.surface+' · '+r.braking+' · PDF '+r.pdf_page]));sel.parentNode.className='full';
+ const sel=field('landing_row',rows.map(r=>[r.id,landingPlate(r,op.landing)]));sel.parentNode.className='full';
  function rowFields(){while($('fields').children.length>1)$('fields').lastChild.remove();controls={landing_row:sel};const r=rawRows.get(sel.value);selectedRow=r;for(const [k,d] of Object.entries({mass_kg:r.ref_mass_kg,alt_ft:0,headwind_kt:0,downhill_pct:0,above_chart_speed_kt:0}))field(k,null,d);if(r.chart_type==='detailed'){field('isa_delta_c',null,0);field('reversers',r.engine_out?[0,1]:[0,1,2],r.engine_out?1:2)}if(r.condition.startsWith('normal_f'))field('manual_speedbrakes',[[false,'No'],[true,'Yes']],false);$('note').textContent='Reference speed '+r.vref+' · PDF page '+r.pdf_page+(r.chart_type==='compact'?' · chart does not publish separate temperature/reverse corrections.':'');}
  sel.onchange=()=>{rowFields();invalidate()};rowFields();return}
  if(op.mode){field('alt_ft',null,0);if(op.mode==='GA'){field('temperature_type',['OAT','TAT'],'OAT');field('temperature_c',null,15);}else field('tat_c',null,15);if(op.mode==='MCT_OEI')field('kias',null,240);field('engines',op.mode.startsWith('MCT')?[1]:op.mode==='CLB'?[2]:[2,1]);field('packs',op.mode.startsWith('MCT')?['AUTO']:['AUTO','OFF','HIGH']);field('engine_ai',[[false,'Off'],[true,'On']]);field('wing_ai',[[false,'Off'],[true,'On']]);return}
