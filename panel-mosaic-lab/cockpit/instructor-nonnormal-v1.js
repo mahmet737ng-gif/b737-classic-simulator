@@ -220,8 +220,7 @@
   root.B737UnifiedCabinNeedles?.setMeasuredReadings?.({
    cabinAltitudeFt:p.cabinAltitudeFt,differentialPsid:p.differentialPsid,
    cabinRateFtMin:p.cabinRateFtMin},system);
-  const angle=clamp(Math.round(p.cabinRateFtMin/40),-145,145);
-  root.B737UnifiedCabinRateNeedle?.setOffset?.(angle);
+  root.B737UnifiedCabinRateNeedle?.setMeasuredRate?.(p.cabinRateFtMin);
   announce('b737:instructor-cabin-pressure',{...p,source:'INSTRUCTOR_EDUCATIONAL_PLANT',
    cabinAltitudeWarning:p.cabinAltitudeFt>=10000,manualRecoveryAvailable:p.severity==='controlled'});
   const n=$('instructorCabinReadings');

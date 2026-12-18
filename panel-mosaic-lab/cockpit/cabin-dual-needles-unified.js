@@ -108,7 +108,7 @@
   physicalOutput.style.direction='ltr';physicalOutput.style.textAlign='left';
   physicalOutput.textContent='CAB ALT: waiting for cabin physical state...';
   section.append(physicalOutput);
-  if(physical)setMeasuredReadings(physical);
+  if(physical)setMeasuredReadings(physical,physical.operatingInstallation);
   for(const needle of model.needles){
    const label=document.createElement('label');label.textContent=needle.label;label.style.display='block';label.style.direction='ltr';
    const input=document.createElement('input');Object.assign(input,{type:'range',min:'0',max:'360',step:'0.5'});input.style.width='100%';input.style.accentColor='#edf0e8';
@@ -136,6 +136,7 @@
   // Ignore inactive installation's delayed or replayed pressure readings.
   const selected=window.B737PressurizationIntegration?.getSelected?.();
   if(selected&&detail.system!==selected)return;
+  if(window.B737UnifiedInstructorNonNormalV1?.pressureState?.())return;
   const reading=detail.output?.physical;
   if(reading)setMeasuredReadings(reading,detail.system);
  });

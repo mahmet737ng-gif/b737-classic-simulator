@@ -231,6 +231,7 @@ function publish(){
    const sprite=COCKPIT+'assets/mcp-switches/AP_DISENGAGE_'+state+'.webp';
    bytes.set(sprite,fs.readFileSync(path.join(ROOT,sprite)));
   }
+  require('./oh19-gauges/overlay.cjs').install({bytes,root:ROOT});
   const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
   require('./fast-cockpit-boot/overlay.cjs').install(bytes);
   require('./boot-diagnostics/overlay.cjs').install(bytes);

@@ -23,6 +23,8 @@ const modules=[
  // CPCS must use the live electrical/CB bridge in both published entry paths.
  'engine/systems/cpcs-v5.js','engine/systems/cabin-pressure-plant-v1.js','engine/config/aircraft-profile-v1.js',
  'panel-mosaic-lab/cockpit/aircraft-settings.js','panel-mosaic-lab/cockpit/cabin-rate-needle-unified.js',
+ 'panel-mosaic-lab/cockpit/cabin-needle-motion-v1.js','panel-mosaic-lab/cockpit/cabin-dual-needles-unified.js',
+ 'panel-mosaic-lab/cockpit/cabin-rate-needle-model.js',
  'panel-mosaic-lab/cockpit/sixpack-live-integration-v1.js'
 ];
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');

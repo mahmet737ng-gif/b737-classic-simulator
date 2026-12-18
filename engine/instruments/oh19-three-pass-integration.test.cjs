@@ -4,6 +4,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const model=require('../../panel-mosaic-lab/cockpit/cabin-dual-needles-model.js');
+const motion=require('../../panel-mosaic-lab/cockpit/cabin-needle-motion-v1.js');
 const photo=require('./oh19-cab-alt-photo-anchors-v1.json');
 const native=require('./oh19-native-ticks-batch1.json');
 const stage10=require('./stage10-preview-scale-subset-v1.json');
@@ -18,7 +19,7 @@ const inner=native.scales.find(s=>s.mode==='cabinAltitude').allVisibleTickCandid
 const outer=native.scales.find(s=>s.mode==='diffPressure').allVisibleTickCandidates;
 const majors=outer.filter(t=>t.labelOrigin==='printed_major');
 function harness(active){
- const handlers={};let selected=active;
+ const handlers={};let selected=active,now=0,pending=null;
  class Element{
   constructor(tag){this.tag=tag;this.attrs={};this.children=[];this.style={}}
   setAttribute(key,value){this.attrs[key]=value}
@@ -41,7 +42,8 @@ function harness(active){
  const doc={baseURI:'https://example.invalid/b737/',
   getElementById:name=>name==='overheadFrame'?frame:null,
   querySelector:()=>null};
- const win={B737CabinDualNeedlesModel:model,
+ const win={B737CabinDualNeedlesModel:model,B737CabinNeedleMotionV1:motion,performance:{now:()=>now},
+  requestAnimationFrame:fn=>{pending=fn;return 1},
   B737PressurizationIntegration:{getSelected:()=>selected},
   addEventListener:(name,fn)=>{handlers[name]=fn}};
  vm.runInNewContext(spriteUI,{window:win,document:doc,URL,console,MutationObserver:class {}});
@@ -53,7 +55,7 @@ function harness(active){
   return {press:items[0],cabAlt:items[1]};
  }
  return {
-  send:(system,p)=>handlers['b737:pressurization-state']({detail:{system,output:{physical:p}}}),
+  send:(system,p)=>{handlers['b737:pressurization-state']({detail:{system,output:{physical:p}}});now+=1000;const frame=pending;pending=null;frame?.(now)},
   switchTo:name=>{selected=name},
   angles:()=>win.B737UnifiedCabinNeedles.getAngles(),
   physical:()=>win.B737UnifiedCabinNeedles.getMeasuredReadings(),
@@ -121,7 +123,7 @@ for(let pass=1;pass<=3;pass++){
   app.send('DCPCS',{cabinAltitudeFt:20000,differentialPsid:7});
   assert.deepEqual(app.angles(),first);
   app.malformed();assert.deepEqual(app.angles(),first);
-  const moved=c.stepPhysics(1000,{aircraftAltitudeFt:field,onGround:true,packsAvailable:true,bleedAirAvailable:true}).physical;
+  const moved=c.stepPhysics(1000,{aircraftAltitudeFt:field+1000,onGround:false,packsAvailable:true,bleedAirAvailable:true}).physical;
   assert.ok(Number.isFinite(moved.differentialPsid));
   assert.ok(moved.differentialPsid>0);
   app.send('CPCS',moved);
