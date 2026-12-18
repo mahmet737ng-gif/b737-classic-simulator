@@ -1,7 +1,9 @@
 // All distinct calculation outputs share one hierarchy. A conversion of
 // the same output belongs inside its card, not in a second headline card.
 const wholeUnits=new Set(['min','ft','m','kt','ft/min','kg','kg/h']);
-const precision=({key,unit,value})=>{
+const precision=({key,unit,value,sourceDigits})=>{
+ if(Number.isInteger(sourceDigits)&&sourceDigits>=0&&sourceDigits<=9)
+  return [key==='n1_pct'?sourceDigits:0,sourceDigits];
  if(key==='n1_pct')return [1,1];
  if(key==='pitch_deg'||unit==='°')return [1,2]; // Quarter-degree QRH cells remain distinguishable.
  if(key==='mach')return [2,3];

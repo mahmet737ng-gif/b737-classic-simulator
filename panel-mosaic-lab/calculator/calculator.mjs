@@ -10,7 +10,8 @@ import {routeFuel} from './route-fuel.mjs?v=103';
 import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
-import {renderResultCards} from './result-cards.mjs?v=121';
+import {renderResultCards} from './result-cards.mjs?v=122';
+import {withSourcePrecision} from './source-precision.mjs?v=122';
 import {loadQrhStartup} from './qrh-startup.mjs?v=117';
 import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=115';
 import {groupOperations,chartAxes,choicesAt} from './qrh-entry-ui.mjs?v=115';
@@ -79,9 +80,9 @@ function selectionLabel(box,context){
  section.append(element('p',context.heading,'calc-selection-heading'),element('p',descriptions.join(' · '),'calc-result-label'));
  box.append(section);
 }
-function result(data,context){
+function result(data,context,tables){
  const box=$('output');box.replaceChildren();
- const metrics=resultMetrics(context.operation,data);
+ const metrics=withSourcePrecision(resultMetrics(context.operation,data),data,{variant:context.variant,tables});
  selectionLabel(box,context);
  if(data.zone_actions){
  const {label,pdf_page,printed_folio,lines}=data.zone_actions;
@@ -349,10 +350,10 @@ function render(op,details=[]){
    }else if(active.run)r=active.run(v,x);
    else if(active.table)r=rawWithPartial(core,active.table,x);
    else throw Error('Source required');
-   result(r,context);
+   result(r,context,all);
   }catch(e){
    const gap=sourceGap20(v,active.id,x,e);
-   if(gap)result(gap,context);else error(e,{context});
+   if(gap)result(gap,context,all);else error(e,{context});
   }
  };
 }

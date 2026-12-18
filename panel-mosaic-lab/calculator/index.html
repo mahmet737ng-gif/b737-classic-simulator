@@ -63,7 +63,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
 #form #calculate{margin-top:12px}
 @media(min-width:850px){#form .calc-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:350px){#form .calc-entry-grid{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=121">
+</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=122">
 <script>
 (() => {
  const retry=new URLSearchParams(location.search).get('retry');
@@ -128,7 +128,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
  }
  function finish() { clearTimeout(timer); observer.disconnect(); }
  observer.observe(form, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['disabled']});
- import('./calculator.mjs?v=121').catch(() => {
+ import('./calculator.mjs?v=122').catch(() => {
    finish();
    showRetry('Could not start the Calculator.', true);
  });
