@@ -33,7 +33,22 @@
 button.calc-secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .calc-path-head h2{margin:0 0 5px}
 #panel-path .proof{margin-top:12px;scroll-margin-top:70px}
-</style><link rel="stylesheet" href="./proof.css?v=101"></head><body>
+
+#calc-startup{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:14px}
+#calc-startup[data-state="failed"]{background:#fff3dd;border-color:#e3a650}
+#calc-retry{display:inline-block;margin-top:5px;color:#124b7d;font-weight:650}
+#calc-retry[hidden]{display:none}
+</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=116">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./performance.json.gz?v=109">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./landing090.json.gz?v=102">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./n1_review090.json.gz?v=102">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./drift089.json.gz?v=102">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./pmc089.json.gz?v=102">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./batch10.json.gz?v=102">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./route103.json.gz?v=102">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./oei-cruise103.json.gz?v=109">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="./uas300-103.json.gz?v=102">
+</head><body>
 <header><b>B737 CLASSIC / UNIFIED</b><a href="../cockpit/">Back to cockpit</a></header><main><div class="masthead"><span>FLIGHT LAB / 737 CLASSIC</span><h1>CALCULATOR</h1><p>Performance Inflight · QRH · 737-300 / 737-500 families</p></div><div class="warning">SIMULATOR TRAINING ONLY — Not for real-world flight, dispatch or takeoff/landing decisions. Operational limits and independent human review are not verified. Missing source data will not be estimated.</div>
 <div class="calc-tabs" role="tablist" aria-label="Calculation steps">
  <button id="tab-entry" type="button" role="tab" aria-selected="true" aria-controls="panel-entry">Data Entry</button>
@@ -41,7 +56,7 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  <button id="tab-path" type="button" role="tab" aria-selected="false" aria-controls="panel-path" tabindex="-1" disabled>Path</button>
 </div>
 <div class="workspace calc-workspace">
-<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><form id="form"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled></select></label><label class="full">QRH heading<select id="operation-heading" disabled></select></label><div id="chart-selectors" class="fields full"></div><input id="operation" type="hidden"><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
+<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><div id="calc-startup" role="status"><span id="calc-startup-message">Loading QRH data…</span><br><a id="calc-retry" href="./?retry=116" hidden>Retry loading</a><noscript><br>Enable JavaScript to load the QRH data.</noscript></div><form id="form" aria-busy="true"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled><option value="">Loading…</option></select></label><label class="full">QRH heading<select id="operation-heading" disabled><option value="">Loading…</option></select></label><div id="chart-selectors" class="fields full"></div><input id="operation" type="hidden"><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
 <section id="panel-result" class="card" role="tabpanel" aria-labelledby="tab-result" tabindex="-1" hidden>
  <h2>Result</h2><div id="output" aria-live="polite"></div>
  <div class="calc-actions"><button type="button" id="edit-calculation" class="calc-secondary">Edit inputs</button><button type="button" id="view-calculation-path" hidden>View path</button></div>
@@ -51,4 +66,46 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  <p id="path-loading" role="status" hidden>Preparing original charts…</p>
  <article id="proof" class="proof" hidden aria-label="Calculation proof"></article>
 </section>
-</div><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script type="module" src="./calculator.mjs?v=115"></script></body></html>
+</div><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script>
+(() => {
+ const byId = id => document.getElementById(id);
+ const status = byId('calc-startup'), message = byId('calc-startup-message');
+ const retry = byId('calc-retry'), form = byId('form'), note = byId('note');
+ const variant = byId('variant'), heading = byId('operation-heading');
+ retry.href = './?retry=' + Date.now();
+ const showRetry = (copy, failed = false) => {
+   message.textContent = copy;
+   status.dataset.state = failed ? 'failed' : 'slow';
+   retry.hidden = false;
+   if (failed) {
+     form.setAttribute('aria-busy', 'false');
+     for (const select of [variant, heading]) {
+       if (select.disabled && select.options.length === 1 && select.options[0].value === '') {
+         select.options[0].textContent = 'Not loaded';
+       }
+     }
+   }
+ };
+ const timer = setTimeout(() => {
+   showRetry('QRH data is taking longer than usual. You can wait or retry.');
+ }, 12000);
+ const observer = new MutationObserver(checkReady);
+ function checkReady() {
+   if (note.textContent.startsWith('Unable to load source data')) {
+     finish();
+     note.textContent = '';
+     showRetry('Could not load QRH data.', true);
+   } else if (!variant.disabled && !heading.disabled && variant.value) {
+     finish();
+     form.setAttribute('aria-busy', 'false');
+     status.hidden = true;
+   }
+ }
+ function finish() { clearTimeout(timer); observer.disconnect(); }
+ observer.observe(form, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['disabled']});
+ import('./calculator.mjs?v=116').catch(() => {
+   finish();
+   showRetry('Could not start the Calculator.', true);
+ });
+})();
+</script></body></html>

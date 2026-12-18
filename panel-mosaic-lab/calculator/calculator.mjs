@@ -207,14 +207,16 @@ function writeChoices(entries,axes,container,prefs,onSelected,{showSingle=false,
   for(const [key,labelText] of axes){
    const choices=choicesAt(filtered,key);
    if(!choices.length)continue;
-   const val=choices.some(([value])=>value===prefs[key])?prefs[key]:choices[0][0];
+   const explicitChart=key==='chart'&&choices.length>1;
+   const val=choices.some(([value])=>value===prefs[key])?prefs[key]:explicitChart?'':choices[0][0];
    prefs[key]=val;
    if(choices.length>1||showSingle||key==='chart'&&val!=='Main Table'){
     const label=element('label',labelText,key==='chart'?'full':null);
-    const select=element('select');select.id=prefix+'-'+key;options(select,choices);
+    const select=element('select');select.id=prefix+'-'+key;options(select,explicitChart?[['','Select a chart type'],...choices]:choices);
     select.value=val;label.append(select);container.append(label);
     select.onchange=()=>{prefs[key]=select.value;refresh(key);};
    }
+   if(!val){onSelected(null,[]);if(focusKey)$(prefix+'-'+focusKey)?.focus({preventScroll:true});return;}
    if(val!=='Main Table')details.push(val);
    filtered=filtered.filter(row=>row[key]===val);
   }
@@ -223,10 +225,8 @@ function writeChoices(entries,axes,container,prefs,onSelected,{showSingle=false,
  }
  refresh();
 }
-const chartPrefs=new Map(),landingPrefs=new Map();
 function config(){
  const v=$('variant').value,menu=$('operation-heading');
- const previous=active?{id:active.id,heading:active.heading,section:active.section}:null;
  const entries=catalog.slice();
  for(const t of Object.values(all))if(t.variant===v&&rawAllowed.test(t.name)&&!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1))))entries.push({id:'raw:'+t.name,axes:t.axes,table:t});
  const named=entries.map(op=>({...op,...qrhTitle(op.id,v)})).filter(op=>op.title);
@@ -236,19 +236,23 @@ function config(){
  for(const heading of headings){
   const option=element('option',heading.heading);option.value=heading.id;groups.get(heading.section).append(option);
  }
- menu.replaceChildren(...[...groups.values()].filter(g=>g.childElementCount));menu.disabled=!headings.length;
- const remembered=headings.find(h=>h.section===previous?.section&&h.heading===previous?.heading);
- menu.value=remembered?.id??headings.find(h=>h.id==='landing:normal')?.id??headings[0]?.id??'';
+ const placeholder=element('option','Select a QRH heading');placeholder.value='';
+ menu.replaceChildren(placeholder,...[...groups.values()].filter(g=>g.childElementCount));menu.disabled=!headings.length;
+ menu.value='';
  menu.onchange=applyHeading;applyHeading();
  function applyHeading(){
   const group=headings.find(t=>t.id===menu.value),container=$('chart-selectors');
-  if(!group){container.replaceChildren();$('calculate').disabled=true;return;}
-  if(!chartPrefs.has(group.id))chartPrefs.set(group.id,{});
+  if(!group){container.replaceChildren();clearTable();return;}
   if(group.entries[0].landing){container.replaceChildren();render(group.entries[0],[]);return;}
-  writeChoices(group.entries,chartAxes,container,chartPrefs.get(group.id),render,{prefix:'qrh'});
+  writeChoices(group.entries,chartAxes,container,{},render,{prefix:'qrh'});
  }
 }
+function clearTable(){
+ clearResult();active=null;selectedRow=null;controls={};entryDetails=[];
+ $('operation').value='';$('fields').replaceChildren();$('note').textContent='';$('calculate').disabled=true;
+}
 function render(op,details=[]){
+ if(!op){clearTable();return;}
  clearResult();active=op;entryDetails=details;$('operation').value=op.id;controls={};selectedRow=null;
  $('fields').replaceChildren();$('note').textContent='';$('calculate').disabled=!!op.blocked;if(op.blocked){$('note').textContent=op.blocked;return}
  const v=$('variant').value;
@@ -259,13 +263,14 @@ function render(op,details=[]){
  if(op.landing){
   const rows=api.reviewedLandingRows({variant:v,group:op.landing});
   if(!rows.length){$('note').textContent='No printed table for this variant.';$('calculate').disabled=true;return;}
-  if(!landingPrefs.has(op.id))landingPrefs.set(op.id,{});
   const entries=rows.map(r=>({...r,...landingLabels(r,op.landing),rowId:r.id}));
   writeChoices(entries,[['chart','Chart type'],['surface','Runway surface'],['braking','Braking']],
-   $('chart-selectors'),landingPrefs.get(op.id),rowFields,{prefix:'landing',showSingle:true});
+   $('chart-selectors'),{},rowFields,{prefix:'landing',showSingle:true});
   return;
   function rowFields(entry,chosen){
    clearResult();$('fields').replaceChildren();controls={};entryDetails=chosen;
+   selectedRow=null;$('note').textContent='';$('calculate').disabled=!entry;
+   if(!entry)return;
    const r=rawRows.get(entry.rowId);selectedRow=r;
    for(const [k,d] of Object.entries({mass_kg:r.ref_mass_kg,alt_ft:0,headwind_kt:0,downhill_pct:0,above_chart_speed_kt:0}))field(k,null,d);
    if(r.chart_type==='detailed'){field('isa_delta_c',null,0);field('reversers',r.engine_out?[0,1]:[0,1,2],r.engine_out?1:2)}

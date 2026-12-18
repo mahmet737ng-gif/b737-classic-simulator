@@ -56,6 +56,9 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
    const supported=await calc.locator('#variant option').evaluateAll(options=>options.map(o=>o.value));
    assert.equal(supported.length,7);
+   assert.equal(await calc.locator('#operation-heading').inputValue(),'','no table may be selected on entry');
+   assert.equal(await calc.locator('#fields > *').count(),0);
+   assert.equal(await calc.locator('#calculate').isDisabled(),true);
    assert.ok(supported.every(v=>/^737-(300|500)W?@/.test(v)));
    assert.equal(await calc.locator('#operation-heading option[value=trim],#operation-heading option[value=assumed],#operation-heading option[value=coolB]').count(),0);
    const scopedAtlas=await calc.evaluate(async()=>await (await fetch('./qrh-plates/index.json?v=102')).json());
@@ -65,6 +68,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('landing:normal');
+   assert.equal(await calc.locator('#landing-chart').inputValue(),'');
+   assert.equal(await calc.locator('#calculate').isDisabled(),true);
    await calc.locator('#landing-chart').selectOption('Flaps 15');
    await calc.locator('#landing-surface').selectOption('Dry');
    await calc.locator('#landing-braking').selectOption('MAX MANUAL');
@@ -92,6 +97,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_MOBILE_CHART_FIT '+JSON.stringify({resultFt:3385,fitted,zoomed,reset}));
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation-heading').selectOption('brake');
+   await calc.locator('#qrh-chart').selectOption('Cooling Time (Minutes)');
    for(const [name,value] of Object.entries({mass_kg:55000,corrected_kias:80,alt_ft:4000,oat_c:15,taxi_miles:0,residual_million_ft_lb:0})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
