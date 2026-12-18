@@ -9,8 +9,9 @@ import {routeFuel} from './route-fuel.mjs?v=103';
 import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
-import {renderProof} from './proof.mjs?v=114';
-import {qrhTitle,sections,landingGroups,landingPlate} from './qrh-titles.mjs?v=114';
+import {renderProof} from './proof.mjs?v=115';
+import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=115';
+import {groupOperations,chartAxes,choicesAt} from './qrh-entry-ui.mjs?v=115';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
@@ -86,10 +87,16 @@ function renderMetrics(box,items){
   box.append(row);
  }
 }
+function selectionLabel(box,context){
+ const section=element('div',undefined,'calc-selection');
+ const descriptions=[...(context.details??[]),context.variant.replace('@',' / ')];
+ section.append(element('p',context.heading,'calc-selection-heading'),element('p',descriptions.join(' · '),'calc-result-label'));
+ box.append(section);
+}
 function result(data,context){
  const box=$('output');box.replaceChildren();
  const metrics=resultMetrics(context.operation,data);
- box.append(element('p',context.title+' · '+context.variant.replace('@',' / '),'calc-result-label'));
+ selectionLabel(box,context);
  if(data.zone_actions){
  const {label,pdf_page,printed_folio,lines}=data.zone_actions;
  box.append(element('div',label,'result'));
@@ -117,17 +124,24 @@ function result(data,context){
  currentPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
   const show=renderProof(proof,data,context,ready);
-  const provenance=element('details',undefined,'qrh-original');
-  provenance.append(element('summary','Full result / provenance'),element('pre',JSON.stringify(data,null,2)));
-  proof.append(provenance);show();
+  show();
  };
  $('tab-result').disabled=false;$('tab-path').disabled=false;$('view-calculation-path').hidden=false;
  selectTab('result');
 }
-function error(e,{startup=false}={}){
+function error(e,{startup=false,context}={}){
  clearResult();
  if(startup)return;
- $('output').replaceChildren(element('p','Calculation unavailable: '+e.message,'error'));
+ const box=$('output');
+ if(context)selectionLabel(box,context);
+ const msg=String(e?.message??'');
+ let text='This combination has no verified result in the selected QRH chart.';
+ if(/^Enter /i.test(msg))text=msg+'.';
+ else if(/^WITHHELD/.test(msg))text='A required printed value is incomplete or unverified.';
+ else if(/^OUT_OF_RANGE/.test(msg))text='An input is outside the published range of the selected chart.';
+ else if(/^EXACT_AXIS_ONLY/.test(msg))text='A selected input must match a printed chart value.';
+ else if(/^NO_TABLE/.test(msg))text='No matching chart is available for this aircraft and engine.';
+ box.append(element('p',text,'error'));
  $('tab-result').disabled=false;
  selectTab('result');
 }
@@ -139,7 +153,7 @@ if([route,cruise,uas].some(d=>d.meta.source_sha256!==base.meta.sources.QRH.sha25
 const all={...base.tables,...coolingData.tables,...drift.tables,...pmc.tables,...n1.tables,...route.tables,...cruise.tables,...uas.tables};const coreTables=Object.fromEntries(Object.entries(all).filter(([k,t])=>!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1)))));const core=createPerformance({...base,tables:coreTables});
 const variants=[...new Set(landing.rows.map(r=>r.variant))];const rawRows=new Map(landing.rows.map(r=>[r.id,r]));options($('variant'),variants.map(v=>[v,v.replace('@',' / ')]));$('variant').disabled=false;
 const catalog=[
- ...landingGroups.map(id=>({id:'landing:'+id,landing:id})),
+ ...landingGroups.map(id=>({id:'landing:'+id,landing:id==='antiskid'?'antiskid_inop':id})),
  ...['CLB','GA','MCT_INITIAL','MCT_OEI'].map(mode=>({id:'n1:'+mode,mode})),
  {id:'brake',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,{...x,cooling_method:'training'})},
  {id:'coolBti',axes:['bti'],run:(v,x)=>readCoolingBTI(coolingData.tables,coolingData.zones,v,x.bti)},
@@ -157,7 +171,7 @@ const catalog=[
  {id:'maneuver',axes:['flaps','mass_kg','rsep'],needsTable:'maneuver_f0_le53070',run:(v,x)=>maneuverLookup(core,v,x)},
  ];
 const rawAllowed=/^(vref_f|bleed_|drift_air_nm$|drift_fuel_only$|pmc_off_n1_|brake_reference$|brake_(none|two)_|oei_lrc|gear_cruise|gear_hold|gear_descent|gear_reference|gear_adjust|gear_air_nm$|diversion_air_nm$|diversion_reference|diversion_adjust|oei_holding_flaps_up$|uas_)/;
-let active,controls={},selectedRow;
+let active,controls={},selectedRow,entryDetails=[];
 function field(k,values,def){
  const lab=element('label',pretty(k)),e=element(values?'select':'input'),signed=!values&&signedFields.has(k);
  e.name=k;
@@ -185,30 +199,80 @@ function field(k,values,def){
  }else{lab.append(e);$('fields').append(lab);}
  controls[k]=e;return e;
 }
+function writeChoices(entries,axes,container,prefs,onSelected,{showSingle=false,prefix='entry'}={}){
+ function refresh(focusKey){
+  container.replaceChildren();
+  let filtered=entries;
+  const details=[];
+  for(const [key,labelText] of axes){
+   const choices=choicesAt(filtered,key);
+   if(!choices.length)continue;
+   const val=choices.some(([value])=>value===prefs[key])?prefs[key]:choices[0][0];
+   prefs[key]=val;
+   if(choices.length>1||showSingle||key==='chart'&&val!=='Main Table'){
+    const label=element('label',labelText,key==='chart'?'full':null);
+    const select=element('select');select.id=prefix+'-'+key;options(select,choices);
+    select.value=val;label.append(select);container.append(label);
+    select.onchange=()=>{prefs[key]=select.value;refresh(key);};
+   }
+   if(val!=='Main Table')details.push(val);
+   filtered=filtered.filter(row=>row[key]===val);
+  }
+  onSelected(filtered[0],details);
+  if(focusKey)$(prefix+'-'+focusKey)?.focus({preventScroll:true});
+ }
+ refresh();
+}
+const chartPrefs=new Map(),landingPrefs=new Map();
 function config(){
- const v=$('variant').value,menu=$('operation'),prev=menu.value;
+ const v=$('variant').value,menu=$('operation-heading');
+ const previous=active?{id:active.id,heading:active.heading,section:active.section}:null;
  const entries=catalog.slice();
  for(const t of Object.values(all))if(t.variant===v&&rawAllowed.test(t.name)&&!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1))))entries.push({id:'raw:'+t.name,axes:t.axes,table:t});
  const named=entries.map(op=>({...op,...qrhTitle(op.id,v)})).filter(op=>op.title);
+ const headings=groupOperations(named);
  const groups=new Map(sections.map(section=>[section,element('optgroup')]));
  for(const [section,g] of groups)g.label=section;
- for(const op of named.sort((a,b)=>a.rank-b.rank)){
-  const option=element('option',op.title);option.value=op.id;groups.get(op.section).append(option);
+ for(const heading of headings){
+  const option=element('option',heading.heading);option.value=heading.id;groups.get(heading.section).append(option);
  }
- menu.replaceChildren(...[...groups.values()].filter(g=>g.childElementCount));menu.disabled=!named.length;
- menu.value=named.some(o=>o.id===prev)?prev:named.some(o=>o.id==='landing:normal')?'landing:normal':named[0]?.id??'';
- menu.onchange=()=>render(named.find(t=>t.id===menu.value));render(named.find(t=>t.id===menu.value));
+ menu.replaceChildren(...[...groups.values()].filter(g=>g.childElementCount));menu.disabled=!headings.length;
+ const remembered=headings.find(h=>h.section===previous?.section&&h.heading===previous?.heading);
+ menu.value=remembered?.id??headings.find(h=>h.id==='landing:normal')?.id??headings[0]?.id??'';
+ menu.onchange=applyHeading;applyHeading();
+ function applyHeading(){
+  const group=headings.find(t=>t.id===menu.value),container=$('chart-selectors');
+  if(!group){container.replaceChildren();$('calculate').disabled=true;return;}
+  if(!chartPrefs.has(group.id))chartPrefs.set(group.id,{});
+  if(group.entries[0].landing){container.replaceChildren();render(group.entries[0],[]);return;}
+  writeChoices(group.entries,chartAxes,container,chartPrefs.get(group.id),render,{prefix:'qrh'});
+ }
 }
-function render(op){clearResult();active=op;controls={};selectedRow=null;$('fields').replaceChildren();$('note').textContent='';$('calculate').disabled=!!op.blocked;if(op.blocked){$('note').textContent=op.blocked;return}
+function render(op,details=[]){
+ clearResult();active=op;entryDetails=details;$('operation').value=op.id;controls={};selectedRow=null;
+ $('fields').replaceChildren();$('note').textContent='';$('calculate').disabled=!!op.blocked;if(op.blocked){$('note').textContent=op.blocked;return}
  const v=$('variant').value;
  if(op.needsTable&&!Object.hasOwn(coreTables,v+'/'+op.needsTable)){
   $('note').textContent='No dedicated maneuvering speed table in this QRH for the selected aircraft / engine.';
   $('calculate').disabled=true;return;
  }
- if(op.landing){const rows=api.reviewedLandingRows({variant:v,group:op.landing});if(!rows.length){$('note').textContent='No printed table for this variant.';$('calculate').disabled=true;return}
- const sel=field('landing_row',rows.map(r=>[r.id,landingPlate(r,op.landing)]));sel.parentNode.className='full';
- function rowFields(){while($('fields').children.length>1)$('fields').lastChild.remove();controls={landing_row:sel};const r=rawRows.get(sel.value);selectedRow=r;for(const [k,d] of Object.entries({mass_kg:r.ref_mass_kg,alt_ft:0,headwind_kt:0,downhill_pct:0,above_chart_speed_kt:0}))field(k,null,d);if(r.chart_type==='detailed'){field('isa_delta_c',null,0);field('reversers',r.engine_out?[0,1]:[0,1,2],r.engine_out?1:2)}if(r.condition.startsWith('normal_f'))field('manual_speedbrakes',[[false,'No'],[true,'Yes']],false);$('note').textContent='Reference speed '+r.vref+' · PDF page '+r.pdf_page+(r.chart_type==='compact'?' · chart does not publish separate temperature/reverse corrections.':'');}
- sel.onchange=()=>{rowFields();invalidate()};rowFields();return}
+ if(op.landing){
+  const rows=api.reviewedLandingRows({variant:v,group:op.landing});
+  if(!rows.length){$('note').textContent='No printed table for this variant.';$('calculate').disabled=true;return;}
+  if(!landingPrefs.has(op.id))landingPrefs.set(op.id,{});
+  const entries=rows.map(r=>({...r,...landingLabels(r,op.landing),rowId:r.id}));
+  writeChoices(entries,[['chart','Chart type'],['surface','Runway surface'],['braking','Braking']],
+   $('chart-selectors'),landingPrefs.get(op.id),rowFields,{prefix:'landing',showSingle:true});
+  return;
+  function rowFields(entry,chosen){
+   clearResult();$('fields').replaceChildren();controls={};entryDetails=chosen;
+   const r=rawRows.get(entry.rowId);selectedRow=r;
+   for(const [k,d] of Object.entries({mass_kg:r.ref_mass_kg,alt_ft:0,headwind_kt:0,downhill_pct:0,above_chart_speed_kt:0}))field(k,null,d);
+   if(r.chart_type==='detailed'){field('isa_delta_c',null,0);field('reversers',r.engine_out?[0,1]:[0,1,2],r.engine_out?1:2)}
+   if(r.condition.startsWith('normal_f'))field('manual_speedbrakes',[[false,'No'],[true,'Yes']],false);
+   $('note').textContent='Reference speed '+r.vref+' · PDF page '+r.pdf_page+(r.chart_type==='compact'?' · chart does not publish separate temperature/reverse corrections.':'');
+  }
+ }
  if(op.mode){field('alt_ft',null,0);if(op.mode==='GA'){field('temperature_type',['OAT','TAT'],'OAT');field('temperature_c',null,15);}else field('tat_c',null,15);if(op.mode==='MCT_OEI')field('kias',null,240);field('engines',op.mode.startsWith('MCT')?[1]:op.mode==='CLB'?[2]:[2,1]);field('packs',op.mode.startsWith('MCT')?['AUTO']:['AUTO','OFF','HIGH']);field('engine_ai',[[false,'Off'],[true,'On']]);field('wing_ai',[[false,'Off'],[true,'On']]);return}
  if(op.id==='brake'||op.id==='driftRange'){
   const group=op.id==='brake'?'speed_source':'distance_source';
@@ -252,6 +316,44 @@ function render(op){clearResult();active=op;controls={};selectedRow=null;$('fiel
  $('fields').addEventListener('input',invalidate);
  $('fields').addEventListener('change',invalidate);
  $('variant').onchange=config;config();
- $('form').onsubmit=e=>{e.preventDefault();const v=$('variant').value,x={};try{for(const [k,el] of Object.entries(controls)){if(k==='landing_row')continue;if(el.value==='')throw Error('Enter '+pretty(k));if(el.tagName==='INPUT'&&signedFields.has(k)){const n=readSignedNumber(el.value);if(!Number.isFinite(n))throw Error('Enter a valid number for '+pretty(k));x[k]=n;continue}x[k]=['manual_speedbrakes','engine_ai','wing_ai','rsep','apu_allowance'].includes(k)?el.value==='true':['packs','reverse','event','temperature_type','speed_source','distance_source','anti_ice','category'].includes(k)?el.value:Number(el.value)}let r;if(active.landing)r=api.landing(selectedRow.id,x);else if(active.mode){if(active.mode==='MCT_INITIAL')x.mach=.74;if(active.mode==='GA'){const {temperature_type,temperature_c,...rest}=x;x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};}else r=api.n1(v,active.mode,x)}else if(active.run)r=active.run(v,x);else if(active.table)r=rawWithPartial(core,active.table,x);else throw Error('Source required');result(r,{variant:v,operation:active.id,title:active.title,inputs:x,landing:selectedRow,gaPairs})}catch(e){const gap=sourceGap20(v,active.id,x,e);if(gap)result(gap,{variant:v,operation:active.id,title:active.title,inputs:x,gaPairs});else error(e)}};
+ $('form').onsubmit=e=>{
+  e.preventDefault();
+  const v=$('variant').value,x={};
+  if(!active||$('calculate').disabled)return;
+  const details=[...entryDetails];
+  if(active.id==='brake')for(const key of ['reverse','event']){
+   const select=controls[key],option=select?.selectedOptions?.[0];
+   if(option)details.push(option.textContent);
+  }
+  const context={variant:v,operation:active.id,title:active.title,heading:active.heading,details,inputs:x,landing:selectedRow,gaPairs};
+  try{
+   for(const [k,el] of Object.entries(controls)){
+    if(el.value==='')throw Error('Enter '+pretty(k));
+    if(el.tagName==='INPUT'&&signedFields.has(k)){
+     const n=readSignedNumber(el.value);
+     if(!Number.isFinite(n))throw Error('Enter a valid number for '+pretty(k));
+     x[k]=n;continue;
+    }
+    x[k]=['manual_speedbrakes','engine_ai','wing_ai','rsep','apu_allowance'].includes(k)?el.value==='true':
+     ['packs','reverse','event','temperature_type','speed_source','distance_source','anti_ice','category'].includes(k)?el.value:Number(el.value);
+   }
+   let r;
+   if(active.landing)r=api.landing(selectedRow.id,x);
+   else if(active.mode){
+    if(active.mode==='MCT_INITIAL')x.mach=.74;
+    if(active.mode==='GA'){
+     const {temperature_type,temperature_c,...rest}=x;
+     x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;
+     r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};
+    }else r=api.n1(v,active.mode,x);
+   }else if(active.run)r=active.run(v,x);
+   else if(active.table)r=rawWithPartial(core,active.table,x);
+   else throw Error('Source required');
+   result(r,context);
+  }catch(e){
+   const gap=sourceGap20(v,active.id,x,e);
+   if(gap)result(gap,context);else error(e,{context});
+  }
+ };
 }
 start().catch(e=>{error(e,{startup:true});$('note').textContent='Unable to load source data. Reload the page.'});

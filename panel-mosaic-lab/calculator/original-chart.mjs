@@ -1,5 +1,6 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=109';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=115';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
+import {qrhTitle} from './qrh-titles.mjs?v=115';
 import {sourceHash} from './brake-cooling.mjs?v=107';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
@@ -59,14 +60,19 @@ async function readCompressedMap(file){
 }
 function sheet(asset,spec,alt,onError){
  const [l,t,r,b]=asset.box;
+ const [top,bottom]=spec?.viewY?[Math.max(t,spec.viewY[0]),Math.min(b,spec.viewY[1])]:[t,b];
+ const view=bottom>top?[l,top,r,bottom]:asset.box;
  const box=el('div',null,'qrh-sheet');
- box.style.setProperty('--sheet-ratio',(r-l)+' / '+(b-t));
+ const h=view[3]-view[1];
+ box.style.setProperty('--sheet-ratio',(r-l)+' / '+h);
+ if(h<b-t)box.style.overflow='hidden';
  const img=el('img');
  img.width=asset.pixels[0];img.height=asset.pixels[1];
  img.decoding='async';img.alt=alt;
  img.onerror=()=>{box.replaceChildren(el('p','Image unavailable. See Calculation details for the source page.'));onError?.()};
  img.src='./'+(asset.folder==='qrh-extra'?'qrh-extra':'qrh-plates')+'/'+asset.file+(asset.folder==='qrh-extra'?'?v=103':'?v=102');
- box.append(img);if(spec?.marks)box.append(markup(spec,asset.box));
+ if(h<b-t){img.style.top=100*(t-view[1])/h+'%';img.style.bottom='auto';img.style.height=100*(b-t)/h+'%';}
+ box.append(img);if(spec?.marks)box.append(markup(spec,view));
  return box;
 }
 function draw(slot,spec,{plate,header}) {
@@ -126,17 +132,6 @@ function attachLandingTerms(card,spec,frame,ctx){
  pick(0,false);
 }
 const isCooling=name=>name==='brake_cooling_a'||name==='brake_cooling_b';
-const names={
- gear_air_nm:'Convert ground distance to air distance',
- diversion_air_nm:'Convert ground distance to air distance',
- gear_reference:'Read reference fuel and time',
- diversion_reference:'Read reference fuel and time',
- gear_adjust:'Read the checkpoint weight adjustment',
- diversion_adjust:'Read the checkpoint weight adjustment',
- brake_reference:'Read reference brake energy',
- brake_cooling_a:'Read the ground cooling row',
- brake_cooling_b:'Read the cooling table',
-};
 export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],onReady}={}){
  const section=el('section',null,'qrh-original qrh-walkthrough');
  section.id='original-chart';
@@ -187,7 +182,10 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
    const selection=selectPlate(atlas,spec,op,surface);
    const key=[spec.name??'',selection?.plate?.file??spec.page].join('|');
    if(seen.has(key))continue;seen.add(key);
-   const title=(spec.blocked?spec.title:names[spec.name]??spec.title).replace(/^\d+\. /,'');
+   const qrh=qrhTitle(spec.name??'',context?.variant);
+   const title=(spec.blocked?spec.title:spec.name==='landing'?
+    qrhTitle(op,context?.variant)?.heading??spec.title:
+    qrh?.detail??qrh?.heading??spec.title).replace(/^\d+\. /,'');
    const card=addCard(title,spec.page);
    if(selection){
     if(spec.marks)marked++;else unmapped++;

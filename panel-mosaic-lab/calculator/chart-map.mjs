@@ -1,3 +1,5 @@
+import {uasDescentChart} from './uas-descent-chart.mjs?v=115';
+import {qrhTitle} from './qrh-titles.mjs?v=115';
 /* Each anchor is in original QRH PDF points, with the origin at top left.
    Published assets are source chart excerpts only. Never draw guessed coordinates. */
 const refPages=new Set([397,571,787]), twoPages=new Set([398,572,788]);
@@ -69,6 +71,7 @@ export function originalChart(trace,{onlyPage,training=false}={}){
  let crop,marks,title,value;
  const exact=cells.filter(c=>c.page===page);
  if(!exact.length)return null;
+ if(/^uas_descent_/.test(k))return uasDescentChart(trace,page,exact);
  if(/^pmc_(weight|obstacle|speed)$/.test(k)){
   if(exact.some(c=>!Array.isArray(c.proof_cells)||c.proof_cells.length!==c.values.length))return null;
   title={pmc_weight:'PMC OFF takeoff weight adjustment',pmc_obstacle:'PMC OFF obstacle weight adjustment',pmc_speed:'PMC OFF takeoff speed adjustment'}[k];
@@ -166,7 +169,7 @@ export function lookupChart(trace,page,atlas){
   return {page,boxes,from:[a[0],target[1]],to:boxes.length>2?[target[0],Math.min(a[1],b[1])]:target,target,label:c.values.map(num).join(' / ')};
  });
  if(!marks.length||marks.some(m=>!m))return null;
- return {page,name:trace.name,title:'Read the '+trace.name.replaceAll('_',' ')+' table',marks};
+ return {page,name:trace.name,title:qrhTitle(trace.name)?.detail??qrhTitle(trace.name)?.heading??'Original QRH chart',marks};
 }
 export function lookupTraces(data){
  return data.proof_tables??(data.lookup_trace?[data.lookup_trace]:[]);
@@ -185,7 +188,11 @@ export function chartSpecs(data,anchors){
     if(t.name==='brake_cooling_a'&&typeof data.total_million_ft_lb==='number')spec.input='Total energy entering this table: '+num(data.total_million_ft_lb)+' M ft·lb per brake';
     specs.push(spec);
    }
-   else if(!specs.some(x=>x.page===p&&plateKey(x.name)===plateKey(t.name)))specs.push({page:p,title:'Source chart · '+t.name.replaceAll('_',' '),name:t.name,trace:t});
+   else if(!specs.some(x=>x.page===p&&plateKey(x.name)===plateKey(t.name))){
+    const ref=qrhTitle(t.name,data.variant);
+    specs.push({page:p,title:ref?.detail??ref?.heading??'Original QRH chart',
+     ...(ref?.detail?{text:ref.heading}:{}),name:t.name,trace:t});
+   }
   }
  }
  for(const stop of data.source_stops??[])specs.push(blockedChart(stop));
@@ -230,7 +237,7 @@ export function plateKey(name='',operation='',surface=''){
  if(name.includes('air_nm'))return 'drift-air';
  if(name.startsWith('gear_reference'))return 'gear-reference';
  if(name.startsWith('gear_adjust'))return 'gear-adjust';
- if(name.startsWith('gear_descent'))return 'gear-descent';
+ if(name.startsWith('gear_descent')||/^uas_descent_(M073|280)$/.test(name))return 'gear-descent';
  if(name.startsWith('aeo_holding'))return 'aeo-holding';
  if(name.startsWith('aeo_descent'))return 'aeo-descent';
  if(name.includes('obstacle')||operation==='pmcObstacle')return 'pmc-obstacle';

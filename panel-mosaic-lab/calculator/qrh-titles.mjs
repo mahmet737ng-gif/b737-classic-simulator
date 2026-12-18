@@ -62,7 +62,12 @@ const phaseRows={climb:'Climb',cruise:'Cruise',descent:'Descent',holding:'Holdin
 const bleedKinds={packs_off:'ENGINE BLEED TO PACKS OFF',packs_high:'PACKS HIGH',engine_ai:'ENGINE ANTI-ICE ON',
  engine_wing_ai:'ENGINE AND WING ANTI-ICE ON',wing_ai_OEI:'WING ANTI-ICE ON (One Engine Inoperative)',wing_ai_aEO:'WING ANTI-ICE ON (All Engines Operating)'};
 
+const traceAliases={n1_CLB:'n1:CLB',n1_GA:'n1:GA',n1_MCT_INITIAL:'n1:MCT_INITIAL',n1_MCT_OEI:'n1:MCT_OEI',
+ pmc_weight:'pmcWeight',pmc_obstacle:'pmcObstacle',pmc_speed:'pmcSpeed'};
 export function qrhTitle(id,variant=''){
+ if(Object.hasOwn(traceAliases,id))id=traceAliases[id];
+ if(id==='brake_cooling_a')return advisory(20,brake,'Cooling Time (Minutes) - Category A Brakes');
+ if(id==='brake_cooling_bti_a')return fixed.coolBti;
  if(Object.hasOwn(fixed,id))return fixed[id];
  if(id.startsWith('landing:')){
   const g=id.slice(8);if(!Object.hasOwn(groups,g))return null;
@@ -94,7 +99,7 @@ export function qrhTitle(id,variant=''){
  m=/^uas_(go_around|climb|cruise|descent|holding|terminal|final)(?:_(.+))?$/.exec(name);
  if(m){
   const value=m[2];
-  const label=!value?'':value==='M073'?' / .73M':value==='280'?' / 280 KIAS':
+  const label=!value?'':value==='M073'?' (.73M)':value==='280'?' (280 KIAS)':
    value==='f0'?' / Flaps Up':' / Flaps '+value.slice(1);
   return general(Object.keys(phaseRows).indexOf(m[1]),u,phaseRows[m[1]]+label);
  }
@@ -104,7 +109,8 @@ export function qrhTitle(id,variant=''){
 const asym={1:'(1 ≤ Flap Lever <15)',15:'(Flap Lever 15 or 25)',30:'(Flap Lever 30)'};
 const disagree={1:'(1 ≤ Indicated Flaps <15)',15:'(15 ≤ Indicated Flaps <30)',30:'(30 ≤ Indicated Flaps <40)'};
 const braking={max_manual:'MAX MANUAL',max_auto:'MAX AUTO',auto1:'AUTOBRAKE 1',auto2:'AUTOBRAKE 2',auto3:'AUTOBRAKE 3'};
-export function landingPlate(row,group){
+export function landingLabels(row,group){
+ if(group==='antiskid_inop')group='antiskid';
  const key=String(row.condition);
  const beforeVref=key.replace(/\s+VREF\s*\d+(?:\s*\+\s*\d+)?$/i,'');
  let title;
@@ -120,5 +126,11 @@ export function landingPlate(row,group){
    const band=(group==='te_asym'?asym:disagree)[lower];if(band)title+=' '+band;
   }else if(withFlaps[group])title+=' (Flaps '+withFlaps[group]+')';
  }
- return [title,row.surface,braking[row.braking],row.pdf_page?'PDF '+row.pdf_page:null].filter(Boolean).join(' · ');
+ const base=groups[group]??'Non-Normal Configuration Landing Distance';
+ const chart=title.startsWith(base)?title.slice(base.length).trim().replace(/^\/\s*/,'').replace(/^\((.*)\)$/,'$1'):title;
+ return {title,chart,surface:row.surface,braking:braking[row.braking]};
+}
+export function landingPlate(row,group){
+ const {title,surface,braking}=landingLabels(row,group);
+ return [title,surface,braking,row.pdf_page?'PDF '+row.pdf_page:null].filter(Boolean).join(' · ');
 }

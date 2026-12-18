@@ -57,15 +57,17 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const supported=await calc.locator('#variant option').evaluateAll(options=>options.map(o=>o.value));
    assert.equal(supported.length,7);
    assert.ok(supported.every(v=>/^737-(300|500)W?@/.test(v)));
-   assert.equal(await calc.locator('#operation option[value=trim],#operation option[value=assumed],#operation option[value=coolB]').count(),0);
+   assert.equal(await calc.locator('#operation-heading option[value=trim],#operation-heading option[value=assumed],#operation-heading option[value=coolB]').count(),0);
    const scopedAtlas=await calc.evaluate(async()=>await (await fetch('./qrh-plates/index.json?v=102')).json());
    assert.equal(scopedAtlas.version,'102');
    assert.ok(Object.keys(scopedAtlas.pages).every(p=>Number(p)<466||Number(p)>537));
    console.log('LIVE_UNIFIED_CALCULATOR_SCOPE '+JSON.stringify({supported,atlasPages:Object.keys(scopedAtlas.pages).length}));
    // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
    await calc.locator('#variant').selectOption('737-500@18500');
-   await calc.locator('#operation').selectOption('landing:normal');
-   await calc.locator('[name=landing_row]').selectOption('737-500@18500/374/Dry/normal_f15/max_manual');
+   await calc.locator('#operation-heading').selectOption('landing:normal');
+   await calc.locator('#landing-chart').selectOption('Flaps 15');
+   await calc.locator('#landing-surface').selectOption('Dry');
+   await calc.locator('#landing-braking').selectOption('MAX MANUAL');
    for(const [name,value] of Object.entries({mass_kg:50000,alt_ft:4000,headwind_kt:5,downhill_pct:1,above_chart_speed_kt:5,isa_delta_c:15})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
@@ -89,7 +91,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.ok(reset.scroll<=reset.width+1&&reset.left===0,'Fit chart must restore every column and clear horizontal offset');
    console.log('LIVE_UNIFIED_CALCULATOR_MOBILE_CHART_FIT '+JSON.stringify({resultFt:3385,fitted,zoomed,reset}));
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
-   await calc.locator('#operation').selectOption('brake');
+   await calc.locator('#operation-heading').selectOption('brake');
    for(const [name,value] of Object.entries({mass_kg:55000,corrected_kias:80,alt_ft:4000,oat_c:15,taxi_miles:0,residual_million_ft_lb:0})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
@@ -107,7 +109,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(await calc.locator('#proof').isVisible(),false,'stale walkthrough must clear when inputs change');
    console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
    await calc.locator('#variant').selectOption('737-300W@22000');
-   await calc.locator('#operation').selectOption('route:diversion');
+   await calc.locator('#operation-heading').selectOption('route:diversion');
    for(const [name,value] of Object.entries({ground_nm:1200,headwind_kt:0,alt_ft:10000,mass_kg:45000})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
@@ -120,7 +122,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_ROUTE '+JSON.stringify({variant:'737-300W@22000',fuelKg:8200,pdf:740}));
    await calc.locator('#back-to-result').click();
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
-   await calc.locator('#operation').selectOption('coolBti');
+   await calc.locator('#operation-heading').selectOption('brake');
+   await calc.locator('#qrh-chart').selectOption('Brake Temperature Indicator Reading');
    await calc.locator('[name=bti]').fill('3.2');
    await calc.locator('#calculate').click();
    assert.match(await calc.locator('#output .result').innerText(),/32/);

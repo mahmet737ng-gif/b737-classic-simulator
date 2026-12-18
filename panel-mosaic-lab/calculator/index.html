@@ -22,6 +22,11 @@
 .calc-workspace .result-hero{margin:4px 0 17px}
 .calc-workspace .result-hero .result{font-size:clamp(28px,6.6vw,43px);line-height:1.12;margin:3px 0;overflow-wrap:anywhere}
 .calc-result-label{color:var(--muted);font-size:13px;font-weight:650}
+.calc-selection{margin:0 0 15px}
+.calc-selection .calc-selection-heading{margin:0 0 3px;color:var(--ink);font-size:15px;font-weight:750;overflow-wrap:anywhere}
+.calc-selection .calc-result-label{margin:0;overflow-wrap:anywhere}
+.calc-workspace :is(label,select){min-width:0;max-width:100%}
+#chart-selectors:empty{display:none}
 .calc-actions,.calc-path-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .calc-actions{margin-top:16px}
 .calc-actions button,.calc-path-head button{margin:0;min-height:44px}
@@ -36,7 +41,7 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  <button id="tab-path" type="button" role="tab" aria-selected="false" aria-controls="panel-path" tabindex="-1" disabled>Path</button>
 </div>
 <div class="workspace calc-workspace">
-<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><form id="form"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled></select></label><label class="full">Performance calculation<select id="operation" disabled></select></label><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
+<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><form id="form"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled></select></label><label class="full">QRH heading<select id="operation-heading" disabled></select></label><div id="chart-selectors" class="fields full"></div><input id="operation" type="hidden"><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
 <section id="panel-result" class="card" role="tabpanel" aria-labelledby="tab-result" tabindex="-1" hidden>
  <h2>Result</h2><div id="output" aria-live="polite"></div>
  <div class="calc-actions"><button type="button" id="edit-calculation" class="calc-secondary">Edit inputs</button><button type="button" id="view-calculation-path" hidden>View path</button></div>
@@ -46,4 +51,4 @@ button.calc-secondary{background:transparent;color:var(--ink);border:1px solid v
  <p id="path-loading" role="status" hidden>Preparing original charts…</p>
  <article id="proof" class="proof" hidden aria-label="Calculation proof"></article>
 </section>
-</div><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script type="module" src="./calculator.mjs?v=114"></script></body></html>
+</div><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script type="module" src="./calculator.mjs?v=115"></script></body></html>
