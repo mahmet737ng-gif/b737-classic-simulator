@@ -73,20 +73,30 @@
   const wingAI=typeof ai?.wingAntiIce==='boolean'?ai.wingAntiIce:null;
   const utc=read('clock.utc')?.value?.epochMs??null;
   const fuelKg=value?.fuel?.quality==='VALID'?value.fuel.totalKg:null;
+  const observedMotion=value?.motion;
+  const forecastAir={
+   windFromDeg:observedMotion?.windFromDeg,windKt:observedMotion?.windKt,
+   satC:adcValid?adc.satC:null,pressureAltitudeFt:adcValid?adc.pressureAltitudeFt:null,
+   // A simulator-configured mass is advisory only, never an inferred CDU entry.
+   massKg:activeScenario&&finiteNumber(frame?.massKg)?frame.massKg:null
+  };
+  const lastPhase=value?.flightPhase?.verticalPhase;
+  const forecastPhase=frame?.airborne===true?(['CLIMB','CRUISE','DESCENT'].includes(lastPhase)?lastPhase:
+   finiteNumber(frame.vsFpm)&&frame.vsFpm>300?'CLIMB':finiteNumber(frame.vsFpm)&&frame.vsFpm< -300?'DESCENT':null):null;
   const planKey=win.B737AvionicsFmcComputerV1?.planKey?.(session);
   const posField=win.B737WMM2025V1?.evaluate?.({lat:f?.lat,lon:f?.lon,altitudeFt:f?.altitudeFt});
   const navVariation=posField?.valid===true?posField.declinationDeg:variation;
   const accuracy=win.B737AvionicsFmcComputerV1?.accuracy;
   const conditions={power,preflight,positionValid:hasFix,adcValid,variation:navVariation,variationAt:p=>{const w=win.B737WMM2025V1?.evaluate?.({lat:p.lat,lon:p.lon,altitudeFt:0});return w?.valid===true?w.declinationDeg:null;},
-   n1Ready,idle,engines:engineCount,engineAI,wingAI,
+   n1Ready,idle,engines:engineCount,engineAI,wingAI,forecastAir,forecastPhase,
    failedSide:win.B737QrhOeiV1?.failedSide({engines:{engine1:engineSignals[0],engine2:engineSignals[1]}},f?.airborne===true)??null,
-   utcMs:utc,fuelFlowKgHr:engineSignals.every(x=>finiteNumber(x?.fuelFlowKgHr))?engineSignals.reduce((sum,x)=>sum+x.fuelFlowKgHr,0):null,fuelKg};
+   utcMs:utc,fuelFlowKgHr:engineSignals.every(x=>finiteNumber(x?.fuelFlowKgHr)&&x.fuelFlowKgHr>=0)?engineSignals.reduce((sum,x)=>sum+x.fuelFlowKgHr,0):null,fuelKg};
   const trainerApi=win.B737FmcTrainingGuidanceV1;
   const hasMod=!!source?.modified||Object.keys(session?.pending??{}).length>0;
   const draftKey=hasMod?trainerApi?.modificationKey?.(session??{},source):null;
   const key=JSON.stringify([planKey,draftKey,source?.activeRevision??source?.revision,source?.connected,source?.activeContext?.origin??source?.origin,source?.activeContext?.destination??source?.destination,conditions.failedSide,navVariation,
    activeScenario,preview,preflight,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.trueTrackDeg,f?.gsKt,f?.windKt,f?.windFromDeg,
-   output?.values?.altitude,output?.modes?.vertical,n1Ready,idle,engineCount,engineAI,wingAI,fuelKg,value?.navigationAccuracy?.anpNm,Math.floor((utc??0)/1000)]);
+   output?.values?.altitude,output?.modes?.vertical,n1Ready,idle,engineCount,engineAI,wingAI,fuelKg,forecastAir,forecastPhase,conditions.fuelFlowKgHr,value?.navigationAccuracy?.anpNm,Math.floor((utc??0)/1000)]);
   let sample;
   if(sampleCache&&key===sampleKey&&Date.now()-sampleAt<500)sample=sampleCache;
   else{

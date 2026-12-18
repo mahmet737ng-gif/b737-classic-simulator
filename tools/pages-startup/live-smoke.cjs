@@ -46,6 +46,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await require('./simulation-rate-toolbar-qa.cjs').verifySimulationRateToolbar(page);
    await require('./rte-origin-browser-qa.cjs').verifyRteOrigin(page);
    await require('./progress-browser-qa.cjs').verifyProgress(page);
+   await require('./progress-fuel-browser-qa.cjs').verifyProgressFuel(page);
    const bar=page.locator('header.unified-minimal-header .header-settings');
    const retired='#procedureTrainerOpen,#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
    await page.waitForFunction(sel=>document.querySelectorAll('#workspaceCockpitActions :is('+sel+')').length===4,retired);

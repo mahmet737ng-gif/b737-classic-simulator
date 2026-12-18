@@ -29,10 +29,14 @@
  function one(s,helpers,rows){
   const f=arrival(s),q=helpers.sequence(s),mod=helpers.modified(s),p=mod?null:normal(f),g=mod?null:f.guidance?.routeProgress;
   const live=!mod&&f.guidance?.simulatorCoupled===true?f.guidance.activeLeg:null;
-  const from=q?.lastPassed??(mod?f.sequence?.lastPassed:null)??{}, a=combine(p?.active,g?.active??live), n=combine(p?.next,g?.next);
+  const advisory=mod?null:f.progressEstimate;
+  const from=q?.lastPassed??f.sequence?.lastPassed??{},a=combine(p?.active??advisory?.active,g?.active??live),n=combine(p?.next??advisory?.next,g?.next);
   const draft=f.progressMod;
   const preview=mod&&draft?.key&&draft.key===helpers.modKey?.(s)&&draft.origin===read(s,'ORIGIN')&&draft.dest===read(s,'DEST')&&draft.routeRevision===(s.routeRevision??0)?draft.destination:null;
-  const d=combine(preview??(p?.complete===false?null:p?.destination),g?.destination);
+  // An airport identity is not a flown leg. A verified terminal must exist
+  // before the route forecast can supply destination ETA/FOB.
+  const nominalDestination=p?.complete===false||p?.progressTerminalVerified===false?null:p?.destination;
+  const d=combine(preview??nominalDestination,g?.destination);
   const alt=from.altitudeFt,altText=finite(alt)?alt>=(p?.transitionAltitudeFt??18000)?'FL'+pad(Math.round(alt/100),3):rnd(Math.round(alt/10)*10):'';
   const values=(x,fallback='')=>[x.ident??fallback,rnd(x.distanceNm),eta(x),fuel(x.fuelKg)];
   rows[0]=columns(['FROM','ALT','ATA','FUEL'],[from.ident,altText,eta(from,'ata'),fuel(from.fuelKg)]);
