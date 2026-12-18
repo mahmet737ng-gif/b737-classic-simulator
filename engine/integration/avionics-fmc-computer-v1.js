@@ -171,14 +171,14 @@
   const zfw=/^\d{2,3}(?:\.\d+)?$/.test(String(a.ZFW??''))?Number(a.ZFW)*1000:null;
   const destFuel=performance?.quality==='TRAINING_ESTIMATE'&&performance.complete===true?performance.fuelAtDestinationKg:null;
   const predictedMass=Number.isFinite(zfw)&&Number.isFinite(destFuel)&&destFuel>=0?zfw+destFuel:null;
-  const landingMass=/^\d{2,3}(?:\.\d+)?$/.test(manualLandingWeight)?Number(manualLandingWeight)*1000:predictedMass??eoInput?.massKg;
-  const massSource=manualLandingWeight?'PILOT_ENTRY':Number.isFinite(predictedMass)?'PREDICTED_LANDING_WEIGHT':'CURRENT_WEIGHT';
+  const landingMass=eoInput?.massKg;
+  const massSource='CURRENT_WEIGHT';
   const qr=host?.B737QrhNormalV1;
   const left=eo?.runtimeContext?.('RT',{},network),right=eo?.runtimeContext?.('LT',{},network);
   const engines=Object.values(prop.engines).every(p=>typeof p?.running==='boolean')?Object.values(prop.engines).filter(p=>p.running).length:null;
   const n1Input={alt_ft:eoInput?.altitudeFt,tat_c:eoInput?.tatC,engines,packs:left?.packs===right?.packs?left?.packs:null,engine_ai:left?.engineAI===right?.engineAI?left?.engineAI:null,wing_ai:left?.wingAI===right?.wingAI?left?.wingAI:null};
   const normalLimits=operational&&qr&&approachVariant?{GA:qr.n1(approachVariant,'GA',n1Input),CLB:qr.n1(approachVariant,'CLB',n1Input)}:null;
-  const approachReference=operational&&qr&&approachVariant&&Number.isFinite(landingMass)?{variant:approachVariant,massKg:landingMass,massSource,source:'QRH_REV06_CALCULATOR',gaN1:normalLimits?.GA??null,speeds:Object.fromEntries([15,30,40].map(f=>[f,qr.vref(approachVariant,landingMass,f)]))}:null;
+  const approachReference=operational&&qr&&approachVariant&&Number.isFinite(landingMass)?{variant:approachVariant,massKg:landingMass,massSource,predictedLandingMassKg:predictedMass,source:'QRH_REV06_CALCULATOR',gaN1:normalLimits?.GA??null,speeds:Object.fromEntries([15,30,40].map(f=>[f,qr.vref(approachVariant,landingMass,f)]))}:null;
   const oat=/^([+-]?\d+)(?:°?C)?$/i.exec(String(a.OAT??'').trim()),departure=onGround===true?host?.B737PerformanceEngineV07?.takeoffContext?.(a.ORIGIN,oat?{oatC:Number(oat[1])}:{}):null;
   const climbReference=operational?host?.B737FmcTrainingGuidanceV1?.climbReference?.(a,eoInput?.massKg,eoInput?.altitudeFt,null)??null:null;
   const takeoffReference=operational&&departure?.departureMatched!==false&&departure?.onGround===true&&qr&&approachVariant&&Number.isFinite(eoInput?.massKg)?qr.takeoff(approachVariant,{massKg:eoInput.massKg,flaps:Number(a.FLAPS||5),altFt:departure.altFt,oatC:departure.oatC}):null;

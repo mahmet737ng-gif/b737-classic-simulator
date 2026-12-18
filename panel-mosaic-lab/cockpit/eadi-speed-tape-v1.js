@@ -396,7 +396,7 @@
   }
   // One shared authoritative CDU bank. No pending/scratchpad entry, mock
   // speed, or reference computed from aircraft motion reaches this cue.
-  let takeoffFmc=null,lastTakeoffV1;
+  let takeoffFmc=null,lastTakeoffV1,lastLandingReference;
   const syncTakeoffReference=session=>{
    if(!takeoffFmc)return;
    const record=root.B737UnifiedAvionicsNetworkV1?.getSignal?.('fmc.computed');
@@ -404,9 +404,11 @@
    const ref=String(session?.active?.V1??'');
    const n=/^\d{2,3}$/.test(ref)?Number(ref):null;
    const v1Kt=fmc?.failed!==true&&fmc?.operational!==false&&n!==null&&n>=40&&n<=399?n:null;
-   if(lastTakeoffV1===v1Kt)return;
-   lastTakeoffV1=v1Kt;
-   for(const seat of ['CAPT','FO'])dispatch(seat,{type:'FMC_TAKEOFF_REFERENCE',v1Kt});
+   if(lastTakeoffV1!==v1Kt){lastTakeoffV1=v1Kt;for(const seat of ['CAPT','FO'])dispatch(seat,{type:'FMC_TAKEOFF_REFERENCE',v1Kt});}
+   const a=session?.active??{},speed=Number(a.VREF_SELECTED_KT),flap=Number(a.VREF_SELECTED_FLAPS);
+   const usable=fmc?.operational===true&&fmc?.failed!==true&&Number.isFinite(speed)&&speed>=100&&speed<=250&&[15,30,40].includes(flap);
+   const vrefKt=usable?speed:null,flaps=usable?flap:null,signature=JSON.stringify([vrefKt,flaps]);
+   if(signature!==lastLandingReference){lastLandingReference=signature;for(const seat of ['CAPT','FO'])dispatch(seat,{type:'FMC_LANDING_REFERENCE',vrefKt,flaps});}
   };
   const connectTakeoffReference=()=>{
    const owner=root.B737UnifiedFmc;

@@ -134,6 +134,9 @@
   }else if(e.type==='TAKEOFF_CUE_PHASE'){
    if(![true,false,null].includes(e.groundReady))throw Error('INVALID_TAKEOFF_CUE_PHASE');
    s.takeoffGroundReady=e.groundReady;
+  }else if(e.type==='FMC_LANDING_REFERENCE'){
+   s.committedLandingVrefKt=e.vrefKt==null?null:required(e.vrefKt,100,250,'FMC_LANDING_VREF');
+   s.committedLandingFlaps=e.flaps==null?null:required(e.flaps,15,40,'FMC_LANDING_FLAPS');
   }else if(e.type==='FMC_TAKEOFF_REFERENCE'){
    s.committedTakeoffV1Kt=e.v1Kt==null?null:required(e.v1Kt,40,399,'FMC_TAKEOFF_V1');
   }else if(e.type==='FMC'){
@@ -335,12 +338,11 @@
   const selectedV1=takeoffV1(s);
   const marks={
    v1Kt:selectedV1===null||s.failures.v1||s.passedV1Kt===selectedV1||(cas!==null&&cas>selectedV1)?null:selectedV1,
-   vrKt:reference('vrKt'),vrefKt:reference('selectedVrefKt'),
+   vrKt:reference('vrKt'),vrefKt:Object.hasOwn(s,'committedLandingVrefKt')?s.committedLandingVrefKt:reference('selectedVrefKt'),
    flapsUpKt:verifiedClean??(verifiedRetract==null?estimated?.flapsUpKt??null:null),
    retractKt:verifiedRetract??(verifiedClean==null?estimated?.retractKt??null:null),
    nextFlapPlacardKt:config.inFlight===true&&config.flapsPosition!==null&&config.flapsPosition>0&&
-    config.flapsRetracting===false&&f.valid===true&&f.landingFlaps!==null&&
-    f.landingFlaps!==config.flapsPosition?
+    config.flapsRetracting===false&&(Object.hasOwn(s,'committedLandingFlaps')?s.committedLandingFlaps!==null&&s.committedLandingFlaps!==config.flapsPosition:f.valid===true&&f.landingFlaps!==null&&f.landingFlaps!==config.flapsPosition)?
     lim.nextFlapPlacardKt:null,
    minimumManeuverKt:lim.minimumManeuverKt,stickShakerKt:lim.stickShakerKt,
    highSpeedBuffetKt:s.adc.pressureAltitudeFt!==null&&s.adc.pressureAltitudeFt>25000&&

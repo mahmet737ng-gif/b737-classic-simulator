@@ -79,12 +79,12 @@ async function verifyFmcBrowser(page){
   const screens=['CAPT','FO'].map(seat=>{
    const m=document.getElementById('cduFrame'+seat).contentWindow.CDU_CH11_PERFORMANCE_PAGES;
    const s={page:'APP_REF',active:{},pending:{},scratch:'',fmcPageInputs:{approachReference:{massKg:35000,gaN1:n1,speeds:{40:ref}}}};
-   return {vref:m.view(s).rows[2].valueR,ga:m.view(s).rows[1].valueL};
+   const before=m.view(s).rows[2].valueR;const ctx={addMessage(s,m){s.message=m},choose(s,p,v){s.page=v}};m.invoke(s,{},'LSK_R3',ctx);m.invoke(s,{},'LSK_R3',ctx);return {vref:before,ga:m.view(s).rows[1].valueL,selected:s.active.VREF_SELECTED_KT,pending:Object.keys(s.pending).length};
   });
   return {ref,n1,screens,coverage:variants.map(v=>({v,hasVref:[15,30,40].every(f=>q.vref(v,45000,f)!==null),hasGA:!!q.n1(v,'GA',{alt_ft:0,tat_c:20,engines:2,packs:'AUTO',engine_ai:false,wing_ai:false}),hasCLB:!!q.n1(v,'CLB',{alt_ft:10000,tat_c:0,engines:2,packs:'AUTO',engine_ai:false,wing_ai:false})})),afm:q.takeoff('737-300@20000',{massKg:50000,flaps:5,altFt:0,oatC:20}),unsupported:q.takeoff('737-500@20000',{massKg:50000,flaps:5,altFt:0,oatC:20})};
  });
  assert.equal(normal.ref.speedKt,107);assert.ok(normal.n1?.n1Pct>0);assert.ok(normal.coverage.every(x=>x.hasVref&&x.hasGA&&x.hasCLB));assert.equal(normal.unsupported,null);assert.equal(normal.afm?.quality,'TRAINING_ESTIMATE');assert.equal(normal.afm?.V1,null);assert.ok(normal.afm.V2>=normal.afm.VR);
- assert.ok(normal.screens.every(s=>s.vref==='107'&&s.ga===normal.n1.n1Pct.toFixed(1)));
+ assert.ok(normal.screens.every(s=>s.vref==='107'&&s.ga===normal.n1.n1Pct.toFixed(1)+'/'+normal.n1.n1Pct.toFixed(1)+'%'&&s.selected==='107'&&s.pending===0));
  console.log('LIVE_NORMAL_QRH_BROWSER_EVIDENCE '+JSON.stringify(normal));
  console.log('LIVE_OEI_QRH_BROWSER_EVIDENCE '+JSON.stringify(oei));
  console.log('LIVE_FMC_BROWSER_MODULE_EVIDENCE '+JSON.stringify(out));

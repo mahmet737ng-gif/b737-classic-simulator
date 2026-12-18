@@ -1,7 +1,7 @@
 /* FCOM Chapter 11.43, PDF 1769–1771. One non-ACARS training arrangement.
  * Text-derived layout; original illustration/effectivity not certified.
  * Existing CDU core owns pending/active transactions and EXEC. */
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.CDU_CH11_PERFORMANCE_PAGES=api;})(typeof globalThis==='object'?globalThis:null,function(){
+(function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.CDU_CH11_PERFORMANCE_PAGES=api;})(typeof globalThis==='object'?globalThis:null,function(root){
  'use strict';
  const keys=['TRANS_LVL','DESC_TAI','DESC_ISA','QNH',...Array.from({length:3},(_,i)=>['DESC_ALT'+(i+1),'DESC_WIND'+(i+1)]).flat()];
  const finite=Number.isFinite, has=(x,k)=>Object.hasOwn(x||{},k);
@@ -26,12 +26,16 @@
   const active=phase==='DESCENT'||phase==='APPROACH',mod=['DES_SPEED','DES_REST','DES_WPT_ALT'].some(k=>has(s.pending,k));
   const next=constraintRecord(p),speed=entered(s,'DES_SPEED'),rest=entered(s,'DES_REST')||'250/10000';
   const dev=active&&finite(v?.verticalDeviationFt)?Math.round(Math.abs(v.verticalDeviationFt))+(v.verticalDeviationFt>=0?'HI':'LO'):'';
-  const override=entered(s,'DES_WPT_ALT'),[id,h]=override.split('/');const candidates=override?p?.waypoints?.filter(w=>w.ident===id)||[]:[];
+  const override=s.desBearingReference??'', [id,h]=override.split('/');const candidates=override?p?.waypoints?.filter(w=>w.ident===id)||[]:[];
   const w=override?(candidates.length===1?candidates[0]:null):next,alt=override?altitude(h):next?altitude((next.constraint||'').split('/')[1].replace(/[AB]$/,'')):null;
   const ref=w&&alt!==null?w.ident+'/'+(alt>=18000?fl(alt):String(alt)):'';
   const gs=f.motion?.gsKt,vs=f.motion?.verticalSpeedFpm,now=f.airData?.pressureAltitudeFt;
   const angle=finite(gs)&&gs>0&&finite(vs)?Math.atan2(-vs,gs*6076.11549/60)*180/Math.PI:null;
-  const bearing=w&&finite(w.distanceNm)&&w.distanceNm>0&&finite(now)&&alt!==null?Math.atan2(now-alt,w.distanceNm*6076.11549)*180/Math.PI:null;
+  const own=f.position,rad=Math.PI/180;
+  const direct=w&&[own?.latitudeDeg,own?.longitudeDeg,w.lat,w.lon].every(finite)?2*3440.065*Math.asin(Math.min(1,Math.sqrt(Math.sin((w.lat-own.latitudeDeg)*rad/2)**2+Math.cos(own.latitudeDeg*rad)*Math.cos(w.lat*rad)*Math.sin((w.lon-own.longitudeDeg)*rad/2)**2))):null;
+  // Old isolated fixtures lack coordinates; on a live CDU never substitute along-route distance for direct bearing.
+  const nm=direct??(own===undefined?w?.distanceNm:null);
+  const bearing=finite(nm)&&nm>0&&finite(now)&&alt!==null?Math.atan2(now-alt,nm*6076.11549)*180/Math.PI:null;
   const req=finite(bearing)&&finite(gs)&&gs>0?Math.tan(bearing*Math.PI/180)*gs*6076.11549/60:null;
   const angles=[angle,bearing].map(x=>finite(x)?x.toFixed(1):'---').concat(finite(req)?whole(req):'----').join(' ');
   const target=active&&next?next:p?.topOfDescent;
@@ -89,23 +93,49 @@
   ];
   return {title,number:1,count:1,rows};
  }
+ // FCOM 11.43.27–28: current calculated gross weight; local trial weight;
+ // crew-selected VREF is a retained reference, not a continuously changing prediction.
  function approachData(s){
-  const r=s.fmcPageInputs?.approachReference;
-  if(!r||!finite(r.massKg))return null;
-  const manual=entered(s,'LANDING_WEIGHT');
-  if(manual&&(!/^\d{2,3}(?:\.\d+)?$/.test(manual)||Math.abs(Number(manual)*1000-r.massKg)>1))return null;
-  return r;
+  const r=s.fmcPageInputs?.approachReference;if(!r||!finite(r.massKg))return null;
+  const manual=s.approachTrialWeight;
+  if(!finite(manual))return r;
+  const q=(root?.parent??root)?.B737QrhNormalV1;
+  return {...r,massKg:manual,speeds:Object.fromEntries([15,30,40].map(f=>[f,q?.vref?.(r.variant,manual,f)??null]))};
  }
  function approachView(s){
-  const r=approachData(s),manual=entered(s,'LANDING_WEIGHT');
-  const speed=f=>entered(s,'VREF'+f)||whole(r?.speeds?.[f]?.speedKt);
+  const r=approachData(s),selected=Number(s.active?.VREF_SELECTED_FLAPS),selectedKt=Number(s.active?.VREF_SELECTED_KT);
+  const speed=f=>selected===f&&finite(selectedKt)&&selectedKt>0?whole(selectedKt):whole(r?.speeds?.[f]?.speedKt);
+  const ga=r?.gaN1?.n1Pct,nav=s.fmcPageInputs?.approachNavigation;
+  const row=(f,labelL,valueL)=>({...pair(labelL,valueL,'FLAPS '+f+' VREF',speed(f)),smallR:selected!==f&&!!speed(f)});
   return {title:'APPROACH REF',number:1,count:1,rows:[
-   pair('GROSS WT',manual||(r?(r.massKg/1000).toFixed(1):''),'FLAPS 15 VREF',speed(15)),
-   pair('GA N1',finite(r?.gaN1?.n1Pct)?r.gaN1.n1Pct.toFixed(1):'','FLAPS 30 VREF',speed(30)),
-   pair('RUNWAY',entered(s,'APP_RUNWAY'),'FLAPS 40 VREF',speed(40)),
-   pair('ILS FREQ','NOT AVAILABLE','FRONT CRS',entered(s,'APP_CRS')),
+   row(15,'GROSS WT',r?(r.massKg/1000).toFixed(1):'□□□□□'),
+   row(30,'GA N1',finite(ga)?ga.toFixed(1)+'/'+ga.toFixed(1)+'%':''),
+   row(40,nav?.runwayLabel??'',nav?.lengthText??''),
+   pair(nav?.ilsLabel??'',nav?.ilsText??'','FRONT CRS',nav?.frontCourse??''),
    pair('','<INDEX','',''),pair()
   ]};
+ }
+ function approachInvoke(s,pages,key,core){
+  const input=String(s.scratch||'').trim().toUpperCase(),clear=()=>{s.scratch='';s.message='';return true;},invalid=()=>{core.addMessage(s,'INVALID ENTRY');return true;};
+  if(key==='LSK_L1'){
+   if(!input){const r=approachData(s);if(r)s.scratch=(r.massKg/1000).toFixed(1);return true;}
+   if(input==='DELETE'){delete s.approachTrialWeight;return clear();}
+   if(!/^\d{2,3}\.\d$/.test(input)||Number(input)<25||Number(input)>85)return invalid();
+   s.approachTrialWeight=Number(input)*1000;return clear();
+  }
+  if(/^LSK_R[123]$/.test(key)){
+   const flap=[15,30,40][Number(key.at(-1))-1],selected=Number(s.active?.VREF_SELECTED_FLAPS)===flap,r=approachData(s),computed=r?.speeds?.[flap]?.speedKt;
+   if(!input){const speed=selected?Number(s.active.VREF_SELECTED_KT):computed;if(finite(speed)&&speed>0)s.scratch=String(Math.round(speed));else core.addMessage(s,'VREF UNAVAILABLE');return true;}
+   if(input==='DELETE'){if(selected){delete s.active.VREF_SELECTED_FLAPS;delete s.active.VREF_SELECTED_KT;}return clear();}
+   if(!/^\d{3}$/.test(input)||Number(input)<100||Number(input)>250)return invalid();
+   s.active.VREF_SELECTED_FLAPS=String(flap);s.active.VREF_SELECTED_KT=String(Number(input));return clear();
+  }
+  if(key==='LSK_L5'){delete s.approachTrialWeight;core.choose(s,pages,'INDEX');return true;}
+  if(['LSK_L2','LSK_L3','LSK_L4','LSK_R4'].includes(key)){
+   if(input){core.addMessage(s,'KEY INACTIVE');return true;}
+   const v=approachView(s).rows[Number(key.at(-1))-1][key[4]==='L'?'valueL':'valueR'];if(v)s.scratch=v;return true;
+  }
+  core.addMessage(s,'KEY INACTIVE');return true;
  }
  const climbKeys=['CLB_MODE','CLB_SPEED','CLB_REST','CRZ_ALT'];
  function climbMode(s){return entered(s,'CLB_MODE')||'ECON';}
@@ -128,7 +158,7 @@
  }
  function view(s){
   if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page))return climbView(s);
-  if(s.page==='APP_REF'&&approachData(s))return approachView(s);
+  if(s.page==='APP_REF')return approachView(s);
   if(s.page==='ENG_OUT')return engineOutView(s);
   if(['CRZ','CRZ_LRC'].includes(s.page))return crzView(s);
   if(s.page==='DES')return desView(s);
@@ -153,13 +183,30 @@
   for(let n=1;n<=3;n++){const r=rows[n-1];put(s,'DESC_ALT'+n,r?fl(r.h):'');put(s,'DESC_WIND'+n,r?String(r.v.from).padStart(3,'0')+'/'+r.v.kt:'');}
   return true;
  }
+ function speedEntry(s,k,shown,core){
+  const input=String(s.scratch||'').trim().toUpperCase();
+  if(!input){s.scratch=entered(s,k)||shown||'';return true;}
+  if(input==='DELETE'){put(s,k,'');s.scratch='';s.message='';return true;}
+  const m=/^(?:(\d{3})(?:\/(\.\d{2,3}))?|(\.\d{2,3}))$/.exec(input);
+  const cas=m?.[1]?Number(m[1]):null,mach=m?.[2]||m?.[3];
+  if(!m||cas!==null&&(cas<100||cas>340)||mach&&(Number(mach)<.2||Number(mach)>.82)){core.addMessage(s,'INVALID ENTRY');return false;}
+  put(s,k,input);s.scratch='';s.message='';return true;
+ }
+ function restrictionEntry(s,k,core){
+  const input=String(s.scratch||'').trim().toUpperCase();
+  if(!input){s.scratch=entered(s,k)||'250/10000';return true;}
+  if(input==='DELETE'){put(s,k,'');s.scratch='';s.message='';return true;}
+  const m=/^(\d{3})\/(FL\d{2,3}|\d{3,5})$/.exec(input),h=m?altitude(m[2]):null;
+  if(!m||+m[1]<100||+m[1]>340||h===null||h<=0){core.addMessage(s,'INVALID ENTRY');return true;}
+  put(s,k,m[1]+'/'+h);s.scratch='';s.message='';return true;
+ }
  function invoke(s,pages,key,core){
   if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
    const input=String(s.scratch||'').trim().toUpperCase();
    const clear=()=>{s.scratch='';s.message='';return true;};
-   if(key==='LSK_L1'){core.field(s,{field:'CRZ_ALT',format:'FL'});return true;}
-   if(key==='LSK_R1'){if(!input){s.scratch=climbView(s).rows[0].valueR;return true;}core.field(s,{field:'CLB_SPEED',format:'IASMACH'});if(input&&!s.scratch&&!s.message)put(s,'CLB_MODE','');return true;}
-   if(key==='LSK_L2'){core.field(s,{field:'CLB_REST',format:'CONSTRAINT'});return true;}
+   if(key==='LSK_L1'){if(!input){s.scratch=entered(s,'CRZ_ALT');return true;}const h=altitude(input);if(h===null||h<1000||h%100){core.addMessage(s,'INVALID ENTRY');return true;}put(s,'CRZ_ALT',fl(h));return clear();}
+   if(key==='LSK_R1'){if(speedEntry(s,'CLB_SPEED',climbView(s).rows[0].valueR,core)&&input)put(s,'CLB_MODE','');return true;}
+   if(key==='LSK_L2')return restrictionEntry(s,'CLB_REST',core);
    if(key==='LSK_L5'||key==='LSK_R5'){
     const requested=key==='LSK_L5'?'MAX_RATE':'MAX_ANGLE';
     put(s,'CLB_MODE',climbMode(s)===requested?'':requested);put(s,'CLB_SPEED','');return clear();
@@ -168,10 +215,7 @@
    if(key==='LSK_R6'){core.choose(s,pages,'CRZ');return true;}
    core.addMessage(s,'KEY INACTIVE');return true;
   }
-  if(s.page==='APP_REF'&&/^LSK_R[123]$/.test(key)&&!String(s.scratch||'').trim()){
-   const flap=[15,30,40][Number(key.at(-1))-1],r=approachData(s),speed=r?.speeds?.[flap]?.speedKt;
-   if(!entered(s,'VREF'+flap)&&finite(speed)){s.scratch=String(Math.round(speed));s.message='';return true;}
-  }
+  if(s.page==='APP_REF'&&/^LSK_[LR][1-6]$/.test(key))return approachInvoke(s,pages,key,core);
   // EXEC validation applies even after leaving the forecast page.
   if(key==='EXEC'&&keys.some(k=>has(s.pending,k)))return !normalize(s,core);
   if(s.page==='ENG_OUT'&&/^LSK_[LR][1-6]$/.test(key)){
@@ -184,7 +228,7 @@
   if(['CRZ','CRZ_LRC'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
    const input=String(s.scratch||'').trim().toUpperCase(),clear=()=>{s.scratch='';s.message='';return true;},invalid=()=>{core.addMessage(s,'INVALID ENTRY');return true;};
    if(key==='LSK_L1'){if(!input){s.scratch=entered(s,'CRZ_ALT');return true;}const h=altitude(input);if(h===null||h<1000||h%100)return invalid();put(s,'CRZ_ALT',fl(h));return clear();}
-   if(key==='LSK_L2'){core.field(s,{field:'CRZ_SPEED',format:'IASMACH'});if(input&&!s.scratch&&!s.message)put(s,'CRZ_MODE','');return true;}
+   if(key==='LSK_L2'){if(speedEntry(s,'CRZ_SPEED',crzView(s).rows[1].valueL,core)&&input)put(s,'CRZ_MODE','');return true;}
    if(key==='LSK_R1'){
     if(input==='DELETE'){put(s,'CRZ_STEP','');return clear();}
     if(!stepEligible(s)){core.addMessage(s,'KEY INACTIVE');return true;}
@@ -205,16 +249,16 @@
   }
   if(s.page==='DES'&&/^LSK_[LR][1-6]$/.test(key)){
    const input=String(s.scratch||'').trim().toUpperCase();
-   if(key==='LSK_L2'){core.field(s,{field:'DES_SPEED',format:'IASMACH'});return true;}
-   if(key==='LSK_L3'){core.field(s,{field:'DES_REST',format:'CONSTRAINT'});return true;}
+   if(key==='LSK_L2'){speedEntry(s,'DES_SPEED',desView(s).rows[1].valueL,core);return true;}
+   if(key==='LSK_L3')return restrictionEntry(s,'DES_REST',core);
    if(key==='LSK_L5'){put(s,'DES_SPEED','');s.scratch='';s.message='';return true;}
    if(key==='LSK_L6'){core.choose(s,pages,'DES_FORECAST');return true;}
    if(key==='LSK_R3'){
-    if(!input){s.scratch=entered(s,'DES_WPT_ALT')||desView(s).rows[2].valueR.replace('-----/-----','');return true;}
-    if(input==='DELETE'){put(s,'DES_WPT_ALT','');s.scratch='';s.message='';return true;}
+    if(!input){s.scratch=s.desBearingReference||desView(s).rows[2].valueR.replace('-----/-----','');return true;}
+    if(input==='DELETE'){delete s.desBearingReference;s.scratch='';s.message='';return true;}
     const m=/^([A-Z0-9]{1,6})\/(FL\d{2,3}|\d{3,5})$/.exec(input),p=Object.keys(s.pending||{}).every(k=>['DES_SPEED','DES_REST','DES_WPT_ALT'].includes(k))?validForecast({...s,pending:{}}):null;
     if(!m||altitude(m[2])===null||p?.waypoints?.filter(w=>w.ident===m[1]).length!==1){core.addMessage(s,'INVALID ENTRY');return true;}
-    put(s,'DES_WPT_ALT',input);s.scratch='';s.message='';return true;
+    s.desBearingReference=input;s.scratch='';s.message='';return true;
    }
    if(key==='LSK_R6'){
     const fields=['DES_SPEED','DES_REST','DES_WPT_ALT'];if(fields.some(k=>has(s.pending,k))){for(const k of fields)delete s.pending[k];s.scratch='';s.message='';return true;}

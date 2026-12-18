@@ -18,6 +18,9 @@ function install({bytes,root}){
  bytes.set(appOwner,Buffer.from(appBundle));
  const source=fs.readFileSync(path.join(root,file),'utf8');new Function(source);
  bytes.set(file,Buffer.from(source));
+ const coreFile='cdu-standalone-v6/engine/cdu-engine.js';let coreSource=String(bytes.get(coreFile));
+ coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;st.page=page;st.message='';st.subpage=1;");
+ new Function(coreSource);bytes.set(coreFile,Buffer.from(coreSource));
  let route=bytes.get(owner).toString('utf8');
  route=once(route,' function invoke(s,pages,key,core){',' function invoke(s,pages,key,core){\n  if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;');
  route=once(route,' function view(s){',' function view(s){\n  const performance=root?.CDU_CH11_PERFORMANCE_PAGES?.view(s);if(performance)return performance;');
@@ -31,6 +34,7 @@ function install({bytes,root}){
  renderer=once(renderer,'activeWaypoint,fullLabel,footerRule},index)=>{','activeWaypoint,fullLabel,footerRule,reverseL,reverseR},index)=>{');
  renderer=once(renderer,"     if(activeWaypoint){","     for(const [side,reverse] of [['left',reverseL],['right',reverseR]])if(reverse){const field=valueRow.querySelector('.fmc-'+side);if(field){const token=document.createElement('span');token.textContent=field.textContent;token.style.cssText='background:#29ff31!important;color:#071208!important;display:inline!important;white-space:pre!important;padding:0!important;border-radius:0!important';field.replaceChildren(token);}}\n     if(activeWaypoint){");
  renderer=once(renderer,"  if(['TRAINING_TABLE','TRAINING_ESTIMATE'].includes(r.status)&&Number.isFinite(r.n1Pct)){result.limits[mode]=r.n1Pct;result.limitQuality[mode]=r.status;}","  const qr=(mode==='GA'||mode==='CLB'&&selected==='CLB')?state.fmcPageInputs?.normalLimits?.[mode]:null;\n  if(qr?.source==='QRH_REV06_CALCULATOR'&&Number.isFinite(qr.n1Pct)){result.limits[mode]=qr.n1Pct;result.limitQuality[mode]='TRAINING_TABLE';}\n  else if(['TRAINING_TABLE','TRAINING_ESTIMATE'].includes(r.status)&&Number.isFinite(r.n1Pct)){result.limits[mode]=r.n1Pct;result.limitQuality[mode]=r.status;}");
+ renderer=once(renderer,"     if(perf){valueRow.classList.add('fmc-perf-value');","     if(state.page==='APP_REF'&&smallR)valueRow.querySelector('.fmc-right')?.classList.add('cdu-perf-default');\n     if(perf){valueRow.classList.add('fmc-perf-value');");
  new Function(renderer);bytes.set(app,Buffer.from(renderer));
  let html=bytes.get(stage).toString('utf8'),re=/<script src="engine\/ch11-route-pages-v1\.js[^"]*"[^>]*><\/script>/;
  if(!re.test(html))throw Error('Pinned CDU route script not found');

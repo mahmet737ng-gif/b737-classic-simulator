@@ -182,8 +182,9 @@
  }
  function phaseSpeed(a,d,phase,ft,track,leg){
   const b=speedBounds(a,phase,ft);if(!b||!d.ready)return null;
-  const raw=String(a[b.prefix+'_SPEED']||'').split('/')[0];
-  const manual=/^\.\d{2,3}$/.test(raw)?casAtMach(Number(raw),ft):speed(raw);
+  const [raw,cross]=String(a[b.prefix+'_SPEED']||'').split('/');
+  const enteredCas=/^\.\d{2,3}$/.test(raw)?casAtMach(Number(raw),ft):speed(raw);
+  const manual=enteredCas!==null&&/^\.\d{2,3}$/.test(cross||'')?Math.min(enteredCas,casAtMach(Number(cross),ft)):enteredCas;
   const wind=d.windKt*Math.cos(delta(track??0,d.windFromDeg)*Math.PI/180);
   // Heuristic school-trainer schedule; deliberately separate from certified predictions.
   const rangeCas=(phase==='CLIMB'?250:phase==='DESCENT'?250:255)*Math.sqrt(d.gw/50000);
