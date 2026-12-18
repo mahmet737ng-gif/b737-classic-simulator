@@ -50,7 +50,20 @@ body>.calc-shell-header{display:flex;align-items:center;padding:11px max(16px,ca
 .calc-shell-header h1{color:inherit;font-size:clamp(16px,3vw,20px);font-weight:750;line-height:1.2;letter-spacing:0;margin:0}
 body>.calc-shell-main{width:100%;margin:0 auto;padding-top:14px;padding-bottom:15px}
 body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.045em;font-weight:650}
-</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=118">
+
+#panel-entry h2{margin-bottom:11px}
+#form .calc-entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-items:end}
+#form :is(#chart-selectors,#fields){display:contents}
+#form .calc-entry-grid #chart-selectors label.full{grid-column:auto}
+#form .calc-entry-grid label{line-height:1.28}
+#form .calc-entry-grid select{overflow:hidden;text-overflow:ellipsis}
+#form .calc-entry-grid .signed-input button.signed-toggle{width:44px;min-width:44px}
+#form #note{margin:10px 0 0}
+#form #note:empty{display:none}
+#form #calculate{margin-top:12px}
+@media(min-width:850px){#form .calc-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){#form .calc-entry-grid{grid-template-columns:minmax(0,1fr)}}
+</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=120">
 <script>
 (() => {
  const retry=new URLSearchParams(location.search).get('retry');
@@ -67,7 +80,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
  <button id="tab-path" type="button" role="tab" aria-selected="false" aria-controls="panel-path" tabindex="-1" disabled>Path</button>
 </div>
 <div class="workspace calc-workspace">
-<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><div id="calc-startup" role="status"><span id="calc-startup-message">Loading QRH data…</span><br><a id="calc-retry" href="./?retry=117" hidden>Retry loading</a><noscript><br>Enable JavaScript to load the QRH data.</noscript></div><form id="form" aria-busy="true"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled><option value="">Loading…</option></select></label><label class="full">QRH heading<select id="operation-heading" disabled><option value="">Loading…</option></select></label><div id="chart-selectors" class="fields full"></div><input id="operation" type="hidden"><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
+<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><div id="calc-startup" role="status"><span id="calc-startup-message">Loading QRH data…</span><br><a id="calc-retry" href="./?retry=117" hidden>Retry loading</a><noscript><br>Enable JavaScript to load the QRH data.</noscript></div><form id="form" aria-busy="true"><div class="fields calc-entry-grid"><label>Aircraft / engine<select id="variant" disabled><option value="">Loading…</option></select></label><label>QRH heading<select id="operation-heading" disabled><option value="">Loading…</option></select></label><div id="chart-selectors"></div><input id="operation" type="hidden"><div id="fields"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
 <section id="panel-result" class="card" role="tabpanel" aria-labelledby="tab-result" tabindex="-1" hidden>
  <h2>Result</h2><div id="output" aria-live="polite"></div>
  <div class="calc-actions"><button type="button" id="edit-calculation" class="calc-secondary">Edit inputs</button><button type="button" id="view-calculation-path" hidden>View path</button></div>
@@ -115,7 +128,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
  }
  function finish() { clearTimeout(timer); observer.disconnect(); }
  observer.observe(form, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['disabled']});
- import('./calculator.mjs?v=118').catch(() => {
+ import('./calculator.mjs?v=120').catch(() => {
    finish();
    showRetry('Could not start the Calculator.', true);
  });

@@ -17,7 +17,7 @@ import {groupOperations,chartAxes,choicesAt} from './qrh-entry-ui.mjs?v=115';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
-const titles={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',speed_source:'Brake-on speed input',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
+const titles={reverse:'Reverse thrust',event:'Brake event',taxi_miles:'Taxi distance (mi)',anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
 const trace={trace:true};
 const gaPairs=[[-50,-48],[-40,-38],[-30,-28],[-20,-18],[-10,-8],[0,3],[5,8],[10,13],[15,18],[20,23],[25,28],[30,33],[35,38],[40,43],[45,48],[50,53],[55,58]];
 function gaOat(t){const i=gaPairs.findIndex(p=>p[1]>=t);if(i<0||t<gaPairs[0][1])throw Error('TAT outside printed GA conversion range');if(gaPairs[i][1]===t)return gaPairs[i][0];const [a,b]=[gaPairs[i-1],gaPairs[i]];return a[0]+(t-a[1])*(b[0]-a[0])/(b[1]-a[1]);}
@@ -147,7 +147,7 @@ const variants=[...new Set(landing.rows.map(r=>r.variant))];const rawRows=new Ma
 const catalog=[
  ...landingGroups.map(id=>({id:'landing:'+id,landing:id==='antiskid'?'antiskid_inop':id})),
  ...['CLB','GA','MCT_INITIAL','MCT_OEI'].map(mode=>({id:'n1:'+mode,mode})),
- {id:'brake',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,{...x,cooling_method:'training'})},
+ {id:'brake',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,{...x,speed_source:'corrected',cooling_method:'training'})},
  {id:'coolBti',axes:['bti'],run:(v,x)=>readCoolingBTI(coolingData.tables,coolingData.zones,v,x.bti)},
  {id:'taxi',axes:['adjusted_million_ft_lb','taxi_miles','residual_million_ft_lb'],run:(v,x)=>audit.taxiResidual(v,x)},
  {id:'drift',axes:['start_kg','isa_delta_c'],run:(v,x)=>audit.driftDown(v,x)},
@@ -234,6 +234,7 @@ function config(){
  menu.onchange=applyHeading;applyHeading();
  function applyHeading(){
   const group=headings.find(t=>t.id===menu.value),container=$('chart-selectors');
+  menu.title=group?.heading??'';
   if(!group){container.replaceChildren();clearTable();return;}
   if(group.entries[0].landing){container.replaceChildren();render(group.entries[0],[]);return;}
   writeChoices(group.entries,chartAxes,container,{},render,{prefix:'qrh'});
@@ -271,9 +272,26 @@ function render(op,details=[]){
   }
  }
  if(op.mode){field('alt_ft',null,0);if(op.mode==='GA'){field('temperature_type',['OAT','TAT'],'OAT');field('temperature_c',null,15);}else field('tat_c',null,15);if(op.mode==='MCT_OEI')field('kias',null,240);field('engines',op.mode.startsWith('MCT')?[1]:op.mode==='CLB'?[2]:[2,1]);field('packs',op.mode.startsWith('MCT')?['AUTO']:['AUTO','OFF','HIGH']);field('engine_ai',[[false,'Off'],[true,'On']]);field('wing_ai',[[false,'Off'],[true,'On']]);return}
- if(op.id==='brake'||op.id==='driftRange'){
-  const group=op.id==='brake'?'speed_source':'distance_source';
-  const modes=op.id==='brake'?[['corrected','Already wind-corrected'],['indicated','Indicated brake-on speed + wind'],['ground','Ground speed']]:[['ground','Ground distance + wind'],['air','Air distance']];
+ if(op.id==='brake'){
+  field('mass_kg',null);
+  field('corrected_kias',null);
+  field('alt_ft',null);
+  field('oat_c',null);
+  field('category',[['A','Category A · printed schedule']],'A');
+  const aircraft=$('variant').value,reverse=field('reverse',brakeReverseOptions,'two');
+  const events=field('event',brakeEventOptions(aircraft,reverse.value),'rto');
+  function setEvents(prev){
+   const list=brakeEventOptions(aircraft,reverse.value);
+   options(events,list);events.value=list.some(([id])=>id===prev)?prev:list[0][0];
+  }
+  setEvents('rto');
+  reverse.onchange=()=>{setEvents(events.value);invalidate()};
+  field('taxi_miles',null,0);field('residual_million_ft_lb',null,0);
+  $('note').textContent='Enter a speed already wind-corrected according to the chart.';
+  return;
+ }
+ if(op.id==='driftRange'){
+  const group='distance_source',modes=[['ground','Ground distance + wind'],['air','Air distance']];
   const sel=field(group,modes),initial=Object.fromEntries(Object.entries(controls).map(([k,e])=>[k,e.value]));
   let last=sel.value;
   const savedFields=new Map();
@@ -283,24 +301,9 @@ function render(op,details=[]){
    const v=sel.value,values=savedFields.get(v)??initial;
    controls={[group]:sel};last=v;
    const add=(k,options=null,def)=>field(k,options,values[k]??def);
-   if(op.id==='brake'){
-    add('mass_kg');
-    add(v==='corrected'?'corrected_kias':'brake_speed_kt');
-    if(v==='indicated')add('headwind_kt',null,0);
-    if(v!=='ground'){add('alt_ft');add('oat_c')}
-    add('category',[['A','Category A · printed schedule']],'A');
-    const aircraft=$('variant').value,reverse=add('reverse',brakeReverseOptions,'two');
-    const events=add('event',brakeEventOptions(aircraft,reverse.value));
-    function setEvents(prev){const list=brakeEventOptions(aircraft,reverse.value);options(events,list);events.value=list.some(([id])=>id===prev)?prev:list[0][0];}
-    setEvents(values.event??'rto');
-    reverse.onchange=()=>{setEvents(events.value);invalidate()};
-    add('taxi_miles',null,0);add('residual_million_ft_lb',null,0);
-    $('note').textContent=v==='ground'?'QRH ground-speed entry: table altitude sea level, temperature +15°C, wind ignored.':v==='indicated'?'Headwind positive; tailwind negative. The QRH wind correction is applied.':'Enter a speed already corrected according to the chart.';
-   }else{
-    add('start_kg');
-    if(v==='ground'){add('ground_nm');add('headwind_kt',null,0)}else add('air_nm');
-    $('note').textContent='For driftdown to the level-off altitude, followed by long-range cruise. Published fuel figures include APU fuel.';
-   }
+   add('start_kg');
+   if(v==='ground'){add('ground_nm');add('headwind_kt',null,0)}else add('air_nm');
+   $('note').textContent='For driftdown to the level-off altitude, followed by long-range cruise. Published fuel figures include APU fuel.';
   }
   sel.onchange=()=>{rebuild();invalidate()};rebuild();return;
  }

@@ -119,6 +119,16 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation-heading').selectOption('brake');
    await calc.locator('#qrh-chart').selectOption('Cooling Time (Minutes)');
+   assert.equal(await calc.locator('[name=speed_source]').count(),0);
+   assert.equal(await calc.locator('[name=corrected_kias]').count(),1);
+   const compactGrid=()=>calc.locator('.calc-entry-grid').evaluate(el=>({
+    columns:getComputedStyle(el).gridTemplateColumns.split(' ').length, fits:el.scrollWidth<=el.clientWidth+1
+   }));
+   assert.deepEqual(await compactGrid(),{columns:2,fits:true});
+   const mobileSize=calc.viewportSize();
+   await calc.setViewportSize({width:1250,height:850});
+   assert.deepEqual(await compactGrid(),{columns:3,fits:true});
+   await calc.setViewportSize(mobileSize);
    for(const [name,value] of Object.entries({mass_kg:55000,corrected_kias:80,alt_ft:4000,oat_c:15,taxi_miles:0,residual_million_ft_lb:0})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
