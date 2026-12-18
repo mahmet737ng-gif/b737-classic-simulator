@@ -140,7 +140,9 @@
          coarse=coarse||Math.hypot((event.clientX-box.left)/box.width-.5,
            (event.clientY-box.top)/box.height-.5)>.355;
        }
-       go(model.stepAltitude(c,before,dir,{coarse}));return;
+       if(system==='CPCS')sendCommand({type:'ALTITUDE_STEP',key:c.key,direction:dir,coarse});
+       else go(model.stepAltitude(c,before,dir,{coarse}));
+       return;
      }
      if(c.kind==='selector'){
        const before=model.readControl(system,c,received?.state);

@@ -19,10 +19,13 @@ test('CPCS concentric knobs send independent 10/1000-ft increments to the owner'
  for(const id of ['landing-alt','standby-alt']){
   const knob=controller('CPCS',id);
   const init=c.initial();
-  let s=c.apply(init,m.command('CPCS',id,m.stepAltitude(knob,0,1)));
+  const relative=(state,direction,coarse)=>c.apply(state,{type:'ALTITUDE_STEP',key:knob.key,direction,coarse});
+  let s=relative(init,1,false);
   assert.equal(s.settings[knob.key],10);
-  s=c.apply(s,m.command('CPCS',id,m.stepAltitude(knob,10,1,{coarse:true})));
+  s=relative(s,1,true);
   assert.equal(s.settings[knob.key],1010);
+  s=relative(relative(s,-1,false),-1,true);
+  assert.equal(s.settings[knob.key],0);
   assert.equal(m.stepAltitude(knob,-990,-1,{coarse:true}),-1000);
   assert.equal(m.stepAltitude(knob,14000,1),14000);
  }

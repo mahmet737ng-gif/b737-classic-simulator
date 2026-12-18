@@ -104,7 +104,7 @@
   }
   function applyPressureCommand(system,cmd){
     if(system!==selectedPressure())throw Error('Control belongs to the inactive pressurization installation');
-    if(!cmd||!['MODE','MANUAL_SWITCH','INPUT','ALTITUDE','CABIN_RATE','FLIGHT_GROUND','VALVE_SWITCH','AUTO_CHECK','ADVANCE'].includes(cmd.type))throw Error('Invalid OH22 control command');
+    if(!cmd||!['MODE','MANUAL_SWITCH','INPUT','ALTITUDE','ALTITUDE_STEP','CABIN_RATE','FLIGHT_GROUND','VALVE_SWITCH','AUTO_CHECK','ADVANCE'].includes(cmd.type))throw Error('Invalid OH22 control command');
     const session=getPressureSession(system);
     const output=session.dispatch(cmd);
     publishPressureState(system);

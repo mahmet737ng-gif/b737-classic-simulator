@@ -43,6 +43,14 @@
  case 'FLIGHT_GROUND':if(!['FLT','GRD'].includes(command.value))throw Error('Invalid FLT/GRD setting');s.flightGround=command.value;break;
  case 'VALVE_SWITCH':if(!['OPEN','CLOSE','NEUTRAL'].includes(command.value))throw Error('Invalid outflow switch');s.valveSwitch=command.value;break;
  case 'CABIN_RATE':if(!['DECR','INDEX','INCR'].includes(command.value))throw Error('Invalid cabin rate');s.cabinRate=command.value;break;
+ case 'ALTITUDE_STEP':{
+  const {key,direction,coarse}=command;
+  if(!['flightAltitudeFt','landingAltitudeFt','standbyCabinAltitudeFt'].includes(key)||
+     ![1,-1].includes(direction)||typeof coarse!=='boolean')throw Error('Invalid CPCS altitude adjustment');
+  const flight=key==='flightAltitudeFt',step=flight?500:coarse?1000:10;
+  s.settings[key]=Math.max(-1000,Math.min(flight?37000:14000,s.settings[key]+step*direction));
+  break;
+ }
  case 'ALTITUDE':if(!['flightAltitudeFt','landingAltitudeFt','standbyCabinAltitudeFt'].includes(command.key)||!validNumber(command.value))throw Error('Invalid altitude setting');s.settings[command.key]=command.value;break;
  case 'INPUT':if(!own(INPUT_TYPES,command.key)||typeof command.value!==INPUT_TYPES[command.key]||(INPUT_TYPES[command.key]==='number'&&!validNumber(command.value)))throw Error('Invalid sourced sensor');if(['acPowerAvailable','dcPowerAvailable'].includes(command.key)){
    if(s.livePower)throw Error('Live CPCS power belongs to electrical/CB owner');
