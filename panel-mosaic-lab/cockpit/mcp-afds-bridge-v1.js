@@ -166,6 +166,15 @@ function hardwareCommand(e){
   }});
  }
  if(id==='LNAV'||id==='VNAV')window.B737UnifiedFccFlightV1?.refreshFmcGuidance?.();
+ // Read the latched switch at command time, including on cold start/reset.
+ if(/^(?:CMD|CWS)_[AB]$/.test(id)){
+  const bar=window.B737McpHardwareV1?.getState?.()?.AP_DISENGAGE_BAR;
+  if(typeof bar==="boolean"&&state.flight?.apDisengageBarUp!==!bar){
+   state=Core.transition(state,{type:"FLIGHT_OBSERVATION",sample:{
+    schema:"B737_AFDS_FLIGHT_OBSERVATION_V1",confirmed:true,source:"SIMULATED_FCC",apDisengageBarUp:!bar
+   }});
+  }
+ }
  refreshSecondApproachChannel(id);
  return send({type:"BUTTON",id});
 }

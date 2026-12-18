@@ -13,6 +13,7 @@ const modules=[
  'panel-mosaic-lab/cockpit/avionics-network-runtime-v1.js',
  'engine/systems/pneumatics-v6.js','engine/systems/duct-pressure-live-v1.js',
  'engine/afds/autothrottle-speed-servo-v1.js','engine/afds/fma-mode-engine-v1.js',
+ 'panel-mosaic-lab/cockpit/mcp-hardware-v1.js',
  'panel-mosaic-lab/cockpit/mcp-afds-bridge-v1.js','panel-mosaic-lab/cockpit/fcc-flight-runtime-v1.js',
  'panel-mosaic-lab/cockpit/toga-unified-ch4-v1.js','panel-mosaic-lab/cockpit/autothrottle-unified-v1.js',
  'panel-mosaic-lab/cockpit/lvlchg-thrust-servo-ch4-v1.js',
