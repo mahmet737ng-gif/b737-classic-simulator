@@ -35,7 +35,8 @@
   if(legs.some(l=>!f(l.segmentNm)||l.segmentNm<0||!f(l.courseTrueDeg)))return null;
   const provider=root.B737TrajectoryPerformanceV2?.make({model:o.model,rating:o.rating,weightKg:gw,isa,ci,windFromDeg,windKt,engines:o.engines,engineAI:o.engineAI,wingAI:o.wingAI});
   const pl=provider?.altitudeLimits()??{optimumAltitudeFt:null,maximumOperatingAltitudeFt:null,engineOutCeilingFt:null,certifiedCeilingFt:37000,native:false,source:"GENERIC_TRAINING_MODEL"};
-  const base={...pl,source:"UNIFIED_TRAJECTORY_V2",origin,dest,routeRevision:o.routeRevision??null,transitionAltitudeFt,crz,gw,ci,isa,windFromDeg,windKt,performanceData:provider?.provenance??{source:"GENERIC_TRAINING_MODEL",certification:"SIMULATION_ONLY"}};
+  const descentIsa=f(o.descentIsa)?o.descentIsa:isa;
+  const base={...pl,descentIsa,source:"UNIFIED_TRAJECTORY_V2",origin,dest,routeRevision:o.routeRevision??null,transitionAltitudeFt,crz,gw,ci,isa,windFromDeg,windKt,performanceData:provider?.provenance??{source:"GENERIC_TRAINING_MODEL",certification:"SIMULATION_ONLY"}};
   if(crz>37000||startFt>37000)return {...base,quality:"UNABLE",reason:"CERTIFIED_ALTITUDE_LIMIT",waypoints:[],profile:[],destination:null,ready:false};
   const cap=Math.max(complete?endFt:-1000,Math.min(crz,pl.native&&f(pl.maximumOperatingAltitudeFt)?pl.maximumOperatingAltitudeFt:37000,o.engines===1&&f(pl.engineOutCeilingFt)?pl.engineOutCeilingFt:37000));
   const dist=[0],cs=[{lo:startFt,hi:startFt,speed:null,mach:null}];for(const l of legs){dist.push(dist.at(-1)+l.segmentNm);cs.push(limits(l.constraint));}
@@ -76,13 +77,13 @@
     if(phase==="DESCENT"&&seenCruise&&!markers.td)markers.td=marker("T/D",x1,h1);if(phase==="CRUISE")seenCruise=true;previousPhase=phase;
     const mass=Math.max(gw-fuelKg,gw-burn),restriction=cs[i],left=to-(x1+x2)/2,maxCas=restriction.speed!==null?Math.sqrt(restriction.speed**2+3500*left):null,cas=schedule(phase,mid,l.courseTrueDeg,mass,{speed:maxCas,mach:left<2?restriction.mach:null});
     const w=phase==="DESCENT"?descentWind(o.descentWinds,mid,fallbackWind):phase==="CRUISE"?cruiseWind(l):fallbackWind;
-    const {tas,mach}=air(cas,mid,isa),head=w.kt*Math.cos((w.from-l.courseTrueDeg)*rad),crosswind=w.kt*Math.sin((w.from-l.courseTrueDeg)*rad),gs=Math.sqrt(Math.max(0,tas*tas-crosswind*crosswind))-head;
+    const {tas,mach}=air(cas,mid,phase==="DESCENT"?descentIsa:isa),head=w.kt*Math.cos((w.from-l.courseTrueDeg)*rad),crosswind=w.kt*Math.sin((w.from-l.courseTrueDeg)*rad),gs=Math.sqrt(Math.max(0,tas*tas-crosswind*crosswind))-head;
     if(!f(gs)||gs<=30||samples.length>15000)return {...base,quality:"UNAVAILABLE",reason:"WIND_SPEED_OR_SAMPLE_LIMIT",waypoints:[],profile:[],destination:null};
     const hours=dx/gs,external=o.fuelFlowAt?.(phase,mid,cas,mach,mass),tableFlow=provider?.fuelFlow(phase==="LEVEL"?"CRUISE":phase,mid,cas,mach,mass),flow=f(external)&&external>0?external:f(tableFlow?.kgHr)?tableFlow.kgHr:(phase==="CLIMB"?3800:phase==="DESCENT"?1250:2450+2*ci)*clamp(mass/55000,.7,1.5);
     fuelSources.add(f(external)&&external>0?"EXTERNAL_PERFORMANCE_PROVIDER":tableFlow?.source??"PHASE_FUEL_TRAINING_MODEL");burn+=flow*hours;seconds+=hours*3600;
     samples.push({distanceNm:x2,altitudeFt:h2,phase,gradientFtNm:grad,casKt:Math.round(cas),mach,tasKt:tas,gsKt:gs,fuelKg:Math.max(0,fuelKg-burn),elapsedSec:seconds,legIndex:l.index??i-1});
    }
-   const ft=hi[i],cas=schedule(phase,ft,l.courseTrueDeg,Math.max(gw-fuelKg,gw-burn),cs[i]),spd=air(cas,ft,isa),etaMs=f(nowMs)?nowMs+seconds*1000:null;
+   const ft=hi[i],cas=schedule(phase,ft,l.courseTrueDeg,Math.max(gw-fuelKg,gw-burn),cs[i]),spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa),etaMs=f(nowMs)?nowMs+seconds*1000:null;
    const atWind=phase==='DESCENT'?descentWind(o.descentWinds,ft,fallbackWind):phase==='CRUISE'?cruiseWind(l):fallbackWind;
    records.push({...l,index:l.index??i-1,distanceNm:to,phase,altitudeFt:Math.round(ft),predictedIasKt:Math.round(cas),predictedMach:spd.mach,speedMode:mode(phase,cas,ft,cs[i]),tasKt:spd.tas,etaMs,eta:utc(etaMs),fuelKg:Math.max(0,fuelKg-burn),grossWeightKg:Math.max(gw-fuelKg,gw-burn),speedRestrictionKt:cs[i].speed,forecastWindFromDeg:atWind.from,forecastWindKt:atWind.kt});
   }

@@ -89,13 +89,32 @@
   ];
   return {title,number:1,count:1,rows};
  }
+ function approachData(s){
+  const r=s.fmcPageInputs?.approachReference;
+  if(!r||!finite(r.massKg))return null;
+  const manual=entered(s,'LANDING_WEIGHT');
+  if(manual&&(!/^\d{2,3}(?:\.\d+)?$/.test(manual)||Math.abs(Number(manual)*1000-r.massKg)>1))return null;
+  return r;
+ }
+ function approachView(s){
+  const r=approachData(s),manual=entered(s,'LANDING_WEIGHT');
+  const speed=f=>entered(s,'VREF'+f)||whole(r?.speeds?.[f]?.speedKt);
+  return {title:'APPROACH REF',number:1,count:1,rows:[
+   pair('GROSS WT',manual||(r?(r.massKg/1000).toFixed(1):''),'FLAPS 15 VREF',speed(15)),
+   pair('GA N1','NOT CALCULATED','FLAPS 30 VREF',speed(30)),
+   pair('RUNWAY',entered(s,'APP_RUNWAY'),'FLAPS 40 VREF',speed(40)),
+   pair('ILS FREQ','NOT AVAILABLE','FRONT CRS',entered(s,'APP_CRS')),
+   pair('','<INDEX','',''),pair()
+  ]};
+ }
  function view(s){
+  if(s.page==='APP_REF'&&approachData(s))return approachView(s);
   if(s.page==='ENG_OUT')return engineOutView(s);
   if(['CRZ','CRZ_LRC'].includes(s.page))return crzView(s);
   if(s.page==='DES')return desView(s);
   if(s.page!=='DES_FORECAST')return null;
   const mod=keys.some(k=>has(s.pending,k)&&s.pending[k]!==s.active?.[k]);
-  const p=s.fmcPageInputs?.trainingPerformance;
+  const p=validForecast(s);
   const rate=p?.quality==='TRAINING_ESTIMATE'&&finite(p.cabinDescentRateFpm)?Math.round(p.cabinDescentRateFpm)+'FPM':'';
   return {title:(mod?'MOD ':'')+'DES FORECASTS',number:1,count:1,rows:[
    pair('TRANS LVL',entered(s,'TRANS_LVL')||'FL180','TAI ON/OFF',entered(s,'DESC_TAI')||'-----/-----'),
@@ -115,6 +134,10 @@
   return true;
  }
  function invoke(s,pages,key,core){
+  if(s.page==='APP_REF'&&/^LSK_R[123]$/.test(key)&&!String(s.scratch||'').trim()){
+   const flap=[15,30,40][Number(key.at(-1))-1],r=approachData(s),speed=r?.speeds?.[flap]?.speedKt;
+   if(!entered(s,'VREF'+flap)&&finite(speed)){s.scratch=String(Math.round(speed));s.message='';return true;}
+  }
   // EXEC validation applies even after leaving the forecast page.
   if(key==='EXEC'&&keys.some(k=>has(s.pending,k)))return !normalize(s,core);
   if(s.page==='ENG_OUT'&&/^LSK_[LR][1-6]$/.test(key)){
@@ -155,7 +178,7 @@
    if(key==='LSK_R3'){
     if(!input){s.scratch=entered(s,'DES_WPT_ALT')||desView(s).rows[2].valueR.replace('-----/-----','');return true;}
     if(input==='DELETE'){put(s,'DES_WPT_ALT','');s.scratch='';s.message='';return true;}
-    const m=/^([A-Z0-9]{1,6})\/(FL\d{2,3}|\d{3,5})$/.exec(input),p=validForecast(s);
+    const m=/^([A-Z0-9]{1,6})\/(FL\d{2,3}|\d{3,5})$/.exec(input),p=Object.keys(s.pending||{}).every(k=>['DES_SPEED','DES_REST','DES_WPT_ALT'].includes(k))?validForecast({...s,pending:{}}):null;
     if(!m||altitude(m[2])===null||p?.waypoints?.filter(w=>w.ident===m[1]).length!==1){core.addMessage(s,'INVALID ENTRY');return true;}
     put(s,'DES_WPT_ALT',input);s.scratch='';s.message='';return true;
    }
@@ -168,7 +191,7 @@
   if(s.page!=='DES_FORECAST'||!/^LSK_[LR][1-6]$/.test(key))return false;
   const input=String(s.scratch||'').trim().toUpperCase(),row=Number(key.at(-1)),left=key[4]==='L';
   if(key==='LSK_L6'){core.choose(s,pages,'DES');return true;}
-  if(key==='LSK_R6'){for(const k of keys)delete s.pending[k];s.scratch='';core.choose(s,pages,'DES');return true;}
+  if(key==='LSK_R6'){for(const k of keys)delete s.pending[k];s.scratch='';s.message='';core.choose(s,pages,'DES');return true;}
   let k,value;
   const invalid=()=>{core.addMessage(s,'INVALID ENTRY');return true;};
   if(left&&row===1){k='TRANS_LVL';const n=altitude(input);if(n!==null&&n%100===0)value=fl(n);}

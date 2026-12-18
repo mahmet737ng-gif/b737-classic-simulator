@@ -18,7 +18,7 @@
   const engines=input.engines===1?1:2,wind=f(input.windKt)?input.windKt:0,windFrom=f(input.windFromDeg)?input.windFromDeg:0;
   const source= nativeFppm?"FPPM_737_400_22K_V05":exact?"FCOM_"+key:ref?"TRAINING_PROXY_"+spec.ref:"GENERIC_TRAINING_MODEL";
   const lrcCache=new Map();
-  function lrc(alt,mass){if(!perf?.lrc||!f(alt)||!f(mass))return null;const h=Math.round(alt/100)*100,w=Math.round(mass/50)*50,k=h+"/"+w;if(lrcCache.has(k))return lrcCache.get(k);const a=grid(perf.lrc,h,w,[2,3,4,5]);const v=a?{n1:a[0],mach:a[1],iasKt:a[2],fuelFlowPerEngineKgHr:a[3],source,native:!!exact||nativeFppm}:null;if(lrcCache.size>512)lrcCache.clear();lrcCache.set(k,v);return v;}
+  function lrc(alt,mass){if(!perf?.lrc||!f(alt)||!f(mass))return null;const h=alt,w=mass,k=h+"/"+w;if(lrcCache.has(k))return lrcCache.get(k);const a=grid(perf.lrc,h,w,[2,3,4,5]);const v=a?{n1:a[0],mach:a[1],iasKt:a[2],fuelFlowPerEngineKgHr:a[3],source,native:!!exact||nativeFppm}:null;if(lrcCache.size>512)lrcCache.clear();lrcCache.set(k,v);return v;}
   function altitudeLimits(mass=weight){const m=perf?.maximum?grid(perf.maximum,Math.max(10,isa),mass,[2,3]):null;let oei=null;
    if(perf?.oei){const r=grid(perf.oei,Math.max(10,isa),mass,[2]);if(r){const corr=input.wingAI&&input.engineAI?(nativeFppm?5200:ref?.wingAntiIceFt):input.engineAI?(nativeFppm?1400:ref?.antiIceFt):0;oei=f(corr)?Math.max(0,r[0]-corr):null;}}
    return {optimumAltitudeFt:m?.[0]??null,maximumOperatingAltitudeFt:m?.[1]??null,engineOutCeilingFt:oei,certifiedCeilingFt:37000,source,native:!!exact||nativeFppm,marginG:1.3};
@@ -28,18 +28,21 @@
   function climbRefUncached(ft,out){
    const rows=raw?.climb?.filter(r=>f(r[out]));if(!rows?.length)return null;
    const temp=clamp(isa,Math.min(...rows.map(r=>r[0])),Math.max(...rows.map(r=>r[0])));
-   // Below the first usable cumulative point, explicitly use a training continuation.
-   const lo=Math.max(...bracket(rows.map(r=>r[0]),temp).map(t=>Math.min(...rows.filter(r=>r[0]===t).map(r=>r[1]))));
+   const temps=bracket(rows.map(r=>r[0]),temp);
+   const lo=Math.max(...temps.map(t=>Math.min(...rows.filter(r=>r[0]===t).map(r=>r[1]))));
+   const hi=Math.min(...temps.map(t=>Math.max(...rows.filter(r=>r[0]===t).map(r=>r[1]))));
+   // Preserve the last source point and use its local slope for training-only extensions.
    if(ft<lo){const r=grid(rows,temp,lo,[out]);return r?r[0]*Math.max(0,ft)/lo:null;}
+   if(ft>hi){const end=grid(rows,temp,hi,[out])?.[0],prev=grid(rows,temp,Math.max(lo,hi-1000),[out])?.[0];return f(end)&&f(prev)&&hi>lo?end+(ft-hi)*Math.max(0,(end-prev)/(hi-Math.max(lo,hi-1000))):null;}
    return grid(rows,temp,ft,[out])?.[0]??null;
   }
   const climbScale=clamp((weight/60000)*(22000/(rating||22000))*(engines===1?2:1),.6,3);
   function climbAirNm(ft){const h=clamp(ft,0,37000),v=climbRef(h,2);return (f(v)?v:h/340)*climbScale;}
-  function descentAirNm(ft){const h=clamp(ft,0,37000),rows=ref?.descent;if(!rows?.length)return h/350;const first=rows[0];return h<first[0]?h*first[1]/first[0]:line(rows,h,0,[1])?.[0]??h/350;}
+  function descentAirNm(ft){const h=clamp(ft,0,37000),rows=ref?.descent;if(!rows?.length)return h/350;const first=rows[0],last=rows.at(-1),prev=rows.at(-2);if(h<first[0])return h*first[1]/first[0];if(h>last[0]&&prev)return last[1]+(h-last[0])*(last[1]-prev[1])/(last[0]-prev[0]);return line(rows,h,0,[1])?.[0]??h/350;}
   function windFactor(course,phase){const tas=phase==="CLIMB"?330:370,head=wind*Math.cos((windFrom-course)*rad),cross=wind*Math.sin((windFrom-course)*rad);return clamp((Math.sqrt(Math.max(0,tas*tas-cross*cross))-head)/tas,.5,1.7);}
   function fuelFlow(phase,ft,cas,mach,mass){if(engines===1){const eo=root.B737QrhOeiV1,side=input.failedSide;const r=phase==="CRUISE"&&eo?.evaluate(eo.runtimeContext(side,{variant:eo.variant({model,rating}),massKg:mass,isa,altitudeFt:ft}));return {kgHr:r?.lrc?.fuelKgHr??null,source:r?.lrc?"QRH_OEI_LRC":"QRH_OEI_FLOW_UNAVAILABLE"};}const l=phase==="CRUISE"?lrc(ft,mass):null;let v=null,kind="";
    if(phase==="CRUISE"&&l){const ratio=clamp(cas/l.iasKt,.75,1.25);v=l.fuelFlowPerEngineKgHr*engines*(1+.65*Math.max(0,ratio-1)+1.4*(ratio-1)**2);kind=l.source+(Math.abs(ratio-1)>.01?":OFF_LRC_TRAINING_CORRECTION":":LRC");}
-   else if(phase==="CLIMB"&&raw){const lo=Math.max(1500,ft-3000),hi=Math.min(37000,ft+3000),t1=climbRef(lo,3),t2=climbRef(hi,3),b1=climbRef(lo,4),b2=climbRef(hi,4);if([t1,t2,b1,b2].every(f)&&t2>t1&&b2>b1){v=(b2-b1)/(t2-t1)*60*clamp(mass/60000,.65,1.4)*(engines/2);kind="FPPM_400_22K_60T_CLIMB_DERIVATIVE_TRAINING";}}
+   else if(phase==="CLIMB"&&raw){const lo=Math.max(1500,ft-3000),hi=Math.min(37000,ft+3000),t1=climbRef(lo,3),t2=climbRef(hi,3),b1=climbRef(lo,4),b2=climbRef(hi,4);if([t1,t2,b1,b2].every(f)&&t2>t1&&b2>b1){v=(b2-b1)/(t2-t1)*60*clamp(mass/60000,.65,1.4)*(engines/2);kind=nativeFppm?"FPPM_400_22K_60T_CLIMB_DERIVATIVE_TRAINING":"FPPM_400_22K_CLIMB_PROXY_DERIVATIVE_TRAINING";}}
    if(!f(v)||v<=0){const wf=clamp(mass/55000,.65,1.5);v=(phase==="CLIMB"?3800:phase==="DESCENT"?1250:2450+2*ci)*wf*(engines/2);kind=phase==="DESCENT"?"IDLE_DESCENT_TRAINING_MODEL":"PHASE_FUEL_TRAINING_MODEL";}
    return {kgHr:v,source:kind};
   }
@@ -47,7 +50,7 @@
   function tripAltitude(total,startFt,endFt){if(!f(total)||total<=0)return null;const lim=altitudeLimits(),cap=Math.min(37000,lim.maximumOperatingAltitudeFt??37000);let best=null;
    for(let h=10000;h<=cap;h+=1000){const climb=Math.max(0,climbAirNm(h)-climbAirNm(startFt)),des=Math.max(0,descentAirNm(h)-descentAirNm(endFt));if(climb+des>total)continue;const l=lrc(h,weight),gs=l?Math.max(120,450*l.mach/.745-wind*.2):370,cruise=total-climb-des,time=climb/310+cruise/gs+des/310,kg=climb/310*fuelFlow("CLIMB",h/2,250,.6,weight).kgHr+cruise/gs*fuelFlow("CRUISE",h,l?.iasKt??280,l?.mach??.74,weight).kgHr+des/310*fuelFlow("DESCENT",h/2,250,.6,weight).kgHr,cost=kg+ci*12*time;if(!best||cost<best.cost)best={altitudeFt:h,cost};}
    return best?.altitudeFt??null;}
-  return Object.freeze({model,rating,source,native:!!exact||nativeFppm,engines,climbAirNm,descentAirNm,windFactor,lrc,altitudeLimits,fuelFlow,speed,tripAltitude,provenance:{model,rating,source,lrcPages:nativeFppm?[129]:ref?.pages?.lrc?[ref.pages.lrc]:[],optimumPages:nativeFppm?[121]:ref?.pages?.optimum?[ref.pages.optimum]:[],descentSource:ref?.source??"TRAINING_MODEL",descentPage:ref?.pages?.descent??null,climbSource:raw?"FPPM_737_400_22K_60T_SCALED_TRAINING":"TRAINING_MODEL",certification:"SIMULATION_ONLY",assumptions:["CLEAN_AIRCRAFT","CI_SPEED_CORRECTION_TRAINING","DESCENT_FUEL_TRAINING",...(!exact&&!nativeFppm?["NON_NATIVE_VARIANT_PROXY"]:[])]}});
+  return Object.freeze({model,rating,source,native:!!exact||nativeFppm,engines,climbAirNm,descentAirNm,windFactor,lrc,altitudeLimits,fuelFlow,speed,tripAltitude,provenance:{model,rating,source,lrcPages:nativeFppm?[129]:ref?.pages?.lrc?[ref.pages.lrc]:[],optimumPages:nativeFppm?[121]:ref?.pages?.optimum?[ref.pages.optimum]:[],descentSource:exact?ref.source:ref?"TRAINING_PROXY_"+spec.ref:"TRAINING_MODEL",descentPage:ref?.pages?.descent??null,climbSource:raw?(nativeFppm?"FPPM_737_400_22K_60T_SCALED_TRAINING":"FPPM_737_400_22K_PROXY_SCALED_TRAINING"):"TRAINING_MODEL",certification:"SIMULATION_ONLY",assumptions:["CLEAN_AIRCRAFT","CI_SPEED_CORRECTION_TRAINING","DESCENT_FUEL_TRAINING",...(!exact&&!nativeFppm?["NON_NATIVE_VARIANT_PROXY"]:[])]}});
  }
  return Object.freeze({make,grid,line,data:db});
 })(root,data);if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.B737TrajectoryPerformanceV2=api;})(typeof globalThis==='object'?globalThis:null);
