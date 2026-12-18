@@ -109,7 +109,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=126').then(({renderProof})=>{
+  import('./proof.mjs?v=127').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();

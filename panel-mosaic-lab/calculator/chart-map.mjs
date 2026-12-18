@@ -1,3 +1,4 @@
+import {oeiLrcChart} from './oei-lrc-chart.mjs?v=127';
 import {uasDescentChart} from './uas-descent-chart.mjs?v=115';
 import {driftRangeChart} from './drift-range-chart.mjs?v=124';
 import {qrhTitle} from './qrh-titles.mjs?v=115';
@@ -74,6 +75,7 @@ export function originalChart(trace,{onlyPage,training=false}={}){
  if(!exact.length)return null;
  if(/^drift_(air_nm|fuel_only|time_only)$/.test(k))return driftRangeChart(trace,page,exact);
  if(/^uas_descent_/.test(k))return uasDescentChart(trace,page,exact);
+ if(k==='oei_lrc')return oeiLrcChart(trace,page,exact);
  if(/^pmc_(weight|obstacle|speed)$/.test(k)){
   if(exact.some(c=>!Array.isArray(c.proof_cells)||c.proof_cells.length!==c.values.length))return null;
   title={pmc_weight:'PMC OFF takeoff weight adjustment',pmc_obstacle:'PMC OFF obstacle weight adjustment',pmc_speed:'PMC OFF takeoff speed adjustment'}[k];

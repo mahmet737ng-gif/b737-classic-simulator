@@ -72,6 +72,23 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(scopedAtlas.version,'102');
    assert.ok(Object.keys(scopedAtlas.pages).every(p=>Number(p)<466||Number(p)>537));
    console.log('LIVE_UNIFIED_CALCULATOR_SCOPE '+JSON.stringify({supported,atlasPages:Object.keys(scopedAtlas.pages).length}));
+   // Long Range Cruise Control: display the same four source cells used by both interpolations.
+   await calc.locator('#variant').selectOption('737-500@18500');
+   await calc.locator('#operation-heading').selectOption('oeiFuel');
+   await calc.locator('[name=mass_kg]').fill('50000');
+   await calc.locator('[name=alt_ft]').fill('15000');
+   await calc.locator('[name=apu_allowance]').selectOption('false');
+   await calc.locator('#calculate').click();
+   await calc.getByRole('tab',{name:'Path',exact:true}).click();
+   const lrc=calc.locator('#original-chart .qrh-step').filter({hasText:'Long Range Cruise Control'});
+   await lrc.locator('.qrh-markup').waitFor({timeout:15000});
+   assert.equal(await lrc.locator('img[alt="Original QRH chart on PDF page 407"]').count(),1);
+   assert.equal(await lrc.locator('.qrh-cell-hit').count(),20);
+   assert.ok(await lrc.locator('.qrh-path').count()>=8);
+   assert.match(await lrc.locator('.qrh-legend').innerText(),/48,000 kg \/ 14,000 ft: 86\.2% N1.*52,000 kg \/ 16,000 ft: 89\.5% N1/);
+   assert.equal(await lrc.locator('.qrh-unmapped').count(),0);
+   console.log('LIVE_UNIFIED_LRC_SOURCE_PATH '+JSON.stringify({pdf:407,weight:50000,alt:15000,sourceCells:4,markedFields:16}));
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    // Reported Driftdown example, with original source imagery and marked cells at every stage.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('driftRange');
