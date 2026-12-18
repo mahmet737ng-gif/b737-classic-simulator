@@ -131,3 +131,41 @@ test('straight LNAV responds promptly to a half-mile lateral disturbance then re
  }
  assert.ok(capturedAt!==null&&capturedAt<=55,'recentered within 55 simulated seconds: '+capturedAt);
 });
+test('ORDOB published right-turn intercept keeps MSD-to-ORDOB centerline instead of rollout direct-to',()=>{
+ const nav=Fmc.create(),msd={lat:legs[2].Latitude,lon:legs[2].Longitude};
+ const ordo={lat:legs[3].Latitude,lon:legs[3].Longitude};
+ const displaced={lat:36.197,lon:59.13},base={...seed(),altitudeFt:6100,windKt:0};
+ nav.evaluate(rte,src(),{...base,...msd,trueHeadingDeg:240,trueTrackDeg:240,elapsedSec:1},mode,cond);
+ const bearing=Fmc.segment(displaced,ordo,displaced,270,1).course;
+ const f={...base,...displaced,trueHeadingDeg:bearing,trueTrackDeg:bearing,elapsedSec:2};
+ const n=nav.evaluate(rte,src(),f,mode,cond);
+ assert.equal(n.activeIdent,'ORDOB');
+ assert.deepEqual(n.sequence.legStart,msd);
+ assert.ok(Math.abs(n.crossTrackNm)>2.9);
+ const expected=Fmc.segment(msd,ordo,f,f.trueTrackDeg,4).course;
+ assert.ok(Math.abs(Flight.angle(expected,n.courseTrueDeg))<.001);
+ const cmd=Fcc.evaluate(Fcc.createState(),mode,f,n).actions.find(a=>a.type==='HEADING');
+ assert.ok(Math.abs(Flight.angle(bearing,cmd.value))>30,'do not replace cross-track with bearing-to');
+});
+test('downstream EXEC keeps actual conditional path on EHSI but does not rebase flown ATA',()=>{
+ const nav=Fmc.create(),point={lat:36.28,lon:59.55};let tick=0;
+ const sample=(p,h,ft=6100,plan=rte)=>nav.evaluate(plan,src(),
+  {...seed(),...p,trueHeadingDeg:h,trueTrackDeg:h,altitudeFt:ft,elapsedSec:++tick},mode,{...cond,utcMs:tick*1000});
+ sample(point,309.5,5995);
+ let current=sample(point,309.5,6001),arc=current.sequence.directedTurns.find(x=>x.status==='CAPTURED');
+ for(const p of arc.points)current=sample(p,arc.exitCourse);
+ const old=current.sequence;
+ const revised={...rte,routeRevision:2,active:{...rte.active,TO1:'TEST',VIA1:'DIRECT'},activeNavFixEvidence:{TO1:{ident:'TEST',lat:36.27,lon:57.9}}};
+ const off={lat:arc.exit.lat+.005,lon:arc.exit.lon+.005};
+ const next=sample(off,arc.exitCourse,6200,revised),q=next.sequence;
+ assert.equal(next.activeIdent,'MSD');
+ assert.deepEqual(q.legStart,old.legStart);
+ assert.deepEqual(q.directedTurns[0].points,arc.points);
+ assert.ok(Math.abs(next.crossTrackNm)>.3);
+ assert.deepEqual(q.routePathHistory,old.routePathHistory);
+ assert.ok(q.routePathHistory.some(x=>x.ident==='(6000)'&&x.lat===point.lat&&x.lon===point.lon));
+ assert.ok(q.history.every(x=>x.routeRevision===1),'do not rebase ATA/RTA evidence');
+ assert.ok(q.routePathHistory.every(x=>!Object.hasOwn(x,'ata')));
+ const map=display(q,next.performance,off,null,'MAP',(_,p)=>({x:p.lon,y:p.lat}));
+ assert.ok(map.points.some(p=>p.name==='(6000)'&&p.lat===point.lat&&p.lon===point.lon));
+});

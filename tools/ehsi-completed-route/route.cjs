@@ -9,7 +9,11 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  const legSpeed=n=>Number.isFinite(n)&&n>=100&&n<=350;
  const live=new Map((q.liveAltitudePoints??[]).map(p=>[p.index,p]));
  const predictions=new Map(look.map(p=>[p.index,p]));
- const observed=new Map((q.history||[]).filter(p=>p.routeRevision===q.routeRevision).map(p=>[p.index,p]));
+ // Route geometry can outlive a downstream-only EXEC when the FMC verified
+ // the exact flown prefix. Do not copy ATA or any performance/RTA evidence.
+ const pathHistory=Array.isArray(q.routePathHistory)?q.routePathHistory:
+  (q.history||[]).filter(p=>p.routeRevision===q.routeRevision);
+ const observed=new Map(pathHistory.map(p=>[p.index,p]));
  const isConditional=l=>['ALTITUDE','DME','RADIAL'].includes(l?.type);
  const keyOf=l=>l.kind+'|'+l.ident;
  const estimates=new Map();

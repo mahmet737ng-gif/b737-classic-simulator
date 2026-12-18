@@ -36,5 +36,5 @@ test('retained-forecast adapter patches exact pinned LEGS source',()=>{
  rows=source.view(st).rows;assert.equal(rows[0].valueR,'220/9000A');assert.equal(rows[0].labelR,'');
  st.active.LEG_CONSTRAINT_OIMM_OIII_1_VOSUL='';st.fmcPageInputs.sequence.routeRevision=2;
  assert.ok(source.view(st).rows.every(x=>x?.labelR!=='PLAN'));
- assert.match(patched,/\?'PLAN':''/);
+ assert.match(patched,/\?retainedLabel:''/);
 });

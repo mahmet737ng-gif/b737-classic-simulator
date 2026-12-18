@@ -83,6 +83,7 @@
   const active=(s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase)==='CRUISE',alt=entered(s,'CRZ_ALT');
   const actual=s.fmcPageInputs?.motion,est=wind(entered(s,'CRZ_STEP_WIND')),w=est||((finite(actual?.windFromDeg)&&finite(actual?.windKt))?{from:actual.windFromDeg,kt:actual.windKt}:null);
   const target=targetDisplay(s,p,'CRUISE',manual);
+  const targetLabel=!manual&&mode!=='LRC'&&p?.economyCruise?.displayLabel==='ECON CRZ SIM EST'?'TGT SPD EST':'TGT SPD';
   const t=s.fmcPageInputs?.turbulenceReference;
   const turb=t?.source==='QRH_REV06_CALCULATOR'&&finite(t.n1Pct)?
    t.n1Pct.toFixed(1)+'/'+t.n1Pct.toFixed(1)+'%':'';
@@ -96,7 +97,7 @@
   const opt=finite(p?.optimumAltitudeFt)||finite(p?.maximumOperatingAltitudeFt)?'FL'+shortFL(p?.optimumAltitudeFt)+'/'+shortFL(p?.maximumOperatingAltitudeFt):'';
   const rows=[
    {...pair('CRZ ALT',alt,eligible?'STEP':'',eligible?entered(s,'CRZ_STEP')||'-----':''),centerLabel:'OPT/MAX',centerValue:opt},
-   {...pair('TGT SPD',target,step?'STEP POINT':'TO T/D',step?point:stamp(p?.topOfDescent)),reverseL:active&&!mod&&!!target},
+   {...pair(targetLabel,target,step?'STEP POINT':'TO T/D',step?point:stamp(p?.topOfDescent)),reverseL:active&&!mod&&!!target},
    pair('TURB N1',turb,est?'EST WIND':'ACTUAL WIND',wd(w)),
    pair('FUEL AT '+(s.active?.DEST||'DEST'),finite(fuel)?(step?'W/STEP ':'')+(fuel/1000).toFixed(1):'',step?(step.savingsPct>=0?'SAVINGS':'PENALTY'):climbPoint?'TO T/C':'',step?savings:climbPoint),
    pair('',label==='ECON'?'<LRC':'<ECON','',engineOutPrompt(s)),
@@ -172,9 +173,11 @@
   const modeTitle=manual?(/^\./.test(manual)?'M'+manual:manual+'KT'):selected?mode.replace('_',' '):'ECON';
   const previewSafe=!Object.keys(s.pending||{}).some(k=>['GW_CG','ZFW','FUEL','CLB_REST','CLB_MIN','CLB_MAX','ORIGIN'].includes(k));
   const target=targetDisplay(s,selected?null:p,'CLIMB',manual)||(selected&&previewSafe&&ref?.quality==='TRAINING_ESTIMATE'?whole(mode==='MAX_RATE'?ref.maxRateKt:ref.maxAngleKt):'');
+  const source=s.fmcPageInputs?.trainingPerformance?.climbSpeedSchedule;
+  const targetLabel=selected?'TGT SPD EST':!manual&&source?.displayLabel==='FCTM CLB REF'?'TGT SPD REF':'TGT SPD';
   const limit=s.fmcPageInputs?.normalLimits?.CLB?.n1Pct;
   return {title:(mod?'MOD ':phase==='CLIMB'?'ACT ':'')+modeTitle+' CLB',number:1,count:1,rows:[
-   {...pair('CRZ ALT',entered(s,'CRZ_ALT'),selected?'TGT SPD EST':'TGT SPD',target),reverseR:phase==='CLIMB'&&!mod&&!!target},
+   {...pair('CRZ ALT',entered(s,'CRZ_ALT'),targetLabel,target),reverseR:phase==='CLIMB'&&!mod&&!!target},
    pair('SPD REST',entered(s,'CLB_REST')||'250/10000','TO T/C',stamp(p?.topOfClimb)),
    pair('CLB THRUST',finite(limit)?limit.toFixed(1)+'%':'','',''),
    pair('','','',engineOutPrompt(s)),

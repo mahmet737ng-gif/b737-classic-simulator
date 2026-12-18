@@ -1,12 +1,12 @@
 /* PD-VHF-NAV-CONTROLS-0001 — 737 Classic VHF NAV/DME panel.
- * FCOM 11.10.13–14: two three-position spring-centered TEST toggles,
+ * FCOM 11.10.23–24: two three-position spring-centered TEST toggles,
  * momentary VOR / DME and ILS UP/LT / DN/RT. Illuminated AUTO/MANUAL push selector.
  * AUTO is from FMC NAV auto frequency event; MANUAL is from the independent knob.
  * Test outputs are scoped diagnostics; existing flight instruments are not changed.
  */
 (function(root){
 'use strict';
-const VERSION='PD-VHF-NAV-CONTROLS-0002';
+const VERSION='PD-VHF-NAV-CONTROLS-0003';
 const SEATS=Object.freeze(['CAPT','FO']);
 const CONTROL=Object.freeze({vorDme:{up:'VOR',down:'DME'},ils:{up:'UP/LT',down:'DN/RT'}});
 const EXPECTED=Object.freeze({
@@ -21,9 +21,10 @@ function read(seat,kind){
 }
 function getState(seat){
  const s=data.get(seat);if(!s)return null;
- const autoFrequencyKhz=read(seat,'auto'),manualFrequencyKhz=read(seat,'manual');
+ const auto=root.B737UnifiedMechanicalFrequencyV1?.getState?.('nav-'+seat.toLowerCase()+'-auto');
+ const autoFrequencyKhz=auto?.frequencyKhz??null,manualFrequencyKhz=read(seat,'manual');
  return Object.freeze({version:VERSION,seat,mode:s.mode,
-  autoFrequencyKhz,manualFrequencyKhz,
+  autoFrequencyKhz,autoFrequencySource:auto?.source??null,manualFrequencyKhz,
   activeFrequencyKhz:s.mode==='auto'?autoFrequencyKhz:manualFrequencyKhz,
   inactiveFrequencyKhz:s.mode==='auto'?manualFrequencyKhz:autoFrequencyKhz,
   activeTest:Object.freeze({vorDme:s.vorDme,ils:s.ils})});
@@ -33,7 +34,9 @@ function frame(seat){
 }
 function paint(seat){
  const plate=frame(seat),s=data.get(seat);
- if(!plate||!s)return;
+ if(!s)return;
+ root.B737UnifiedMechanicalFrequencyV1?.setNavMode?.(seat,s.mode);
+ if(!plate)return;
  plate.dataset.navMode=s.mode;
  const button=plate.querySelector('[data-nav-mode-control]');
  if(button){

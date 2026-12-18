@@ -11,6 +11,20 @@ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function install({bytes,root}){
  const entry=prefix+'index.html';let html=bytes.get(entry)?.toString();
  if(!html||html.split('</head>').length!==2)throw Error('Missing Unified Pages entry for radio position');
+ // The controls and drum scripts have cross-bundle ordering requirements. Replace
+ // their pinned in-place initializers rather than moving them after the radio producer.
+ for(const short of ['pedestal-mechanical-frequency-v1.js','pedestal-vhf-nav-controls-v1.js']){
+  const rel=prefix+short,canonical=fs.readFileSync(path.join(root,rel),'utf8');
+  new Function(canonical);
+  const re=new RegExp('(/\\* [^\\n]*'+esc(short)+'[^\\n]* \\*/\\ntry\\{\\n)([\\s\\S]*?)(\\n\\}catch\\(error\\))','g');
+  let found=0;
+  for(const [name,body] of bytes){
+   if(!name.startsWith(prefix)||!/desktop-bundle-[a-f0-9]+\.js$/.test(name))continue;
+   const source=body.toString(), next=source.replace(re,(_m,a,_old,b)=>{found++;return a+canonical+b;});
+   if(next!==source)bytes.set(name,Buffer.from(next));
+  }
+  if(found!==1)throw Error('Missing or duplicated pinned NAV readout owner '+short);
+ }
  let tags='';
  for(const [rel,url,token] of units){
   const filename=path.basename(rel);

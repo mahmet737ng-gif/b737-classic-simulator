@@ -67,7 +67,7 @@
   const automatic=seats.filter(seat=>!crewAutoOverride.has(seat)&&root.B737UnifiedVHFNavControlsV1?.getState?.(seat)?.mode==='auto');
   for(const [i,seat] of automatic.entries()){
    const station=stations[i],ctl=root.B737UnifiedVHFNavControlsV1.getState(seat);
-   if(!station||ctl.activeFrequencyKhz===station.freqKhz)continue;
+   if(!station||(ctl.activeFrequencyKhz===station.freqKhz&&ctl.autoFrequencySource==='fmc'))continue;
    root.dispatchEvent(new CustomEvent('b737:nav-auto-frequency',{detail:{
     seat,frequencyKhz:station.freqKhz,ident:station.ident,source:'TRAINING_FMC_RADIO_AUTO'
    }}));
