@@ -245,6 +245,18 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
     }finally{await cdu.close();}
    }
    console.log('LIVE_UNIFIED_CDU_REGISTRATION_WEIGHT_LIMITS '+JSON.stringify(cduWeights));
+   const selTemp=await page.evaluate(()=>{
+    const api=window.B737PerformanceEngineV07;
+    const constraints={model:'737-500',rating:20000,takeoffRating:20000,altFt:0,oatC:8};
+    const run=(mode,patch)=>api.takeoff('OIII',mode,{...constraints,...patch});
+    const full=run('TO',{}),equal=run('R-TO',{assumedC:8}),below35=run('R-TO',{assumedC:31});
+    const absent=run('R-TO',{rating:18500,takeoffRating:18500,assumedC:40});
+    return {full:full.n1Pct,equal:equal.n1Pct,mode:equal.mode,zero:equal.zeroReduction,below35:below35.mode,missing:absent.reason};
+   });
+   assert.ok(Number.isFinite(selTemp.full));
+   assert.deepEqual(selTemp,{full:selTemp.full,equal:selTemp.full,mode:'TO',zero:true,below35:'R-TO',missing:'TAKEOFF_TABLE_FOR_SELECTED_RATING_UNAVAILABLE'});
+   console.log('LIVE_UNIFIED_SEL_TEMP_BOUNDARY '+JSON.stringify(selTemp));
+
    // Exercise deployed trajectory and FMC owners with an EXEC'd route, 6t
    // quantity, no IRS fix, and two reserve/fuel alert outcomes.
    const groundFuel=await page.evaluate(()=>{
