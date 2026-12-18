@@ -86,18 +86,32 @@
    }
    return value;
   }
-  function readView(topic){
+  const unseenViews=new Map();
+  function viewAt(topic,stamp){
    if(!Object.hasOwn(CATALOG,topic))throw Error('UNKNOWN_TOPIC_'+topic);
    const item=state.get(topic);
-   if(!item)return Object.freeze(read(topic));
+   if(!item){
+    if(!unseenViews.has(topic))unseenViews.set(topic,Object.freeze(read(topic)));
+    return unseenViews.get(topic);
+   }
    if(!item.viewReady){
     item.viewValue=freezeView(copy(item.value));item.viewReason=freezeView(copy(item.reason));
     item.viewReady=true;
    }
-   const stale=expired(topic,item,now());
-   return Object.freeze({topic,owner:item.owner,quality:stale?'STALE':item.quality,origin:item.origin,
+   const stale=expired(topic,item,stamp),quality=stale?'STALE':item.quality;
+   if(item.view?.quality===quality&&item.view.receivedAtMs===item.receivedAtMs)return item.view;
+   item.view=Object.freeze({topic,owner:item.owner,quality,origin:item.origin,
     value:item.viewValue,revision:item.revision,receivedAtMs:item.receivedAtMs,
     reason:stale?'TIME_TO_LIVE_EXCEEDED':item.viewReason});
+   return item.view;
+  }
+  function readView(topic){return viewAt(topic,now());}
+  // Preserve the shipping immutable full-view API for cockpit consumers
+  // that display the complete bus, with the same references per revision.
+  function displaySnapshot(){
+   const stamp=now(),out={};
+   for(const topic of Object.keys(CATALOG))out[topic]=viewAt(topic,stamp);
+   return Object.freeze(out);
   }
   function producer(owner){
    if(!/^[A-Z][A-Z_0-9]{1,32}$/.test(owner))throw Error('INVALID_OWNER');
@@ -159,7 +173,7 @@
    return {schema:'B737_AVIONICS_NETWORK_V1',revision,totalTopics:topics.length,
     valid,stale,unavailable,invalid,owners:[...owners],errors:copy(errors),trace:copy(trace)};
   }
-  return Object.freeze({producer,read,readView,subscribe,snapshot,audit,topics:()=>Object.keys(CATALOG),getRevision:()=>revision});
+  return Object.freeze({producer,read,readView,subscribe,snapshot,displaySnapshot,audit,topics:()=>Object.keys(CATALOG),getRevision:()=>revision});
  }
  return Object.freeze({CATALOG,QUALITIES,ORIGINS,createNetwork});
 });

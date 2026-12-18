@@ -397,6 +397,7 @@
   // its linked events. Project the FMC only after that complete packet.
   batchFlightTelemetry:fn=>{if(typeof fn!=='function')throw TypeError('TELEMETRY_BATCH_CALLBACK_REQUIRED');return computer.batch(fn);},
   getSnapshot:()=>{flushRefresh();return network.snapshot()},
+  getDisplaySnapshot:()=>{flushRefresh();return network.displaySnapshot()},
   getDiagnostics:()=>{flushRefresh();return {...network.audit(),adapterErrors:clone(faults)}},
   getFmcInputs:()=>{flushRefresh();return computer.getState()},subscribe:(...args)=>{flushRefresh();return network.subscribe(...args)},
   connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,

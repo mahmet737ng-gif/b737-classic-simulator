@@ -14,11 +14,17 @@ test('immutable view reuses payload, isolates legacy callers, and reflects ADC e
  const a=net.readView(topic);
  assert.equal(a.value,net.readView(topic).value);
  assert.ok(Object.isFrozen(a.value.detail));
+ const panelData=net.displaySnapshot();
+ assert.ok(Object.isFrozen(panelData));
+ assert.equal(panelData[topic],a);
+ assert.ok(Object.isFrozen(panelData['irs.left']));
  net.read(topic).value.detail.source='changed';
  payload.detail.source='changed';
  assert.equal(a.value.detail.source,'left');
  now=2001;
  assert.equal(net.readView(topic).quality,'STALE');
+ assert.equal(net.displaySnapshot()[topic].quality,'STALE');
+ assert.equal(net.displaySnapshot()[topic].value,a.value);
  adc.publish(topic,{casKt:223,detail:{source:'left'}});
  assert.equal(net.readView(topic).quality,'VALID');
  assert.ok(net.readView(topic).revision>a.revision);
