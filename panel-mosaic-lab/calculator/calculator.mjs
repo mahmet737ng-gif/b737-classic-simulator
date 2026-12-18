@@ -10,6 +10,7 @@ import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
 import {renderProof} from './proof.mjs?v=110';
+import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 const $=id=>document.getElementById(id);
 const read=async n=>{let response=await fetch('./'+n+'.json.gz?v='+(['performance','oei-cruise103'].includes(n)?109:102));if(!response.ok)throw Error('Data download failed: '+n);let buf=await response.arrayBuffer();if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return JSON.parse(new TextDecoder().decode(buf))};
 const titles={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',speed_source:'Brake-on speed input',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',cooling_method:'Cooling readout',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
@@ -87,7 +88,33 @@ const catalog=[
 const rawAllowed=/^(vref_f|bleed_|drift_air_nm$|drift_fuel_only$|pmc_off_n1_|brake_reference$|brake_(none|two)_|oei_lrc|gear_cruise|gear_hold|gear_descent|gear_reference|gear_adjust|gear_air_nm$|diversion_air_nm$|diversion_reference|diversion_adjust|oei_holding_flaps_up$|uas_)/;
 const names={oei_lrc:'Engine-out · Long-range cruise control',oei_holding_flaps_up:'Engine-out · Holding, flaps up',gear_cruise:'Gear down · Cruise control',gear_hold:'Gear down · Holding, flaps up',gear_descent:'Gear down · Descent at 220 KIAS',drift_air_nm:'Drift down air distance / wind correction',drift_fuel_only:'Drift down fuel',pmc_off_n1_auto:'PMC OFF N1 · packs AUTO',pmc_off_n1_off:'PMC OFF N1 · packs OFF (partial)'};
 let active,controls={},selectedRow;
-function field(k,values,def){const lab=element('label',pretty(k));let e=element(values?'select':'input');e.name=k;if(values)options(e,values.map(v=>Array.isArray(v)?v:[String(v),String(v)]));else{e.type='number';e.step='any';e.required=true}if(def!==undefined)e.value=String(def);lab.append(e);$('fields').append(lab);controls[k]=e;return e}
+function field(k,values,def){
+ const lab=element('label',pretty(k)),e=element(values?'select':'input'),signed=!values&&signedFields.has(k);
+ e.name=k;
+ if(values)options(e,values.map(v=>Array.isArray(v)?v:[String(v),String(v)]));
+ else{
+  e.required=true;
+  if(signed){e.type='text';e.inputMode='decimal';e.autocomplete='off';e.dir='ltr';}
+  else{e.type='number';e.step='any';}
+ }
+ if(def!==undefined)e.value=String(def);
+ if(signed){
+  const wrapper=element('div',undefined,'signed-field'),row=element('div',undefined,'signed-input');
+  const sign=element('button','±','signed-toggle');sign.type='button';
+  sign.setAttribute('aria-label','Change sign of '+pretty(k));
+  e.id='signed-'+k;lab.htmlFor=e.id;
+  const sync=()=>sign.setAttribute('aria-pressed',String(normalizeNumber(e.value).startsWith('-')));
+  e.addEventListener('input',sync);sync();
+  sign.addEventListener('pointerdown',event=>{if(document.activeElement===e)event.preventDefault()});
+  sign.addEventListener('click',()=>{
+   e.value=toggleSign(e.value);e.focus({preventScroll:true});
+   const end=e.value.length;e.setSelectionRange(end,end);
+   e.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  row.append(e,sign);wrapper.append(lab,row);$('fields').append(wrapper);
+ }else{lab.append(e);$('fields').append(lab);}
+ controls[k]=e;return e;
+}
 function config(){
  const v=$('variant').value, prev=$('operation').value;const entries=catalog.map(o=>v==='737-300@20000'&&o.id==='n1:MCT_OEI'?{...o,title:'MCT engine-out N1'}:o);
  for(const t of Object.values(all))if(t.variant===v&&rawAllowed.test(t.name)&&!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1))))entries.push({id:'raw:'+t.name,title:names[t.name]||pretty(t.name),axes:t.axes,table:t});
@@ -150,6 +177,6 @@ function render(op){$('proof').hidden=true;$('proof').replaceChildren();active=o
  $('fields').addEventListener('input',invalidate);
  $('fields').addEventListener('change',invalidate);
  $('variant').onchange=config;config();
- $('form').onsubmit=e=>{e.preventDefault();const v=$('variant').value,x={};try{for(const [k,el] of Object.entries(controls)){if(k==='landing_row')continue;if(el.value==='')throw Error('Enter '+pretty(k));x[k]=['manual_speedbrakes','engine_ai','wing_ai','rsep','apu_allowance'].includes(k)?el.value==='true':['packs','reverse','event','temperature_type','cooling_method','speed_source','distance_source','anti_ice','category'].includes(k)?el.value:Number(el.value)}let r;if(active.landing)r=api.landing(selectedRow.id,x);else if(active.mode){if(active.mode==='MCT_INITIAL')x.mach=.74;if(active.mode==='GA'){const {temperature_type,temperature_c,...rest}=x;x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};}else r=api.n1(v,active.mode,x)}else if(active.run)r=active.run(v,x);else if(active.table)r=rawWithPartial(core,active.table,x);else throw Error('Source required');result(r,{variant:v,operation:active.id,title:active.title,inputs:x,landing:selectedRow,gaPairs})}catch(e){const gap=sourceGap20(v,active.id,x,e);if(gap)result(gap,{variant:v,operation:active.id,title:active.title,inputs:x,gaPairs});else error(e)}};
+ $('form').onsubmit=e=>{e.preventDefault();const v=$('variant').value,x={};try{for(const [k,el] of Object.entries(controls)){if(k==='landing_row')continue;if(el.value==='')throw Error('Enter '+pretty(k));if(el.tagName==='INPUT'&&signedFields.has(k)){const n=readSignedNumber(el.value);if(!Number.isFinite(n))throw Error('Enter a valid number for '+pretty(k));x[k]=n;continue}x[k]=['manual_speedbrakes','engine_ai','wing_ai','rsep','apu_allowance'].includes(k)?el.value==='true':['packs','reverse','event','temperature_type','cooling_method','speed_source','distance_source','anti_ice','category'].includes(k)?el.value:Number(el.value)}let r;if(active.landing)r=api.landing(selectedRow.id,x);else if(active.mode){if(active.mode==='MCT_INITIAL')x.mach=.74;if(active.mode==='GA'){const {temperature_type,temperature_c,...rest}=x;x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};}else r=api.n1(v,active.mode,x)}else if(active.run)r=active.run(v,x);else if(active.table)r=rawWithPartial(core,active.table,x);else throw Error('Source required');result(r,{variant:v,operation:active.id,title:active.title,inputs:x,landing:selectedRow,gaPairs})}catch(e){const gap=sourceGap20(v,active.id,x,e);if(gap)result(gap,{variant:v,operation:active.id,title:active.title,inputs:x,gaPairs});else error(e)}};
 }
 start().catch(e=>{error(e);$('note').textContent='Unable to load source data. Reload the page.'});
