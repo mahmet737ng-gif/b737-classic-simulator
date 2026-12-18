@@ -112,8 +112,9 @@
     out.rollValid=true;
    }else out.reasons.push('HDG_SEL_MAGNETIC_VARIATION_UNAVAILABLE');
   }else if(direction==='LNAV'){
-   // The MCP gates initial capture; active LNAV keeps steering to the qualified leg.
-   if(nav?.fmcTrackValid===true&&valid(nav.trackDeg)){
+   // Only a positively verified centerline correction may survive a false
+   // initial capture flag. All other explicit capture losses stay rejected.
+   if(nav?.fmcTrackValid===true&&valid(nav.trackDeg)&&(nav.lnavEngage!==false||nav.lnavRecenterVerified===true)){
     const heading=valid(nav.steeringHeadingDeg)?nav.steeringHeadingDeg:nav.trackDeg;
     out.actions.push({type:'HEADING',value:norm(heading),lateralAuthority:nav.hold?.active===true?undefined:'FMC_LNAV'});
     out.actions.push({type:'BANK_LIMIT',value:lnavBank});

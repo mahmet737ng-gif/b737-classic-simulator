@@ -954,7 +954,11 @@ function followHold(points,step,frame,gs){
    const routeProgress=progressGeometry(plan,index,frame,{course,activeDistance:remaining,
     altitudePoints:liveAltitudePoints,radioPoints:forecast?.quality==='TRAINING_ESTIMATE'?forecast.waypoints:undefined,
     activeTurn:directed?.index===index?directed:null});
-   return {routeProgress,progressEstimate,rtaSequenced,approachEntry,destinationElevationFt:finite(elevation)?elevation:null,fmcTrackValid:finite(track),trackDeg:track,
+   const lastObserved=history.at(-1);
+   const anchoredLeg=coord(leg.from)||(lastObserved?.index===index-1&&coord(lastObserved));
+   const lnavRecenterVerified=frame.airborne===true&&!!plan.origin&&leg.type==='FIX'&&coord(from)&&anchoredLeg&&
+    !holdStatus&&directed?.turning!==true&&finite(track)&&finite(course)&&finite(xtk)&&Math.abs(xtk)>.23;
+   return {routeProgress,progressEstimate,rtaSequenced,approachEntry,destinationElevationFt:finite(elevation)?elevation:null,fmcTrackValid:finite(track),trackDeg:track,lnavRecenterVerified,
     steeringHeadingDeg:finite(track)?headingOnly?track:turnSteering??(directed?.index===index&&directed.turning?
      norm(frame.trueHeadingDeg+delta(motion,track)):vectorWind(frame,track).heading):null,lnavEngage:!!plan.origin&&engage&&finite(track),
     fmcVerticalValid:v.valid===true,vnavEngage:v.engage===true,

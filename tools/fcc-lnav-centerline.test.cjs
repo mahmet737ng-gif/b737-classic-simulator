@@ -13,6 +13,8 @@ test('valid off-track correction is still applied in active LNAV outside initial
   const mcp=modes('LNAV'),nav=FMC.create().evaluate(session,source,flight,mcp,{power:true,positionValid:true,variation:0});
   assert.equal(nav.fmcTrackValid,true);
   assert.equal(nav.lnavEngage,false,'initial acquisition remains withheld');
+  assert.equal(nav.lnavRecenterVerified,true);
+  assert.equal(FCC.evaluate(FCC.createState(),mcp,flight,{...nav,lnavRecenterVerified:false}).actions.some(a=>a.type==='HEADING'),false,'explicit lost capture without centerline proof remains inhibited');
   assert.equal(nav.sequence.legStart.lon,50);
   assert.ok(Number.isFinite(nav.bearingTrueDeg));
   assert.notEqual(Math.round(nav.bearingTrueDeg),correction,'turn must not simply target next fix');
