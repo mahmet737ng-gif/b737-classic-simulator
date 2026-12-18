@@ -226,6 +226,25 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_STRICT_BTI');
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
+   // Load each seat's actual public CDU core, then exercise its PERF INIT key handler.
+   const cduWeights=[];
+   for(const seat of ['CAPT','FO']){
+    const cdu=await ctx.newPage();
+    try{
+     await cdu.goto(new URL('./cdu-stage.html?seat='+seat,page.url()).href,{waitUntil:'domcontentloaded'});
+     await cdu.waitForFunction(()=>window.CDU_ENGINE&&window.CDU_PAGES?.PERF_INIT&&window.B737CDUIdentInstallationV1,null,{timeout:20000});
+     const result=await cdu.evaluate(()=>{
+      const e=window.CDU_ENGINE, pages=window.CDU_PAGES,s=e.makeState('PERF_INIT');
+      s.engineInstallation=window.B737CDUIdentInstallationV1.select({aircraftModel:'737-500W',engineVariant:'CFM56-3B1'});
+      s.fmcOnGroundVerified=true;s.fmcPageInputs={fuel:{quality:'VALID',totalKg:10000}};
+      const set=(i,value)=>{s.scratch=value;s.message='';e.press(s,pages,'LSK_L'+i);return s.message;};
+      return {reg:s.engineInstallation.registration,zfw:set(3,'46.5'),derivedTow:set(3,'46.0'),directTow:set(1,'56.0')};
+     });
+     assert.deepEqual(result,{reg:'EP-FSG',zfw:'MAX ZFW EXCEEDED',derivedTow:'MAX TOW EXCEEDED',directTow:'MAX TOW EXCEEDED'});
+     cduWeights.push({seat,...result});
+    }finally{await cdu.close();}
+   }
+   console.log('LIVE_UNIFIED_CDU_REGISTRATION_WEIGHT_LIMITS '+JSON.stringify(cduWeights));
   }
   await page.waitForFunction(()=>window.B737PressurizationIntegration?.getSelected()==='CPCS'&&
    ['NORMAL','UNPOWERED'].includes(window.B737PressurizationIntegration.read('CPCS').controller.lifecycle),null,{timeout:30000});
