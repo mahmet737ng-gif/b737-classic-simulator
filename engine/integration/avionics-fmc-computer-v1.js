@@ -284,7 +284,10 @@
   const unsubs=INPUTS.map(topic=>network.subscribe(topic,()=>queue(priority.has(topic)),{replay:false}));
   function disconnect(){stopped=true;if(timer!==null){cancel(timer);timer=null;}for(const release of unsubs)release();}
   refresh();
-  return Object.freeze({refresh,invalidate:()=>queue(),batch,getState:()=>copy(lastValue??project(network,phaseState)),disconnect});
+  // Legacy direct readers recheck TTL immediately. The opted-in browser
+  // runtime already evaluates freshness via its bounded periodic adapter pass.
+  const getState=()=>copy((interval===0?refresh():lastValue)??lastValue??project(network,phaseState));
+  return Object.freeze({refresh,invalidate:()=>queue(),batch,getState,disconnect});
  }
  return Object.freeze({INPUTS,project,connect,initialPhase,advancePhase,planKey,accuracy,pageInputs});
 });
