@@ -302,6 +302,25 @@
 
  }
 
+ // Simulator-only FCOM 11.31.37 and 11.43.7–8: DES NOW is an EXECuted
+ // request tied to the current flight; it is not an actuator command.
+ const descentToken=(origin,dest,reset)=>[origin,dest,reset??0].join('/');
+ function speedDescentCommand(a,d,leg,frame,m,track,reason){
+  const now=frame.altitudeFt,selected=phaseSpeed(a,d,'DESCENT',now,track,leg);
+  if(!selected||!finite(frame.iasKt)||!finite(m))return {valid:false,engage:false,reason:'DESCENT_SPEED_UNAVAILABLE'};
+  const restriction=leg?.altitude,lower=finite(restriction?.ft)&&restriction.restriction!=='B'?restriction.ft:-1000;
+  let target=Math.min(now,Math.max(m,lower)),speed=selected.targetKt;
+  const rest=/^(\d{2,3})\/(\d{3,5})$/.exec(a.DES_REST||'250/10000');
+  if(rest&&now>=+rest[2]&&target<+rest[2]){
+   if(now-+rest[2]<=Math.max(500,Math.abs(frame.vsFpm||0)/2))speed=Math.min(speed,+rest[1]);
+   if(frame.iasKt>+rest[1]+1)target=Math.min(now,+rest[2]);
+  }
+  const p=frame.propulsion,velocity=Math.max((frame.tasKt??frame.iasKt)*.514444,35);
+  const available=finite(p?.thrustN)&&finite(p?.dragN)&&finite(p?.massKg)&&p.massKg>0?(p.thrustN-p.dragN)*velocity/(p.massKg*9.80665)*60/.3048:-1200;
+  const accel=finite(p?.accelerationKtSec)?clamp(p.accelerationKtSec,-6,5):0,level=now-target<=50;
+  const vs=level?0:Math.max(clamp(available+(frame.iasKt-speed)*90+accel*80,-5000,0),(target-now)*2);
+  return {valid:true,engage:true,phase:level?'LEVEL':'DESCENT',targetKt:speed,targetAltitudeFt:target,vsFpm:vs,mode:level?'VNAV PTH':'VNAV SPD',thrust:level?'FMC SPD':p?.idle===true?'ARM':'RETARD',reason:level?'MCP_OR_CONSTRAINT_LEVEL':reason,guidanceSource:'TRAINING_SPEED_DESCENT',pathAltitudeFt:null,verticalDeviationFt:null};
+ }
  function vertical(plan,leg,frame,mcp,index,remaining,liveFuel,conditions={}){
   if(conditions.engines===1||conditions.engines===0||conditions.engines===null)return {valid:false,engage:false,reason:conditions.engines===1?'ENGINE_OUT_ADVISORY_MANUAL_VERTICAL_MODE':conditions.engines===0?'ALL_ENGINES_INOPERATIVE':'ENGINE_STATE_UNAVAILABLE'};
   const a=plan.performance,crz=alt(a.CRZ_ALT),m=mcp?.values?.altitude,now=frame.altitudeFt;
@@ -312,6 +331,19 @@
   if(!ready)return {valid:false,engage:false,reason:frame.airborne!==true||!finite(frame.radioAltitudeFt)||frame.radioAltitudeFt<400?'VNAV_RADIO_ALTITUDE_INHIBIT':'PERF_INIT_REQUIRED'};
   const forecast=conditions.forecast??routeForecast(plan,index,frame,{...conditions,fuelKg:liveFuel}),g=forecast?.guidance;
   const d=perfInputs(a,liveFuel),track=coord(leg)?bearing(vec(frame,leg)):frame.trueHeadingDeg;
+  const early=a.DES_NOW===descentToken(plan.origin,plan.dest,plan.originResetRevision)&&!!plan.origin&&!!plan.dest;
+  const pathAvailable=!!g&&finite(g.descentPathFt)&&forecast.complete===true;
+  const speedRequested=a.DES_MODE==='SPEED';
+  const descending=conditions.wasDescending===true||g?.phase==='DESCENT'||early;
+  const verifiedLeg=leg?.type==='FIX'&&coord(leg)&&!leg.hold;
+  // Without E/D, speed guidance is possible on an observed executed leg,
+  // but must not synthesize a route, TOD, ETA, or a vertical path.
+  if(verifiedLeg&&descending&&(speedRequested||!pathAvailable)&&(!g||!pathAvailable||early&&g.phase!=='DESCENT'))return speedDescentCommand(a,d,leg,frame,m,track,'SPD_DESCENT_WITHOUT_PATH');
+  // Early path descent intercept: approximately 1000 fpm until computed path.
+  if(early&&!speedRequested&&pathAvailable&&g.phase!=='DESCENT'&&verifiedLeg&&m<now-50&&now<=g.descentPathFt+100){
+   const sp=phaseSpeed(a,d,'DESCENT',now,track,leg),floor=leg.altitude?.restriction!=='B'&&finite(leg.altitude?.ft)?leg.altitude.ft:-1000;
+   if(sp){const target=Math.min(now,Math.max(m,floor));return {valid:true,engage:true,phase:target<now-50?'DESCENT':'LEVEL',targetKt:sp.targetKt,targetAltitudeFt:target,vsFpm:Math.max(-1000,(target-now)*2),mode:'VNAV PTH',thrust:target<now-50?'FMC SPD':'FMC SPD',reason:'DES_NOW_PATH_INTERCEPT',guidanceSource:'TRAINING_EARLY_PATH_DESCENT',pathAltitudeFt:g.descentPathFt,verticalDeviationFt:now-g.descentPathFt};}
+  }
   // A future minimum is advisory during a valid current climb. When the
   // active SID fix is reached via a directed turn, the predictor's straight
   // chord can also underestimate time available to its lower-only crossing.
@@ -582,7 +614,7 @@ function followHold(points,step,frame,gs){
     !plan.legs.slice(index,approachIndex+1).some(l=>l.type==='GAP')?
     {ident:plan.legs[approachIndex].ident,distanceNm:length(vec(frame,plan.legs[approachIndex]))}:null;
    const elevation=plan.destinationPoint?.elevationFt;
-   wasDescending=v.phase==='DESCENT';
+   wasDescending=frame.airborne===true&&(v.phase==='DESCENT'||wasDescending&&v.phase==='LEVEL');
    return {approachEntry,destinationElevationFt:finite(elevation)?elevation:null,fmcTrackValid:finite(track),trackDeg:track,
     steeringHeadingDeg:finite(track)?headingOnly?track:directed?.index===index&&directed.turning?
      norm(frame.trueHeadingDeg+delta(motion,track)):vectorWind(frame,track).heading:null,lnavEngage:engage&&finite(track),

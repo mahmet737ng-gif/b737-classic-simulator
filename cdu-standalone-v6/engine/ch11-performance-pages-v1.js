@@ -21,9 +21,13 @@
  function constraintRecord(p){
   return p?.waypoints?.find(w=>/^([0-9]{2,3}|-{2,4})\/([0-9]{3,5}|FL[0-9]{2,3})[AB]?$/.test(w.constraint||''))??null;
  }
+ const desFields=['DES_SPEED','DES_REST','DES_WPT_ALT','DES_MODE','DES_NOW'];
+ const desToken=s=>[s.active?.ORIGIN,s.active?.DEST,s.originResetRevision??0].join('/');
+ function desBase(s){return Object.keys(s.pending||{}).every(k=>desFields.includes(k))?validForecast({...s,pending:{}}):null;}
+ function canDesNow(s){const p=desBase(s),phase=s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase;return s.routeActivated===true&&!!s.active?.ORIGIN&&!!s.active?.DEST&&!['DESCENT','APPROACH','GO_AROUND','TAKEOFF','PREFLIGHT','CLIMB'].includes(phase)&&p?.guidance?.phase==='CRUISE'&&s.active.DES_NOW!==desToken(s);}
  function desView(s){
   const p=validForecast(s),v=p?.guidance,f=s.fmcPageInputs||{},phase=f.flightPhase?.phase??v?.phase;
-  const active=phase==='DESCENT'||phase==='APPROACH',mod=['DES_SPEED','DES_REST','DES_WPT_ALT','DES_MODE'].some(k=>has(s.pending,k));
+  const active=phase==='DESCENT'||phase==='APPROACH',mod=desFields.some(k=>has(s.pending,k));
   const next=constraintRecord(p),speed=entered(s,'DES_SPEED'),rest=entered(s,'DES_REST')||'250/10000';
   const dev=active&&finite(v?.verticalDeviationFt)?Math.round(Math.abs(v.verticalDeviationFt))+(v.verticalDeviationFt>=0?'HI':'LO'):'';
   const override=s.desBearingReference??'', [id,h]=override.split('/');const candidates=override?p?.waypoints?.filter(w=>w.ident===id)||[]:[];
@@ -45,8 +49,8 @@
    pair('TGT SPD',speed||(finite(p?.phaseSpeeds?.DESCENT)?whole(p.phaseSpeeds.DESCENT):''),target?'TO '+(active&&next?next.ident:'T/D'):'',stamp(target)),
    pair('SPD REST',rest,'WPT/ALT',ref||'-----/-----'),
    pair(active?'VERT DEV':'',dev,ref?'FPA V/B V/S':'',ref?angles:''),
-   pair('',speed?'<ECON':'','',p?.guidance?(entered(s,'DES_MODE')==='SPEED'?'PATH>':'SPEED>'):''),
-   pair('','<FORECAST','',mod?'ERASE>':s.routeActivated===true?'RTA>':'')
+   pair('',speed?'<ECON':'','',s.routeActivated===true?(entered(s,'DES_MODE')==='SPEED'?(desBase(s)?.complete?'PATH>':''):'SPEED>'):''),
+   pair('','<FORECAST','',mod?'ERASE>':canDesNow(s)?'DES NOW>':s.routeActivated===true?'RTA>':'')
   ];
   return {title,number:1,count:1,rows};
  }
@@ -264,6 +268,7 @@
   if(s.page==='APP_REF'&&/^LSK_[LR][1-6]$/.test(key))return approachInvoke(s,pages,key,core);
   // Validate both transactions before the shared CDU core commits them.
   if(key==='EXEC'){
+   if(has(s.pending,'DES_NOW')&&(!canDesNow(s)||s.pending.DES_NOW!==desToken(s))){core.addMessage(s,'DES NOW UNAVAILABLE');return true;}
    if(has(s.pending,'RTA_WPT')||has(s.pending,'RTA_TIME')){
     const w=entered(s,'RTA_WPT'),t=entered(s,'RTA_TIME');
     if(w&&!t||!w&&t){core.addMessage(s,'ENTER RTA WPT/TIME');return true;}
@@ -304,7 +309,7 @@
    if(key==='LSK_L2'){speedEntry(s,'DES_SPEED',desView(s).rows[1].valueL,core);return true;}
    if(key==='LSK_L3')return restrictionEntry(s,'DES_REST',core);
    if(key==='LSK_L5'){put(s,'DES_SPEED','');s.scratch='';s.message='';return true;}
-   if(key==='LSK_R5'){const p=validForecast(s);if(!p?.guidance){core.addMessage(s,'KEY INACTIVE');return true;}put(s,'DES_MODE',entered(s,'DES_MODE')==='SPEED'?'':'SPEED');s.scratch='';s.message='';return true;}
+   if(key==='LSK_R5'){const p=desBase(s),speed=entered(s,'DES_MODE')==='SPEED';if(!s.routeActivated||speed&&!p?.complete){core.addMessage(s,'KEY INACTIVE');return true;}put(s,'DES_MODE',speed?'':'SPEED');s.scratch='';s.message='';return true;}
    if(key==='LSK_L6'){core.choose(s,pages,'DES_FORECAST');return true;}
    if(key==='LSK_R3'){
     if(!input){s.scratch=s.desBearingReference||desView(s).rows[2].valueR.replace('-----/-----','');return true;}
@@ -314,7 +319,8 @@
     s.desBearingReference=input;s.scratch='';s.message='';return true;
    }
    if(key==='LSK_R6'){
-    const fields=['DES_SPEED','DES_REST','DES_WPT_ALT','DES_MODE'];if(fields.some(k=>has(s.pending,k))){for(const k of fields)delete s.pending[k];s.scratch='';s.message='';return true;}
+    const fields=desFields;if(fields.some(k=>has(s.pending,k))){for(const k of fields)delete s.pending[k];s.scratch='';s.message='';return true;}
+    if(canDesNow(s)){put(s,'DES_NOW',desToken(s));s.scratch='';s.message='';return true;}
     if(s.routeActivated===true){core.choose(s,pages,'PROG2');s.subpage=3;return true;}
    }
    core.addMessage(s,'KEY INACTIVE');return true;
