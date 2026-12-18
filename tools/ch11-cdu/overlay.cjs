@@ -26,6 +26,7 @@ function install({bytes,root}){
  if(bytes.has(staticJson))bytes.set(staticJson,Buffer.from(rteOrigin.metadata(String(bytes.get(staticJson)))));
  const coreFile='cdu-standalone-v6/engine/cdu-engine.js';let coreSource=rteOrigin.core(String(bytes.get(coreFile)));
  coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;if(from==='NAV_DATA'&&page!==from)delete st.refNavSelection;st.page=page;st.message='';st.subpage=1;");
+ coreSource=require('./init-ref-routing.cjs').core(coreSource);
  new Function(coreSource);bytes.set(coreFile,Buffer.from(coreSource));
  let route=rteOrigin.route(bytes.get(owner).toString('utf8'));
  route=once(route,' function invoke(s,pages,key,core){',' function invoke(s,pages,key,core){\n  if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;');
