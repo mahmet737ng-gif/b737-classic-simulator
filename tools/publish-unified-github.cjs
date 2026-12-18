@@ -255,6 +255,7 @@ function publish(){
   require('./panel-instruments/thrust-overlay.cjs').install(bytes,ROOT);
   require('./non-eis-thrust/overlay.cjs').install(bytes);
   require('./panel-instruments/gear-overlay.cjs').install(bytes,ROOT);
+  require('./flap-dial/overlay.cjs').install(bytes,ROOT);
   require('./missed-approach/overlay.cjs').install(bytes);
   require('./ch11-cdu/direct-entry.cjs').install(bytes);
   require('./fix-info/overlay.cjs').install(bytes,ROOT);
