@@ -35,3 +35,14 @@ export function groupOperations(named){
 export function choicesAt(entries,key){
  return [...new Set(entries.map(row=>row[key]).filter(Boolean))].map(x=>[x,x]);
 }
+
+// N1 is one workflow, not a choice between a base % and an adjustment.
+// The underlying correction tables stay in the data and in the Path.
+export function automaticPrimary(group){
+ return group.entries.find(entry=>/^n1:(CLB|GA|MCT_INITIAL|MCT_OEI)$/.test(entry.id))??null;
+}
+export function n1BleedInput(mode,{anti_ice,wing_ai,...inputs}){
+ const ga=mode==='GA';
+ return {...inputs,engine_ai:!ga&&['engine','engine_wing'].includes(anti_ice),
+  wing_ai:ga?wing_ai===true:anti_ice==='engine_wing'};
+}

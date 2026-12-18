@@ -14,7 +14,7 @@ import {renderResultCards} from './result-cards.mjs?v=122';
 import {withSourcePrecision} from './source-precision.mjs?v=122';
 import {loadQrhStartup} from './qrh-startup.mjs?v=117';
 import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=115';
-import {groupOperations,chartAxes,choicesAt} from './qrh-entry-ui.mjs?v=115';
+import {groupOperations,chartAxes,choicesAt,automaticPrimary,n1BleedInput} from './qrh-entry-ui.mjs?v=123';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
@@ -110,7 +110,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=118').then(({renderProof})=>{
+  import('./proof.mjs?v=123').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();
@@ -163,7 +163,7 @@ const catalog=[
  {id:'pmcSpeed',axes:['flaps','alt_ft','oat_c'],run:(v,x)=>pmcSpeed(v,x,trace)},
  {id:'maneuver',axes:['flaps','mass_kg','rsep'],needsTable:'maneuver_f0_le53070',run:(v,x)=>maneuverLookup(core,v,x)},
  ];
-const rawAllowed=/^(vref_f|bleed_|drift_air_nm$|drift_fuel_only$|pmc_off_n1_|brake_reference$|brake_(none|two)_|oei_lrc|gear_cruise|gear_hold|gear_descent|gear_reference|gear_adjust|gear_air_nm$|diversion_air_nm$|diversion_reference|diversion_adjust|oei_holding_flaps_up$|uas_)/;
+const rawAllowed=/^(vref_f|drift_air_nm$|drift_fuel_only$|pmc_off_n1_|brake_reference$|brake_(none|two)_|oei_lrc|gear_cruise|gear_hold|gear_descent|gear_reference|gear_adjust|gear_air_nm$|diversion_air_nm$|diversion_reference|diversion_adjust|oei_holding_flaps_up$|uas_)/;
 let active,controls={},selectedRow,entryDetails=[];
 function field(k,values,def){
  const lab=element('label',pretty(k)),e=element(values?'select':'input'),signed=!values&&signedFields.has(k);
@@ -237,6 +237,8 @@ function config(){
   const group=headings.find(t=>t.id===menu.value),container=$('chart-selectors');
   menu.title=group?.heading??'';
   if(!group){container.replaceChildren();clearTable();return;}
+  const primary=automaticPrimary(group);
+  if(primary){container.replaceChildren();render(primary,[]);return;}
   if(group.entries[0].landing){container.replaceChildren();render(group.entries[0],[]);return;}
   writeChoices(group.entries,chartAxes,container,{},render,{prefix:'qrh'});
  }
@@ -272,7 +274,19 @@ function render(op,details=[]){
    $('note').textContent='Reference speed '+r.vref+' · PDF page '+r.pdf_page+(r.chart_type==='compact'?' · chart does not publish separate temperature/reverse corrections.':'');
   }
  }
- if(op.mode){field('alt_ft',null,0);if(op.mode==='GA'){field('temperature_type',['OAT','TAT'],'OAT');field('temperature_c',null,15);}else field('tat_c',null,15);if(op.mode==='MCT_OEI')field('kias',null,240);field('engines',op.mode.startsWith('MCT')?[1]:op.mode==='CLB'?[2]:[2,1]);field('packs',op.mode.startsWith('MCT')?['AUTO']:['AUTO','OFF','HIGH']);field('engine_ai',[[false,'Off'],[true,'On']]);field('wing_ai',[[false,'Off'],[true,'On']]);return}
+ if(op.mode){
+  const ga=op.mode==='GA',mct=op.mode.startsWith('MCT');
+  field('alt_ft',null,0);
+  if(ga){field('temperature_type',['OAT','TAT'],'OAT');field('temperature_c',null,15);}
+  else field('tat_c',null,15);
+  if(op.mode==='MCT_OEI')field('kias',null,240);
+  field('engines',mct?[1]:ga?[2,1]:[2]);
+  field('packs',mct?['AUTO']:['AUTO','OFF','HIGH'],'AUTO');
+  if(ga)field('wing_ai',[[false,'Off'],[true,'On']],false);
+  else field('anti_ice',[['off','Off'],['engine','Engine only'],['engine_wing','Engine and wing']],'off');
+  $('note').textContent='The main N1 chart is used first. QRH adjustments follow the selected equipment settings.';
+  return;
+ }
  if(op.id==='brake'){
   field('mass_kg',null);
   field('corrected_kias',null);
@@ -345,8 +359,8 @@ function render(op,details=[]){
     if(active.mode==='GA'){
      const {temperature_type,temperature_c,...rest}=x;
      x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;
-     r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};
-    }else r=api.n1(v,active.mode,x);
+     r=api.n1(v,active.mode,n1BleedInput(active.mode,rest));r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};
+    }else r=api.n1(v,active.mode,n1BleedInput(active.mode,x));
    }else if(active.run)r=active.run(v,x);
    else if(active.table)r=rawWithPartial(core,active.table,x);
    else throw Error('Source required');

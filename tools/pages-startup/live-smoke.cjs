@@ -71,6 +71,29 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(scopedAtlas.version,'102');
    assert.ok(Object.keys(scopedAtlas.pages).every(p=>Number(p)<466||Number(p)>537));
    console.log('LIVE_UNIFIED_CALCULATOR_SCOPE '+JSON.stringify({supported,atlasPages:Object.keys(scopedAtlas.pages).length}));
+   // N1 opens at the base chart and applies secondary tables from the configurations.
+   await calc.locator('#variant').selectOption('737-500@18500');
+   await calc.locator('#operation-heading').selectOption('n1:CLB');
+   assert.equal(await calc.locator('#qrh-chart').count(),0);
+   await calc.locator('[name=alt_ft]').fill('0');
+   await calc.locator('[name=tat_c]').fill('10');
+   await calc.locator('#calculate').click();
+   assert.equal(await calc.locator('#output .result').innerText(),'86.8%');
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
+   await calc.locator('[name=packs]').selectOption('OFF');
+   await calc.locator('#calculate').click();
+   assert.equal(await calc.locator('#output .result').innerText(),'87.3%');
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
+   await calc.locator('[name=anti_ice]').selectOption('engine_wing');
+   await calc.locator('#calculate').click();
+   assert.equal(await calc.locator('#output .result').innerText(),'85.4%');
+   await calc.getByRole('tab',{name:'Path',exact:true}).click();
+   await calc.locator('#proof .p-banner').waitFor();
+   assert.match(await calc.locator('#proof').innerText(),/Apply corrections to base N1/);
+   assert.match(await calc.locator('#proof').innerText(),/Packs OFF/);
+   assert.match(await calc.locator('#proof').innerText(),/Engine and wing anti-ice/);
+   console.log('LIVE_UNIFIED_CALCULATOR_N1_AUTO_CORRECTIONS '+JSON.stringify({base:86.8,packsOff:87.3,packsOffEngineWingAI:85.4}));
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    // A selected Driftdown chart must show both final metrics with equal emphasis.
    await calc.locator('#variant').selectOption('737-500@20000');
    await calc.locator('#operation-heading').selectOption('drift');
