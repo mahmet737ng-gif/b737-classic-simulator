@@ -231,6 +231,7 @@ jobs:
         run: |
           node --test tests/unified-web-build.test.cjs tests/unified-runtime-performance-v2.test.cjs desktop/runtime-bundle.test.cjs desktop/avionics-scheduling.test.cjs desktop/render-efficiency.test.cjs desktop/startup-gate.test.cjs
           node --test panel-mosaic-lab/calculator/__tests__/*.test.mjs
+          node --test panel-mosaic-lab/cockpit/instrument-lab/photo-altitude-paired-drum.test.cjs tools/instrument-motion/motion.test.cjs
           node tools/build-unified-web.cjs
       - name: Validate 24-bus Test Lab standalone web entry
         run: |

@@ -26,17 +26,31 @@
     }
     if(moving){motionQueued=true;requestAnimationFrame(paintMoving);}
   }
-  function projectMotion(key,state,field,snap,now){
-    const create=window.B737UnifiedSpeedTapeV1?.createDisplayTrack;
+  function projectMotion(key,state,field,snap,now,adcRecord){
+    const tape=window.B737UnifiedSpeedTapeV1;
+    const create=tape?.createDisplayTrack;
+    let target=state[field],maxMs=110;
+    if(field==='ias'){
+      // Reuse the tape's qualified 10 Hz visual source; the native ADC
+      // value still owns Mach and all equipment/power/failure decisions.
+      const adc=adcRecord?.value;
+      const usable=adcRecord?.quality==='VALID'&&adc?.powered!==false&&adc?.failed!==true&&adc?.valid!==false&&adc?.sensorValid!==false;
+      if(adcRecord&&!usable){state={...state,airDataOff:true};snap=true;}
+      if(usable&&Number.isFinite(adc.casKt))state={...state,ias:adc.casKt};
+      const visual=usable&&!state.airDataOff?tape?.presentationCasSample?.(adcRecord,
+       window.B737UnifiedFlightScenarioV1?.getDisplayState?.()):null;
+      target=Number.isFinite(visual)?visual:state.ias;
+      if(usable&&!Number.isFinite(visual))maxMs=320;
+    }
     const gauge=gauges.get(key);
     if(!gauge)return;
-    if(!create||!Number.isFinite(state[field])){motion.delete(key);gauge.render(state);return;}
+    if(!create||!Number.isFinite(target)){motion.delete(key);gauge.render(state);return;}
     let record=motion.get(key);
     if(!record){
       record={field,track:create(field==='altitude'?{epsilon:.02,jump:250}:field==='vs'?{epsilon:.2,jump:600}:{})};
       motion.set(key,record);
     }
-    const frame=record.track.update(state[field],now,{snap:snap||record.snap===true});
+    const frame=record.track.update(target,now,{snap:snap||record.snap===true,maxMs});
     record.snap=snap;
     record.state=state;record.visual=frame.value;record.drawn=state;
     gauge.render(state,false,frame.value===state[field]?state:{...state,[field]:frame.value});
@@ -204,7 +218,8 @@
           dme1:valid('navigation.dme1')?.distanceNm??null,dme2:valid('navigation.dme2')?.distanceNm??null
 
         };
-        projectMotion(station+':airspeed',state,'ias',snap||state.airDataOff,now);
+        projectMotion(station+':airspeed',state,'ias',snap||state.airDataOff,now,
+          snapshot?.['airdata.adc'+(station==='captain'?1:2)]);
         projectMotion(station+':altimeter',state,'altitude',snap||state.altFlag,now);
         projectMotion(station+':ivsi',{...state,vsiAngle:live?undefined:angles?.verticalSpeed},
           'vs',snap||state.ivsiOff||!live,now);

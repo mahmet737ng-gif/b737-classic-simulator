@@ -269,6 +269,37 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.ok(groundFuel[1].tripKg>5100);
    assert.deepEqual(groundFuel[1].warnings,['INSUFFICIENT FUEL','USING RSV FUEL']);
    console.log('LIVE_UNIFIED_GROUND_TRIP_FUEL '+JSON.stringify(groundFuel));
+   await page.waitForFunction(()=>window.B737PhotoGauges&&window.B737MechanicalNumberWheelsV1,null,{timeout:15000});
+   const altitudeDrum=await page.evaluate(()=>{
+    const owner=window.B737PhotoGauges;
+    const host=document.createElement('div'),inst=owner.createGauge(host,'altimeter');
+    const read=n=>{
+     inst.render({...owner.defaults,altitude:n,qnh:1013.25});
+     const pair=host.querySelector('[data-rolling-count="5"] [data-altitude-wheel-pair="true"]');
+     return pair?{pair:pair.children[1].textContent+pair.children[4].textContent,positions:pair.children.length,offset:Number(pair.getAttribute('transform').match(/translate\(0 (.+)\)/)[1])}:null;
+    };
+    return [read(11381),read(11390),read(11401),read(11390)];
+   });
+   assert.deepEqual(altitudeDrum.map(x=>[x?.pair,x?.positions]),[['80',6],['80',6],['00',6],['80',6]]);
+   assert.ok(altitudeDrum[0].offset<altitudeDrum[1].offset);
+   assert.equal(altitudeDrum[1].offset,altitudeDrum[3].offset);
+   console.log('LIVE_UNIFIED_ALTITUDE_PAIRED_DRUM '+JSON.stringify(altitudeDrum));
+   const speedDrum=await page.evaluate(()=>{
+    const api=window.B737UnifiedSpeedTapeV1;
+    const measured={quality:'VALID',origin:'SIMULATOR_TELEMETRY',receivedAtMs:1000,value:{source:'FLIGHT_SCENARIO_V1_TRAINING',casKt:198}};
+    const scene={schema:'B737_FLIGHT_SCENARIO_STATE_V1',iasKt:201};
+    const qualified=api.presentationCasSample(measured,scene,1100);
+    const invalid=api.presentationCasSample({...measured,quality:'INVALID'},scene,1100);
+    const track=api.createDisplayTrack();
+    track.update(198,0);track.update(qualified,100);
+    return {qualified,invalid,frames:[100,120,140,160,180,200].map(ms=>track.sample(ms).value)};
+   });
+   assert.equal(speedDrum.qualified,201);assert.equal(speedDrum.invalid,null);
+   assert.equal(speedDrum.frames[0],198);assert.equal(speedDrum.frames.at(-1),201);
+   assert.ok(speedDrum.frames.every((n,i,a)=>i===0||n>a[i-1]));
+   console.log('LIVE_UNIFIED_SMOOTH_SPEED_DRUM '+JSON.stringify(speedDrum));
+
+
 
   }
   await page.waitForFunction(()=>window.B737PressurizationIntegration?.getSelected()==='CPCS'&&

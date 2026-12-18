@@ -39,39 +39,57 @@
    minimumManeuverKt:envelope.minimumManeuverKt}};
  }
  // Render-only interpolation. Retarget from the current pose, never extrapolate.
- // Nominal simulator ADC cadence is 100 ms; bound the presentation delay.
- function createDisplayTrack({epsilon=.001,jump=30}={}){
+ function createDisplayTrack({epsilon=.001,jump=30,maxDurationMs=110}={}){
   let from=null,target=null,start=0,end=0,stamp=null;
   function sample(now){
    if(target===null||now>=end)return {value:target,moving:false};
    return {value:from+(target-from)*Math.max(0,Math.min(1,(now-start)/(end-start))),moving:true};
   }
-  function update(value,now,{snap=false}={}){
+  function update(value,now,{snap=false,maxMs=maxDurationMs}={}){
    if(!Number.isFinite(value)){from=target=stamp=null;start=end=now;return sample(now);}
    if(snap||target===null||now<stamp||now-stamp>450||Math.abs(value-target)>jump){
     from=target=value;start=end=now;stamp=now;return sample(now);
    }
    if(Math.abs(value-target)<epsilon)return sample(now);
    const elapsed=now-stamp;
-   from=sample(now).value;target=value;start=now;end=now+Math.max(35,Math.min(110,elapsed||100));stamp=now;
+   from=sample(now).value;target=value;start=now;end=now+Math.max(35,Math.min(maxMs,elapsed||100));stamp=now;
    return sample(now);
   }
   return Object.freeze({sample,update,reset:()=>{from=target=stamp=null;start=end=0;}});
  }
  const casTracks={CAPT:createDisplayTrack(),FO:createDisplayTrack()};
+ const acceptedAdc={CAPT:null,FO:null};
  const visualNow=()=>win?.performance?.now?.()??0;
- function snapMotion(){
-  return (win?.document?.hidden===true||win?.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.paused===true);
+ // The scenario aircraft steps at 10 Hz, independently of the ~3 Hz
+ // avionics packet. This faster observation is for presentation ONLY and
+ // must correspond to this seat's fresh, healthy scenario-owned ADC.
+ function presentationCasSample(adcRecord,scene,nowEpoch=Date.now()){
+  const adc=adcRecord?.value,age=nowEpoch-adcRecord?.receivedAtMs;
+  if(adcRecord?.quality!=='VALID'||adcRecord.origin!=='SIMULATOR_TELEMETRY'||
+     adc?.source!=='FLIGHT_SCENARIO_V1_TRAINING'||adc.sensorValid===false||
+     adc.failed===true||adc.powered===false||!Number.isFinite(adc.casKt)||
+     !Number.isFinite(age)||age<0||age>1000||
+     scene?.schema!=='B737_FLIGHT_SCENARIO_STATE_V1'||scene.paused===true||
+     !Number.isFinite(scene.iasKt)||scene.iasKt<0||scene.iasKt>600||
+     Math.abs(scene.iasKt-adc.casKt)>12)return null;
+  return scene.iasKt;
  }
  function getRenderView(seat,requestFrame=()=>repaint(seat)){
   const view=getView(seat),now=visualNow();
+  const scenario=win?.B737UnifiedFlightScenarioV1,scene=scenario?.getDisplayState?.();
+  const paused=scene?scene.paused===true:scenario?.getDiagnostics?.()?.paused===true;
   // Loss of valid CAS and the 45-kt display floor take effect immediately.
-  if(!Number.isFinite(view.casKt)||view.casKt<=45||snapMotion()){
+  if(!Number.isFinite(view.casKt)||view.casKt<=45||paused||win?.document?.hidden===true){
    casTracks[seat].update(view.casKt,now,{snap:true});return view;
   }
-  const motion=casTracks[seat].update(view.casKt,now);
-  if(!motion.moving)return view;
-  requestFrame?.();
+  const adc=acceptedAdc[seat];
+  const fast=view.provenance==='SIMULATOR_ADC'&&view.casKt===adc?.value?.casKt?
+   presentationCasSample(adc,scene):null;
+  // ADC-only renderers can receive the 250–300 ms packet cadence. Allow
+  // interpolation over the observed cadence instead of stopping at 110 ms.
+  const motion=casTracks[seat].update(fast??view.casKt,now,{maxMs:fast===null?320:110});
+  if(motion.moving)requestFrame?.();
+  if(motion.value===view.casKt)return view;
   const casKt=Math.max(45,motion.value),tapeCenterKt=Math.min(420,casKt);
   const range={minKt:tapeCenterKt-42,maxKt:tapeCenterKt+42};
   return {...view,casKt,tapeCenterKt,range,lowSpeedDefault:casKt<=45,
@@ -359,11 +377,13 @@
  function cancelExpiry(seat){if(expiry[seat]!==null&&win?.clearTimeout)win.clearTimeout(expiry[seat]);expiry[seat]=null;}
  function observeAdc(seat,signal){
   validateSeat(seat);
-  if(!signal||signal.quality==='UNKNOWN'){
+  if(!signal||signal.quality==='UNKNOWN'||signal.quality==='STALE'){
+   acceptedAdc[seat]=null;
    if(states[seat].adc.quality==='VALID')dispatch(seat,{type:'ADC_TIMEOUT',nowMs:Date.now()});
    return false;
   }
   if(signal.quality==='INVALID'||signal.value?.sensorValid===false){
+   acceptedAdc[seat]=null;
    cancelExpiry(seat);dispatch(seat,{type:'ADC',valid:false});return true;
   }
   const value=signal.value;
@@ -371,14 +391,15 @@
   // ADC topic publishers are valid. A missing sensorValid is not proof of
   // failure, but an explicit false is.
   if(signal.quality!=='VALID'||signal.origin!=='SIMULATOR_TELEMETRY'||
-     value?.sensorValid===false||!Number.isFinite(value?.casKt))return false;
+     value?.sensorValid===false||!Number.isFinite(value?.casKt)){acceptedAdc[seat]=null;return false;}
   const timeMs=signal.receivedAtMs??Date.now();
   if(stamps[seat]!==null&&timeMs<=stamps[seat])return false;
   stamps[seat]=timeMs;
   try{dispatch(seat,{type:'ADC',valid:true,casKt:value.casKt,timeMs,
    mach:Number.isFinite(value.mach)?value.mach:null,
    pressureAltitudeFt:value.pressureAltitudeFt??null});}
-  catch(error){win?.console?.warn?.('EADI rejected ADC sample',error);return false;}
+  catch(error){acceptedAdc[seat]=null;win?.console?.warn?.('EADI rejected ADC sample',error);return false;}
+  acceptedAdc[seat]={...signal,receivedAtMs:timeMs};
   cancelExpiry(seat);
   // The avionics network refreshes unchanged ADC samples without dispatching
   // another event. Recheck the channel before expiring a stationary IAS,
@@ -546,7 +567,10 @@
   root.addEventListener('b737:toga-mode',e=>{receiveToga(e.detail);fromLive();});
   root.document?.addEventListener?.('b737:speedbrake-position',fromLive);
   if(scenarioApi?.getDiagnostics?.()?.active===true){syncTakeoffGround(scenarioApi.getState?.());fromLive();}
-  root.addEventListener('b737:flight-scenario-stopped',()=>receiveToga(null));
+  const resetTracks=()=>{for(const seat of ['CAPT','FO'])casTracks[seat].reset();};
+  root.addEventListener('b737:flight-scenario-loaded',resetTracks);
+  root.addEventListener('b737:flight-scenario-stopped',()=>{resetTracks();receiveToga(null);});
+  root.document?.addEventListener?.('visibilitychange',resetTracks);
   receiveToga(root.B737UnifiedTOGACh4V1?.getState?.());
   root.addEventListener('b737:mcp-afds-state',syncMcp);
   root.addEventListener('b737:avionics-data',e=>{
@@ -562,5 +586,5 @@
   return true;
  }
  return Object.freeze({VERSION,TAPE,COLOR,draw,drumFrames,bind,observe,getState,getView,
-  syncMcp,syncNetwork,observeAdc,getRenderView,createDisplayTrack});
+  syncMcp,syncNetwork,observeAdc,getRenderView,createDisplayTrack,presentationCasSample});
 });

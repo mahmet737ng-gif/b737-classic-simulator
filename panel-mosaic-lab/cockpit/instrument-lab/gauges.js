@@ -101,16 +101,27 @@
       const charWidth=size*.61,stride=size*1.045;
       const all=svg(movable,'g',{'data-rolling-digits':kind,
        'data-rolling-count':digits,'aria-label':kind+' rolling number'});
-      const tracks=[];
+      const tracks=[],twentyFt=kind==='altimeter'||kind==='standby';
+      let pairedMoving=null;
       for(let i=0;i<digits;i++){
         const cx=kind==='airspeed'?baseX+[-60,-5,60][i]:baseX+(i-(digits-1)/2)*charWidth;
-        const id='b737-wheel-'+(++nextClipId);
-        const clipping=svg(svg(canvas,'defs',{}),'clipPath',{id});
-        const masi=kind==='airspeed';
-        svg(clipping,'rect',{x:cx-(masi?25:charWidth/2+2),y:baseline-size*.86-(masi&&i===2?22:0),
-          width:masi?50:charWidth+4,height:size*1.08+(masi&&i===2?44:0)});
-        const clipped=svg(all,'g',{'clip-path':'url(#'+id+')'});
-        const moving=svg(clipped,'g',{'data-rolling-column':i});
+        const startsPair=twentyFt&&i===digits-2,endsPair=twentyFt&&i===digits-1;
+        let moving;
+        if(endsPair){
+          moving=pairedMoving;
+        }else{
+          const id='b737-wheel-'+(++nextClipId);
+          const clipping=svg(svg(canvas,'defs',{}),'clipPath',{id});
+          const masi=kind==='airspeed';
+          svg(clipping,'rect',{x:cx-(masi?25:charWidth/2+2),y:baseline-size*.86-(masi&&i===2?22:0),
+            width:masi?50:(startsPair?2:1)*charWidth+4,height:size*1.08+(masi&&i===2?44:0)});
+          const clipped=svg(all,'g',{'clip-path':'url(#'+id+')'});
+          moving=svg(clipped,'g',{'data-rolling-column':i});
+          if(startsPair){
+            moving.setAttribute('data-altitude-wheel-pair','true');
+            pairedMoving=moving;
+          }
+        }
         const glyphs=[];
         for(const relative of [-1,0,1]){
           const node=svg(moving,'text',{x:cx,y:baseline+relative*stride,
@@ -125,7 +136,7 @@
         setVisible(all,visible);
         if(!visible||!Number.isFinite(value)||value===lastValue)return;
         lastValue=value;
-        const frames=(kind==='altimeter'||kind==='standby')?
+        const frames=twentyFt?
          roller.framesTwenty(Math.max(0,value),digits):roller.frames(Math.max(0,value),digits);
         frames.forEach((f,i)=>{
           const t=tracks[i];
@@ -136,7 +147,9 @@
             const text=String(digit),glyph=t.glyphs[index];
             if(glyph.textContent!==text)glyph.textContent=text;
           });
-          setTransform(t.moving,'translate(0 '+(f.fraction*stride)+')');
+          // The printed last two digits are one 00/20/40/60/80 drum.
+          // Its physically shared strip is moved once by the tens phase.
+          if(!(twentyFt&&i===digits-1))setTransform(t.moving,'translate(0 '+(f.fraction*stride)+')');
         });
       }};
     }

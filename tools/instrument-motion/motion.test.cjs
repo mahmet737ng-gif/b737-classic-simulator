@@ -49,3 +49,45 @@ test('the authoritative ADC view and V1 crossing are not interpolated',()=>{
  assert.equal(tape.getRenderView('CAPT').casKt,null);
  assert.ok(paint>0);
 });
+test('the qualified 10 Hz scenario pose moves glass between its 300 ms ADC samples',()=>{
+ delete require.cache[require.resolve('../../panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js')];
+ const liveTape=require('../../panel-mosaic-lab/cockpit/eadi-speed-tape-v1.js');
+ const engine=require('../../engine/efis/classic-speed-tape-engine-v1.js');
+ let now=0,scene={schema:'B737_FLIGHT_SCENARIO_STATE_V1',paused:false,iasKt:197.8};
+ const root={document:{addEventListener(){}},performance:{now:()=>now},addEventListener(){},
+  B737UnifiedFlightScenarioV1:{getDisplayState:()=>scene},
+  B737ClassicSpeedTapeEngineV1:engine,
+  B737UnifiedEADIStage1:{registerLayer:()=>()=>{}}};
+ liveTape.bind(root);
+ const epoch=Date.now();
+ const record=(casKt,source='FLIGHT_SCENARIO_V1_TRAINING')=>({quality:'VALID',
+  origin:'SIMULATOR_TELEMETRY',receivedAtMs:epoch,value:{source,casKt}});
+ liveTape.observeAdc('CAPT',record(197.8));
+ liveTape.observeAdc('FO',record(170,'EXTERNAL_ADC2'));
+ assert.equal(liveTape.getRenderView('CAPT').casKt,197.8);
+ assert.equal(liveTape.getRenderView('FO').casKt,170);
+ now=100;scene={...scene,iasKt:198.8};
+ assert.equal(liveTape.getRenderView('CAPT').casKt,197.8);
+ now=150;assert.equal(liveTape.getRenderView('CAPT').casKt,198.3);
+ now=200;scene={...scene,iasKt:199.8};
+ assert.equal(liveTape.getRenderView('CAPT').casKt,198.8);
+ now=250;assert.equal(liveTape.getRenderView('CAPT').casKt,199.3);
+ now=300;assert.equal(liveTape.getRenderView('CAPT').casKt,199.8,'settled at fast pose instead of jumping to old ADC');
+ assert.equal(liveTape.getView('CAPT').casKt,197.8,'underlying ADC and its guards stay unchanged');
+ assert.equal(liveTape.getRenderView('FO').casKt,170,'external FO receiver cannot read scenario IAS');
+ assert.equal(liveTape.presentationCasSample(record(190),scene,epoch+1001),null);
+ assert.equal(liveTape.presentationCasSample(record(182),scene,epoch),null);
+ assert.equal(liveTape.presentationCasSample(record(198),{...scene,paused:true},epoch),null);
+ assert.equal(liveTape.presentationCasSample({...record(198),quality:'INVALID'},scene,epoch),null);
+ liveTape.observeAdc('CAPT',{quality:'INVALID'});
+ assert.equal(liveTape.getRenderView('CAPT').casKt,null,'failed ADC cannot be backfilled by a valid scenario');
+});
+test('ADC-only tape interpolation follows the slower observation cadence without a 190ms plateau',()=>{
+ const track=tape.createDisplayTrack({maxDurationMs:320});
+ track.update(193,0);track.update(196,300);
+ assert.equal(track.sample(450).value,194.5);
+ assert.equal(track.sample(550).value,195.5);
+ assert.equal(track.sample(600).value,196);
+ assert.equal(track.update(199,600).value,196);
+ assert.equal(track.sample(850).value,198.5);
+});
