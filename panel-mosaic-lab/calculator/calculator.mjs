@@ -13,8 +13,8 @@ import {sourceGap20} from './source-gaps105.mjs?v=109';
 import {renderResultCards} from './result-cards.mjs?v=122';
 import {withSourcePrecision} from './source-precision.mjs?v=122';
 import {loadQrhStartup} from './qrh-startup.mjs?v=117';
-import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=115';
-import {groupOperations,chartAxes,choicesAt,automaticPrimary,n1BleedInput} from './qrh-entry-ui.mjs?v=123';
+import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=125';
+import {groupOperations,choicesAt,operatingInputs,n1BleedInput,landingFlapInput,landingAxesFor} from './qrh-entry-ui.mjs?v=125';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
@@ -109,7 +109,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=124').then(({renderProof})=>{
+  import('./proof.mjs?v=125').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();
@@ -199,20 +199,20 @@ function writeChoices(entries,axes,container,prefs,onSelected,{showSingle=false,
   for(const [key,labelText] of axes){
    const choices=choicesAt(filtered,key);
    if(!choices.length)continue;
-   const explicitChart=key==='chart'&&choices.length>1;
-   const val=choices.some(([value])=>value===prefs[key])?prefs[key]:explicitChart?'':choices[0][0];
+   const requiresChoice=choices.length>1;
+   const val=choices.some(([value])=>value===prefs[key])?prefs[key]:requiresChoice?'':choices[0][0];
    prefs[key]=val;
-   if(choices.length>1||showSingle||key==='chart'&&val!=='Main Table'){
-    const label=element('label',labelText,key==='chart'?'full':null);
-    const select=element('select');select.id=prefix+'-'+key;options(select,explicitChart?[['','Select a chart type'],...choices]:choices);
+   if(requiresChoice||showSingle){
+    const label=element('label',labelText);
+    const select=element('select');select.id=prefix+'-'+key;options(select,requiresChoice?[['','Select '+labelText.toLowerCase()],...choices]:choices);
     select.value=val;label.append(select);container.append(label);
     select.onchange=()=>{prefs[key]=select.value;refresh(key);};
    }
    if(!val){onSelected(null,[]);if(focusKey)$(prefix+'-'+focusKey)?.focus({preventScroll:true});return;}
-   if(val!=='Main Table')details.push(val);
+   if(requiresChoice||showSingle)details.push(val);
    filtered=filtered.filter(row=>row[key]===val);
   }
-  onSelected(filtered[0],details);
+  onSelected(filtered.length===1?filtered[0]:null,details);
   if(focusKey)$(prefix+'-'+focusKey)?.focus({preventScroll:true});
  }
  refresh();
@@ -236,10 +236,12 @@ function config(){
   const group=headings.find(t=>t.id===menu.value),container=$('chart-selectors');
   menu.title=group?.heading??'';
   if(!group){container.replaceChildren();clearTable();return;}
-  const primary=automaticPrimary(group);
-  if(primary){container.replaceChildren();render(primary,[]);return;}
   if(group.entries[0].landing){container.replaceChildren();render(group.entries[0],[]);return;}
-  writeChoices(group.entries,chartAxes,container,{},render,{prefix:'qrh'});
+  const routed=operatingInputs(group);
+  if(!routed.entries.length){
+   container.replaceChildren();clearTable();$('note').textContent='No verified chart selection is available for this heading.';return;
+  }
+  writeChoices(routed.entries,routed.axes,container,{...routed.defaults},render,{prefix:'qrh'});
  }
 }
 function clearTable(){
@@ -258,8 +260,8 @@ function render(op,details=[]){
  if(op.landing){
   const rows=api.reviewedLandingRows({variant:v,group:op.landing});
   if(!rows.length){$('note').textContent='No printed table for this variant.';$('calculate').disabled=true;return;}
-  const entries=rows.map(r=>({...r,...landingLabels(r,op.landing),rowId:r.id}));
-  writeChoices(entries,[['chart','Chart type'],['surface','Runway surface'],['braking','Braking']],
+  const entries=rows.map(r=>({...r,...landingLabels(r,op.landing),landing_flaps:landingFlapInput(r,op.landing),rowId:r.id})).filter(r=>r.landing_flaps!==null);
+  writeChoices(entries,landingAxesFor(op.landing),
    $('chart-selectors'),{},rowFields,{prefix:'landing',showSingle:true});
   return;
   function rowFields(entry,chosen){

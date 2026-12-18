@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {qrhTitle,landingLabels,landingGroups} from '../qrh-titles.mjs';
 import {landingGroup} from '../pi_v094.mjs';
-import {groupOperations,splitChart,chartAxes,automaticPrimary,n1BleedInput} from '../qrh-entry-ui.mjs';
+import {groupOperations,splitChart,chartAxes,automaticPrimary,n1BleedInput,operatingInputs,landingFlapInput,landingAxesFor} from '../qrh-entry-ui.mjs';
 const read=n=>JSON.parse(gunzipSync(readFileSync(new URL('../'+n+'.json.gz',import.meta.url))));
 const source=readFileSync(new URL('../calculator.mjs',import.meta.url),'utf8');
 const allowed=new RegExp(source.match(/const rawAllowed=\/(.+)\/;/)[1]);
@@ -64,4 +64,44 @@ test('N1 controls translate only the applicable anti-ice selection, preserving t
  assert.deepEqual(n1BleedInput('CLB',{anti_ice:'engine',packs:'HIGH'}),{packs:'HIGH',engine_ai:true,wing_ai:false});
  assert.deepEqual(n1BleedInput('MCT_OEI',{anti_ice:'engine_wing',packs:'AUTO'}),{packs:'AUTO',engine_ai:true,wing_ai:true});
  assert.deepEqual(n1BleedInput('GA',{wing_ai:true,packs:'OFF',engines:1}),{packs:'OFF',engines:1,engine_ai:false,wing_ai:true});
+});
+
+test('every selectable QRH heading resolves to an input workflow and unique source operation',()=>{
+ const inputs=['performance','batch10','drift089','pmc089','n1_review090','route103','oei-cruise103','uas300-103'].flatMap(f=>Object.values(read(f).tables??{}));
+ for(const v of [...new Set(inputs.map(t=>t.variant))]){
+  const ids=new Set([...fixed,...inputs.filter(t=>t.variant===v&&allowed.test(t.name)&&!t.records.some(r=>typeof r.at(-1)!=='string'||/approx|trace_partial|estimate/.test(r.at(-1)))).map(t=>'raw:'+t.name)]);
+  const grouped=groupOperations([...ids].map(id=>make(id,v)).filter(Boolean));
+  for(const g of grouped){
+   const route=operatingInputs(g);
+   assert.ok(route.entries.length,v+' / '+g.heading);
+   const signatures=route.entries.map(r=>JSON.stringify(route.axes.map(([key])=>r[key])));
+   assert.equal(new Set(signatures).size,signatures.length,v+' / '+g.heading);
+   assert.ok(route.axes.every(([key])=>key!=='chart'));
+  }
+ }
+});
+test('all reviewed landing rows are uniquely selectable by real inputs, not table names',()=>{
+ const rows=read('landing090').rows;
+ const unique=new Set();
+ for(const r of rows){
+  const group=landingGroup(r.condition);
+  const surface=landingLabels(r,group).surface;
+  const braking=landingLabels(r,group).braking;
+  const flaps=landingFlapInput(r,group);
+  assert.ok(flaps,r.id);
+  const sig=JSON.stringify([r.variant,group,flaps,surface,braking]);
+  assert.ok(!unique.has(sig),r.id);unique.add(sig);
+ }
+ assert.equal(landingAxesFor('te_disagree')[0][1],'Indicated flaps');
+});
+
+test('phase and speed schedule, packs and landing-flap conditions pick the source chart without exposing its name',()=>{
+ const v='737-500@18500';
+ const uas=operatingInputs(groupOperations(['raw:uas_descent_280','raw:uas_descent_M073','raw:uas_final_f30'].map(id=>make(id,v)))[0]);
+ assert.equal(uas.entries.find(e=>e.phase==='Descent'&&e.speed_schedule==='280 KIAS').id,'raw:uas_descent_280');
+ assert.equal(uas.entries.find(e=>e.phase==='Final approach'&&e.landing_flaps==='30°').id,'raw:uas_final_f30');
+ const pmc=operatingInputs(groupOperations(['raw:pmc_off_n1_auto','raw:pmc_off_n1_off'].map(id=>make(id,v)))[0]);
+ assert.equal(pmc.entries.find(e=>e.packs_setting==='OFF').id,'raw:pmc_off_n1_off');
+ assert.equal(landingFlapInput({condition:'te_asym_15_to_30',pdf_page:434},'te_asym'),'15° to below 30°');
+ assert.equal(landingFlapInput({condition:'te_asym_15_or_25',pdf_page:665},'te_asym'),'15° or 25°');
 });

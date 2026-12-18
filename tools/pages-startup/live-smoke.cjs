@@ -74,12 +74,12 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    // Reported Driftdown example, with original source imagery and marked cells at every stage.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('driftRange');
-   if(await calc.locator('#qrh-chart option[value="Main Table"]').count())await calc.locator('#qrh-chart').selectOption('Main Table');
+   assert.equal(await calc.locator('#qrh-chart').count(),0);
    await calc.locator('[name=start_kg]').fill('52500');
    await calc.locator('[name=ground_nm]').fill('350');
    await calc.locator('[name=headwind_kt]').fill('-20');
    await calc.locator('#calculate').click();
-   assert.match(await calc.locator('#output .p-banner').innerText(),/Driftdown\/LRC Cruise Range Capability/);
+   assert.match(await calc.locator('#output .p-banner').innerText(),/Driftdown\/LRC Cruise Range Capability/i);
    await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:20000});
    assert.equal(await calc.locator('#back-to-result').count(),0);
@@ -128,12 +128,23 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.match(await calc.locator('#output .calc-result-label').first().innerText(),/737-500 \/ 20K/);
    assert.ok(drift.every(v=>v[3]),'Driftdown cards fit the mobile viewport');
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
+   // Reported scenario: select conditions rather than a source chart.
+   await calc.locator('#variant').selectOption('737-500@18500');
+   await calc.locator('#operation-heading').selectOption('landing:hyd_a');
+   assert.equal(await calc.getByText('Chart type',{exact:true}).count(),0);
+   assert.deepEqual(await calc.locator('#landing-landing_flaps option').evaluateAll(o=>o.map(x=>x.value)),['','15°','30°','40°']);
+   await calc.locator('#landing-landing_flaps').selectOption('30°');
+   await calc.locator('#landing-surface').selectOption('Dry');
+   await calc.locator('#landing-braking').selectOption('MAX MANUAL');
+   await calc.locator('#calculate').click();
+   assert.match(await calc.locator('#output .p-banner').innerText(),/LOSS OF SYSTEM A[\s\S]*30°/);
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('landing:normal');
-   assert.equal(await calc.locator('#landing-chart').inputValue(),'');
+   assert.equal(await calc.locator('#landing-landing_flaps').inputValue(),'');
    assert.equal(await calc.locator('#calculate').isDisabled(),true);
-   await calc.locator('#landing-chart').selectOption('Flaps 15');
+   await calc.locator('#landing-landing_flaps').selectOption('15°');
    await calc.locator('#landing-surface').selectOption('Dry');
    await calc.locator('#landing-braking').selectOption('MAX MANUAL');
    for(const [name,value] of Object.entries({mass_kg:50000,alt_ft:4000,headwind_kt:5,downhill_pct:1,above_chart_speed_kt:5,isa_delta_c:15})){
@@ -160,7 +171,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_MOBILE_CHART_FIT '+JSON.stringify({resultFt:3385,fitted,zoomed,reset}));
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation-heading').selectOption('brake');
-   await calc.locator('#qrh-chart').selectOption('Cooling Time (Minutes)');
+   assert.equal(await calc.locator('#qrh-calculation').inputValue(),'Cooling time from brake-on speed');
    assert.equal(await calc.locator('[name=speed_source]').count(),0);
    assert.equal(await calc.locator('[name=corrected_kias]').count(),1);
    const compactGrid=()=>calc.locator('.calc-entry-grid').evaluate(el=>({
@@ -189,7 +200,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
    await calc.locator('#variant').selectOption('737-300W@22000');
    await calc.locator('#operation-heading').selectOption('route:diversion');
-   if(await calc.locator('#qrh-chart option[value="Main Table"]').count())await calc.locator('#qrh-chart').selectOption('Main Table');
+   assert.equal(await calc.locator('#qrh-chart').count(),0);
    for(const [name,value] of Object.entries({ground_nm:1200,headwind_kt:0,alt_ft:10000,mass_kg:45000})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
@@ -203,7 +214,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.getByRole('tab',{name:'Result',exact:true}).click();
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation-heading').selectOption('brake');
-   await calc.locator('#qrh-chart').selectOption('Brake Temperature Indicator Reading');
+   await calc.locator('#qrh-calculation').selectOption('Cooling time from BTI');
    await calc.locator('[name=bti]').fill('3.2');
    await calc.locator('#calculate').click();
    assert.deepEqual(await calc.locator('#output .calc-result-card .result').allTextContents(),['32 min','3 min']);

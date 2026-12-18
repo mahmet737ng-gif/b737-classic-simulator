@@ -123,7 +123,9 @@ export function landingLabels(row,group){
    if(flap)title+=' (Flaps '+flap+')';
   }else if(group==='te_asym'||group==='te_disagree'){
    const lower=key.match(/_(?:f)?(1|15|30)(?:_|to)/)?.[1];
-   const band=(group==='te_asym'?asym:disagree)[lower];if(band)title+=' '+band;
+   const compact=[434,610].includes(row.pdf_page);
+   const compactBands={1:'(1 ≤ Flaps <15)',15:'(15 ≤ Flaps <30)',30:'(30 ≤ Flaps <40)'};
+   const band=(compact?compactBands:group==='te_asym'?asym:disagree)[lower];if(band)title+=' '+band;
   }else if(withFlaps[group])title+=' (Flaps '+withFlaps[group]+')';
  }
  const base=groups[group]??'Non-Normal Configuration Landing Distance';
