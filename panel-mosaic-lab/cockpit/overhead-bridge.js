@@ -236,7 +236,7 @@
   report();
  });
  document.addEventListener('click',e=>{const node=e.target.closest('[data-light]');if(node)send({kind:'selected-light',id:node.dataset.light});});
- const isControl=e=>e.target.closest('.mounted-toggle,.mounted-rotary,.rg-detent-hit,.guard-node,.mounted-light,.oh14-lever-hit,.oh14-top-hinge-lid,.oh14-emergency-exit-physical,.oh22-dcpcs-altitude-knob');
+ const isControl=e=>e.target.closest('.mounted-toggle,.mounted-rotary,.rg-detent-hit,.guard-node,.mounted-light,.oh14-lever-hit,.oh14-top-hinge-lid,.oh14-emergency-exit-physical,.oh22-dcpcs-altitude-knob,.oh22-cpcs-database-knob');
  let drag=null,pendingPan=null,panFrame=0;
  // Only inert-background pan messages are coalesced. Never throttle
  // physical switch, rotary, guard or annunciator interactions.
@@ -274,7 +274,7 @@
   // Latch an inert-surface trackpad gesture as the overhead moves under
   // a stationary pointer. A new burst or a moved pointer still honors knobs.
   const moving=e.timeStamp-wheelPanAt<180&&Math.hypot(e.screenX-wheelX,e.screenY-wheelY)<6;
-  if(!moving&&e.target.closest('.oh14-lever-hit,.oh14-top-hinge-lid,.mounted-toggle[data-control="emergency-exit-lights"],.mounted-rotary,.rg-detent-hit,.guard-node,.aircon400-knob,.oh22-dcpcs-altitude-knob,input,select,textarea,[contenteditable="true"]'))return;
+  if(!moving&&e.target.closest('.oh14-lever-hit,.oh14-top-hinge-lid,.mounted-toggle[data-control="emergency-exit-lights"],.mounted-rotary,.rg-detent-hit,.guard-node,.aircon400-knob,.oh22-cpcs-database-knob,.oh22-dcpcs-altitude-knob,input,select,textarea,[contenteditable="true"]'))return;
   if(!Number.isFinite(e.deltaX)||!Number.isFinite(e.deltaY))return;
   wheelPanAt=e.timeStamp;wheelX=e.screenX;wheelY=e.screenY;
   e.preventDefault();e.stopImmediatePropagation();

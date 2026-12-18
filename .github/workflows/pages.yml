@@ -282,6 +282,7 @@ jobs:
           node tools/peer-room/peer-authority-v4.test.cjs
           node tools/nonpropulsion-audio/test-overlay.cjs
           node tools/nonpropulsion-audio/test-controls.cjs
+          node --test tools/cpcs-panel/test.cjs
           # Pages only consumes the exact prebuilt browser files. Fetch the
           # same pinned packages without resolving unrelated Node dependencies.
           bundles="$RUNNER_TEMP/unified-browser-bundles"

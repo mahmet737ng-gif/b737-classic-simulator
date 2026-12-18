@@ -213,3 +213,35 @@ html.oh22-diagnostic-visible .oh22-pressure-controls .oh22-detent-label-hotspot{
  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
  fill:none;stroke:#d3d7d2;stroke-width:1.3;stroke-linecap:round;opacity:.72;
 }
+
+/* CPCS only. The original, owner-locked OH22 photo and DCPCS remain untouched. */
+.oh22-pressure-controls[data-system="CPCS"]{container-type:inline-size}
+.oh22-pressure-controls[data-system="CPCS"] .oh22-pressure-digits{
+ gap:1.4%;padding:0 2%;box-sizing:border-box;overflow:hidden;
+ color:#f1eee1;text-shadow:0 1px 1px #000;letter-spacing:0;
+ font:700 4.1cqw/.96 "Arial Narrow",Bahnschrift,"Liberation Sans Narrow",sans-serif;
+ font-variant-numeric:tabular-nums;
+}
+.oh22-cpcs-wheel{
+ flex:1 1 0;align-self:stretch;display:grid;place-items:center;min-width:0;
+ border-left:1px solid #676a63;border-right:1px solid #090a0b;
+ background:linear-gradient(180deg,#131416,#303230 47%,#17181a 88%);
+ font-stretch:condensed;
+}
+.oh22-cpcs-wheel-break{margin-left:3.5%}
+.oh22-cpcs-face{
+ position:absolute;inset:0;pointer-events:none;border-radius:50%;
+ background-image:url('./assets/oh22-cpcs/knob-source-atlas.webp');
+ background-size:700% 100%;background-repeat:no-repeat;
+ transition:transform 90ms ease-out;
+}
+.oh22-cpcs-face.oh22-cpcs-inner{inset:14%}
+.oh22-cpcs-index{position:absolute;inset:0;pointer-events:none}
+.oh22-cpcs-index::before{
+ content:"";position:absolute;top:3%;left:47%;width:6%;height:25%;border-radius:1px;
+ background:#41494c;box-shadow:0 0 1px #f4f4e3;
+}
+.oh22-cpcs-placard{
+ position:absolute;left:9.35%;top:84.55%;width:81.3%;height:12.95%;
+ pointer-events:none;clip-path:polygon(0 0,100% 0,100% 84%,96% 84%,96% 100%,4% 100%,4% 84%,0 84%);
+}

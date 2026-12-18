@@ -31,6 +31,69 @@
    return true;
  }
  function pos(node,xy){node.style.left=(xy[0]*100)+'%';node.style.top=(xy[1]*100)+'%';}
+ // Component registration from Technical Database overhead master IMG_4525.PNG.
+ // Expose only its seven isolated OH22 knob crops, never the source archive.
+ const cpcsParts=Object.freeze({'flight-alt':[0],'cabin-rate':[1],'press-mode':[2],'landing-alt':[3,5],'standby-alt':[4,6]});
+ function addCpcsFaces(el,frames,c){
+   el.classList.add('oh22-cpcs-database-knob');
+   if(frames.length>1){
+     el.dataset.compound='true';
+     el.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown Alt+ArrowUp Alt+ArrowDown');
+     el.title=c.label+' — inner: 10 ft; outer: 1,000 ft. Arrow keys / Alt+arrow keys.';
+     el.setAttribute('aria-label',el.title);
+   }
+   frames.forEach((frame,i)=>{
+     const face=root.createElement('span');
+     face.className='oh22-cpcs-face '+(i?'oh22-cpcs-inner':'oh22-cpcs-outer');
+     face.style.backgroundPosition=(frame*100/6)+'% 50%';
+     face.setAttribute('aria-hidden','true');el.append(face);
+   });
+   if(c.kind==='selector'){
+     const marker=root.createElement('span');marker.className='oh22-cpcs-index';
+     marker.setAttribute('aria-hidden','true');el.append(marker);
+   }
+ }
+ function paintCpcsFaces(node,c,value,cfg){
+   const outer=node.querySelector('.oh22-cpcs-outer'),inner=node.querySelector('.oh22-cpcs-inner');
+   const marker=node.querySelector('.oh22-cpcs-index');
+   if(c.kind==='altitude'&&Number.isFinite(value)){
+     // Thumbwheel angles are visual only; stored selections stay in feet.
+     if(inner){
+       outer.style.transform='rotate('+(Math.trunc(value/1000)%10)*36+'deg)';
+       inner.style.transform='rotate('+((value%1000)/10)*3.6+'deg)';
+     }else outer.style.transform='rotate('+((value/500)%10)*36+'deg)';
+   }else if(marker){
+     const label=cfg.detentLabels?.[c.id]?.find(d=>d.value===value);
+     if(label){
+       const dx=(label.xy[0]-c.xy[0])*1167,dy=(label.xy[1]-c.xy[1])*1347;
+       // The INDEX detent is upright; its invisible hotspot is at the center.
+       const angle=c.id==='cabin-rate'&&value==='INDEX'?0:Math.atan2(dx,-dy)*180/Math.PI;
+       marker.style.transform='rotate('+angle+'deg)';
+     }
+   }
+ }
+ function makePlacard(){
+   const ns='http://www.w3.org/2000/svg',svg=root.createElementNS(ns,'svg');
+   svg.classList.add('oh22-cpcs-placard');
+   svg.setAttribute('viewBox','0 0 960 172');svg.setAttribute('preserveAspectRatio','none');
+   svg.setAttribute('role','img');svg.setAttribute('aria-label','CAB / FLT altitude, maximum pressure schedule');
+   function add(tag,attrs,label){
+     const n=root.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
+     if(label)n.textContent=label;svg.append(n);return n;
+   }
+   add('rect',{x:0,y:0,width:960,height:172,rx:9,fill:'#131619'});
+   add('path',{d:'M 17 77 H 936',fill:'none',stroke:'#c3c6c2','stroke-width':2.4});
+   function printed(x,y,size,label,anchor='middle'){add('text',{x,y,fill:'#e5e5dc','font-family':'Arial, sans-serif','font-size':size,'font-weight':700,'text-anchor':anchor},label);}
+   printed(20,54,24,'CAB','start');printed(20,117,24,'FLT','start');
+   model.cpcsPlacard.forEach((value,i)=>{
+     const x=117+i*42.1,major=i%2===0;
+     add('path',{d:'M '+x+' '+(major?57:68)+' V '+(major?101:92),fill:'none',stroke:'#c3c6c2','stroke-width':major?2.3:1.55});
+     printed(x,major?21:48,20,value);
+     if(major)printed(x,126,20,String(18+i));
+   });
+   printed(518,152,23,'ALTITUDE X 1000 FEET – MAX PRESS SCHEDULE');
+   return svg;
+ }
  function createActuator(c){
    const el=root.createElement('button');el.type='button';el.dataset.role='actuator';el.dataset.control=c.id;
    el.title=c.label+(c.kind==='altitude'?' — mouse wheel / left click: increase, shift/right click: decrease':' — click to next detent');
@@ -54,6 +117,8 @@
        const face=root.createElement('span');face.className='oh22-small-silver-face';
        face.setAttribute('aria-hidden','true');face.style.backgroundImage='url("'+smallSilverAsset+'")';
        el.append(face);
+     }else if(system==='CPCS'&&cpcsParts[c.id]){
+       addCpcsFaces(el,cpcsParts[c.id],c);
      }else{
        const dcpcsAltitudeKnob=system==='DCPCS'&&c.kind==='altitude'&&(c.id==='flight-alt'||c.id==='landing-alt');
        if(dcpcsAltitudeKnob)el.classList.add('oh22-dcpcs-altitude-knob');
@@ -64,8 +129,19 @@
    el.append(value);
    const go=(input)=>dispatch(c,input);
    const values=c.states||[];
-   function step(dir){
-     if(c.kind==='altitude'){const before=Number(model.readControl(system,c,received?.state));go(Math.max(c.min,Math.min(c.max,(Number.isFinite(before)?before:0)+c.step*dir)));return;}
+   function step(dir,event){
+     if(c.kind==='altitude'){
+       const before=model.readControl(system,c,received?.state);
+       if(!received||!Number.isFinite(before))return;
+       let coarse=event?.altKey===true;
+       if(c.coarseStep&&event&&event.type!=='keydown'&&Number.isFinite(event.clientX)&&
+          (event.type!=='click'||event.detail>0)){
+         const box=el.getBoundingClientRect();
+         coarse=coarse||Math.hypot((event.clientX-box.left)/box.width-.5,
+           (event.clientY-box.top)/box.height-.5)>.355;
+       }
+       go(model.stepAltitude(c,before,dir,{coarse}));return;
+     }
      if(c.kind==='selector'){
        const before=model.readControl(system,c,received?.state);
        if(c.id==='flight-ground'){go(before==='FLT'?'GRD':'FLT');return;}
@@ -94,10 +170,10 @@
      window.addEventListener('blur',release);
      el.addEventListener('click',e=>{e.stopPropagation();});
    }else{
-     el.addEventListener('click',e=>{e.stopPropagation();step(e.shiftKey?-1:1)});
-     el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();step(-1)});
-     el.addEventListener('wheel',e=>{const delta=Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!delta)return;e.preventDefault();e.stopPropagation();step(delta>0?1:-1)},{passive:false});
-     el.addEventListener('keydown',e=>{if(['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(e.key)){e.preventDefault();e.stopPropagation();step(['ArrowDown','ArrowRight'].includes(e.key)?1:-1)}});
+     el.addEventListener('click',e=>{e.stopPropagation();step(e.shiftKey?-1:1,e)});
+     el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();step(-1,e)});
+     el.addEventListener('wheel',e=>{const delta=Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!delta)return;e.preventDefault();e.stopPropagation();step(delta>0?1:-1,e)},{passive:false});
+     el.addEventListener('keydown',e=>{if(['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(e.key)){e.preventDefault();e.stopPropagation();step(['ArrowDown','ArrowRight'].includes(e.key)?1:-1,e)}});
    }
    el.addEventListener('pointerdown',e=>e.stopPropagation());
    return el;
@@ -225,10 +301,18 @@
      const node=root.createElement('output');node.className='oh22-pressure-digits';node.dataset.display=display.id;pos(node,display.xy);
      if(display.width)node.style.width=display.width*100+'%';
      if(display.height)node.style.height=display.height*100+'%';
+     if(system==='CPCS'){
+       for(let i=0;i<5;i++){
+         const wheel=root.createElement('span');wheel.className='oh22-cpcs-wheel';
+         if(i===display.group)wheel.classList.add('oh22-cpcs-wheel-break');
+         wheel.setAttribute('aria-hidden','true');node.append(wheel);
+       }
+     }
      layer.append(node);digits.set(display.id,node);
    }
    for(const control of cfg.controls){const node=createActuator(control);layer.append(node);controls.set(control.id,node);}
    installDetents(cfg);
+   if(system==='CPCS')layer.append(makePlacard());
    gauge=root.createElement('output');gauge.className='oh22-pressure-gauge';gauge.dataset.system=system;
    gauge.dataset.known='false';gauge.title='Valve indication pending pressure model';
    if(system==='CPCS'){
@@ -319,7 +403,9 @@
          (system==='DCPCS'&&c.id==='press-mode'?-45:-65)+(system==='DCPCS'&&c.id==='press-mode'?90:130)*(c.states.indexOf(value)/Math.max(1,c.states.length-1));
      }
      else if(c.kind==='spring')angle=value==='CLOSE'?-24:value==='OPEN'?24:0;
-     if(c.visualFamily==='Small Silver'){
+     if(system==='CPCS'&&cpcsParts[c.id]){
+       paintCpcsFaces(n,c,value,cfg);
+     }else if(c.visualFamily==='Small Silver'){
        const face=n.querySelector('.oh22-small-silver-face');
        if(face)face.style.backgroundPosition=(smallSilverFrame(c,value)*25)+'% 50%';
      }else{
@@ -328,7 +414,17 @@
    }
    for(const d of cfg.displays){
      const el=digits.get(d.id);
-     if(el){const v=model.readDisplay(system,d,state);el.textContent=v===null?'—':String(v);}
+     if(el){
+       const v=model.readDisplay(system,d,state);
+       if(system==='CPCS'){
+         const shown=model.cpcsDigits(v);
+         if(el.dataset.numeric!==(v===null?'':String(v))){
+           el.dataset.numeric=v===null?'':String(v);
+           el.setAttribute('aria-label',d.id.replace('-display','')+' altitude: '+(v===null?'unavailable':v+' ft'));
+           Array.from(el.children).forEach((wheel,i)=>{wheel.textContent=shown[i];});
+         }
+       }else el.textContent=v===null?'—':String(v);
+     }
    }
    if(gauge){
      const frac=output.physical?.valveOpenFraction;

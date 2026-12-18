@@ -40,7 +40,7 @@
      modes:['AUTO','STBY','MAN_AC','MAN_DC'],modePosition:[.805,.735],
      // Anchors measured from the supplied 2026-10-26 Unified 159% screenshot.
      // Source pixels still require independent 1:1 original-photo signoff.
-     controlFit:Object.freeze({'flight-alt':.162,'landing-alt':.162,'standby-alt':.150,'cabin-rate':.154,'press-mode':.167,'manual-valve':.121,'flight-ground':.118}),
+     controlFit:Object.freeze({'flight-alt':.145,'landing-alt':.138,'standby-alt':.134,'cabin-rate':.132,'press-mode':.145,'manual-valve':.121,'flight-ground':.118}),
      valveIndicator:Object.freeze({xy:[.812,.282],diameter:.148,minAngle:-45,maxAngle:45,axis:'LEFT_CLOSED_RIGHT_OPEN',evidence:'2026-10-26-CPCS-SCREENSHOT'}),
      hornCutout:Object.freeze({piece:'OH19-DIFF',xy:[.790,.278],diameter:.092,source:'2026-10-26-UNIFIED-SCREENSHOT'}),
      // Each legend gets a separate, directly selectable detent hotspot.
@@ -53,20 +53,20 @@
        'press-mode':Object.freeze({AUTO:-65,STBY:-25,MAN_AC:25,MAN_DC:65})}),
      lampFit:Object.freeze({x:1.075,y:1.13}),
      controls:[
-       {id:'flight-alt',kind:'altitude',label:'FLT ALT',xy:[.288,.429],key:'flightAltitudeFt',unit:'ft',step:500,min:-1000,max:37000},
-       {id:'landing-alt',kind:'altitude',label:'LAND ALT',xy:[.286,.729],key:'landingAltitudeFt',unit:'ft',step:50,min:-1000,max:14000},
-       {id:'standby-alt',kind:'altitude',label:'STBY CABIN ALT',xy:[.584,.598],key:'standbyCabinAltitudeFt',unit:'ft',step:50,min:-1000,max:14000},
+       {id:'flight-alt',kind:'altitude',label:'FLT ALT',xy:[.291,.429],key:'flightAltitudeFt',unit:'ft',step:500,min:-1000,max:37000},
+       {id:'landing-alt',kind:'altitude',label:'LAND ALT',xy:[.281,.728],key:'landingAltitudeFt',unit:'ft',step:10,coarseStep:1000,min:-1000,max:14000},
+       {id:'standby-alt',kind:'altitude',label:'STBY CABIN ALT',xy:[.581,.598],key:'standbyCabinAltitudeFt',unit:'ft',step:10,coarseStep:1000,min:-1000,max:14000},
        {id:'cabin-rate',kind:'selector',label:'CABIN RATE',xy:[.553,.270],states:['DECR','INDEX','INCR']},
-       {id:'press-mode',kind:'selector',label:'MODE',xy:[.805,.735],states:['AUTO','STBY','MAN_AC','MAN_DC']},
+       {id:'press-mode',kind:'selector',label:'MODE',xy:[.803,.713],states:['AUTO','STBY','MAN_AC','MAN_DC']},
        {id:'manual-valve',kind:'spring',label:'MANUAL VALVE',xy:[.813,.475],states:['CLOSE','NEUTRAL','OPEN'],visualFamily:'Small Silver'},
        // Provisional CPCS socket distinct from the mode selector; pending photo-pixel QA.
        {id:'flight-ground',kind:'selector',label:'FLT/GRD',xy:[.585,.795],states:['FLT','GRD'],visualFamily:'Small Silver',visualCalibration:'2026-10-26-screenshot-position-only'},
        {id:'auto-check',kind:'momentary',label:'AUTO CHECK',xy:[.74,.805],appearance:'hotspot'}
      ],
      displays:[
-       {id:'flight-display',xy:[.246,.259],field:'flightAltitudeFt',stateRoot:'settings',width:.272,height:.072},
-       {id:'landing-display',xy:[.246,.573],field:'landingAltitudeFt',stateRoot:'settings',width:.272,height:.072},
-       {id:'standby-display',xy:[.57,.425],field:'standbyCabinAltitudeFt',stateRoot:'settings',width:.215,height:.067}
+       {id:'flight-display',xy:[.250,.262],field:'flightAltitudeFt',stateRoot:'settings',width:.213,height:.052,group:3},
+       {id:'landing-display',xy:[.250,.567],field:'landingAltitudeFt',stateRoot:'settings',width:.213,height:.052,group:2},
+       {id:'standby-display',xy:[.557,.440],field:'standbyCabinAltitudeFt',stateRoot:'settings',width:.178,height:.052,group:2}
      ],
      // Physical CPCS image has a DIFFERENT row spacing and aperture sizes.
      // Its source stays independent of DCPCS, including future image swaps.
@@ -108,11 +108,24 @@
    if(c.kind==='momentary'&&system==='CPCS'&&value==='CHECK')return {type:'AUTO_CHECK',pressed:true};
    throw Error('Unsupported action '+controlId);
  }
+ // The photographed CPCS uses five wheels, not a glowing LCD.
+ // FCOM 2.10.11: FLT ALT has a 3+2 separator; LAND and CAB ALT have 2+3.
+ function cpcsDigits(value){
+   if(!Number.isInteger(value)||value< -9999||value>99999)return '     ';
+   return String(value).padStart(5,' ');
+ }
+ function stepAltitude(control,value,direction,{coarse=false}={}){
+   if(control.kind!=='altitude'||!Number.isFinite(value)||![1,-1].includes(direction))throw Error('Invalid altitude adjustment');
+   const increment=coarse&&control.coarseStep?control.coarseStep:control.step;
+   return Math.max(control.min,Math.min(control.max,value+direction*increment));
+ }
+ // FCOM SHI 2.10.11; source placard's printed values, not a pressure algorithm.
+ const cpcsPlacard=Object.freeze(['−.3','.3','.8','1.4','1.9','2.4','2.9','3.4','3.9','4.4','5.0','5.0','5.1','5.6','6.0','6.4','6.8','7.2','7.6','8.0']);
  function readDisplay(system,d,state){const record=d.stateRoot==='settings'?state?.settings:state?.input;return record?.[d.field]??null;}
  function readControl(system,c,state){if(system==='DCPCS'){const s=state||{};if(c.kind==='altitude')return s.input?.[c.key]??0;if(c.id==='press-mode')return s.selector||'AUTO';if(c.id==='manual-valve')return s.manualCommand||'NEUTRAL';}
  else {const s=state||{};if(c.kind==='altitude')return s.settings?.[c.key]??0;if(c.id==='press-mode')return s.selectedMode||'AUTO';if(c.id==='cabin-rate')return s.cabinRate||'INDEX';if(c.id==='flight-ground')return s.flightGround||'GRD';if(c.id==='manual-valve')return s.valveSwitch||'NEUTRAL';}
  return null;
  }
  function lamps(system,derived){const values=derived?.lamps||{};return Object.fromEntries(config(system).lamps.map(c=>[c.id,values[c.output]===true]));}
- return Object.freeze({layouts,modes,config,validate,lampFace,command,readControl,readDisplay,lamps});
+ return Object.freeze({layouts,modes,config,validate,lampFace,command,readControl,readDisplay,lamps,cpcsDigits,stepAltitude,cpcsPlacard});
 });
