@@ -193,7 +193,7 @@
     const target=valid(nav.targetAltitudeFt)&&valid(now)&&valid(selected)?nav.targetAltitudeFt>now?Math.max(now,Math.min(selected,nav.targetAltitudeFt)):Math.min(now,Math.max(selected,nav.targetAltitudeFt)):null;
     if(valid(target)&&Math.abs(target-now)<=80)out.actions.push({type:'ALTITUDE',value:target});
     else out.actions.push({type:'VS',value:clamp(rate,-5000,5000),
-     ...(nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='CLIMB'?{verticalAuthority:'FMC_VNAV_CLIMB_SPEED'}:{})});
+     ...(nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='CLIMB'?{verticalAuthority:'FMC_VNAV_CLIMB_SPEED'}:nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='DESCENT'?{verticalAuthority:'FMC_VNAV_DESCENT_SPEED'}:{})});
     out.pitchCommandDeg=pitchForVs(clamp(rate,-5000,5000));
     out.pitchValid=true;
    }else out.reasons.push('VNAV_FMC_VERTICAL_PROFILE_UNVERIFIED');

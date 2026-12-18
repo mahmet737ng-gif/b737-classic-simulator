@@ -326,20 +326,29 @@
    if(leg.hold){const selected=phaseSpeed(a,d,'CRUISE',now,track,leg);if(selected)return {valid:true,engage:true,phase:'LEVEL',targetKt:selected.targetKt,targetAltitudeFt:now,vsFpm:0,mode:'VNAV PTH',thrust:'FMC SPD',guidanceSource:'HOLD_LEVEL'};}
    return {valid:false,engage:false,reason:forecast?.reason??'PROFILE_UNAVAILABLE'};
   }
-  let phase=g.phase,commanded=now,reason=null;const gs=Math.max(0,frame.gsKt||0);
+  let phase=g.phase,commanded=now,reason=null,speedDescent=false;const gs=Math.max(0,frame.gsKt||0);
   const selected=phaseSpeed(a,d,phase==='LEVEL'?'CRUISE':phase,now,track,leg);
   if(!selected||!finite(g.targetKt))return {valid:false,engage:false,reason:'PERFORMANCE_SPEED_UNAVAILABLE'};
   const rta=phase==='CRUISE'&&selected.source!=='MANUAL'?rtaCommand(plan,index,frame,conditions,forecast,selected):null;
   const cap=speedCap(a,phase==='LEVEL'?'CRUISE':phase,now,leg);
   // Current CLB schedule is authoritative; keep tighter forecast deceleration.
   const scheduled=phase==='CLIMB'?Math.min(selected.targetKt,g.targetKt):g.targetKt;
-  const targetKt=Math.min(rta?rta.targetKt:scheduled,cap);let vs=0;
+  let targetKt=Math.min(rta?rta.targetKt:scheduled,cap),vs=0;
   if(phase==='DESCENT'){
    if(m>=now-50){phase='LEVEL';commanded=now;vs=0;reason='RESET_MCP_ALT';}
    else{if(![g.nextMinimumFt,g.nextAltitudeFt,g.descentGradientFtNm,g.verticalDeviationFt].every(finite))return {valid:false,engage:false,reason:'DESCENT_PATH_DATA_UNAVAILABLE'};
     commanded=Math.min(now,Math.max(m,g.nextMinimumFt,g.nextAltitudeFt));const err=commanded-now;
     const pathVs=clamp(g.descentGradientFtNm*gs/60-g.verticalDeviationFt*1.2,-3000,0);
-    vs=Math.abs(err)<=80?clamp(err*2,-160,0):Math.max(pathVs,err*2);if(g.verticalDeviationFt>300)reason='DRAG_REQUIRED';}
+    vs=Math.abs(err)<=80?clamp(err*2,-160,0):Math.max(pathVs,err*2);if(g.verticalDeviationFt>300)reason='DRAG_REQUIRED';
+    if(a.DES_MODE==='SPEED'&&err<-80&&finite(frame.iasKt)){
+     speedDescent=true;const p=frame.propulsion,velocity=Math.max((frame.tasKt??frame.iasKt)*.514444,35);
+     const available=finite(p?.thrustN)&&finite(p?.dragN)&&finite(p?.massKg)&&p.massKg>0?(p.thrustN-p.dragN)*velocity/(p.massKg*9.80665)*60/.3048:pathVs;
+     const accel=finite(p?.accelerationKtSec)?clamp(p.accelerationKtSec,-6,5):0;
+     const rest=/^(\d{2,3})\/(\d{3,5})$/.exec(a.DES_REST||'250/10000');
+     if(rest&&now>=+rest[2]&&commanded<+rest[2]&&now-+rest[2]<=Math.max(500,Math.abs(frame.vsFpm||0)/2))targetKt=Math.min(targetKt,+rest[1]);
+     if(rest&&now>=+rest[2]&&commanded<+rest[2]&&frame.iasKt>+rest[1]+1){commanded=Math.min(now,+rest[2]);if(now-commanded<=80){reason='SPEED_RESTRICTION_DECELERATION';}}
+     vs=Math.max(clamp(available+(frame.iasKt-targetKt)*90+accel*80,-5000,0),(commanded-now)*2);if(now-commanded<=80)vs=0;
+    }}
   }else if(phase==='CLIMB'){
    commanded=Math.max(now,Math.min(m,g.cruiseTargetFt,g.nextMaximumFt));const err=commanded-now;
    // VNAV SPD uses observed excess power. Predicted gradient is only the fallback.
@@ -358,7 +367,7 @@
    else if(commanded>now)commanded=Math.min(commanded,m);else commanded=Math.max(commanded,m);
    vs=clamp((commanded-now)*2,-800,800);}
   return {valid:finite(vs),engage:finite(vs),phase,targetKt,speedSource:rta?'RTA_TRAINING':g.source,rta,targetAltitudeFt:commanded,vsFpm:vs,
-   mode:phase==='CLIMB'&&Math.abs(commanded-now)>100?'VNAV SPD':'VNAV PTH',thrust:phase==='CRUISE'||phase==='LEVEL'||Math.abs(commanded-now)<=100?'FMC SPD':phase==='CLIMB'?(conditions.n1Ready===true?'N1':'ARM'):(conditions.idle===true?'ARM':'RETARD'),
+   mode:(phase==='CLIMB'&&Math.abs(commanded-now)>100||speedDescent&&Math.abs(commanded-now)>80)?'VNAV SPD':'VNAV PTH',thrust:phase==='CRUISE'||phase==='LEVEL'||Math.abs(commanded-now)<=100?'FMC SPD':phase==='CLIMB'?(conditions.n1Ready===true?'N1':'ARM'):(conditions.idle===true?'ARM':'RETARD'),
    todNm:g.topOfDescentNm??forecast.topOfDescentNm??null,pathAltitudeFt:g.descentPathFt,verticalDeviationFt:g.verticalDeviationFt,guidanceSource:g.source,reason:reason??(activeClimbValid?(turnMinimum?'TURN_ALTITUDE_FORECAST_LIMITED':'FUTURE_ALTITUDE_CONSTRAINT_UNREACHABLE'):null)};
  }
  // Approximate simulator racetrack; no certified holding performance model.

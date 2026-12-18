@@ -10,3 +10,5 @@ FCOM source: SHI 4.10.13 (LNAV capture), 11.31.35–42 (path descent), 11.31.49 
 ## Follow-up
 - CLB ENG OUT page is separately accessible and returns to CLB. CRZ retains the FCOM information-only layout, with actual destination ETA/fuel in PROGRESS rather than additional pseudo-FCOM fields. Unsupported OEI climb schedules remain unavailable. For native 737-400 FPPM/FCOM altitude tables with known configuration, only MAX ALT REF may be populated; no fabricated MCT, speed or trip data.
 - Added focused tests and earlier LNAV/VNAV replay tests to Pages build, pending current CI results.
+
+- SPD DES selection and EXEC are distinct from PATH; simulated descent pitch uses speed error/observed excess power and MCP floor, with deceleration at the entered speed restriction. No automatic reversion. Existing PATH remains default. Early-descent DES NOW and missing-path speed descent are not yet qualified.

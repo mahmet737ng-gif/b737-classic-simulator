@@ -160,7 +160,7 @@
     next.target.vsFpm=finite(action.value,-5000,5000,'VS');
     next.target.verticalMode='VS';next.altitudeCapture=null;
     if(action.verticalAuthority==='MCP_VS')next.target.verticalAuthority='MCP_VS';
-    else if(action.source==='FCC_CMD'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED'].includes(action.verticalAuthority))
+    else if(action.source==='FCC_CMD'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED','FMC_VNAV_DESCENT_SPEED'].includes(action.verticalAuthority))
      next.target.verticalAuthority=action.verticalAuthority;
     else delete next.target.verticalAuthority;
     break;
@@ -408,7 +408,7 @@
    // The reserve expires as IAS approaches the training maneuver floor.
    // This is a training approximation, not an AFM or certified FCC law.
    const selectedVS=target.verticalMode==='VS'&&target.verticalAuthority==='MCP_VS';
-   const speedOnPitch=target.verticalMode==='VS'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED'].includes(target.verticalAuthority);
+   const speedOnPitch=target.verticalMode==='VS'&&['MCP_LVL_CHG_SPEED','FMC_VNAV_CLIMB_SPEED','FMC_VNAV_DESCENT_SPEED'].includes(target.verticalAuthority);
    const maneuverFloor=s.aeroEnvelope?.minimumManeuverKt;
    // LVL CHG and VNAV SPD can spend airspeed ABOVE their commanded IAS
    // to climb momentarily above the constant-speed rate. Otherwise the
