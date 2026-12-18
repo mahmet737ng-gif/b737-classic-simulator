@@ -161,7 +161,8 @@
   function refresh(){
    const native=doc.querySelector('#region-main .region-native');
    if(!native)return;
-   const snapshot=win.B737UnifiedAvionicsNetworkV1?.getSnapshot?.();
+   const network=win.B737UnifiedAvionicsNetworkV1;
+   const snapshot=network?.getDisplaySnapshot?.()??network?.getSnapshot?.();
    trackExpiry(snapshot);
    const failure=fmcFailure(snapshot);
    const diagnostics=[];

@@ -237,7 +237,7 @@
       this.controls.apu.startRequested=false;
       return changes;
     }
-    send(command) {
+    send(command, { snapshot = true } = {}) {
       if (!command || typeof command.type !== 'string') throw Error('Start sequence command required');
       if (command.type === 'RESET') return this.reset();
       const before = this.snapshot;
@@ -309,7 +309,8 @@
       this.snapshot = this.compute();
       this.events.push({seq:this.seq, command:clone(command), changes:this.changes(before,this.snapshot,networkChanges)});
       if (this.events.length > 250) this.events.shift();
-      return this.get();
+      if (snapshot) return this.get();
+      this.refreshCircuits();
     }
     // Live consumers share a detached, deeply immutable snapshot. Diagnostic
     // get()/send() contracts retain their complete, independently mutable history.

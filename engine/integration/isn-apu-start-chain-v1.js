@@ -102,7 +102,9 @@
     const feedback=this.start.getLive().observation[device].feedback;
     for(const [key,value] of [['n2Percent',values.n2Percent],['egtC',values.egtC],
      ['fuelFlowKgHr',values.fuelFlowKgHr]]){
-     if(feedback[key]?.origin===null||feedback[key]?.origin===ORIGIN)this.feedback(device,key,value);
+     if(feedback[key]?.origin===null||feedback[key]?.origin===ORIGIN){
+      this.start.send({type:'FEEDBACK',device,key,value,origin:ORIGIN,training:true},{snapshot:false});
+     }
     }
    }
    const active=this.dynamic[device];if(!active||this.phase[device]!==active.phase)continue;

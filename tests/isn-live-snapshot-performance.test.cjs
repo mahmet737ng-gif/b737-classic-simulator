@@ -55,3 +55,31 @@ function scenario(legacy){
 }
 assert.deepEqual(scenario(false),scenario(true));
 console.log('Cached and legacy reads preserve engine start, fuel, electrical and diagnostic outputs');
+
+// Compare an ordinary running-engine observation stream against the old
+// always-return-a-copy behavior, with the same commands and same timebase.
+function runningStream(legacy){
+ const run=rig(),start=run.start;
+ run.battery(true);
+ run.instructorRunEngine('engine1',{instructor:true});
+ run.chain.throttle.engine1=.65;
+ // Simulated spool observations cannot supersede a real instructor input.
+ start.send({type:'FEEDBACK',device:'engine1',key:'egtC',value:420,origin:'INSTRUCTOR_OBSERVATION',instructor:true});
+ let hot=0,snapshotReads=0,currentCommand=null;
+ const send=start.send.bind(start),get=start.get.bind(start);
+ start.get=()=>{if(currentCommand)snapshotReads++;return get();};
+ start.send=(command,options)=>{
+  if(options?.snapshot===false)hot++;
+  currentCommand=options?.snapshot===false?command:null;
+  try{return legacy?send(command):send(command,options);}finally{currentCommand=null;}
+ };
+ for(let i=1;i<=38;i++)run.chain.advance(i%2?34:66);
+ const state=start.get();
+ assert.ok(hot>=70);
+ assert.equal(state.observation.engine1.feedback.egtC.value,420);
+ assert.ok(state.recentEvents.some(e=>e.command?.key==='fuelFlowKgHr'));
+ assert.equal(snapshotReads,legacy?hot:0);
+ return state;
+}
+assert.deepEqual(runningStream(false),runningStream(true));
+console.log('Running spool: all observations and event histories retained with zero diagnostic reads inside hot commands');

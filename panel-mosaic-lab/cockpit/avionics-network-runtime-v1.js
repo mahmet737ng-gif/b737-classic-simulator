@@ -49,7 +49,7 @@
   catch(e){faults.push({owner,topic,error:String(e.message||e)});if(faults.length>32)faults.shift();return null;}
  };
  const snapshotFns=Object.freeze({
-  electrical:()=>root.B737ISNCockpitV1?.getState?.()?.state?.electrical,
+  electrical:()=>root.B737ISNCockpitV1?.getLiveElectrical?.()??root.B737ISNCockpitV1?.getState?.()?.state?.electrical,
   irs:()=>root.B737IRSTrainerUnified?.getState?.(),
   mcp:()=>root.B737McpAFDSBridgeV1?.getOutput?.(),
   fmc:()=>root.B737FmcSystemsBridgeV1?.getState?.(),

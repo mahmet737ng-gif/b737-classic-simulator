@@ -240,11 +240,13 @@ function publish(){
   require('./oh19-gauges/overlay.cjs').install({bytes,root:ROOT});
   const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
   require('./training-radio-position/overlay.cjs').install({bytes,root:ROOT});
+  require('./steady-perf/spool-observations.cjs').install(bytes);
   require('./fast-cockpit-boot/overlay.cjs').install(bytes);
   require('./boot-diagnostics/overlay.cjs').install(bytes);
   require('./boot-ring/overlay.cjs').install(bytes);
   require('./ident-profile/overlay.cjs').install(bytes);
   require('./mobile-flight-motion/overlay.cjs').install(bytes);
+  require('./steady-perf/display-reads.cjs').install(bytes);
   require('./at-n1-limit/overlay.cjs').install(bytes);
   require('./perf-weight-limits/overlay.cjs').install(bytes);
   require('./flight-simulation-rate/overlay.cjs').install(bytes);
