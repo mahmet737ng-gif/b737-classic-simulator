@@ -221,7 +221,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
    assert.equal(await calc.locator('#original-chart .qrh-markup').count(),4,'reference, adjustment, taxi rule and cooling each need independent marked crops');
-   assert.match(await calc.locator('#original-chart').innerText(),/Total Energy.*10 → 19 min.*12 → 32 min/s);
+   assert.match(await calc.locator('#original-chart').innerText(),/Add taxi and residual energy.*10 → 19 min.*12 → 32 min/s);
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    await calc.getByRole('tab',{name:'Result',exact:true}).click();
