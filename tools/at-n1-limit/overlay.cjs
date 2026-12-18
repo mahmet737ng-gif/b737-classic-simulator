@@ -48,11 +48,13 @@ function installEngine(bytes){
  ].join('\n'));
  n=exact(n,"  return {...result,contextQuality:x.contextQuality,takeoffContext:context};","  return {...result,contextQuality:x.contextQuality,takeoffContext:context,zeroReduction};");
  n=exact(n,"mode:sel===null?'TO':'R-TO',rating","mode:reduced.mode==='R-TO'?'R-TO':'TO',rating");
+ n=require('../n1-source-data/performance.cjs').install(n,exact);
  new Function(n);
  bytes.set(engine,Buffer.from(n));
 }
 
 function install(bytes){
+ require('../n1-source-data/overlay.cjs').install(bytes);
  installEngine(bytes);
  const app='cdu-standalone-v6/app.js',core='cdu-standalone-v6/engine/cdu-engine.js';
  let c=bytes.get(app).toString('utf8');
@@ -70,7 +72,10 @@ function install(bytes){
  s=exact(s,"sel<=actual)return invalid();","sel<actual)return invalid();");
  s=exact(s,"if(computed?.status!=='TRAINING_TABLE'||!Number.isFinite(computed.n1Pct)){\n    if",
   "if(computed?.status!=='TRAINING_TABLE'||!Number.isFinite(computed.n1Pct)){\n    if(computed?.zeroReduction===true&&computed?.reason==='TAKEOFF_TABLE_FOR_SELECTED_RATING_UNAVAILABLE'){\n     perfStore(s,{SEL_TEMP:String(sel),OAT:oat===null?'':String(oat)});\n     return addMessage(s,'NO TAKEOFF N1 DATA');\n    }\n    if");
- s=exact(s,"(x.sel!==null&&Number.isFinite(data.takeoffN1)?","(data.reduced===true&&Number.isFinite(data.takeoffN1)?");
+ s=exact(s,"(x.sel!==null&&Number.isFinite(data.takeoffN1)?(data.estimated?'SIM ':'RED '):'')",
+  "(Number.isFinite(data.takeoffN1)?(data.estimated?'SIM ':data.reduced===true?'RED ':''):'')");
+ s=exact(s,"model==='737-300'&&rating===22000?[20000]:",
+  "model==='737-300'&&rating===22000?[20000]:s.engineInstallation?.aircraftModel==='737-500'&&rating===20000?[18500]:");
  s=exact(s,"return addMessage(s,'N1 DATA UNAVAILABLE');","return addMessage(s,globalThis.CDU_FORMAT_TAKEOFF_N1_MESSAGE?.(computed?.reason)||'N1 DATA UNAVAILABLE');");
  new Function(s);bytes.set(core,Buffer.from(s));
 }

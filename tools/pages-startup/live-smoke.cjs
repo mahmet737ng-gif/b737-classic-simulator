@@ -250,12 +250,30 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
     const constraints={model:'737-500',rating:20000,takeoffRating:20000,altFt:0,oatC:8};
     const run=(mode,patch)=>api.takeoff('OIII',mode,{...constraints,...patch});
     const full=run('TO',{}),equal=run('R-TO',{assumedC:8}),below35=run('R-TO',{assumedC:31});
-    const absent=run('R-TO',{rating:18500,takeoffRating:18500,assumedC:40});
+    const absent=run('R-TO',{rating:18500,takeoffRating:18500,assumedC:40,allowProxy:false});
     return {full:full.n1Pct,equal:equal.n1Pct,mode:equal.mode,zero:equal.zeroReduction,below35:below35.mode,missing:absent.reason};
    });
    assert.ok(Number.isFinite(selTemp.full));
    assert.deepEqual(selTemp,{full:selTemp.full,equal:selTemp.full,mode:'TO',zero:true,below35:'R-TO',missing:'TAKEOFF_TABLE_FOR_SELECTED_RATING_UNAVAILABLE'});
    console.log('LIVE_UNIFIED_SEL_TEMP_BOUNDARY '+JSON.stringify(selTemp));
+   const addedN1=await page.evaluate(()=>{
+    const api=window.B737PerformanceEngineV07;
+    const run=(opts,mode='TO')=>api.takeoff('OIII',mode,opts);
+    const proxyInput={model:'737-500',rating:18500,takeoffRating:18500,altFt:3265,oatC:8,allowProxy:true};
+    const proxy=run(proxyInput),reduced=run({...proxyInput,assumedC:32},'R-TO');
+    const off=run({...proxyInput,pmc:'OFF',altFt:4000,allowProxy:false});
+    const rated=run({model:'737-400',rating:23500,takeoffRating:23500,altFt:0,oatC:55,allowProxy:false});
+    const classify=r=>({rating:r.rating,n1:Number(r.n1Pct?.toFixed(4)),mode:r.mode,estimated:r.estimated,source:r.source});
+    return [proxy,reduced,off,rated].map(classify);
+   });
+   assert.deepEqual(addedN1,[
+    {rating:18500,n1:89.8655,mode:'TO',estimated:true,source:'FCOM_500_18500_DERATE_SIM_PROXY'},
+    {rating:18500,n1:89.1478,mode:'R-TO',estimated:true,source:'FCOM_500_18500_DERATE_SIM_PROXY'},
+    {rating:18500,n1:90.38,mode:'TO',estimated:false,source:'QRH_737500_18500_TAKEOFF_PMC_OFF'},
+    {rating:23500,n1:93.5,mode:'TO',estimated:false,source:'FCOM_TRAINING'}
+   ]);
+   console.log('LIVE_UNIFIED_NEW_RATING_SOURCES '+JSON.stringify(addedN1));
+
 
    // Exercise deployed trajectory and FMC owners with an EXEC'd route, 6t
    // quantity, no IRS fix, and two reserve/fuel alert outcomes.

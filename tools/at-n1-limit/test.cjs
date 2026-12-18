@@ -27,10 +27,11 @@ const pinned='159b868108df49f598c8c1ab620c610ad0f845e2';
 const source=p=>execFileSync('git',['show',pinned+':runtime/fast-unified/'+p],{maxBuffer:10e6});
 const {install,engine}=require('./overlay.cjs');
 const appPath='cdu-standalone-v6/app.js',corePath='cdu-standalone-v6/engine/cdu-engine.js';
-const bytes=new Map([appPath,corePath,engine].map(p=>[p,source(p)]));install(bytes);
-function rig(installed='CFM56-3B3'){
+const {bank}=require('../n1-source-data/overlay.cjs');
+const bytes=new Map([appPath,corePath,engine,bank].map(p=>[p,source(p)]));install(bytes);
+function rig(installed='CFM56-3B3',model='737-500'){
  let session={ORIGIN:'OIII',OAT:'8'};
- const profile={aircraftModel:'737-500',engineVariant:installed};
+ const profile={aircraftModel:model,engineVariant:installed};
  const context=vm.createContext({
   structuredClone,
   B737AircraftProfileStore:{get:()=>profile},
@@ -64,15 +65,45 @@ test('same as actual OAT is accepted as full rated, never labelled RED, with no 
  assert.equal(r.p.takeoff('OIII','R-TO',{assumedC:31}).mode,'R-TO');
  assert.equal(r.enter('10'),'INVALID ENTRY','do not bypass this chart minimum for actual reduced thrust');
 });
-test('native 500 / 18.5K keeps N1 unavailable and correctly distinguishes a missing full-rated table',()=>{
- const r=rig('CFM56-3B1');
+test('installed 500 / 18.5K proxy is clearly separated from actual 20K fixed derate and PMC OFF tables',()=>{
+ const r=rig('CFM56-3B1'),p=r.p;
  assert.equal(r.state.engineInstallation.ratingLbf,18500);
- assert.equal(r.enter('8'),'NO TAKEOFF N1 DATA');assert.equal(r.state.active.SEL_TEMP,'8');
- assert.equal(r.enter('40'),'NO TAKEOFF N1 DATA');assert.equal(r.state.active.SEL_TEMP,'8');
- for(const sel of ['', '8', '40']){
-  r.session({ORIGIN:'OIII',OAT:'8',SEL_TEMP:sel});
-  const act=r.p.coupledLimits('TO');assert.equal(act.valid,false);
-  assert.equal(act.reason,'TAKEOFF_TABLE_FOR_SELECTED_RATING_UNAVAILABLE');
-  assert.equal(resolveN1Limit(root,'TO','engine1',{packet:act,measuredN1:29}).degraded,true);
- }
+ const input={altFt:3265,oatC:8};
+ const proxy=p.takeoff('OIII','TO',input);
+ const exact=p.takeoff('OIII','TO',{...input,rating:20000,takeoffRating:18500});
+ assert.ok(Math.abs(proxy.n1Pct-89.8655)<.00001);
+ assert.equal(proxy.n1Pct,exact.n1Pct);
+ assert.equal(proxy.rating,18500);assert.equal(proxy.estimated,true);
+ assert.equal(proxy.source,'FCOM_500_18500_DERATE_SIM_PROXY');
+ assert.equal(exact.estimated,false);assert.equal(exact.source,'FCOM_500_20000_FIXED_DERATE_18500');
+ assert.ok(Math.abs(p.takeoff('OIII','TO',{...input,packs:'OFF'}).n1Pct-proxy.n1Pct-.9)<1e-8);
+ const reduce=p.takeoff('OIII','R-TO',{...input,assumedC:32});
+ assert.ok(Math.abs(reduce.n1Pct-89.1478)<.00001);
+ assert.equal(reduce.estimated,true);
+ assert.ok(Math.abs(p.takeoff('OIII','R-TO',{...input,assumedC:32,packs:'OFF'}).n1Pct-reduce.n1Pct-1)<1e-8);
+ assert.equal(p.takeoff('OIII','TO',{...input,allowProxy:false}).reason,'TAKEOFF_TABLE_FOR_SELECTED_RATING_UNAVAILABLE');
+ const off=p.takeoff('OIII','TO',{...input,altFt:4000,pmc:'OFF',allowProxy:false});
+ assert.ok(Math.abs(off.n1Pct-90.38)<1e-9);
+ assert.equal(off.estimated,false);assert.equal(off.source,'QRH_737500_18500_TAKEOFF_PMC_OFF');
+ assert.equal(p.takeoff('OIII','R-TO',{...input,assumedC:65}).status,'UNAVAILABLE');
+ const flat=p.takeoff('OIII','R-TO',{...input,assumedC:12});assert.equal(flat.mode,'TO');assert.equal(flat.n1Pct,proxy.n1Pct);
+ assert.equal(p.takeoff('OIII','R-TO',{...input,assumedC:7}).status,'UNAVAILABLE');
+ assert.equal(r.enter('8'),'');assert.equal(r.state.active.SEL_TEMP,'8');
+ assert.equal(r.enter('20'),'');assert.equal(r.state.active.SEL_TEMP,'20');
+ assert.match(r.core.n1Rows(r.state,{takeoffN1:proxy.n1Pct,estimated:true,reduced:false}).rows[0].labelR,/^SIM /);
+ r.session({ORIGIN:'OIII',OAT:'8',SEL_TEMP:'8'});
+ const act=p.coupledLimits('TO');assert.equal(act.valid,true);assert.equal(act.mode,'TO');assert.equal(act.estimated,true);
+ assert.equal(resolveN1Limit(root,'TO','engine1',{packet:act,measuredN1:29}).degraded,false);
+ assert.equal(resolveN1Limit(root,'TO','engine1',{packet:act,measuredN1:17}).degraded,true);
+});
+test('native 737-400 / 23.5K table returns full-rated, reduced, climb and go-around N1',()=>{
+ const {p}=rig('CFM56-3C1','737-400');
+ const full=p.takeoff('OIII','TO',{altFt:0,oatC:55});
+ assert.equal(full.rating,23500);assert.equal(full.n1Pct,93.5);assert.equal(full.estimated,false);
+ assert.ok(Math.abs(p.takeoff('OIII','TO',{altFt:0,oatC:55,packs:'OFF'}).n1Pct-94.5)<1e-8);
+ assert.equal(p.takeoff('OIII','TO',{altFt:8000,oatC:55}).status,'UNAVAILABLE','source leaves the corner blank');
+ const assumed=p.takeoff('OIII','R-TO',{altFt:0,oatC:15,assumedC:40});
+ assert.equal(assumed.mode,'R-TO');assert.equal(assumed.estimated,false);assert.ok(Number.isFinite(assumed.n1Pct));
+ const clb=p.live('CLB',{altFt:10000,tatC:30});assert.equal(clb.n1Pct,95.1);assert.equal(clb.source,'FCOM_737400_23500_CLB');
+ const ga=p.live('GA',{altFt:0,tatC:58});assert.equal(ga.n1Pct,93.7);assert.equal(ga.source,'FCOM_737400_23500_GA');
 });
