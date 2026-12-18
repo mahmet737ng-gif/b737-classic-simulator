@@ -76,21 +76,18 @@
   ];return {title:(mod?'MOD ':active?'ACT ':'')+label+' CRZ',number:1,count:1,rows};
  }
  function engineOutView(s){
-  const data=s.fmcPageInputs?.engineOut,side=s.engineOutSide,chosen=side==='LT'||side==='RT';
-  const r=chosen?data?.options?.[side]:null,cruise=s.engineOutSchedule==='LRC';
-  const p=r?.continuousPoint;
-  const speed=cruise?r?.lrc?.speedKt??p?.driftSpeedKt:r?.drift?.speedKt??p?.driftSpeedKt,n1=r?.mct?.n1Pct??p?.mctN1Pct;
-  const max=cruise?r?.capability?.maxAltitudeFt??p?.instantaneous100FpmAltitudeFt:r?.drift?.levelOffAltitudeFt??p?.plannedLevelOffFt;
-  const trip=chosen&&data?.actualSide===side?data?.routePrediction?.trip:null;
-  const forecast=s.fmcPageInputs?.trainingPerformance,qualified=chosen&&data?.actualSide===side&&forecast?.quality==='QRH_OEI_ADVISORY'&&forecast?.actualFailedSide===side&&forecast.complete===true&&s.routeActivated===true&&forecast.origin===s.active?.ORIGIN&&forecast.dest===s.active?.DEST&&forecast.routeRevision===(s.routeRevision??0)&&!Object.keys(s.pending||{}).length;
-  const title=chosen?'ENG OUT CRZ':'CRZ';
+  const data=s.fmcPageInputs?.engineOut,side=s.engineOutSide,chosen=side==='LT'||side==='RT',climb=s.engineOutReturn==='CLB';
+  const r=chosen?data?.options?.[side]:null,cruise=!climb&&s.engineOutSchedule==='LRC',p=r?.continuousPoint;
+  const speed=cruise?r?.lrc?.speedKt:r?.drift?.speedKt??p?.driftSpeedKt,n1=r?.mct?.n1Pct??p?.mctN1Pct;
+  const max=(cruise?r?.capability?.maxAltitudeFt??p?.instantaneous100FpmAltitudeFt:r?.drift?.levelOffAltitudeFt??p?.plannedLevelOffFt)??r?.alternateCeiling?.altitudeFt;
+  const title=chosen?'MOD ENG OUT '+(climb?'CLB':'CRZ'):climb?'CLB':'CRZ';
   const rows=[
-   pair('CRZ ALT',entered(s,'CRZ_ALT'),chosen?'MAX ALT':'',finite(max)?fl(max):''),
-   pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',qualified?'ETA '+forecast.dest:'',qualified?forecast.destination?.eta??'':''),
-   pair(chosen?(finite(r?.mct?.n1Pct)?'CON N1':'CON N1 EST'):'',finite(n1)?n1.toFixed(1):'',qualified?'FUEL AT '+forecast.dest:'',qualified&&finite(forecast.fuelAtDestinationKg)?(forecast.fuelAtDestinationKg/1000).toFixed(1):''),
+   pair('CRZ ALT',s.active?.CRZ_ALT??'',chosen?(r?.alternateCeiling&&!r?.drift?'MAX ALT REF':'MAX ALT'):'',finite(max)?fl(max):''),
+   pair(chosen?(cruise?'LRC SPD':'TGT SPD'):'',finite(speed)?whole(speed)+'KT':'',climb&&chosen?'N1':'',climb&&finite(n1)?n1.toFixed(1)+'%':''),
+   pair(!climb&&chosen?(finite(r?.mct?.n1Pct)?'CON N1':'CON N1 EST'):'',!climb&&finite(n1)?n1.toFixed(1):'','',''),
    {...pair('','<LT ENG OUT','','RT ENG OUT>'),reverseL:side==='LT',reverseR:side==='RT'},
-   pair('',chosen&&cruise?'<ECON':'',qualified&&finite(trip?.timeMin)?'TRIP TIME':'',qualified&&finite(trip?.timeMin)?whole(trip.timeMin)+'MIN':''),
-   pair('',chosen&&!cruise?'<LRC':'','','ERASE>')
+   pair('',chosen&&!climb&&cruise?'<ECON':'','',''),
+   pair('',chosen&&!climb&&!cruise?'<LRC':'','','ERASE>')
   ];
   return {title,number:1,count:1,rows};
  }
@@ -152,7 +149,7 @@
    pair('CRZ ALT',entered(s,'CRZ_ALT'),selected?'TGT SPD EST':'TGT SPD',target),
    pair('SPD REST',entered(s,'CLB_REST')||'250/10000','TO T/C',stamp(p?.topOfClimb)),
    pair('CLB THRUST',finite(limit)?limit.toFixed(1)+'%':'','',''),
-   pair(),
+   pair('','','','ENG OUT>'),
    pair('',mode==='MAX_RATE'?'<ECON':'<MAX RATE','',mode==='MAX_ANGLE'?'ECON>':'MAX ANGLE>'),
    pair('',mod?'<ERASE':'<INDEX','','CRZ>')
   ]};
@@ -255,6 +252,7 @@
    if(key==='LSK_L1'){if(!input){s.scratch=entered(s,'CRZ_ALT');return true;}const h=altitude(input);if(h===null||h<1000||h%100){core.addMessage(s,'INVALID ENTRY');return true;}put(s,'CRZ_ALT',fl(h));return clear();}
    if(key==='LSK_R1'){if(speedEntry(s,'CLB_SPEED',climbView(s).rows[0].valueR,core)&&input)put(s,'CLB_MODE','');return true;}
    if(key==='LSK_L2')return restrictionEntry(s,'CLB_REST',core);
+   if(key==='LSK_R4'){delete s.engineOutSide;delete s.engineOutSchedule;s.engineOutReturn='CLB';core.choose(s,pages,'ENG_OUT');return true;}
    if(key==='LSK_L5'||key==='LSK_R5'){
     const requested=key==='LSK_L5'?'MAX_RATE':'MAX_ANGLE';
     put(s,'CLB_MODE',climbMode(s)===requested?'':requested);put(s,'CLB_SPEED','');return clear();
@@ -274,9 +272,9 @@
   }
   if(s.page==='ENG_OUT'&&/^LSK_[LR][1-6]$/.test(key)){
    if(key==='LSK_L4'||key==='LSK_R4'){s.engineOutSide=key==='LSK_L4'?'LT':'RT';s.engineOutSchedule='DRIFT';s.scratch='';s.message='';return true;}
-   if(key==='LSK_L5'&&s.engineOutSide){s.engineOutSchedule='DRIFT';return true;}
-   if(key==='LSK_L6'&&s.engineOutSide){s.engineOutSchedule='LRC';return true;}
-   if(key==='LSK_R6'){delete s.engineOutSide;delete s.engineOutSchedule;core.choose(s,pages,'CRZ');return true;}
+   if(key==='LSK_L5'&&s.engineOutSide&&s.engineOutReturn!=='CLB'){s.engineOutSchedule='DRIFT';return true;}
+   if(key==='LSK_L6'&&s.engineOutSide&&s.engineOutReturn!=='CLB'){s.engineOutSchedule='LRC';return true;}
+   if(key==='LSK_R6'){const target=s.engineOutReturn==='CLB'?'CLB':'CRZ';delete s.engineOutSide;delete s.engineOutSchedule;delete s.engineOutReturn;core.choose(s,pages,target);return true;}
    core.addMessage(s,'KEY INACTIVE');return true;
   }
   if(['CRZ','CRZ_LRC'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
@@ -296,7 +294,7 @@
     const w=wind(input);if(!w)return invalid();put(s,'CRZ_STEP_WIND',String(w.from).padStart(3,'0')+'/'+w.kt);return clear();
    }
    if(key==='LSK_L5'){const econ=!entered(s,'CRZ_SPEED')&&entered(s,'CRZ_MODE')!=='LRC';put(s,'CRZ_SPEED','');put(s,'CRZ_MODE',econ?'LRC':'');return clear();}
-   if(key==='LSK_R5'){delete s.engineOutSide;delete s.engineOutSchedule;core.choose(s,pages,'ENG_OUT');return true;}
+   if(key==='LSK_R5'){delete s.engineOutSide;delete s.engineOutSchedule;s.engineOutReturn='CRZ';core.choose(s,pages,'ENG_OUT');return true;}
    if(key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=3;return true;}
    if(key==='LSK_L6'){for(const k of cruiseKeys)delete s.pending[k];return clear();}
    core.addMessage(s,'KEY INACTIVE');return true;
