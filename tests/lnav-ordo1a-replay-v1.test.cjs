@@ -169,3 +169,36 @@ test('downstream EXEC keeps actual conditional path on EHSI but does not rebase 
  const map=display(q,next.performance,off,null,'MAP',(_,p)=>({x:p.lon,y:p.lat}));
  assert.ok(map.points.some(p=>p.name==='(6000)'&&p.lat===point.lat&&p.lon===point.lon));
 });
+test('active LNAV reacquires the published ORDOB HOLD fix before choosing its entry',()=>{
+ const fix={ident:'ORDOB',lat:legs[3].Latitude,lon:legs[3].Longitude};
+ const source={connected:true,activeContext:{origin:'OIMM',destination:'OIII'},active:{geometries:{}}};
+ const m={power:true,modes:{autopilot:'CMD_A',lateral:'LNAV',vertical:'ALT_HOLD'},
+  axisControl:{roll:'CMD',pitch:'CMD'},values:{altitude:17000}};
+ const conditions={power:true,positionValid:true,variation:0,adcValid:false};
+ for(const dir of ['R','L'])for(const windKt of [0,45]){
+  const h={...fix,origin:'OIMM',dest:'OIII',inbound:260,dir,dist:4};
+  const plan={routeActivated:true,routeRevision:1,active:{ORIGIN:'OIMM',DEST:'OIII',TO1:'ORDOB',VIA1:'DIRECT',HOLD_1:JSON.stringify(h)},
+   activeNavFixEvidence:{ORIGIN:{lat:legs[2].Latitude,lon:legs[2].Longitude},TO1:fix}};
+  const q=Fmc.create();let state=Fcc.createState(),f={...Flight.newScenario({
+   airport:'OIMM',preset:'MANUAL',airborne:true,speedKt:225,altitudeFt:17000,headingDeg:270}),
+   lat:fix.lat+.01,lon:fix.lon-.006,windKt,windFromDeg:40};
+  let captured=false,lap=false;
+  for(let t=0;t<900;t+=.5){
+   const x=q.evaluate(plan,source,f,m,conditions);
+   if(x.hold?.active&&!captured){
+    assert.ok(x.distanceNm<.35,'The named fix must actually be crossed before entry starts');
+    captured=true;
+   }
+   if(x.hold?.lap===1){lap=true;break;}
+   const out=Fcc.evaluate(state,m,f,x);state=out.state;
+   for(const a of out.actions)f=Flight.command(f,{...a,source:'FCC_CMD'});
+   f=Flight.step(f,.5);
+  }
+  assert.ok(captured&&lap,dir+' / '+windKt+' kt');
+  const inactive=Fmc.create(),mcp={...m,modes:{...m.modes,lateral:'HDG_SEL'}};
+  const displaced={...f,lat:fix.lat+.07,lon:fix.lon-.015,trueHeadingDeg:270,trueTrackDeg:270,elapsedSec:1};
+  inactive.evaluate(plan,source,displaced,mcp,conditions);
+  const result=inactive.evaluate(plan,source,{...displaced,elapsedSec:2},mcp,conditions);
+  assert.equal(result.lnavEngage,false);assert.equal(result.hold,null);
+ }
+});

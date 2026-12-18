@@ -17,6 +17,14 @@ function patchShared(s){
   function fixedRoutePoint(p){return isIdent(p?.ident)&&validPoint([p.lon,p.lat])&&(p.lat!==0||p.lon!==0);}
   function subscribe(fn){if(typeof fn!=='function')throw Error('SUBSCRIBER_REQUIRED');
    listeners.add(fn);fn(snapshot());return ()=>listeners.delete(fn)}`);
+ s=once(s,'active=mod;mod=null;activeContext={origin,destination};activeRevision++;return publish();',`if(mod.directTo&&mod.directTo.serial!==active?.directTo?.serial){
+    const flight=globalThis.B737UnifiedFlightScenarioV1;
+    const frame=flight?.getDiagnostics?.()?.active===true?flight.getState?.():null;
+    const track=frame?.trueTrackDeg??frame?.trueHeadingDeg;
+    if(frame?.airborne===true&&Number.isFinite(frame.lat)&&Math.abs(frame.lat)<=90&&
+       Number.isFinite(frame.lon)&&Math.abs(frame.lon)<=180&&Number.isFinite(track)&&Number.isFinite(frame.gsKt))
+     mod.directTo={...mod.directTo,executedFrom:{lat:frame.lat,lon:frame.lon,trueTrackDeg:track,gsKt:frame.gsKt}};
+   }active=mod;mod=null;activeContext={origin,destination};activeRevision++;return publish();`);
  s=once(s,'insertPilotBefore,linkDiscontinuity});','insertPilotBefore,linkDiscontinuity,stageDirectTo,linkDirectTo});');
  return once(s,'const oldOrigin=origin,oldDest=destination,draft=copy(working());','const oldOrigin=origin,oldDest=destination,draft=copy(working());delete draft.directTo;');
 }

@@ -62,7 +62,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
   if(l.type==='GAP'||!valid(p)){gap=true;return -1;}
   points.push({lat:p.lat,lon:p.lon,name:l.ident??'',leg:gap?'DISCONTINUITY':'ACTIVE',
    estimated:p.estimated===true,turnDir:l.turnDir,sharedTurn:!gap?sharedTurns.get(l.index):null,
-   turnSpeedKt:l.type==='FIX'&&legSpeed(l.turnSpeedKt)&&!l.turnFlyOver&&!l.holdKey?l.turnSpeedKt:null,
+   turnSpeedKt:l.type==='FIX'&&!l.directTo&&legSpeed(l.turnSpeedKt)&&!l.turnFlyOver&&!l.holdKey?l.turnSpeedKt:null,
    altitude:l.altitude?.ft?String(l.altitude.ft)+(l.altitude.restriction??''):null,eta:eta??null});
   gap=false;return points.length-1;
  };
@@ -125,7 +125,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  }
  // Preserve the established source preview before sequencing when there is
  // no executed LEGS turn to project.
- if(!q.ended&&q.activeIndex===0&&!displayPaths&&!live.size)return null;
+ if(!q.ended&&q.activeIndex===0&&!displayPaths&&!live.size&&!valid(q.directToSerial!==null&&q.directToSerial!==undefined?q.routeStart:null))return null;
  const projected=valid(anchor)?points.map(p=>({...p,...offset(anchor,p)})):[];
  return {source:'FMC_SEQUENCE',points:projected,displayPaths,activeIndex:projected.length?activeIndex:-1,
   centerIndex:0,centerAnchor:mode==='PLAN'?{x:0,y:0}:undefined,aircraftPosition:own,

@@ -1,0 +1,85 @@
+'use strict';
+const assert=require('node:assert/strict');
+const api=require('../../engine/afds/fmc-training-guidance-v1.js');
+const route=require('../ehsi-completed-route/route.cjs');
+const r=Math.PI/180,norm=x=>(x+360)%360,err=(a,b)=>Math.abs((b-a+540)%360-180);
+const bearing=(a,b)=>norm(Math.atan2(Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r))/r);
+const f={lat:36,lon:51},project=(p,c,d)=>{const a=p.lat*r,lon=p.lon*r,t=d/3440.065,q=c*r,y=Math.asin(Math.sin(a)*Math.cos(t)+Math.cos(a)*Math.sin(t)*Math.cos(q));
+ return {lat:y/r,lon:(lon+Math.atan2(Math.sin(q)*Math.sin(t)*Math.cos(a),Math.cos(t)-Math.sin(a)*Math.sin(y)))/r};};
+const fix=(id,p)=>({ident:id,...p});
+for(const track of [0,45,180,359]){
+ for(const offset of [-170,-90,-10,10,90,170]){
+  const target=project(f,norm(track+offset),14),p=api.directToPath(f,track,target,250);
+  assert.ok(p,[track,offset]);assert.equal(p.sign,Math.sign(offset));
+  assert.ok(Math.abs(p.radiusNm-1.954)<.01);assert.ok(err(p.exitCourse,bearing(p.exit,target))<.05);
+  assert.ok(err(bearing(p.points[0],p.points[1]),track)<1.6);
+ }
+}
+assert.deepEqual(api.directToPath(f,0,project(f,0,12),250),null);
+assert.deepEqual(api.directToPath(f,0,project(f,90,12),NaN),null);
+assert.ok(api.directToPath(f,0,project(f,160,.8),280)?.sign);
+const f1=fix('FIRST',project(f,0,10)),f2=fix('TARGET',project(f,90,12)),f3=fix('FINAL',project(f2,95,10));
+const program={version:'IRAN-ROUTE-PREVIEW-V2',input:{legs:[f1,f2,f3].map(p=>({Type:'Normal',Name:p.ident,Latitude:p.lat,Longitude:p.lon,Speed:220}))}};
+const bank={geometries:{'RTE@1':{program,fixes:[f1,f2,f3]}}};
+const a={ORIGIN:'OIII',DEST:'OIMM',TO1:'FINAL'};
+const session={routeActivated:true,routeRevision:10,active:a};
+const base={connected:true,activeContext:{origin:a.ORIGIN,destination:a.DEST},active:bank,activeRevision:22};
+const exec={...f,trueTrackDeg:0,gsKt:250};
+const draft={target:f2,existing:true,origin:a.ORIGIN,destination:a.DEST,serial:25};
+const active={...base,activeRevision:23,active:{...bank,directTo:{...draft,executedFrom:exec}}};
+const c={positionValid:true,power:true,variation:0,engines:2};
+const m={values:{altitude:17000}};
+const frame=(p,track,speed,t)=>({airborne:true,...p,altitudeFt:10000,iasKt:240,gsKt:speed,elapsedSec:t,trueHeadingDeg:track,trueTrackDeg:track});
+const g=api.create();
+assert.equal(g.evaluate(session,base,frame(f,0,250,1),m,c).activeIdent,'FIRST');
+const mod=g.evaluate(session,{...base,modified:{...bank,directTo:draft}},frame(f,0,250,2),m,c);
+assert.equal(mod.activeIdent,'FIRST');assert.equal(mod.sequence.directedTurns.length,0);
+const run=(p,track,gs,t)=>g.evaluate({...session,routeRevision:11},active,frame(p,track,gs,t),m,c);
+const first=run(project(f,0,.03),0,258,3),arc=first.sequence.directedTurns[0];
+assert.equal(first.activeIdent,'TARGET');assert.equal(arc.turnSpeedKt,250);assert.equal(first.lnavEngage,true);
+assert.deepEqual(arc.points[0],f);assert.deepEqual(first.sequence.routeStart,f);
+assert.ok(err(first.trackDeg,0)<5);assert.ok(first.routeProgress.active.distanceNm>12);
+globalThis.B737RouteEngine={build({legs}){return {segments:legs.slice(1).map((l,i)=>({type:'DIRECT',ident:l.Name,points:[legs[i],l].map(x=>({lat:x.Latitude,lon:x.Longitude}))}))};}};
+const offset=(anchor,p)=>({x:p.lon-anchor.lon,y:p.lat-anchor.lat}),chart=route(first.sequence,null,f,null,'MAP',offset);
+assert.equal(chart.displayPaths[0].turnRadiusNm,arc.radiusNm);
+assert.deepEqual(chart.displayPaths[0].points,arc.points.map(p=>offset(f,p)));
+assert.deepEqual(chart.displayPaths[1].points,[arc.exit,f2].map(p=>offset(f,p)));
+const mid=arc.points[Math.floor(arc.points.length/2)],midTrack=bearing(mid,arc.points[Math.floor(arc.points.length/2)+1]);
+const during=run(mid,midTrack,265,14);
+assert.deepEqual(during.sequence.directedTurns[0],arc);
+assert.ok(err(during.trackDeg,midTrack)<3);assert.ok(during.routeProgress.active.distanceNm<first.routeProgress.active.distanceNm);
+const tangent=run(arc.exit,arc.exitCourse,268,22);
+assert.equal(tangent.activeIdent,'TARGET');
+assert.ok(err(tangent.trackDeg,arc.exitCourse)<.3);
+const pass=run(f2,arc.exitCourse,270,500);
+assert.equal(pass.activeIdent,'FINAL');
+assert.deepEqual(pass.sequence.directedTurns[0],arc);
+assert.equal(route(pass.sequence,null,f2,null,'MAP',offset).displayPaths[0].turnRadiusNm,arc.radiusNm);
+const straightSource={...active,activeRevision:24,active:{...active.active,directTo:{...draft,serial:26,executedFrom:{...exec,trueTrackDeg:90}}}};
+const straight=api.create().evaluate({...session,routeRevision:11},straightSource,frame(f,90,250,1),m,c);
+assert.equal(straight.sequence.directedTurns.length,0);
+assert.deepEqual(route(straight.sequence,null,f,null,'MAP',offset).points[0],{...f,name:'',hidden:true,leg:'ACTIVE',x:0,y:0});
+console.log('PASS DIRECT TO: shortest tangent, actual EXEC sample, route retention, arc path/ETA and shared EHSI path, separated MOD, straight-through case');
+const malformed={...active,active:{...bank,directTo:{...draft,serial:undefined}}};
+assert.equal(api.compile(session,malformed).directToSerial,null);
+const fs=require('node:fs'),vm=require('node:vm');
+const hooks=require('../ch11-cdu/direct-entry.cjs');
+const pinned=process.env.DIRECT_SHARED_PINNED;
+if(pinned){
+ const raw=hooks.patchShared(fs.readFileSync(pinned,'utf8'));
+ const start=raw.indexOf('/* Unified shared reference route.'),end=raw.indexOf('\n}catch(error)',start);
+ let aircraft=frame(f,0,200,1);
+ const context=vm.createContext({document:{},console,B737PilotWaypointsV1:{conditional:()=>null},module:{exports:{}},setTimeout,clearTimeout,
+  B737UnifiedFlightScenarioV1:{getDiagnostics:()=>({active:true}),getState:()=>aircraft}});
+ vm.runInContext(raw.slice(start,end),context);
+ const sg=context.B737CduSgRouteV1;
+ sg.setConnected(true);sg.setContext({origin:'OIII',destination:'OIMM'});sg.stageEnroute(1,[f1,f2,f3]);sg.execute();
+ sg.stageDirectTo(f2,{existing:true});
+ assert.equal(sg.snapshot().modified.directTo.executedFrom,undefined);
+ aircraft=frame(project(f,5,1.3),5,263,7);sg.execute();
+ assert.equal(sg.snapshot().active.directTo.executedFrom.lat,aircraft.lat);
+ assert.equal(sg.snapshot().active.directTo.executedFrom.gsKt,263);
+ aircraft=frame(f,90,150,9);sg.stageEnroute(1,[f1,f2,f3]);sg.execute();
+ assert.equal(sg.snapshot().active.directTo.executedFrom.gsKt,263);
+ console.log('PASS actual pinned EXEC transaction stamps exact current position/track/GS; no MOD sample and no restamp on unrelated EXEC');
+}
