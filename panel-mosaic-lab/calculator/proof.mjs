@@ -102,7 +102,7 @@ export function renderProof(root,data,ctx,onReady){
    ]});
    headline={n1_pct:data.n1_pct};
   }else if(mode==='brake'&&['NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT','NO_VERIFIED_REFERENCE_ENERGY'].includes(data.status)){
-   headline=Number.isFinite(data.reference_million_ft_lb)?{reference_million_ft_lb:data.reference_million_ft_lb}:{status:statusText[data.status]};
+   headline={status:statusText[data.status]??'Cooling time unavailable'};
   }else if(mode==='brake'||mode==='taxi'){
    const {adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb,total_million_ft_lb}=data;
    const parts={adjusted_million_ft_lb,taxi_million_ft_lb,residual_million_ft_lb};

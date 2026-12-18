@@ -9,6 +9,41 @@
  border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--panel);
  font-size:21px;font-weight:650;line-height:1;touch-action:manipulation}
 .signed-input button.signed-toggle[aria-pressed="true"]{color:var(--blue);border-color:var(--blue)}
+
+.calc-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-width:760px;margin:0 auto 13px;
+ padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:11px;
+ position:sticky;top:0;z-index:5}
+.calc-tabs button{margin:0;padding:9px 5px;min-height:44px;background:transparent;color:var(--ink);border:1px solid transparent;border-radius:7px;line-height:1.25}
+.calc-tabs button[aria-selected="true"]{background:#124b7d;color:#fff}
+.calc-tabs button:disabled{opacity:.52}
+.calc-workspace{display:block;max-width:760px;margin:auto}
+.calc-workspace [role="tabpanel"]{scroll-margin-top:70px}
+.calc-workspace [hidden]{display:none!important}
+.calc-workspace .result-hero{margin:4px 0 17px}
+.calc-workspace .result-hero .result{font-size:clamp(28px,6.6vw,43px);line-height:1.12;margin:3px 0;overflow-wrap:anywhere}
+.calc-result-label{color:var(--muted);font-size:13px;font-weight:650}
+.calc-actions,.calc-path-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.calc-actions{margin-top:16px}
+.calc-actions button,.calc-path-head button{margin:0;min-height:44px}
+button.calc-secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.calc-path-head h2{margin:0 0 5px}
+#panel-path .proof{margin-top:12px;scroll-margin-top:70px}
 </style><link rel="stylesheet" href="./proof.css?v=101"></head><body>
 <header><b>B737 CLASSIC / UNIFIED</b><a href="../cockpit/">Back to cockpit</a></header><main><div class="masthead"><span>FLIGHT LAB / 737 CLASSIC</span><h1>CALCULATOR</h1><p>Performance Inflight · QRH · 737-300 / 737-500 families</p></div><div class="warning">SIMULATOR TRAINING ONLY — Not for real-world flight, dispatch or takeoff/landing decisions. Operational limits and independent human review are not verified. Missing source data will not be estimated.</div>
-<div class="workspace"><section class="card"><h2>Calculation</h2><form id="form"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled></select></label><label class="full">Performance calculation<select id="operation" disabled></select></label><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section><section class="card"><h2>Result summary</h2><div id="output" aria-live="polite"><p>Loading source data…</p></div></section></div><article id="proof" class="proof" hidden aria-label="Calculation proof"></article><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script type="module" src="./calculator.mjs?v=111"></script></body></html>
+<div class="calc-tabs" role="tablist" aria-label="Calculation steps">
+ <button id="tab-entry" type="button" role="tab" aria-selected="true" aria-controls="panel-entry">Data Entry</button>
+ <button id="tab-result" type="button" role="tab" aria-selected="false" aria-controls="panel-result" tabindex="-1" disabled>Result</button>
+ <button id="tab-path" type="button" role="tab" aria-selected="false" aria-controls="panel-path" tabindex="-1" disabled>Path</button>
+</div>
+<div class="workspace calc-workspace">
+<section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><form id="form"><div class="fields"><label class="full">Aircraft / engine<select id="variant" disabled></select></label><label class="full">Performance calculation<select id="operation" disabled></select></label><div id="fields" class="fields full"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
+<section id="panel-result" class="card" role="tabpanel" aria-labelledby="tab-result" tabindex="-1" hidden>
+ <h2>Result</h2><div id="output" aria-live="polite"></div>
+ <div class="calc-actions"><button type="button" id="edit-calculation" class="calc-secondary">Edit inputs</button><button type="button" id="view-calculation-path" hidden>View path</button></div>
+</section>
+<section id="panel-path" role="tabpanel" aria-labelledby="tab-path" tabindex="-1" hidden>
+ <div class="calc-path-head"><h2>Path</h2><button id="back-to-result" class="calc-secondary" type="button">Back to result</button></div>
+ <p id="path-loading" role="status" hidden>Preparing original charts…</p>
+ <article id="proof" class="proof" hidden aria-label="Calculation proof"></article>
+</section>
+</div><footer>Source: FLYSEPEHRAN QRH Rev.06. Page numbers refer to the PDF. Interpolation only where supported by the selected table engine; no missing-value extrapolation.</footer></main><script type="module" src="./calculator.mjs?v=112"></script></body></html>
