@@ -17,7 +17,23 @@
   return p;
  }
  const whole=n=>finite(n)?String(Math.round(n)):'';
- function stamp(p){return p&&finite(p.distanceNm)?[p.eta,Math.round(p.distanceNm)+'NM'].filter(Boolean).join('/') :'';}
+ function stamp(p){return p&&finite(p.distanceNm)&&p.distanceNm>=0?
+   [p.eta,p.distanceNm<=999?Math.round(p.distanceNm)+'NM':null].filter(Boolean).join('/') :'';}
+ function targetDisplay(s,p,phase,manual){
+  const f=s.fmcPageInputs??{},g=f.guidance;
+  const matches=g?.effectiveSpeedPhase===phase||(phase==='CRUISE'&&g?.effectiveSpeedPhase==='LEVEL'&&f.flightPhase?.phase==='CRUISE');
+  if(!Object.keys(s.pending||{}).length&&f.routeMatches===true&&matches&&finite(g?.effectiveTargetKt)&&g.effectiveTargetKt>=100&&g.effectiveTargetKt<=340)
+   return finite(g.effectiveTargetMach)&&g.effectiveTargetMach>=.2&&g.effectiveTargetMach<=.82?
+    g.effectiveTargetMach.toFixed(3).replace(/^0/,''):whole(g.effectiveTargetKt);
+  const advisory=f.trainingPerformance;
+  const qualifiedAdvisory=advisory?.quality==='UNABLE'&&advisory.advisory===true&&
+   f.routeMatches===true&&advisory.origin===s.active?.ORIGIN&&advisory.dest===s.active?.DEST&&
+   advisory.routeRevision===(s.routeRevision??0)&&!Object.keys(s.pending||{}).length;
+  const phaseSpeed=p?.phaseSpeeds?.[phase]??(qualifiedAdvisory?advisory.phaseSpeeds?.[phase]:null);
+  return manual||(finite(phaseSpeed)?whole(phaseSpeed):'');
+ }
+ const actualFailedSide=s=>['LT','RT'].includes(s.fmcPageInputs?.engineOut?.actualSide)?s.fmcPageInputs.engineOut.actualSide:null;
+ const engineOutPrompt=s=>actualFailedSide(s)?actualFailedSide(s)+' ENG OUT>':'ENG OUT>';
  function constraintRecord(p){
   return p?.waypoints?.find(w=>/^([0-9]{2,3}|-{2,4})\/([0-9]{3,5}|FL[0-9]{2,3})[AB]?$/.test(w.constraint||''))??null;
  }
@@ -46,7 +62,8 @@
   const title=(mod?'MOD ':active?'ACT ':'')+(speed?(/^\./.test(speed)?'M'+speed:speed+'KT'):'ECON')+(entered(s,'DES_MODE')==='SPEED'?' SPD DES':' PATH DES');
   const rows=[
    pair('E/D ALT',whole(p?.endOfDescent?.altitudeFt),active&&next?'AT '+next.ident:'',active&&next?next.constraint:''),
-   pair('TGT SPD',speed||(finite(p?.phaseSpeeds?.DESCENT)?whole(p.phaseSpeeds.DESCENT):''),target?'TO '+(active&&next?next.ident:'T/D'):'',stamp(target)),
+   {...pair('TGT SPD',targetDisplay(s,p,'DESCENT',speed),target?'TO '+(active&&next?next.ident:'T/D'):'',stamp(target)),
+    reverseL:active&&!mod&&!!targetDisplay(s,p,'DESCENT',speed)},
    pair('SPD REST',rest,'WPT/ALT',ref||'-----/-----'),
    pair(active?'VERT DEV':'',dev,ref?'FPA V/B V/S':'',ref?angles:''),
    pair('',speed?'<ECON':'','',s.routeActivated===true?(entered(s,'DES_MODE')==='SPEED'?(desBase(s)?.complete?'PATH>':''):'SPEED>'):''),
@@ -65,17 +82,24 @@
   const mode=entered(s,'CRZ_MODE'),manual=entered(s,'CRZ_SPEED'),label=manual?(/^\./.test(manual)?'M'+manual:manual+'KT'):mode==='LRC'?'LRC':'ECON';
   const active=(s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase)==='CRUISE',alt=entered(s,'CRZ_ALT');
   const actual=s.fmcPageInputs?.motion,est=wind(entered(s,'CRZ_STEP_WIND')),w=est||((finite(actual?.windFromDeg)&&finite(actual?.windKt))?{from:actual.windFromDeg,kt:actual.windKt}:null);
-  const target=manual||(finite(p?.phaseSpeeds?.CRUISE)?whole(p.phaseSpeeds.CRUISE):'');
-  const fuel=p?.complete===false?null:step?.fuelAtDestinationKg??p?.fuelAtDestinationKg;
+  const target=targetDisplay(s,p,'CRUISE',manual);
+  const t=s.fmcPageInputs?.turbulenceReference;
+  const turb=t?.source==='QRH_REV06_CALCULATOR'&&finite(t.n1Pct)?
+   t.n1Pct.toFixed(1)+'/'+t.n1Pct.toFixed(1)+'%':'';
+  const oe=s.fmcPageInputs?.trainingPerformance,side=actualFailedSide(s);
+  const oeiFuel=side&&s.fmcPageInputs?.routeMatches===true&&!Object.keys(s.pending||{}).length&&
+   oe?.quality==='QRH_OEI_ADVISORY'&&oe.actualFailedSide===side&&oe.complete===true?oe.fuelAtDestinationKg:null;
+  const fuel=finite(oeiFuel)?oeiFuel:p?.complete===false?null:step?.fuelAtDestinationKg??p?.fuelAtDestinationKg;
   const point=step&&finite(step.distanceNm)?step.distanceNm<.05&&step.savingsPct>0?'NOW':stamp(step):'';
   const savings=step&&finite(step.savingsPct)?Math.abs(step.savingsPct).toFixed(1)+'%':'';
+  const climbPoint=!active&&finite(p?.topOfClimb?.distanceNm)&&p.topOfClimb.distanceNm>0?stamp(p.topOfClimb):'';
   const opt=finite(p?.optimumAltitudeFt)||finite(p?.maximumOperatingAltitudeFt)?'FL'+shortFL(p?.optimumAltitudeFt)+'/'+shortFL(p?.maximumOperatingAltitudeFt):'';
   const rows=[
    {...pair('CRZ ALT',alt,eligible?'STEP':'',eligible?entered(s,'CRZ_STEP')||'-----':''),centerLabel:'OPT/MAX',centerValue:opt},
-   pair('TGT SPD',target,step?'STEP POINT':'TO T/D',step?point:stamp(p?.topOfDescent)),
-   pair('TURB N1','',est?'EST WIND':'ACTUAL WIND',wd(w)),
-   pair('FUEL AT '+(s.active?.DEST||'DEST'),finite(fuel)?(step?'W/STEP ':'')+(fuel/1000).toFixed(1):'',step?(step.savingsPct>=0?'SAVINGS':'PENALTY'):'',savings),
-   pair('',label==='ECON'?'<LRC':'<ECON','','ENG OUT>'),
+   {...pair('TGT SPD',target,step?'STEP POINT':'TO T/D',step?point:stamp(p?.topOfDescent)),reverseL:active&&!mod&&!!target},
+   pair('TURB N1',turb,est?'EST WIND':'ACTUAL WIND',wd(w)),
+   pair('FUEL AT '+(s.active?.DEST||'DEST'),finite(fuel)?(step?'W/STEP ':'')+(fuel/1000).toFixed(1):'',step?(step.savingsPct>=0?'SAVINGS':'PENALTY'):climbPoint?'TO T/C':'',step?savings:climbPoint),
+   pair('',label==='ECON'?'<LRC':'<ECON','',engineOutPrompt(s)),
    pair('',mod?'<ERASE':'','','RTA>')
   ];return {title:(mod?'MOD ':active?'ACT ':'')+label+' CRZ',number:1,count:1,rows};
  }
@@ -147,13 +171,13 @@
   const phase=s.fmcPageInputs?.flightPhase?.phase;
   const modeTitle=manual?(/^\./.test(manual)?'M'+manual:manual+'KT'):selected?mode.replace('_',' '):'ECON';
   const previewSafe=!Object.keys(s.pending||{}).some(k=>['GW_CG','ZFW','FUEL','CLB_REST','CLB_MIN','CLB_MAX','ORIGIN'].includes(k));
-  const target=manual||(selected&&previewSafe&&ref?.quality==='TRAINING_ESTIMATE'?whole(mode==='MAX_RATE'?ref.maxRateKt:ref.maxAngleKt):whole(p?.phaseSpeeds?.CLIMB));
+  const target=targetDisplay(s,selected?null:p,'CLIMB',manual)||(selected&&previewSafe&&ref?.quality==='TRAINING_ESTIMATE'?whole(mode==='MAX_RATE'?ref.maxRateKt:ref.maxAngleKt):'');
   const limit=s.fmcPageInputs?.normalLimits?.CLB?.n1Pct;
   return {title:(mod?'MOD ':phase==='CLIMB'?'ACT ':'')+modeTitle+' CLB',number:1,count:1,rows:[
-   pair('CRZ ALT',entered(s,'CRZ_ALT'),selected?'TGT SPD EST':'TGT SPD',target),
+   {...pair('CRZ ALT',entered(s,'CRZ_ALT'),selected?'TGT SPD EST':'TGT SPD',target),reverseR:phase==='CLIMB'&&!mod&&!!target},
    pair('SPD REST',entered(s,'CLB_REST')||'250/10000','TO T/C',stamp(p?.topOfClimb)),
    pair('CLB THRUST',finite(limit)?limit.toFixed(1)+'%':'','',''),
-   pair('','','','ENG OUT>'),
+   pair('','','',engineOutPrompt(s)),
    pair('',mode==='MAX_RATE'?'<ECON':'<MAX RATE','',mode==='MAX_ANGLE'?'ECON>':'MAX ANGLE>'),
    pair('',mod?'<ERASE':'<INDEX','','CRZ>')
   ]};

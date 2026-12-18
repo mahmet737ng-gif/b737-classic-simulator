@@ -5,11 +5,11 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const sha='47a1b08adaa55d36f8f6ebe1a00d85b14128f467109a0b943a9138ef2f270b3b';
 function build(root){
  const dir=path.join(root,'panel-mosaic-lab/calculator'),read=n=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir,n+'.json.gz'))));
- const [base,review,drift,cruise,route]=['performance','n1_review090','drift089','oei-cruise103','route103'].map(read);
- if(base.meta.sources.QRH.sha256!==sha||[review,drift,cruise,route].some(d=>d.meta.source_sha256!==sha))throw Error('OEI QRH source mismatch');
- const only=t=>Object.fromEntries(Object.entries(t).filter(([k,v])=>v.source==='QRH'&&/^737-(300|500)W?@/.test(v.variant)&&/^(oei_driftdown|oei_lrc|drift_|n1_(?:MCT|CLB|GA)|bleed_(?:MCT|CLB|GA)|diversion_|vref_f)/.test(v.name)));
+ const [base,review,drift,cruise,route,uas]=['performance','n1_review090','drift089','oei-cruise103','route103','uas300-103'].map(read);
+ if(base.meta.sources.QRH.sha256!==sha||[review,drift,cruise,route,uas].some(d=>d.meta.source_sha256!==sha))throw Error('OEI QRH source mismatch');
+ const only=t=>Object.fromEntries(Object.entries(t).filter(([k,v])=>v.source==='QRH'&&/^737-(300|500)W?@/.test(v.variant)&&/^(oei_driftdown|oei_lrc|drift_|n1_(?:MCT|CLB|GA)|bleed_(?:MCT|CLB|GA)|diversion_|vref_f|uas_cruise_(?:280|M073)$)/.test(v.name)));
  const b={meta:base.meta,tables:only(base.tables)},r={meta:review.meta,tables:only(review.tables)},d={meta:drift.meta,tables:only(drift.tables)};
- const tables={...b.tables,...r.tables,...d.tables,...only(cruise.tables),...only(route.tables)};
+ const tables={...b.tables,...r.tables,...d.tables,...only(cruise.tables),...only(route.tables),...only(uas.tables)};
  for(const v of ['737-300@20000','737-300@22000','737-300W@20000','737-300W@22000','737-500@18500','737-500@20000','737-500W@18500']){
   for(const n of ['oei_driftdown','oei_lrc_capability','oei_lrc','drift_air_nm','drift_time_only','drift_fuel_only','n1_MCT_INITIAL','n1_MCT_OEI','diversion_air_nm','diversion_reference','diversion_adjust'])if(!tables[v+'/'+n])throw Error('Missing QRH OEI table '+v+'/'+n);
  }
@@ -42,7 +42,7 @@ function install({bytes,root}){
  bytes.set(file,Buffer.from(build(root)));
  let h=bytes.get(entry).toString('utf8');
  if(h.split('</head>').length!==2)throw Error('QRH OEI entry marker');
- h=h.replace('</head>','<script src="../../'+file+'?v=QRH-OEI-20261217"></script></head>');
+ h=h.replace('</head>','<script src="../../'+file+'?v=QRH-OEI-20261218-TURB"></script></head>');
  bytes.set(entry,Buffer.from(h));
 }
 module.exports={build,install};

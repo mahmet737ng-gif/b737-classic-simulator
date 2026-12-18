@@ -36,7 +36,7 @@
    route.routeRevision===(state.routeRevision??0)&&route.planKey===planKey(state);
   return {position:value.position?.quality==='VALID'?value.position:null,airData:value.airData,
    motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,navigationAccuracy:value.navigationAccuracy,anpSampleEligible:value.anpSampleEligible===true,
-   fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,approachNavigation:matching?value.approachNavigation??null:null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,climbReference:value.climbReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
+   fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,approachNavigation:matching?value.approachNavigation??null:null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,turbulenceReference:value.turbulenceReference??null,climbReference:value.climbReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
    route,routeMatches:matching,predictions:matching?value.predictions:null,
    trainingPerformance:matching?value.trainingPerformance:null,engineOut:value.engineOut??null,
    guidance:matching?value.guidance:null,sequence:matching?value.guidance?.sequence??null:null,
@@ -206,6 +206,9 @@
   // ANP is independent of route cross-track error or a healthy fix flag.
   const navigationAccuracy=operational?accuracy(session??{active:{RNP_MANUAL_NM:route.rnpManualNm}},sequence,phase.phase,onGround,fix):
    {rnpNm:null,anpNm:null,status:'UNKNOWN'};
+  const turbAltitude=Number.isFinite(eoInput?.altitudeFt)?Math.round(eoInput.altitudeFt/100)*100:null;
+  const turbulenceReference=operational&&onGround===false&&engines===2&&Number.isFinite(frame?.flapActual)&&frame.flapActual<=.05&&approachVariant?
+   qr?.turbulence?.(approachVariant,{massKg:eoInput?.massKg,altFt:turbAltitude})??null:null;
   const alerts=[];
   if(navigationAccuracy.status==='EXCEEDED')alerts.push('UNABLE REQD NAV PERF-RNP');
   const reserve=['TRAINING_ESTIMATE','QRH_OEI_ADVISORY'].includes(performance?.quality)?performance.reserveWarnings??[]:[];
@@ -229,12 +232,13 @@
    targetAltitudeFt:vertical?live.targetAltitudeFt??null:null,verticalSpeedFpm:vertical?live.vsFpm??null:null,
    lateralReason:current?live.lateralReason??live.reason??null:null,
    vnavMode:vertical?live.vnavMode:null,effectiveTargetKt:training&&live.fmcVerticalValid===true?live.targetKt:null,
+   effectiveTargetMach:training&&live.fmcVerticalValid===true&&live.targetKt===live.vertical?.targetMachIasKt?live.vertical?.targetMach??null:null,
    effectiveSpeedPhase:verticalPhase,verticalReason:training?live.verticalReason??null:null,
    reason:training?'EXECUTED_TRAINING_GUIDANCE':ready?'INPUT_EVIDENCE_READY_NO_ACTUATOR_AUTHORITY':'SOURCE_OR_ROUTE_NOT_VERIFIED'};
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
    radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
    route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,
-   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,turbulenceReference,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');

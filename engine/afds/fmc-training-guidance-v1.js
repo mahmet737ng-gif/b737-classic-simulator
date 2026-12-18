@@ -254,7 +254,9 @@
   target=Math.min(target,cap);
   return {targetKt:Math.min(Math.round(target),Math.floor(b.max),Math.floor(cap)),limitKt:finite(cap)?cap:null,
    source:manual!==null?'MANUAL':reference?a.CLB_MODE+'_TRAINING':lrc?'LRC':economy?.source??'ECON_TRAINING',bounds:b,wind,
-   economy,speedMode:economy&&economyMachCas<economy.iasKt-.05&&target>=economyMachCas-.05?'MACH':'IAS'};
+   economy,speedMode:economy&&economyMachCas<economy.iasKt-.05&&target>=economyMachCas-.05?'MACH':'IAS',
+   targetMach:economy&&economyMachCas<economy.iasKt-.05&&target>=economyMachCas-.05?economy.mach:
+    manual!==null&&raw.startsWith('.')&&Math.abs(target-manual)<.05?Number(raw):null};
  }
  const forecastCache=new WeakMap();
  function conditionalFix(prev,l,prevFt,d,conditions,provider){
@@ -490,7 +492,7 @@
    if((commanded-now)*(m-now)<0||Math.abs(m-now)<50)commanded=now;
    else if(commanded>now)commanded=Math.min(commanded,m);else commanded=Math.max(commanded,m);
    vs=clamp((commanded-now)*2,-800,800);}
-  return {valid:finite(vs),engage:finite(vs),phase,targetKt,speedSource:rta?'RTA_TRAINING':selected.source??g.source,rta,targetAltitudeFt:commanded,vsFpm:vs,
+  return {valid:finite(vs),engage:finite(vs),phase,targetKt,targetMach:!rta&&targetKt===selected.targetKt?selected.targetMach:null,targetMachIasKt:selected.targetKt,speedSource:rta?'RTA_TRAINING':selected.source??g.source,rta,targetAltitudeFt:commanded,vsFpm:vs,
    mode:(phase==='CLIMB'&&Math.abs(commanded-now)>100||speedDescent&&Math.abs(commanded-now)>80)?'VNAV SPD':'VNAV PTH',thrust:phase==='CRUISE'||phase==='LEVEL'||Math.abs(commanded-now)<=100?'FMC SPD':phase==='CLIMB'?(conditions.n1Ready===true?'N1':'ARM'):(conditions.idle===true?'ARM':'RETARD'),
    todNm:g.topOfDescentNm??forecast.topOfDescentNm??null,pathAltitudeFt:g.descentPathFt,verticalDeviationFt:g.verticalDeviationFt,guidanceSource:g.source,reason:reason??(activeClimbValid?(turnMinimum?'TURN_ALTITUDE_FORECAST_LIMITED':'FUTURE_ALTITUDE_CONSTRAINT_UNREACHABLE'):null)};
  }

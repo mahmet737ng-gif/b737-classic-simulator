@@ -23,7 +23,15 @@
    if(!r||!finite(r.vr_kt)||!finite(r.v2_kt)||r.vr_kt<=0||r.v2_kt<r.vr_kt||r.quality.some(q=>/review_required|anomaly/i.test(q)))return null;
    return {quality:'TRAINING_ESTIMATE',source:'AFM_PARTIAL_GRAPH_TRACE',variant,massKg,flaps,altFt,oatC,VR:Math.round(r.vr_kt),V2:Math.round(r.v2_kt),V1:null,pages:r.pages,simulationOnly:true,runwayLimitsChecked:false};
   }
-  return Object.freeze({vref,n1,takeoff});
+  function turbulence(variant,{massKg,altFt}={}){
+   // Printed level-cruise rows have different speed schedules. Never blend
+   // the 280 KIAS FL100 point with the M.73 FL300 point across altitude.
+   const name=altFt===10000?'uas_cruise_280':altFt===30000?'uas_cruise_M073':null;
+   if(!name||!finite(massKg)||tables[variant+'/'+name]?.source!=='QRH')return null;
+   const r=safe(()=>core.lookup(variant,name,{mass_kg:massKg,alt_ft:altFt})),n=r?.values?.n1_pct;
+   return qualified(r)&&finite(n)&&n>0&&n<=110?{n1Pct:n,variant,altFt,pages:r.pages,source,simulationOnly:true}:null;
+  }
+  return Object.freeze({vref,n1,takeoff,turbulence});
  }
  return Object.freeze({create});
 });
