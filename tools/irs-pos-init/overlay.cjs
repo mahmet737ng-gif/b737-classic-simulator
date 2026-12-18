@@ -35,7 +35,7 @@ function adapterOverlay(s,canonical){
  s=once(s,"const speed=u=>u?.positionValid&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';","const speed=u=>irsPolicy?.navPosition(u)&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';");
  const fake=s.match(/  const trainingRef=[^\n]*\n[^\n]*\n[^\n]*(?=\n  paint\(2,)/)?.[0];
  if(!fake)throw Error('Missing source-only training location override');
- const real=canonical.match(/  const p=state.fmcPageInputs\?\.position;[\s\S]*?(?=\n  paint\(2,)/)?.[0];
+ const real=canonical.match(/  const p=state.fmcPageInputs\?\.position;[\s\S]*?(?=\n  drawIrs\('L',2\);)/)?.[0];
  if(!real)throw Error('Missing qualified FMC position readout');
  s=once(s,fake,real);
  s=once(s,"if(state.irsPositionDisplay||state.active.IRS_POS){state.scratch=state.irsPositionDisplay||state.active.IRS_POS;state.message='';}\n   else state.message='ENTER IRS POS';",
