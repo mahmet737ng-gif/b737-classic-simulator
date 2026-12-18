@@ -85,6 +85,22 @@ async function verifyFmcBrowser(page){
  });
  assert.equal(normal.ref.speedKt,107);assert.ok(normal.n1?.n1Pct>0);assert.ok(normal.coverage.every(x=>x.hasVref&&x.hasGA&&x.hasCLB));assert.equal(normal.unsupported,null);assert.equal(normal.afm?.quality,'TRAINING_ESTIMATE');assert.equal(normal.afm?.V1,null);assert.ok(normal.afm.V2>=normal.afm.VR);
  assert.ok(normal.screens.every(s=>s.vref==='107'&&s.ga===normal.n1.n1Pct.toFixed(1)+'/'+normal.n1.n1Pct.toFixed(1)+'%'&&s.selected==='107'&&s.pending===0));
+ const fieldSmoke=await page.evaluate(()=>{
+  return ['CAPT','FO'].map(seat=>{
+   const w=document.getElementById('cduFrame'+seat).contentWindow,c=w.CDU_ENGINE,p=w.CDU_PAGES,r=w.CDU_CH11_ROUTE_PAGES;
+   const errors=[];let count=0;
+   for(const name of Object.keys(p))for(let i=1;i<=6;i++)for(const side of ['L','R']){
+    const s=c.makeState(name);s.chapter11RoutePages=true;
+    try{c.press(s,p,'LSK_'+side+i);r.view(s);count++;}catch(e){errors.push({page:name,key:side+i,error:String(e)});}
+   }
+   const s=c.makeState('APP_REF');s.chapter11RoutePages=true;s.fmcPageInputs={approachReference:{variant:'737-300@20000',massKg:45000,speeds:{30:{speedKt:127}}}};
+   s.scratch='50.0';c.press(s,p,'LSK_L1');const trial=r.view(s).rows[0].valueL;c.press(s,p,'LSK_L5');c.choose(s,p,'APP_REF');const returned=r.view(s).rows[0].valueL;
+   const rt=c.makeState('PERF_LIMITS');rt.chapter11RoutePages=true;c.press(rt,p,'LSK_R6');
+   return {seat,pages:Object.keys(p).length,count,errors,trial,returned,rtaPage:rt.subpage,rtaTitle:r.view(rt)?.title};
+  });
+ });
+ assert.ok(fieldSmoke.every(x=>x.pages>=38&&x.count===x.pages*12&&x.errors.length===0&&x.trial==='50.0'&&x.returned==='45.0'&&x.rtaPage===3&&x.rtaTitle==='RTA PROGRESS'),JSON.stringify(fieldSmoke));
+ console.log('LIVE_CDU_FIELD_SMOKE '+JSON.stringify(fieldSmoke));
  console.log('LIVE_NORMAL_QRH_BROWSER_EVIDENCE '+JSON.stringify(normal));
  console.log('LIVE_OEI_QRH_BROWSER_EVIDENCE '+JSON.stringify(oei));
  console.log('LIVE_FMC_BROWSER_MODULE_EVIDENCE '+JSON.stringify(out));
