@@ -63,7 +63,15 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
 #form #calculate{margin-top:12px}
 @media(min-width:850px){#form .calc-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:350px){#form .calc-entry-grid{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=123">
+
+#panel-result{padding:0;overflow:hidden}
+#output > :not(.p-banner),#panel-result > .calc-actions{margin-inline:clamp(14px,3vw,24px)}
+#output > .calc-result-grid{margin-top:16px}
+#panel-result > .calc-actions{margin-bottom:20px}
+#output > .p-banner + :not(.calc-result-grid){margin-top:14px}
+#output .p-banner .calc-result-label{color:#e1effc;margin:0}
+#output .p-banner h2{color:#fff;line-height:1.16;overflow-wrap:anywhere}
+</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=124">
 <script>
 (() => {
  const retry=new URLSearchParams(location.search).get('retry');
@@ -82,11 +90,11 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
 <div class="workspace calc-workspace">
 <section id="panel-entry" class="card" role="tabpanel" aria-labelledby="tab-entry" tabindex="-1"><h2>Data entry</h2><div id="calc-startup" role="status"><span id="calc-startup-message">Loading QRH data…</span><br><a id="calc-retry" href="./?retry=117" hidden>Retry loading</a><noscript><br>Enable JavaScript to load the QRH data.</noscript></div><form id="form" aria-busy="true"><div class="fields calc-entry-grid"><label>Aircraft / engine<select id="variant" disabled><option value="">Loading…</option></select></label><label>QRH heading<select id="operation-heading" disabled><option value="">Loading…</option></select></label><div id="chart-selectors"></div><input id="operation" type="hidden"><div id="fields"></div></div><p id="note" role="status"></p><button id="calculate" disabled>CALCULATE</button></form></section>
 <section id="panel-result" class="card" role="tabpanel" aria-labelledby="tab-result" tabindex="-1" hidden>
- <h2>Result</h2><div id="output" aria-live="polite"></div>
+ <div id="output" aria-live="polite"></div>
  <div class="calc-actions"><button type="button" id="edit-calculation" class="calc-secondary">Edit inputs</button><button type="button" id="view-calculation-path" hidden>View path</button></div>
 </section>
 <section id="panel-path" role="tabpanel" aria-labelledby="tab-path" tabindex="-1" hidden>
- <div class="calc-path-head"><h2>Path</h2><button id="back-to-result" class="calc-secondary" type="button">Back to result</button></div>
+ 
  <p id="path-loading" role="status" hidden>Preparing original charts…</p>
  <article id="proof" class="proof" hidden aria-label="Calculation proof"></article>
 </section>
@@ -128,7 +136,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
  }
  function finish() { clearTimeout(timer); observer.disconnect(); }
  observer.observe(form, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['disabled']});
- import('./calculator.mjs?v=123').catch(() => {
+ import('./calculator.mjs?v=124').catch(() => {
    finish();
    showRetry('Could not start the Calculator.', true);
  });

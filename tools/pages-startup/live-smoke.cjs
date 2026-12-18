@@ -71,6 +71,25 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(scopedAtlas.version,'102');
    assert.ok(Object.keys(scopedAtlas.pages).every(p=>Number(p)<466||Number(p)>537));
    console.log('LIVE_UNIFIED_CALCULATOR_SCOPE '+JSON.stringify({supported,atlasPages:Object.keys(scopedAtlas.pages).length}));
+   // Reported Driftdown example, with original source imagery and marked cells at every stage.
+   await calc.locator('#variant').selectOption('737-500@18500');
+   await calc.locator('#operation-heading').selectOption('driftRange');
+   if(await calc.locator('#qrh-chart option[value="Main Table"]').count())await calc.locator('#qrh-chart').selectOption('Main Table');
+   await calc.locator('[name=start_kg]').fill('52500');
+   await calc.locator('[name=ground_nm]').fill('350');
+   await calc.locator('[name=headwind_kt]').fill('-20');
+   await calc.locator('#calculate').click();
+   assert.match(await calc.locator('#output .p-banner').innerText(),/Driftdown\/LRC Cruise Range Capability/);
+   await calc.getByRole('tab',{name:'Path',exact:true}).click();
+   await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:20000});
+   assert.equal(await calc.locator('#back-to-result').count(),0);
+   assert.equal(await calc.locator('#original-chart .qrh-markup').count(),3,'wind, fuel and time must be marked');
+   const windStage=calc.locator('#original-chart .qrh-step').filter({hasText:'Ground to Air Miles Conversion'});
+   assert.match(await windStage.locator('.qrh-legend').innerText(),/282 NM.*377 NM/);
+   assert.match(await windStage.innerText(),/329\.5/);
+   assert.ok(await windStage.locator('.qrh-path').count()>=2);
+   console.log('LIVE_UNIFIED_CALCULATOR_DRIFTDOWN_MARKS '+JSON.stringify({pdf:405,source:[282,377],exact:329.5,markedStages:3}));
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    // N1 opens at the base chart and applies secondary tables from the configurations.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('n1:CLB');
@@ -162,7 +181,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.match(await calc.locator('#original-chart').innerText(),/10 → 19 min.*12 → 32 min/s);
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
-   await calc.locator('#back-to-result').click();
+   await calc.getByRole('tab',{name:'Result',exact:true}).click();
    assert.equal(await calc.locator('#output .result').innerText(),'28 min');
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('[name=taxi_miles]').fill('1');
@@ -181,7 +200,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(await calc.locator('#original-chart img[src*="qrh-extra/740-"]').count(),3);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    console.log('LIVE_UNIFIED_CALCULATOR_ROUTE '+JSON.stringify({variant:'737-300W@22000',fuelKg:8200,pdf:740}));
-   await calc.locator('#back-to-result').click();
+   await calc.getByRole('tab',{name:'Result',exact:true}).click();
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation-heading').selectOption('brake');
    await calc.locator('#qrh-chart').selectOption('Brake Temperature Indicator Reading');

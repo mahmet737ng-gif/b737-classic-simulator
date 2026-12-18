@@ -1,5 +1,5 @@
 import {aircraftLabel} from './aircraft-labels.mjs?v=118';
-import {createOriginalChart} from './original-chart.mjs?v=115';
+import {createOriginalChart} from './original-chart.mjs?v=124';
 import {signedSum} from './walkthrough.mjs?v=101';
 import {qrhTitle,landingPlate} from './qrh-titles.mjs?v=115';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */

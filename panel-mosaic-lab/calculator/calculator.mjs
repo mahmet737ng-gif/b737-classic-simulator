@@ -62,7 +62,6 @@ for(const id of tabIds){
  });
 }
 $('edit-calculation').onclick=()=>selectTab('entry');
-$('back-to-result').onclick=()=>selectTab('result');
 $('view-calculation-path').onclick=()=>selectTab('path');
 function clearResult(){
  const hadResult=!$('tab-result').disabled;
@@ -75,9 +74,9 @@ function clearResult(){
  return hadResult;
 }
 function selectionLabel(box,context){
- const section=element('div',undefined,'calc-selection');
+ const section=element('header',undefined,'p-banner');
  const descriptions=[...(context.details??[]),aircraftLabel(context.variant)];
- section.append(element('p',context.heading,'calc-selection-heading'),element('p',descriptions.join(' · '),'calc-result-label'));
+ section.append(element('span','UNIFIED / QRH RESULT','p-kicker'),element('h2',context.heading),element('p',descriptions.join(' · '),'calc-result-label'));
  box.append(section);
 }
 function result(data,context,tables){
@@ -110,7 +109,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=123').then(({renderProof})=>{
+  import('./proof.mjs?v=124').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();

@@ -1,4 +1,4 @@
-import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=115';
+import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=124';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
 import {qrhTitle} from './qrh-titles.mjs?v=115';
 import {sourceHash} from './brake-cooling.mjs?v=107';
@@ -185,6 +185,7 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
    const qrh=qrhTitle(spec.name??'',context?.variant);
    const title=(spec.blocked?spec.title:spec.name==='landing'?
     qrhTitle(op,context?.variant)?.heading??spec.title:
+    /^drift_(fuel_only|time_only)$/.test(spec.name)?spec.title:
     qrh?.detail??qrh?.heading??spec.title).replace(/^\d+\. /,'');
    const card=addCard(title,spec.page);
    if(selection){
