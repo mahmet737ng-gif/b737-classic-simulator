@@ -20,7 +20,7 @@
   const owner=win.B737ISNCockpitV1;
   // Keep idle-window overhead negligible: ISN ECU snapshots contain large
   // diagnostics trees and are only required when A/T can run or panel is open.
-  const needEngines=activeMode(mcp)||mcp?.power===true&&mcp.controls?.atArm===true&&!mcp.togaActive&&['N1','RETARD'].includes(mcp.modes?.thrust);
+  const needEngines=mcp?.power===true&&mcp.controls?.atArm===true;
   const propulsion=needEngines?owner?.getPropulsionSnapshot?.():null;
   const chain=needEngines&&!propulsion?owner?.getStartState?.():null;
   const ecu=needEngines&&!propulsion?owner?.getECUState?.():null;
@@ -37,7 +37,7 @@
   // The external producer remains responsible for moving IAS in that case.
   const network=win.B737UnifiedAvionicsNetworkV1;
   const adc=!flight&&activeMode(mcp)?network?.getSignal?.('airdata.adc1'):null;
-  const airGround=!flight&&activeMode(mcp)?network?.getSignal?.('aircraft.airground'):null;
+  const airGround=!flight&&needEngines?network?.getSignal?.('aircraft.airground'):null;
   const ias=Number.isFinite(flight?.iasKt)?flight.iasKt:
    adc?.quality==='VALID'?(adc.value?.iasKt??adc.value?.casKt):null;
   const airborne=flight?flight.airborne:
@@ -47,11 +47,36 @@
    engines,scenarioActive:status?.active===true,paused:status?.paused===true,
    ecu,owner};
  }
+ let limitLamp;
+ function projectLimitLamp(active,force=false){
+  if(typeof win.B737CockpitLights?.setInputs!=='function')return;
+  if(force||active!==limitLamp){
+   win.B737CockpitLights.setInputs({atLimitDegradedN1:active});
+   limitLamp=active;
+  }
+ }
+ win.addEventListener('b737:cockpit-lights-ready',()=>projectLimitLamp(state.n1Limit?.degraded===true,true));
+ function evaluateLimits(src){
+  const m=src.mcp,running=Object.values(src.engines).some(e=>e.running===true);
+  if(m?.power!==true||m.controls?.atArm!==true||!running)return {available:false,degraded:false,engines:{}};
+  const toga=win.B737UnifiedTOGACh4V1?.getState?.();
+  const phase=m.togaActive?(toga?.phase==='GA'?'GA':toga?.n1SelectedAfterArm?'CLB':'TO'):
+   activeMode(m)||m.modes?.thrust==='N1'?'CLB':undefined;
+  const packet=win.B737PerformanceEngineV07?.coupledLimits?.(phase);
+  const fallbackPhase=phase??(src.flight.airborne===false||['TO','R-TO'].includes(packet?.mode)?'TO':packet?.mode==='G/A'?'GA':'CLB');
+  const engines={};
+  for(const [id,e] of Object.entries(src.engines)){
+   if(!e.running&&!(Number.isFinite(e.n1Percent)&&e.n1Percent>=0&&e.n1Percent<18))continue;
+   engines[id]=Servo.resolveN1Limit(win,phase,id,{packet,fallbackPhase,measuredN1:e.n1Percent});
+  }
+  return {available:true,phase:packet?.mode??fallbackPhase,degraded:Object.values(engines).some(e=>e.degraded),engines};
+ }
  function notify(){
+  projectLimitLamp(state.n1Limit?.degraded===true);
   win.dispatchEvent(new CustomEvent('b737:autothrottle-speed-state',{detail:clone(state)}));
  }
  // N1 and RETARD share the same engine owner but never the speed servo.
- function levelChange(src,dt){
+ function levelChange(src,dt,n1Limit){
   const m=src.mcp,phase=m?.modes?.thrust==='RETARD'?'DESCENT':'CLIMB';
   if(m?.power!==true||m.controls?.atArm!==true||m.togaActive||m.earlyTakeoffThrustInhibit||m.dualApproach?.retard||
     !['N1','RETARD'].includes(m.modes?.thrust)||src.paused||manualOverride)return;
@@ -59,7 +84,7 @@
   const commands=[];
   for(const [engine,e] of Object.entries(src.engines)){
    if(!e.running)continue;
-   const limit=Servo.resolveN1Limit(win,'CLB',engine);
+   const limit=n1Limit.engines[engine]??Servo.resolveN1Limit(win,'CLB',engine,{measuredN1:e.n1Percent});
    const value=phase==='DESCENT'?0:Servo.n1Feedback(e,limit.pct,dt);
    if(value===null)continue;
    const result=src.owner?.levelChangeThrottleCommand?.({engine,value,phase,controller:'B737_LVLCHG_CH4_TRAINING'});
@@ -77,8 +102,10 @@
   const src=getSources();
   if(now>=overrideUntil)manualOverride=false;
   if(!activeMode(src.mcp)||manualOverride||src.paused)lastCommands={};
+  let n1Limit={available:false,degraded:false,engines:{}};
   try{
-   const limits=Object.keys(src.engines).filter(id=>src.engines[id].running).map(id=>Servo.resolveN1Limit(win,'CLB',id).pct);
+   n1Limit=evaluateLimits(src);
+   const limits=Object.keys(src.engines).filter(id=>src.engines[id].running&&n1Limit.engines[id]).map(id=>n1Limit.engines[id].pct);
    state=Servo.step(state,{dtSec:dt,mcp:src.mcp,flight:src.flight,
     engines:src.engines,paused:src.paused,inhibited:manualOverride,
     n1LimitPct:limits.length?Math.min(...limits):undefined});
@@ -100,12 +127,13 @@
      doc.dispatchEvent(new CustomEvent('b737:throttle-state',{detail:{
       engine:number,percent:command.throttle*100,source:'A/T SPEED',visualOnly:true}}));
     }
-   }else levelChange(src,dt);
+   }else levelChange(src,dt,n1Limit);
   }catch(error){
    const message=String(error?.message||error);
    if(errors.at(-1)!==message){errors.push(message);if(errors.length>12)errors.shift();}
    state={...state,active:false,reason:'A/T_COMMAND_ERROR: '+message,commands:[]};
   }
+  state.n1Limit=n1Limit;
   notify();
  }
  function manualIntervention(event){

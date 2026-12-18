@@ -63,7 +63,7 @@ test('A/T SPEED handles Mach and N1 ceiling; no speed servo while LVL CHG or TOG
 });
 test('N1 automatic reference ignores MANUAL bug; no certified chart means labeled estimate',()=>{
  const mock={B737ManualN1LiveV1:{getState:()=>({1:{targetPct:55,automaticPct:88,automaticSource:'FMC',pulled:true}})}};
- assert.deepEqual(Servo.resolveN1Limit(mock,'CLB','engine1'),{pct:88,source:'FMC'});
+ assert.deepEqual(Servo.resolveN1Limit(mock,'CLB','engine1'),{pct:88,source:'FMC',degraded:false,reason:null});
  assert.equal(Servo.resolveN1Limit({},'TO','engine1').source,'TRAINING_ESTIMATE');
  assert.ok(Servo.n1Feedback({n1Percent:70,throttle:.5},88)>.5);
 });

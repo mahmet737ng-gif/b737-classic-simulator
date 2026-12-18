@@ -255,10 +255,10 @@
       ],
       "provenance": {
         "sourceId": "FCOM-SEPEHRAN-1937",
-        "physicalPdfPage": null,
-        "printedFolio": null,
-        "status": "VISUAL_TEST_ONLY",
-        "condition": "White A/T LIM indication follows the autothrottle computer degraded N1-limit signal; signal source is an external engine/autothrottle input, not inferred from switch position.",
+        "physicalPdfPage": 1068,
+        "printedFolio": "4.10.25",
+        "status": "SOURCE_CONDITION_SENSOR_INPUT",
+        "condition": "White A/T LIM indicates the powered autothrottle owner is calculating a degraded N1 limit. A rejected or uncommitted CDU entry alone does not illuminate it. Engine indications reference: FCOM 7.10.2 (PDF 1173).",
         "placementStatus": "MEASURED_BLANK_ENGINE_SOCKET_PENDING_OWNER_VISUAL_ACCEPTANCE"
       }
     },

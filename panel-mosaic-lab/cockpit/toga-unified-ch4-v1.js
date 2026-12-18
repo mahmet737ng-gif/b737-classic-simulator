@@ -91,7 +91,7 @@
    attempts++;
    try{
     const id='engine'+n,e=engines?.[id];
-    const limit=servo.resolveN1Limit(win,phase,id);
+    const limit=servo.resolveN1Limit(win,phase,id,{measuredN1:e?.n1Percent});
     // Reduced GA starts from a training lever target; once a positive climb
     // is established, regulate towards 1500 fpm below full N1.
     const vs=scenario()?.vsFpm;

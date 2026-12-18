@@ -24,19 +24,25 @@
  function throttleForN1(n1){
   return Math.pow(clamp((n1-IDLE_N1)/(FULL_N1-IDLE_N1),0,1),1/1.12);
  }
- function resolveN1Limit(root,phase,engine){
-  const n=engine==='engine2'?2:1;
-  const packet=root.B737PerformanceEngineV07?.coupledLimits?.(phase);
+ function resolveN1Limit(root,phase,engine,options={}){
+ const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+ const n=engine==='engine2'?2:1;
+ const packet=Object.hasOwn(options,'packet')?options.packet:root.B737PerformanceEngineV07?.coupledLimits?.(phase);
+ const lowN1=finite(options.measuredN1,0,120)&&options.measuredN1<18;
+ if(!lowN1&&packet?.valid===true&&finite(packet.atLimitPct,32,120))
+  return {pct:packet.atLimitPct,source:'PERFORMANCE',degraded:false,reason:null};
+ // An explicit invalid FMC schedule cannot be overwritten by a display bug
+ // calculated for another phase. Old training labs may have no packet API.
+ if(!lowN1&&!packet){
   const rec=root.B737ManualN1LiveV1?.getState?.()?.[n];
-  if(packet?.valid===true&&finite(packet.atLimitPct,32,120))
-   return {pct:packet.atLimitPct,source:'PERFORMANCE'};
   if(rec?.automaticSource==='FMC'&&finite(rec.automaticPct,32,120))
-   return {pct:rec.automaticPct,source:'FMC'};
-  // No chart for this profile: explicitly marked training estimate, never
-  // a manual N1 reference (pulling that knob must NOT change A/T).
-  const fallback=phase==='TO'||phase==='GA'?97:92;
-  return {pct:fallback,source:'TRAINING_ESTIMATE'};
+   return {pct:rec.automaticPct,source:'FMC',degraded:false,reason:null};
  }
+ const mode=phase??options.fallbackPhase;
+ const fallback=mode==='TO'||mode==='GA'?97:92;
+ return {pct:fallback,source:'TRAINING_ESTIMATE',degraded:true,
+  reason:lowN1?'MEASURED_N1_BELOW_18_PERCENT':packet?.reason||'FMC_N1_LIMIT_INVALID'};
+}
  function n1Feedback(engine,limit,dt=.2){
   if(!finite(engine?.n1Percent,0,120)||!finite(engine?.throttle,0,1)||!finite(limit,32,120))return null;
   const err=limit-engine.n1Percent;
