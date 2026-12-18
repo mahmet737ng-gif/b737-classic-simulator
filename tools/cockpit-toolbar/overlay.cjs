@@ -4,9 +4,10 @@ const prefix='panel-mosaic-lab/cockpit/';
 const anchor="<a id=\"performanceCalculatorOpen\" class=\"toolbar-button\" href=\"../calculator/\" target=\"_blank\" rel=\"noopener\">Calculator</a>";
 const flightControls='<div id="cockpitSimControls" aria-label="Flight simulation" role="group">'+
  '<div id="cockpitSimRates" aria-label="Simulation speed" role="group">'+
- [1,2,4].map(rate=>'<button type="button" data-flight-rate="'+rate+'" aria-label="'+rate+' times simulation speed" aria-pressed="'+(rate===1)+'" disabled>'+rate+'×</button>').join('')+
+ [2,4].map(rate=>'<button type="button" data-flight-rate="'+rate+'" aria-label="'+rate+' times simulation speed" aria-pressed="false" disabled>'+rate+'×</button>').join('')+
+ '<span id="cockpitSimNormalRate" role="status" title="Normal simulation speed">1×</span>'+
  '</div><span id="cockpitSimRateRestriction" class="cockpit-sr-only"></span></div>';
-const client='<script src="./cockpit-toolbar-v1.js?v=SIM-TOOLBAR-0002" defer></script>';
+const client='<script src="./cockpit-toolbar-v1.js?v=SIM-TOOLBAR-0003" defer></script>';
 const style=()=>'<style id="cockpitToolbarStyleV1">'+fs.readFileSync(path.resolve(__dirname,'../../'+prefix+'cockpit-toolbar-v1.css'),'utf8')+'</style>';
 function html(source){
  const marker='<header class="unified-minimal-header"><div class="header-settings">';

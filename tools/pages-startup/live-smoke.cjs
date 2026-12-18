@@ -42,6 +42,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   assert.ok(entered,'Published cockpit failed to enter after START ('+mode+')');
   if(mode==='warm')await require('./fmc-browser-qa.cjs').verifyFmcBrowser(page);
   if(mode==='mobile'){
+   await require('./simulation-rate-toolbar-qa.cjs').verifySimulationRateToolbar(page);
    const bar=page.locator('header.unified-minimal-header .header-settings');
    const retired='#procedureTrainerOpen,#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
    await page.waitForFunction(sel=>document.querySelectorAll('#workspaceCockpitActions :is('+sel+')').length===4,retired);

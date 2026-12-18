@@ -7,12 +7,15 @@
   if(!controls||!rates)return;
   const buttons=[...rates.querySelectorAll('button[data-flight-rate]')];
   const restriction=doc.getElementById('cockpitSimRateRestriction');
+  const normalRate=doc.getElementById('cockpitSimNormalRate');
   let observer;
   function refreshRates(){
    const owner=window.B737UnifiedFlightScenarioV1;
    const ready=typeof owner?.setRate==='function'&&typeof owner?.getRate==='function';
    const available=ready&&(typeof owner.canSetRate!=='function'||owner.canSetRate()===true);
    const rate=ready?owner.getRate():1;
+   const normalLabel=rate===1?'1×':'';
+   if(normalRate&&normalRate.textContent!==normalLabel)normalRate.textContent=normalLabel;
    const reason=available?'':ready?'Simulation speed can be changed only in an active solo flight.':'Simulation speed control is unavailable.';
    if(restriction&&restriction.textContent!==reason)restriction.textContent=reason;
    if(reason){
@@ -48,7 +51,8 @@
    if(!button||button.disabled)return;
    const owner=window.B737UnifiedFlightScenarioV1;
    if(typeof owner?.canSetRate==='function'&&owner.canSetRate()!==true){refreshRates();return;}
-   try{owner?.setRate?.(Number(button.dataset.flightRate));}
+   const requested=Number(button.dataset.flightRate);
+   try{owner?.setRate?.(owner.getRate()===requested?1:requested);}
    catch(error){console.warn('Simulation speed was not changed:',error);}
    finally{refreshRates();}
   });
