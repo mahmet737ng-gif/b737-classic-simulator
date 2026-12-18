@@ -10,10 +10,13 @@ const positions={1:0,2:0}, controls=new Map();
 // Owner-approved idle photos are the only forward artwork. Coordinates below
 // track the photographed TO/GA button and the independent reverse lever.
 const PHOTO={
- 1:{scale:.782,gripX:.484,togaX:.717,reverseX:.729,pivotX:.594,angle:-24},
- 2:{scale:.783,gripX:.515,togaX:.282,reverseX:.284,pivotX:.413,angle:24}
+ 1:{scale:.782,gripX:.484,togaX:.717,reverseX:.729},
+ 2:{scale:.783,gripX:.515,togaX:.282,reverseX:.284}
 };
-const REVERSE_CUT=.318;
+// Rearward hinge movement projects vertically in this overhead image.
+// Keep the original numbered grip flat and preserve all other photo pixels.
+const REVERSE_CUT=.318, REVERSE_CAP=.174, REVERSE_STRETCH=1.69;
+const REVERSE_LIFT=(REVERSE_CUT-REVERSE_CAP)*(REVERSE_STRETCH-1);
 const clamp=n=>Math.max(0,Math.min(100,n));
 const closest=n=>Math.round(n/25);
 let layer,ready=false,mounting=false;
@@ -35,14 +38,14 @@ function paint(engine){
  if(pct>0)c.reverseSelected=false;
  const lifted=c.reverseSelected;
  pose.classList.toggle('throttle-reverse-base',lifted);
- c.raised.hidden=!lifted;
- if(lifted)box(c.raised,left,top,width,height);
- // Place the hit target on the actual handle in either visible pose.
- const ox=width*info.pivotX,oy=height*REVERSE_CUT;
- const dx=width*info.reverseX-ox,dy=height*.10-oy;
- const radians=(lifted?info.angle:0)*Math.PI/180;
- const handleX=left+ox+dx*Math.cos(radians)-dy*Math.sin(radians);
- const handleY=top+oy+dx*Math.sin(radians)+dy*Math.cos(radians);
+ c.raised.hidden=c.stem.hidden=!lifted;
+ if(lifted){
+  box(c.raised,left,top,width,height);
+  box(c.stem,left,top,width,height);
+ }
+ // The active target follows the numbered grip; its horizontal line stays fixed.
+ const handleX=left+width*info.reverseX;
+ const handleY=top+height*(.10-(lifted?REVERSE_LIFT:0));
  box(c.reverse,handleX-30,handleY-21,60,42);
  c.reverse.setAttribute('aria-pressed',String(lifted));
  c.reverse.disabled=pct>0;
@@ -63,11 +66,13 @@ function apply(engine,value,source){
 }
 function addControls(engine,pose){
  const hit=doc.createElement('div'),toga=doc.createElement('button'),reverse=doc.createElement('button');
- const raised=pose.cloneNode(false),{pivotX,angle}=PHOTO[engine];
+ const raised=pose.cloneNode(false),stem=pose.cloneNode(false);
  raised.className='throttle-reverse-piece';
- raised.style.transformOrigin=pivotX*100+'% '+REVERSE_CUT*100+'%';
- raised.style.transform='rotate('+angle+'deg)';
- raised.hidden=true;
+ raised.style.transform='translateY('+(-REVERSE_LIFT*100)+'%)';
+ stem.className='throttle-reverse-stem';
+ stem.style.transformOrigin='center '+REVERSE_CUT*100+'%';
+ stem.style.transform='scaleY('+REVERSE_STRETCH+')';
+ raised.hidden=stem.hidden=true;
  reverse.type='button';reverse.className='throttle-reverse-push';reverse.dataset.engine=String(engine);
  reverse.setAttribute('aria-label','Reverse lever '+engine+' (visual only)');
  reverse.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -104,7 +109,7 @@ function addControls(engine,pose){
   e.preventDefault();e.stopPropagation();
   win.dispatchEvent(new CustomEvent('b737:toga-request',{detail:{source:'THROTTLE_'+engine,engine}}));
  });
- layer.append(pose,raised,hit,toga,reverse);controls.set(engine,{pose,raised,hit,toga,reverse,reverseSelected:false});
+ layer.append(pose,stem,raised,hit,toga,reverse);controls.set(engine,{pose,raised,stem,hit,toga,reverse,reverseSelected:false});
 }
 function buildSelectors(){
  const bar=doc.querySelector('.toolbar .tools:last-child')||doc.querySelector('.toolbar');

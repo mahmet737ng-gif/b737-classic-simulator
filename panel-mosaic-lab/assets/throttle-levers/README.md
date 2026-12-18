@@ -7,7 +7,7 @@ targets retain their existing behavior.
 
 At idle the independent reverse lever buttons lift or stow only their own
 handle. The raised pose is made from the same photo, with the grip and its
-upper stem rotated at the hinge. This is a visual control, not a change to
+upper stem projected straight upward in the panel view, keeping the numbered grip level. This is a visual control, not a change to
 propulsion, reverser indications, or performance. Forward movement stows the
 handle.
 

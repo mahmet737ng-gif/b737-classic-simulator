@@ -29,11 +29,18 @@ test('same idle photos and continuous thrust; independent reverse visuals and TO
  const parts=cls=>layer.children.filter(e=>e.className===cls);
  const pose=parts('throttle-state-sprite'),rev=parts('throttle-reverse-push'),raised=parts('throttle-reverse-piece');
  assert.equal(pose.length,2);
- assert.ok(raised.every(x=>x.hidden));
+ const stems=parts('throttle-reverse-stem');
+ assert.equal(stems.length,2);
+ assert.ok([...raised,...stems].every(x=>x.hidden));
+ const initialX=rev[0].style.left,initialY=parseFloat(rev[0].style.top);
+ assert.ok(raised.every(x=>/^translateY\(-/.test(x.style.transform)));
+ assert.ok(stems.every(x=>x.style.transform==='scaleY(1.69)'));
  const seen=[],toga=[];
  doc.addEventListener('b737:throttle-position',e=>seen.push(e.detail));
  win.addEventListener('b737:toga-request',e=>toga.push(e.detail));
  rev[0].click();assert.equal(raised[0].hidden,false);assert.equal(raised[1].hidden,true);
+ assert.equal(stems[0].hidden,false);assert.equal(stems[1].hidden,true);
+ assert.equal(rev[0].style.left,initialX);assert.ok(parseFloat(rev[0].style.top)<initialY);
  rev[1].click();assert.equal(raised[1].hidden,false);
  rev[1].click();assert.equal(raised[1].hidden,true);assert.equal(raised[0].hidden,false);
  assert.equal(seen.length,0);
@@ -44,7 +51,7 @@ test('same idle photos and continuous thrust; independent reverse visuals and TO
   assert.notEqual(pose[0].style.top,start);
   assert.equal(pose[0].src,'../assets/throttle-levers/engine-1-idle.png');
   assert.equal(pose[1].src,'../assets/throttle-levers/engine-2-idle.png');
-  assert.equal(raised[0].hidden,true);
+  assert.equal(raised[0].hidden,true);assert.equal(stems[0].hidden,true);
   rev[0].click();assert.equal(raised[0].hidden,true);
  }
  assert.deepEqual(seen.map(x=>x.percent),[10.5,25,50,73.2,100]);
