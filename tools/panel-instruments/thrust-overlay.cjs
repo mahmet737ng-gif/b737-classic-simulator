@@ -28,7 +28,7 @@ function lampWindow(s){return once(s,"'main-at-lim':[430,192,174,74]","'main-at-
 function install(bytes,root){
  bytes.set(bundle,Buffer.from(display(bytes.get(bundle).toString())));
  bytes.set(lamp,Buffer.from(lampWindow(bytes.get(lamp).toString())));
- const extra=fs.readFileSync(path.join(root,prefix+'thrust-mode-face-v2.css'),'utf8');
+ const extra=['thrust-mode-face-v2.css','tat-flight-display-v2.css'].map(name=>fs.readFileSync(path.join(root,prefix+name),'utf8')).join('\n');
  bytes.set(css,Buffer.from(bytes.get(css).toString()+'\n'+extra));
 }
 module.exports={install,display,lampWindow};

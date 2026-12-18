@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const m=require('../../engine/ch11/irs-pos-init-policy-v1.js');
+const p={lat:36.235,lon:59.645},entry={initialized:true,entrySource:'FMC',enteredPosition:p};
+const u={powered:true,mode:'ALIGN',phase:'ALIGNING',positionValid:false};
+assert.deepEqual(m.alignmentReference({...u,phase:'SELFTEST'},entry),p);
+assert.deepEqual(m.alignmentReference(u,entry),p);
+assert.equal(m.navPosition(u),null);
+assert.deepEqual(m.alignmentReference({...u,phase:'ALIGN_READY'},{...entry,entrySource:'ISDU'}),p);
+for(const v of [{...u,alignStatusCode:3},{...u,phase:'BLOCKED_MOVEMENT'},{...u,powered:false},{...u,mode:'ATT'}])assert.equal(m.alignmentReference(v,entry),null);
+for(const r of [{...entry,entrySource:'INSTRUCTOR'},{...entry,initialized:false},{...entry,enteredPosition:{lat:91,lon:59}}])assert.equal(m.alignmentReference(u,r),null);
+const nav={...u,mode:'NAV',phase:'NAV_READY',positionValid:true,position:{lat:35,lon:50}};
+assert.equal(m.alignmentReference(nav,entry),null);assert.deepEqual(m.navPosition(nav),nav.position);
+console.log('PASS entered reference during ALIGN only; no impact on qualified NAV');

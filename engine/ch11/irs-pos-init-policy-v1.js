@@ -7,6 +7,11 @@
  const initializing=u=>u?.powered===true&&['ALIGN','NAV'].includes(u.mode)&&alignmentPhases.has(u.phase);
  const navPosition=u=>u?.powered===true&&u.mode==='NAV'&&u.phase==='NAV_READY'&&u.positionValid===true&&validPosition(u.position)?u.position:null;
  const crewEntry=u=>u?.initialized===true&&['FMC','ISDU'].includes(u.entrySource)&&validPosition(u.enteredPosition)?u.enteredPosition:null;
+ // A crew-entered initial coordinate is useful to cross-check on POS REF.
+ // Expose it as ENTRY, not as an IRU navigation solution or a ground speed.
+ const displayEntryPhases=new Set(['SELFTEST','ALIGNING','ALIGN_READY','WAIT_POSITION','HIGH_LAT_READY','FAST_REALIGN']);
+ const alignmentReference=(u,r)=>initializing(u)&&displayEntryPhases.has(u.phase)&&
+  u.positionValid!==true&&u.faultLamp!==true&&u.alignStatusCode==null?crewEntry(r):null;
  const same=(a,b)=>a&&b&&Math.abs(a.lat-b.lat)<1e-7&&Math.abs(a.lon-b.lon)<1e-7;
  function evidence(snapshot,raw){
   const sides=['L','R'].map(id=>({u:snapshot?.units?.[id],r:raw?.units?.[id]}));
@@ -17,5 +22,5 @@
   const required=pending.length>0&&(!reference||values.some(p=>!same(reference,p)));
   return {required,reference:required?null:reference};
  }
- return Object.freeze({validPosition,initializing,navPosition,crewEntry,evidence});
+ return Object.freeze({validPosition,initializing,navPosition,crewEntry,alignmentReference,evidence});
 });

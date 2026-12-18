@@ -39,7 +39,7 @@ assert.ok(tmd.includes('const visible=!!host&&!dark;'),'Thrust mode should follo
 const tat=file('panel-mosaic-lab/cockpit/tat-flight-display-v2.js');
 assert.ok(tat.includes("CONVENTIONAL:'#fo-owner-panel-v1'"),'Non-EIS TAT must mount in the F/O photo window');
 assert.ok(tat.includes("getSignal?.('environment.tat')"),'Both TAT faces use the same qualified data');
-const tatCss=file('panel-mosaic-lab/cockpit/tat-flight-display-v2.css');
+const tatCss=file('panel-mosaic-lab/cockpit/thrust-mode-annunciator-v1.css');
 assert.ok(tatCss.includes('#fo-owner-panel-v1 .unified-tat-v2'),'Non-EIS TAT must be photo-registered');
 const modeBundle=file('panel-mosaic-lab/cockpit/unified-css-safe-03-v1.css');
 assert.match(modeBundle,/\/\* BEGIN engine-indication-mode-v1\.css [a-f0-9]{40} \*\//,

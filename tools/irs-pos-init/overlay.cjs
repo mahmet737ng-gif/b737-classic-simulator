@@ -6,6 +6,24 @@ const renderer='cdu-standalone-v6/app.js',stage='panel-mosaic-lab/cockpit/cdu-st
 const bridge='panel-mosaic-lab/cockpit/flight-phase-position-bridge-v1.js',bundle='engine/afds/desktop-bundle-041e2850eaa0172a.js';
 const mount='<script src="../engine/ch11/irs-pos-init-policy-v1.js?v=IRS-POS-ENTRY-01"></script>';
 function once(s,a,b){if(s.split(a).length!==2)throw Error('IRS CDU marker '+a);return s.replace(a,()=>b);}
+function posRefOverlay(s){
+ const old=`  const L=snapshot.units.L,R=snapshot.units.R;
+  const position=u=>irsPolicy?.navPosition(u)?fmt(irsPolicy.navPosition(u)).join(' '):'-----';
+  const speed=u=>irsPolicy?.navPosition(u)&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';`;
+ const next=`  const raw=trainer.getCoreState?.();
+  function drawIrs(side,idx){
+   const u=snapshot.units?.[side];
+   const nav=irsPolicy?.navPosition(u);
+   const entered=nav?null:irsPolicy?.alignmentReference(u,raw?.units?.[side]);
+   const valid=nav||entered;
+   const gs=nav&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':entered?'':'-----';
+   paint(idx,'IRS '+side+(entered?' ENTRY':''),entered?'':'GS');
+   paint(idx+1,valid?fmt(valid).join(' '):'-----',gs);
+  }`;
+ s=once(s,old,next);
+ return once(s,`  paint(2,'IRS L','GS');paint(3,position(L),speed(L));
+  paint(4,'IRS R','GS');paint(5,position(R),speed(R));`,"  drawIrs('L',2);drawIrs('R',4);");
+}
 function adapterOverlay(s,canonical){
  const shared=canonical.match(/const irsPolicy=window\.B737IrsPosInitPolicyV1;\nfunction syncEnteredPosition\(\)\{[\s\S]*?\n\}/)?.[0];
  if(!shared)throw Error('Missing canonical IRS initialization projection');
@@ -26,7 +44,7 @@ function adapterOverlay(s,canonical){
    "accepted=(result.sides||[]).filter(s=>raw?.units?.[s]?.entrySource==='FMC'&&matches(irsPolicy?.crewEntry(raw.units[s])));");
  s=once(s,"accepted=['L','R'].filter(s=>snap?.units?.[s]?.powered===true&&snap.units[s].mode==='NAV'&&snap.units[s].positionValid===true&&matches(raw?.units?.[s]?.enteredPosition));",
    "accepted=['L','R'].filter(s=>irsPolicy?.navPosition(snap?.units?.[s])&&matches(irsPolicy.crewEntry(raw?.units?.[s])));");
- return s;
+ return posRefOverlay(s);
 }
 function renderOverlay(s){
  return once(s,"valueR=state.irsPositionDisplay||state.active.IRS_POS||preflight.irsPositionPrompt(sources)||(state.fmcOnGroundVerified!==false?'□□□□':'');",
@@ -53,4 +71,4 @@ function install({bytes,root}){
  bytes.set(bundle,Buffer.from(referenceOverlay(String(bytes.get(bundle)),reference)));
  if(bytes.has(bridge))bytes.set(bridge,Buffer.from(reference));
 }
-module.exports={install,adapterOverlay,renderOverlay,mountOverlay,referenceOverlay};
+module.exports={install,adapterOverlay,posRefOverlay,renderOverlay,mountOverlay,referenceOverlay};

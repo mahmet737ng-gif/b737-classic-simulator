@@ -62,14 +62,20 @@ function patchPositionPages(){
   if(l)l.textContent=left;if(r)r.textContent=right;
  };
  if(state.page==='POS_REF'&&pairs.length>=12){
-  const L=snapshot.units.L,R=snapshot.units.R;
-  const position=u=>irsPolicy?.navPosition(u)?fmt(irsPolicy.navPosition(u)).join(' '):'-----';
-  const speed=u=>irsPolicy?.navPosition(u)&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':'-----';
+  const raw=trainer.getCoreState?.();
+  function drawIrs(side,idx){
+   const u=snapshot.units?.[side];
+   const nav=irsPolicy?.navPosition(u);
+   const entered=nav?null:irsPolicy?.alignmentReference(u,raw?.units?.[side]);
+   const valid=nav||entered;
+   const gs=nav&&Number.isFinite(u.gsKt)?u.gsKt.toFixed(1)+'KT':entered?'':'-----';
+   paint(idx,'IRS '+side+(entered?' ENTRY':''),entered?'':'GS');
+   paint(idx+1,valid?fmt(valid).join(' '):'-----',gs);
+  }
   const p=state.fmcPageInputs?.position;
   const fmc=p?.quality==='VALID'&&irsPolicy?.validPosition({lat:p.latitudeDeg,lon:p.longitudeDeg})?fmt({lat:p.latitudeDeg,lon:p.longitudeDeg}).join(' '):'-----';
   paint(0,'FMC POS','GS');paint(1,fmc,'-----');
-  paint(2,'IRS L','GS');paint(3,position(L),speed(L));
-  paint(4,'IRS R','GS');paint(5,position(R),speed(R));
+  drawIrs('L',2);drawIrs('R',4);
   paint(6,'GPS L','');paint(7,'-----','');
   paint(8,'GPS R','');paint(9,'-----','');
   paint(10,'RADIO','');paint(11,'-----','');

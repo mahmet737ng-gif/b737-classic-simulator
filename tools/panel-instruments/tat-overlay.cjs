@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const prefix='panel-mosaic-lab/cockpit/';
 const entry=prefix+'index.html';
-const js=prefix+'tat-flight-display-v2.js',css=prefix+'tat-flight-display-v2.css';
+const js=prefix+'tat-flight-display-v2.js';
 function exciseOldTat(s){
  // On Pages the pinned mixed bundle owns the visible TMD and the legacy TAT.
  // Change only that module; never suppress the actual TMD/AT-LIM updates.
@@ -31,7 +31,7 @@ function exciseStandaloneTat(s){
 }
 function inject(html){
  if(!html.includes('</head>')||html.includes('tat-flight-display-v2.js'))throw Error('Unexpected cockpit entry');
- return html.replace('</head>',`<link rel="stylesheet" href="./tat-flight-display-v2.css?v=1"><script src="./tat-flight-display-v2.js?v=1" defer></script></head>`);
+ return html.replace('</head>',`<script src="./tat-flight-display-v2.js?v=1" defer></script></head>`);
 }
 function install(bytes,root){
  const bundle=prefix+'desktop-bundle-b64986c0c0babb42.js';
@@ -39,6 +39,6 @@ function install(bytes,root){
  if(!old)throw Error('Missing pinned TAT bundle');
  bytes.set(bundle,Buffer.from(exciseOldTat(old)));
  bytes.set(entry,Buffer.from(inject(bytes.get(entry).toString())));
- for(const name of [js,css])bytes.set(name,fs.readFileSync(path.join(root,name)));
+ bytes.set(js,fs.readFileSync(path.join(root,js)));
 }
 module.exports={install,inject,exciseOldTat,exciseStandaloneTat};
