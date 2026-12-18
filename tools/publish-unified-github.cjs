@@ -254,6 +254,7 @@ function publish(){
   require('./panel-instruments/tat-overlay.cjs').install(bytes,ROOT);
   require('./panel-instruments/thrust-overlay.cjs').install(bytes,ROOT);
   require('./non-eis-thrust/overlay.cjs').install(bytes);
+  require('./non-eis-fuel/overlay.cjs').install(bytes);
   require('./panel-instruments/gear-overlay.cjs').install(bytes,ROOT);
   require('./flap-dial/overlay.cjs').install(bytes,ROOT);
   require('./missed-approach/overlay.cjs').install(bytes);
