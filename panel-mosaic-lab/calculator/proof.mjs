@@ -113,8 +113,8 @@ export function renderProof(root,data,ctx,onReady){
     const displayed=Object.fromEntries(Object.entries(data).filter(([k,v])=>(k.endsWith('_min')||k==='bti')&&typeof v==='number'));
     const blocked=!['PRINTED_CELL','TRAINING_INTERPOLATION'].includes(data.status);
     const appendix=z?chips({category:data.category??inputs.category,no_special_procedure_max:z.no_special_energy_max,caution_range:z.caution_energy?.map(f).join(' → '),fuse_plug_melt_min:z.fuse_energy_min,pdf_page:z.pdf_page,printed_folio:z.printed_folio}):null;
-    step('Read the cooling table',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',statusText[data.status]??data.status,'p-note'));
-    if(blocked&&!data.zone_actions)post.push({title:'Cooling time not calculated',lines:[statusText[data.status]??data.status]});
+    step('Read the cooling table',appendix,data.cooling_trace&&showLookup(data.cooling_trace,{blocked}),el('p',data.cooling_explanation??statusText[data.status]??data.status,'p-note'));
+    if(blocked&&!data.zone_actions)post.push({title:'Cooling time not calculated',lines:[data.cooling_explanation??statusText[data.status]??data.status]});
     headline=Object.keys(displayed).length?{...displayed,status:statusText[data.status]??data.status}:{status:statusText[data.status]??data.status};
    }else{
     post.push({title:'Add taxi and residual energy',lines:[

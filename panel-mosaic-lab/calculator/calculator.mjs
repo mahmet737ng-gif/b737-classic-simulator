@@ -2,14 +2,14 @@ import {createPerformance094} from './pi_v094.mjs?v=109';
 import {createPerformance} from './performance.mjs?v=102';
 import {createYellowAudit} from './pi_yellow_audit.mjs?v=102';
 import {pmcWeight,pmcObstacle,pmcSpeed} from './pmc_review088.mjs?v=103';
-import {extendCooling,readCoolingBTI} from './brake-cooling.mjs?v=107';
-import {calculateBrakeChain,brakeEventOptions,brakeReverseOptions} from './brake-chain.mjs?v=107';
+import {extendCooling,readCoolingBTI} from './brake-cooling.mjs?v=110';
+import {calculateBrakeChain,brakeEventOptions,brakeReverseOptions} from './brake-chain.mjs?v=110';
 import {maneuverLookup} from './maneuver.mjs?v=103';
 import {routeFuel} from './route-fuel.mjs?v=103';
 import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
-import {renderProof} from './proof.mjs?v=109';
+import {renderProof} from './proof.mjs?v=110';
 const $=id=>document.getElementById(id);
 const read=async n=>{let response=await fetch('./'+n+'.json.gz?v='+(['performance','oei-cruise103'].includes(n)?109:102));if(!response.ok)throw Error('Data download failed: '+n);let buf=await response.arrayBuffer();if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return JSON.parse(new TextDecoder().decode(buf))};
 const titles={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',speed_source:'Brake-on speed input',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',cooling_method:'Cooling readout',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
@@ -26,7 +26,32 @@ function result(data,context){const box=$('output');box.replaceChildren();const 
  if(data.decision_basis==='SIMULATOR_CAUTION_AT_BTI_BOUNDARY')box.append(element('p','Training convention: BTI 6.3 is treated as Caution at the printed overlap.','p-note'));
  const list=element('ul');for(const line of lines)list.append(element('li',line));
  box.append(element('h3','QRH actions · '+printed_folio+' (PDF '+pdf_page+')'),list);
- }else if(key)box.append(element('div',Number(flat[key].toFixed(3)).toLocaleString('en-US')+' '+pretty(key),'result'));const link=element('button','View calculation path','proof-link');link.type='button';link.id='view-calculation-path';link.setAttribute('aria-controls','proof');link.setAttribute('aria-expanded','false');box.append(link);const keys=['distance_ft','distance_m','reference_million_ft_lb','adjusted_million_ft_lb','taxi_million_ft_lb','residual_million_ft_lb','inflight_gear_down_min','matching_energy_column','n1_pct','base_n1_pct','oat_c','tat_c','fuel_kg','reference_fuel_kg','time_min','delta_fuel_kg','total_million_ft_lb','reference_million_ft_lb','min_c','max_c','vref','kias','reference_million_ft_lb','bti','ground_min','inflight_gear_down_min','withheld_fields','selection','published_distance_basis','status','pages','pdf_page','quality','interpolated','source_reread','limits_checked'];for(const k of [...new Set([...Object.keys(data.values||{}),...keys])]){let v=k==='status'&&data.zone_actions?data.zone_actions.label:k==='status'&&data.status==='OUTSIDE_PUBLISHED_QRH_RANGE'?'Outside published QRH range':flat[k];if(v===undefined)continue;let row=element('div',undefined,'kv');row.append(element('span',pretty(k)),element('b',typeof v==='number'?String(+v.toFixed(4)):Array.isArray(v)?v.join(', '):String(v)));box.append(row)}for(const [k,v] of Object.entries(data.terms_ft||(typeof data.delta_kg==='object'&&data.delta_kg)||data.delta_kt||{})){const row=element('div',undefined,'kv');row.append(element('span',pretty(k)),element('b',String(+v.toFixed(3))));box.append(row)}if(data.withheld_fields?.length)box.append(element('p','Unconfirmed fields: '+data.withheld_fields.map(pretty).join(', ')+'; other values are exact printed cells.','error'));
+ }else if(data.cooling_explanation){
+  const heading=data.status==='NO_SPECIAL_PROCEDURE_TABLE'?'No special procedure required':
+   data.status==='COOLING_SOURCE_NOT_AVAILABLE'?'Cooling source unavailable':
+   data.cooling_columns?'Between published columns':'No printed cooling time';
+  box.append(element('div',heading,'result'),element('p',data.cooling_explanation,'p-note'));
+ }else if(key)box.append(element('div',Number(flat[key].toFixed(3)).toLocaleString('en-US')+' '+pretty(key),'result'));
+ if(data.status==='TRAINING_INTERPOLATION')box.append(element('p','Simulator training estimate only. The QRH does not print this result.','p-note'));
+ if(data.cooling_columns){
+  const axis=context.operation==='coolBti'?'BTI':'M ft·lb per brake';
+  box.append(element('h3','Adjacent published columns'));
+  for(const column of data.cooling_columns){
+   const row=element('div',undefined,'kv');row.append(element('span',column.input+' '+axis),
+    element('b',column.ground_min+' min ground · '+column.inflight_gear_down_min+' min in-flight, gear down'));
+   box.append(row);
+  }
+  if(data.cooling_training_available&&context.operation==='brake'){
+   const optIn=element('button','Calculate training estimate','proof-link');optIn.type='button';
+   optIn.id='calculate-training-cooling';
+   optIn.onclick=()=>{
+    const field=$('form').elements.namedItem('cooling_method');
+    if(field){field.value='training';$('form').requestSubmit();}
+   };
+   box.append(optIn);
+  }
+ }
+ const link=element('button','View calculation path','proof-link');link.type='button';link.id='view-calculation-path';link.setAttribute('aria-controls','proof');link.setAttribute('aria-expanded','false');box.append(link);const keys=['distance_ft','distance_m','reference_million_ft_lb','adjusted_million_ft_lb','taxi_million_ft_lb','residual_million_ft_lb','inflight_gear_down_min','matching_energy_column','n1_pct','base_n1_pct','oat_c','tat_c','fuel_kg','reference_fuel_kg','time_min','delta_fuel_kg','total_million_ft_lb','reference_million_ft_lb','min_c','max_c','vref','kias','reference_million_ft_lb','bti','ground_min','inflight_gear_down_min','withheld_fields','selection','published_distance_basis','status','pages','pdf_page','quality','interpolated','source_reread','limits_checked'];for(const k of [...new Set([...Object.keys(data.values||{}),...keys])]){let v=k==='status'&&data.zone_actions?data.zone_actions.label:k==='status'&&data.status==='OUTSIDE_PUBLISHED_QRH_RANGE'?'Outside published QRH range':flat[k];if(v===undefined)continue;let row=element('div',undefined,'kv');row.append(element('span',pretty(k)),element('b',typeof v==='number'?String(+v.toFixed(4)):Array.isArray(v)?v.join(', '):String(v)));box.append(row)}for(const [k,v] of Object.entries(data.terms_ft||(typeof data.delta_kg==='object'&&data.delta_kg)||data.delta_kt||{})){const row=element('div',undefined,'kv');row.append(element('span',pretty(k)),element('b',String(+v.toFixed(3))));box.append(row)}if(data.withheld_fields?.length)box.append(element('p','Unconfirmed fields: '+data.withheld_fields.map(pretty).join(', ')+'; other values are exact printed cells.','error'));
  if(data.status==='OUTSIDE_PUBLISHED_QRH_RANGE')box.append(element('div','Outside published QRH range','result'),element('p',data.source_stops[0].text,'p-note'));
  if(data.quality?.includes('owner_confirmed_source_correction_109'))box.append(element('p','Holding IAS: 241 KIAS is an owner-confirmed simulator correction to the incomplete scan (PDF 629).','p-note'));
  if(data.status==='NO_VERIFIED_REFERENCE_ENERGY')box.append(element('p','No verified reference energy at these inputs. Open the calculation path to see where it stopped.','error'));
@@ -104,7 +129,7 @@ function render(op){$('proof').hidden=true;$('proof').replaceChildren();active=o
     setEvents(values.event??'rto');
     reverse.onchange=()=>{setEvents(events.value);invalidate()};
     add('taxi_miles',null,0);add('residual_million_ft_lb',null,0);
-    add('cooling_method',[['printed','Printed cells only'],['training','Training interpolation · Category A']],'printed');
+    add('cooling_method',[['printed','Published columns only'],['training','Training estimate · between numeric columns']],'printed');
     $('note').textContent=v==='ground'?'QRH ground-speed entry: table altitude sea level, temperature +15°C, wind ignored.':v==='indicated'?'Headwind positive; tailwind negative. The QRH wind correction is applied.':'Enter a speed already corrected according to the chart.';
    }else{
     add('start_kg');
@@ -114,7 +139,7 @@ function render(op){$('proof').hidden=true;$('proof').replaceChildren();active=o
   }
   sel.onchange=()=>{rebuild();invalidate()};rebuild();return;
  }
- for(const [i,k] of (op.axes||[]).entries()){if(k==='anti_ice')field(k,[['off','Off'],['engine','Engine'],['engine_wing','Engine and wing']],'off');else if(k==='apu_allowance')field(k,[[true,'Include the published allowance'],[false,'Engine fuel only']],true);else if(k==='reverse')field(k,['two','none']);else if(k==='event')field(k,['rto','manual','max_auto','ab3','ab2','ab1']);else if(k==='cooling_method')field(k,[['printed','Printed cells only'],['training','Training interpolation · Category A']],'printed');else if(k==='rsep')field(k,[[true,'Installed'],[false,'Not installed']],true);else if(k==='flaps'&&op.id==='maneuver')field(k,[[0,'UP'],...[1,5,10,15,25,30,40].map(n=>[n,'Flaps '+n])],0);else if(k==='flaps')field(k,v.startsWith('737-300')?[1,5,15]:[5,15],5);else if(op.table){const vals=[...new Set(op.table.records.map(r=>r[i]))].filter(Number.isFinite).sort((a,b)=>a-b);field(k,op.table.exact_axes?.includes(k)?vals:null,vals[0]);}else field(k,null);}
+ for(const [i,k] of (op.axes||[]).entries()){if(k==='anti_ice')field(k,[['off','Off'],['engine','Engine'],['engine_wing','Engine and wing']],'off');else if(k==='apu_allowance')field(k,[[true,'Include the published allowance'],[false,'Engine fuel only']],true);else if(k==='reverse')field(k,['two','none']);else if(k==='event')field(k,['rto','manual','max_auto','ab3','ab2','ab1']);else if(k==='cooling_method')field(k,[['printed','Published columns only'],['training','Training estimate · between numeric columns']],'printed');else if(k==='rsep')field(k,[[true,'Installed'],[false,'Not installed']],true);else if(k==='flaps'&&op.id==='maneuver')field(k,[[0,'UP'],...[1,5,10,15,25,30,40].map(n=>[n,'Flaps '+n])],0);else if(k==='flaps')field(k,v.startsWith('737-300')?[1,5,15]:[5,15],5);else if(op.table){const vals=[...new Set(op.table.records.map(r=>r[i]))].filter(Number.isFinite).sort((a,b)=>a-b);field(k,op.table.exact_axes?.includes(k)?vals:null,vals[0]);}else field(k,null);}
  if(op.table)$('note').textContent='Printed table lookup · unsupported ranges and withheld cells return no result.';
  }
  function invalidate(){

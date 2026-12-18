@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {calculateBrakeChain,brakeEventOptions} from '../brake-chain.mjs';
-import {extendCooling,readCoolingBTI,sourceHash} from '../brake-cooling.mjs';
+import {extendCooling,readCoolingBTI,readCooling,sourceHash} from '../brake-cooling.mjs';
 import {createYellowAudit} from '../pi_yellow_audit.mjs';
 import {createPerformance} from '../performance.mjs';
 import {chartSpecs,selectPlate} from '../chart-map.mjs';
@@ -90,4 +90,28 @@ test('20K BTI and adjusted-energy zones display the corresponding QRH actions, n
  assert.equal(chartSpecs(cautionEnergy).find(s=>s.name==='brake_cooling_a').marks.length,1);
  assert.equal(chartSpecs(fuseEnergy).find(s=>s.name==='brake_cooling_a').marks.length,1);
  assert.equal(readCoolingBTI(tables,zones,v,3.2).ground_min,32);
+});
+
+test('all seven QRH cooling tables expose printed neighbours, never infer a zone, and isolate training estimates',()=>{
+ assert.equal(Object.keys(zones).length,7);
+ for(const id of Object.keys(zones)){
+  const [variant,category]=id.split('/');
+  const printed=readCooling(core,zones,variant,category,13,'printed'),training=readCooling(core,zones,variant,category,13,'training');
+  assert.equal(printed.status,'NO_EXACT_PRINTED_COOLING_CELL');assert.equal(printed.ground_min,undefined);
+  assert.deepEqual(printed.cooling_columns,[{input:12,ground_min:32,inflight_gear_down_min:3},{input:14,ground_min:43,inflight_gear_down_min:4}]);
+  assert.equal(printed.cooling_training_available,true);
+  assert.deepEqual([training.status,training.ground_min,training.inflight_gear_down_min,training.bti],['TRAINING_INTERPOLATION',37.5,3.5,undefined]);
+  for(const n of [9,18.3,23.75]){const r=readCooling(core,zones,variant,category,n,'training');assert.equal(r.status,'NO_PRINTED_VALUE');assert.equal(r.ground_min,undefined);assert.equal(r.cooling_training_available,undefined);assert.ok(r.cooling_explanation);}
+  for(const [n,p] of [[8,'NO_SPECIAL_PROCEDURE_TABLE'],[18.5,'CAUTION'],[23.8,'FUSE_PLUG_MELT_ZONE']]){
+   const r=readCooling(core,zones,variant,category,n,'training');assert.equal(r.status,p);assert.equal(r.ground_min,undefined);if(n>8)assert.equal(r.zone_actions.pdf_page,zones[id].pdf_page);
+  }
+  assert.equal(readCooling(core,zones,variant,category,12+Number.EPSILON*8,'printed').ground_min,32);
+  assert.equal(readCoolingBTI(tables,zones,variant,3.4).ground_min,undefined);
+  assert.equal(readCoolingBTI(tables,zones,variant,3.4).cooling_columns.length,2);
+  assert.equal(readCoolingBTI(tables,zones,variant,6.3).status,variant==='737-300@20000'?'CAUTION':'AMBIGUOUS_PRINTED_BTI_BOUNDARY');
+ }
+ const printed=calculateBrakeChain(core,audit,zones,v,{...x,residual_million_ft_lb:2});
+ const training=calculateBrakeChain(core,audit,zones,v,{...x,residual_million_ft_lb:2,cooling_method:'training'});
+ assert.deepEqual([printed.reference_million_ft_lb,printed.adjusted_million_ft_lb,printed.total_million_ft_lb,printed.ground_min],[10,10,13,undefined]);
+ assert.deepEqual(printed.pages,[617,618]);assert.equal(training.ground_min,37.5);
 });
