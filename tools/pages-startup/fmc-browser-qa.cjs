@@ -71,6 +71,23 @@ async function verifyFmcBrowser(page){
  assert.equal(oei.sides[0].speed,oei.sides[1].speed);assert.equal(oei.sides[0].levelOff,oei.sides[1].levelOff);
  assert.ok(oei.physical.every(p=>p?.calibrated===true&&Math.abs(p.availableClimbFpm-100)<1));
  assert.ok(oei.displays.every(d=>d.left===d.right&&d.leftSelected===true&&d.rightSelected===true&&d.pending===0));
+ const extra=await page.evaluate(()=>{
+  const api=window.B737QrhOeiV1;
+  return api.supplementalVariants.map(variant=>{
+   const x={variant,massKg:56000,isa:10,altitudeFt:33000,mach:.74,tatC:-20,packs:'AUTO',engineAI:false,wingAI:false,apuRunning:true,groundNm:400,headwindKt:0};
+   const results=['LT','RT'].map(side=>api.evaluate({...x,side}));
+   const seats=['CAPT','FO'].map(seat=>{
+    const p=document.getElementById('cduFrame'+seat).contentWindow.CDU_CH11_PERFORMANCE_PAGES;
+    const s={page:'ENG_OUT',active:{CRZ_ALT:'FL330'},pending:{},scratch:'',fmcPageInputs:{engineOut:{options:{LT:results[0],RT:results[1]}}}};
+    const c={addMessage(s,m){s.message=m},choose(s,p,v){s.page=v}};
+    p.invoke(s,{},'LSK_L4',c);const l=p.view(s).rows[1].valueL;p.invoke(s,{},'LSK_R4',c);return {seat,l,r:p.view(s).rows[1].valueL,pending:Object.keys(s.pending).length};
+   });
+   return {variant,results:results.map(r=>({quality:r.quality,fuel:r.trip?.fuelKg,side:r.failedSide})),seats};
+  });
+ });
+ assert.equal(extra.length,2);
+ assert.ok(extra.every(v=>v.results.every(r=>r.quality==='FCOM_SOURCE_ADVISORY'&&r.fuel>0)&&v.seats.every(s=>s.l==='220KT'&&s.r===s.l&&s.pending===0)));
+ console.log('LIVE_400_OEI_BROWSER_EVIDENCE '+JSON.stringify(extra));
  const normal=await page.evaluate(()=>{
   const q=window.B737QrhNormalV1;
   const variants=window.B737QrhOeiV1.variants;
