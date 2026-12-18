@@ -154,7 +154,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.locator('#qrh-chart').selectOption('Brake Temperature Indicator Reading');
    await calc.locator('[name=bti]').fill('3.2');
    await calc.locator('#calculate').click();
-   assert.match(await calc.locator('#output .result').innerText(),/32/);
+   assert.deepEqual(await calc.locator('#output .calc-result-card .result').allTextContents(),['32 min','3 min']);
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('[name=bti]').fill('6.3');
    await calc.locator('#calculate').click();
