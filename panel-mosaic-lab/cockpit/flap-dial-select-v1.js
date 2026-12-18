@@ -84,6 +84,10 @@
    const svg=doc.querySelector('#region-main '+modelSelector);
    const stops=win.B737FlapNeedlesModel?.stops;
    if(!svg||!stops?.length)return false;
+   // Conventional lamp rectangles can extend over the bottom of the dial.
+   // Preserve the lamp faces and artwork; only the dial's own transparent
+   // sectors receive clicks, and only inside the gauge's measured glass.
+   svg.style.zIndex=doc.documentElement.dataset.engineIndication==='CONVENTIONAL'?'65':'';
    if(svg.querySelector(layerSelector))return true;
    const group=doc.createElementNS(NS,'g');
    group.setAttribute('data-unified-flap-dial-detents','');
