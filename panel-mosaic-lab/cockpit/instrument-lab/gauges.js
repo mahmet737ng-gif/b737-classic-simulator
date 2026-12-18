@@ -58,7 +58,8 @@
     return node;
   }
   function setVisible(node, visible) {
-    node.setAttribute('display', visible ? 'inline' : 'none');
+    const value=visible?'inline':'none';
+    if(node.getAttribute('display')!==value)node.setAttribute('display',value);
   }
   function createGauge(host, kind, options = {}) {
     const def = geometry[kind];
@@ -84,8 +85,11 @@
       sprite[name]=node;
       return node;
     };
+    const setTransform=(node,value)=>{
+      if(node.getAttribute('transform')!==value)node.setAttribute('transform',value);
+    };
     const rotate = (name,angle, centerX=cx, centerY=cy) =>
-      sprite[name].setAttribute('transform',`rotate(${angle} ${centerX} ${centerY})`);
+      setTransform(sprite[name],`rotate(${angle} ${centerX} ${centerY})`);
     const text = (x,y,size,fill='#f3f2ea') => svg(movable,'text',{
       x:x-offset[0],y:y-offset[1],fill,'font-size':size,'font-family':'Arial, sans-serif',
       'font-variant-numeric':'tabular-nums','text-anchor':'middle'
@@ -116,9 +120,11 @@
         }
         tracks.push({moving,glyphs});
       }
+      let lastValue;
       return {element:all,set(value,visible=true){
         setVisible(all,visible);
-        if(!visible||!Number.isFinite(value))return;
+        if(!visible||!Number.isFinite(value)||value===lastValue)return;
+        lastValue=value;
         const frames=(kind==='altimeter'||kind==='standby')?
          roller.framesTwenty(Math.max(0,value),digits):roller.frames(Math.max(0,value),digits);
         frames.forEach((f,i)=>{
@@ -126,10 +132,11 @@
           // Increasing altitude/IAS moves the printed digit strip DOWN.
           // Next numeral enters from ABOVE; previous remains BELOW.
           // 20-ft altitude carry still originates in framesTwenty().
-          t.glyphs[0].textContent=String(f.next);
-          t.glyphs[1].textContent=String(f.digit);
-          t.glyphs[2].textContent=String(f.previous);
-          t.moving.setAttribute('transform','translate(0 '+(f.fraction*stride)+')');
+          [f.next,f.digit,f.previous].forEach((digit,index)=>{
+            const text=String(digit),glyph=t.glyphs[index];
+            if(glyph.textContent!==text)glyph.textContent=text;
+          });
+          setTransform(t.moving,'translate(0 '+(f.fraction*stride)+')');
         });
       }};
     }
@@ -139,7 +146,7 @@
       nodes[1].textContent=(qnh*0.029529983).toFixed(2);
     }
     const altitudeText = value => Math.round(value/20)*20;
-    let state, update;
+    let state, update, motion;
     const change = (key,value) => options.onChange?.(key,value);
     const clamp = (v,min,max) => Math.min(max,Math.max(min,v));
     function control(x,y,w,h,label, onClick, onTurn, onPosition) {
@@ -213,7 +220,7 @@
           knob('baro-knob','BARO',baroTurn('qnh'));
           knob('bug-knob','Altitude reference',d=>change('altitudeBug',clamp(state.altitudeBug+d*20,0,45000)));
         }
-        update = s => {
+        motion = s => {
           const altitude=indicatedAltitude(s.altitude,s.qnh);
           const small=altitude>=0&&altitude<10000;
           const digits=Math.abs(altitude);
@@ -225,8 +232,11 @@
 
           setVisible(sprite['alt-flag'],!s.altFlag&&small);
           setVisible(sprite.needle,true);
-          baro(qnh,s.qnh);
           if(!s.altFlag||!sprite.needle.hasAttribute('transform')) rotate('needle',(s.altFlag?0:(s.altitudeAngle ?? altitude*0.36))-290);
+        };
+        update = (s,pose=s) => {
+          motion(pose);
+          baro(qnh,s.qnh);
           rotate('bug',s.altitudeBug*0.36-180);
           rotate('baro-knob',(s.qnh-1013)*6,161,961);
           rotate('bug-knob',s.altitudeBug*.1,959,961);
@@ -251,14 +261,17 @@
             if(state.cursorManual) change('cursor',clamp(Math.round(state.cursor)+d,60,400));
           },()=>options.onChange('cursorManual',!state.cursorManual,state.autoCursor??state.cursor));
         }
-        update=s=>{
-          const air=airData(s.ias,s.altitude,s.oat);
-          mach.textContent=s.airDataOff||air.mach<.4?'':Math.min(.99,air.mach).toFixed(2).slice(1);
-          setVisible(manual,s.cursorManual);
+        motion=s=>{
           // MASI display floor only; actual simulated IAS remains unchanged.
           ias.set(Math.max(45,Math.min(s.ias,999.999)),!s.airDataOff&&Number.isFinite(s.ias));
           setVisible(sprite['ias-needle'],true);
           if(!s.airDataOff||!sprite['ias-needle'].hasAttribute('transform')) rotate('ias-needle',interpolate(s.airDataOff?0:s.ias,iasScale));
+        };
+        update=(s,pose=s)=>{
+          const air=airData(s.ias,s.altitude,s.oat);
+          mach.textContent=s.airDataOff||air.mach<.4?'':Math.min(.99,air.mach).toFixed(2).slice(1);
+          setVisible(manual,s.cursorManual);
+          motion(pose);
           rotate('set-knob',(s.cursor-145)*3,100,630);
           sprite['set-knob'].setAttribute('transform',(s.cursorManual?'translate(0 5) ':'')+sprite['set-knob'].getAttribute('transform'));
           rotate('limit-needle',interpolate(s.limit,iasScale)-276);
@@ -274,10 +287,11 @@
       }
       case 'ivsi': {
         ['needle','off-flag'].forEach(place);
-        update=s=>{
+        motion=s=>{
           setVisible(sprite['off-flag'],s.ivsiOff);
           rotate('needle',s.ivsiOff ? 0 : (s.vsiAngle!==undefined ? s.vsiAngle+90 : Math.sign(s.vs)*interpolate(Math.abs(s.vs),vsiScale)));
         };
+        update=(s,pose=s)=>motion(pose);
         break;
       }
       case 'rmi': {
@@ -354,13 +368,14 @@
         break;
       }
     }
-    const render = (sample, raw = false) => {
+    const render = (sample, raw = false, pose = sample) => {
       state=sample;
-      update(state);
+      update(state,pose);
       setVisible(movable,!raw);
     };
     render(defaults,true);
-    return {canvas,render};
+    const renderMotion=motion??render;
+    return {canvas,render,renderMotion};
   }
   window.B737PhotoGauges = {createGauge,defaults,geometry,airData,calibratedSpeed,indicatedAltitude};
 })();

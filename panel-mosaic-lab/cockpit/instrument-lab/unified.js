@@ -7,7 +7,41 @@
   const stations=['captain','firstOfficer'];
   const gauges=new Map();
   const settings={captain:{},firstOfficer:{},standby:{}};
-  let standby, queued=false;
+  let standby, queued=false,motionQueued=false;
+  const motion=new Map();
+  function resetMotion(){motion.clear();}
+  function paintMoving(now){
+    motionQueued=false;
+    let moving=false;
+    for(const [key,record] of motion){
+      const gauge=gauges.get(key);
+      if(!gauge)continue;
+      const frame=record.track.sample(now);
+      if(record.visual===frame.value&&record.drawn===record.state){
+        moving ||= frame.moving;continue;
+      }
+      record.visual=frame.value;record.drawn=record.state;
+      gauge.renderMotion({...record.state,[record.field]:frame.value});
+      moving ||= frame.moving;
+    }
+    if(moving){motionQueued=true;requestAnimationFrame(paintMoving);}
+  }
+  function projectMotion(key,state,field,snap,now){
+    const create=window.B737UnifiedSpeedTapeV1?.createDisplayTrack;
+    const gauge=gauges.get(key);
+    if(!gauge)return;
+    if(!create||!Number.isFinite(state[field])){motion.delete(key);gauge.render(state);return;}
+    let record=motion.get(key);
+    if(!record){
+      record={field,track:create(field==='altitude'?{epsilon:.02,jump:250}:field==='vs'?{epsilon:.2,jump:600}:{})};
+      motion.set(key,record);
+    }
+    const frame=record.track.update(state[field],now,{snap:snap||record.snap===true});
+    record.snap=snap;
+    record.state=state;record.visual=frame.value;record.drawn=state;
+    gauge.render(state,false,frame.value===state[field]?state:{...state,[field]:frame.value});
+    if(frame.moving&&!motionQueued){motionQueued=true;requestAnimationFrame(paintMoving);}
+  }
   function change(station,key,value,initial){
     if(key==='cursorManual'&&value) settings[station].cursor=initial;
     settings[station][key]=value;
@@ -67,6 +101,7 @@
     for(const station of stations)
       for(const kind of registration.kinds)
         mountGauge(station,kind,mode);
+    if(lastMode!==mode)resetMotion();
     lastMode=mode;
     const slot=document.querySelector('.flight-gauge-bridge .flight-standby-row');
     if(slot && standby?.canvas.parentNode!==slot){
@@ -85,8 +120,9 @@
   function repaint(){
     if(queued) return;
     queued=true;
-    requestAnimationFrame(()=>{
+    requestAnimationFrame(now=>{
       queued=false;
+      const snap=document.hidden||window.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.paused===true;
       const source=window.B737UnifiedFlightDisplayMotionV1?.sample?.();
       const original=window.B737UnifiedFlightGaugeBridgeV1?.getState()?.sample;
       const live=source?{
@@ -168,10 +204,10 @@
           dme1:valid('navigation.dme1')?.distanceNm??null,dme2:valid('navigation.dme2')?.distanceNm??null
 
         };
-        gauges.get(station+':airspeed')?.render(state);
-        gauges.get(station+':altimeter')?.render(state);
-        gauges.get(station+':ivsi')?.render({...state,
-          vsiAngle:live?undefined:angles?.verticalSpeed});
+        projectMotion(station+':airspeed',state,'ias',snap||state.airDataOff,now);
+        projectMotion(station+':altimeter',state,'altitude',snap||state.altFlag,now);
+        projectMotion(station+':ivsi',{...state,vsiAngle:live?undefined:angles?.verticalSpeed},
+          'vs',snap||state.ivsiOff||!live,now);
         gauges.get(station+':rmi')?.render(state);
       }
       standby?.render({...base,...settings.standby,ias:live?.indicatedSpeedKt??0,standbyAltitude:live?.standbyAltitudeFt??0});
@@ -182,6 +218,9 @@
     'b737:standby-altimeter-sample','b737:flight-scenario-stopped','b737:flight-scenario-loaded','b737:mcp-afds-state','b737:avionics-data','b737:bus-consumer-snapshot','b737:electrical-distribution-changed','b737:cb-state-change']){
     window.addEventListener(name,repaint);
   }
+  for(const event of ['b737:flight-scenario-loaded','b737:flight-scenario-stopped','b737:flight-scenario-paused'])
+    window.addEventListener(event,()=>{resetMotion();repaint();});
+  document.addEventListener('visibilitychange',()=>{resetMotion();repaint();});
   // Owner F/O image and mode transforms mount in an animation frame.
   // The second frame is event-driven and handles an asynchronously created
   // owner photo without polling or changing any accepted photo layers.

@@ -19,6 +19,7 @@
  const screen={CAPT:null,FO:null};
  const dh={CAPT:{},FO:{}};
  let refreshScheduled=false;
+ const dirtySeats=new Set();
  function mode(){
   return root.document.documentElement.dataset.engineIndication==='CONVENTIONAL'?'CONVENTIONAL':'EIS';
  }
@@ -65,9 +66,8 @@
    root.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.active===true;
   // No bypass of IRS/ADC validity or an explicit pilot-attitude injection.
   const smoothAttitude=validSmooth&&!injected&&src.attitude===true;
-  const smoothIas=validSmooth&&(
-   numeric(adc?.iasKt)!==null||numeric(adc?.casKt)!==null);
-  const originalSpeedView=root.B737UnifiedSpeedTapeV1?.getView?.(src.sourceSeat);
+  const tape=root.B737UnifiedSpeedTapeV1;
+  const originalSpeedView=tape?.getRenderView?.(src.sourceSeat,powered?()=>scheduleLive(seat):null)??tape?.getView?.(src.sourceSeat);
   let speedView=originalSpeedView;
   const activeScene=root.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.active===true?
    root.B737UnifiedFlightScenarioV1.getState?.():null;
@@ -84,15 +84,6 @@
     stickShakerKt:lowSpeed.stickShakerKt,
     minimumManeuverKt:lowSpeed.minimumManeuverKt,
     belowShaker:lowSpeed.belowShaker}};
-  }
-  if(smoothIas&&originalSpeedView?.casKt!=null){
-   const speed=smooth.iasKt,center=Math.max(45,Math.min(420,speed)),radius=42;
-   const range={minKt:center-radius,maxKt:center+radius};
-   speedView={...speedView,casKt:speed,tapeCenterKt:center,range,
-    lowSpeedDefault:speed<=45,
-    commandedPosition:originalSpeedView.command?
-      originalSpeedView.command.speedKt>range.maxKt?'ABOVE':
-      originalSpeedView.command.speedKt<range.minKt?'BELOW':'ON_TAPE':null};
   }
   // Lower red stall-speed barber pole only when AIRBORNE.
   // Use the authoritative scenario state first; otherwise the existing
@@ -112,7 +103,7 @@
    comparison:src.comparison,brightness:cp?.brightness.adi??1,
     selectedSpeedKt:src.mcp?.selectedSpeedKt??null,
     selectedSpeedValid:src.mcp?.powered===true,
-   iasKt:smoothIas?smooth.iasKt:numeric(adc?.iasKt)??numeric(adc?.casKt),
+   iasKt:numeric(adc?.iasKt)??numeric(adc?.casKt),
    mach:numeric(adc?.mach),
    speedView,
    groundSpeedKt:src.groundSpeed,radioAltFt:radAlt,dhFt:cp?.dh??null,dhLatched:trackDh(seat,cp,radAlt,powered),
@@ -267,12 +258,15 @@
   if(screen.CAPT?.host?.isConnected)paint('CAPT');
   if(screen.FO?.host?.isConnected)paint('FO');
  });
- function scheduleLive(){
+ function scheduleLive(selected){
+  if(selected==='CAPT'||selected==='FO')dirtySeats.add(selected);
+  else {dirtySeats.add('CAPT');dirtySeats.add('FO');}
   if(refreshScheduled)return;
   refreshScheduled=true;
   root.requestAnimationFrame(()=>{
    refreshScheduled=false;
-   for(const seat of ['CAPT','FO'])if(screen[seat]?.host?.isConnected)paint(seat);
+   const seats=Array.from(dirtySeats);dirtySeats.clear();
+   for(const seat of seats)if(screen[seat]?.host?.isConnected)paint(seat);
   });
  }
  root.addEventListener('b737:avionics-data',event=>{

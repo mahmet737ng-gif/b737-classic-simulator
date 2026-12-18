@@ -10,7 +10,7 @@
  if(root?.document){root.B737UnifiedSpeedTapeV1=api;api.bind(root);}
 })(typeof window==='object'?window:null,function(){
  'use strict';
- const VERSION='EADI-SPEED-TAPE-0014';
+ const VERSION='EADI-SPEED-TAPE-0015';
  const COLOR=Object.freeze({white:'#f4f4f3',green:'#16bf62',magenta:'#dc36df',
   yellow:'#dfc53c',red:'#d44747',black:'#000000'});
  const WIDTH=900,HEIGHT=720,TAPE={left:57,right:256,top:172,bottom:612,axis:199,centerY:391,pxPerKt:5.2};
@@ -37,6 +37,46 @@
    stallKt:envelope.stallKt,
    stickShakerKt:envelope.stickShakerKt,
    minimumManeuverKt:envelope.minimumManeuverKt}};
+ }
+ // Render-only interpolation. Retarget from the current pose, never extrapolate.
+ // Nominal simulator ADC cadence is 100 ms; bound the presentation delay.
+ function createDisplayTrack({epsilon=.001,jump=30}={}){
+  let from=null,target=null,start=0,end=0,stamp=null;
+  function sample(now){
+   if(target===null||now>=end)return {value:target,moving:false};
+   return {value:from+(target-from)*Math.max(0,Math.min(1,(now-start)/(end-start))),moving:true};
+  }
+  function update(value,now,{snap=false}={}){
+   if(!Number.isFinite(value)){from=target=stamp=null;start=end=now;return sample(now);}
+   if(snap||target===null||now<stamp||now-stamp>450||Math.abs(value-target)>jump){
+    from=target=value;start=end=now;stamp=now;return sample(now);
+   }
+   if(Math.abs(value-target)<epsilon)return sample(now);
+   const elapsed=now-stamp;
+   from=sample(now).value;target=value;start=now;end=now+Math.max(35,Math.min(110,elapsed||100));stamp=now;
+   return sample(now);
+  }
+  return Object.freeze({sample,update,reset:()=>{from=target=stamp=null;start=end=0;}});
+ }
+ const casTracks={CAPT:createDisplayTrack(),FO:createDisplayTrack()};
+ const visualNow=()=>win?.performance?.now?.()??0;
+ function snapMotion(){
+  return (win?.document?.hidden===true||win?.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.paused===true);
+ }
+ function getRenderView(seat,requestFrame=()=>repaint(seat)){
+  const view=getView(seat),now=visualNow();
+  // Loss of valid CAS and the 45-kt display floor take effect immediately.
+  if(!Number.isFinite(view.casKt)||view.casKt<=45||snapMotion()){
+   casTracks[seat].update(view.casKt,now,{snap:true});return view;
+  }
+  const motion=casTracks[seat].update(view.casKt,now);
+  if(!motion.moving)return view;
+  requestFrame?.();
+  const casKt=Math.max(45,motion.value),tapeCenterKt=Math.min(420,casKt);
+  const range={minKt:tapeCenterKt-42,maxKt:tapeCenterKt+42};
+  return {...view,casKt,tapeCenterKt,range,lowSpeedDefault:casKt<=45,
+   commandedPosition:view.command?
+    view.command.speedKt>range.maxKt?'ABOVE':view.command.speedKt<range.minKt?'BELOW':'ON_TAPE':null};
  }
  function repaint(seat){
   const eadi=win?.B737UnifiedEADIStage1;
@@ -392,7 +432,7 @@
   win=root;ready=true;
   for(const seat of ['CAPT','FO']){
    states[seat]=engine.initialState(seat);
-   unsubscribers.push(eadi.registerLayer(seat,'speedTape',(ctx)=>draw(ctx,getView(seat))));
+   unsubscribers.push(eadi.registerLayer(seat,'speedTape',(ctx)=>draw(ctx,getRenderView(seat))));
   }
   // One shared authoritative CDU bank. No pending/scratchpad entry, mock
   // speed, or reference computed from aircraft motion reaches this cue.
@@ -494,6 +534,10 @@
     scenario.phase==='GROUND_READY'&&scenario.airborne===false:null;
    for(const seat of ['CAPT','FO'])dispatch(seat,{type:'TAKEOFF_CUE_PHASE',groundReady});
   }
+  const resetRenderMotion=()=>{for(const t of Object.values(casTracks))t.reset();};
+  for(const name of ['b737:flight-scenario-loaded','b737:flight-scenario-stopped','b737:flight-scenario-paused'])
+   root.addEventListener(name,resetRenderMotion);
+  root.document?.addEventListener?.('visibilitychange',resetRenderMotion);
   const scenarioApi=root.B737UnifiedFlightScenarioV1;
   const fromLive=()=>updateManeuverCues(root.B737UnifiedFlightScenarioV1?.getDiagnostics?.()?.active===true?
    root.B737UnifiedFlightScenarioV1.getState?.():null,root.B737UnifiedTOGACh4V1?.getState?.());
@@ -521,5 +565,5 @@
   return true;
  }
  return Object.freeze({VERSION,TAPE,COLOR,draw,drumFrames,bind,observe,getState,getView,
-  syncMcp,syncNetwork,observeAdc});
+  syncMcp,syncNetwork,observeAdc,getRenderView,createDisplayTrack});
 });

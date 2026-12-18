@@ -6,11 +6,11 @@ const fs=require('node:fs'),path=require('node:path');
 const Wheel=require('../../../engine/instruments/mechanical-number-wheels-v1.js');
 const gauge=fs.readFileSync(path.join(__dirname,'gauges.js'),'utf8');
 test('Photo mechanical wheels scroll DOWN on increase, UP on decrease',()=>{
- assert.ok(gauge.includes('t.glyphs[0].textContent=String(f.next)'),
+ assert.ok(gauge.includes('[f.next,f.digit,f.previous].forEach((digit,index)=>'),
   'upcoming digit is ABOVE viewport center');
- assert.ok(gauge.includes('t.glyphs[2].textContent=String(f.previous)'),
+ assert.ok(gauge.includes('glyph=t.glyphs[index]'),
   'previous digit remains BELOW viewport center');
- assert.ok(gauge.includes("t.moving.setAttribute('transform','translate(0 '+(f.fraction*stride)+')')"),
+ assert.ok(gauge.includes("setTransform(t.moving,'translate(0 '+(f.fraction*stride)+')')"),
   'wheel must translate DOWN with positive phase, including IAS and both altimeters');
 });
 test('FCOM 20-foot altitude wheels preserve correct carry timing after direction correction',()=>{
