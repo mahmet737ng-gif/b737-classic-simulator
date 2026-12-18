@@ -1,0 +1,122 @@
+/* SHI 737 Classic FCOM 11.41.17–29, three-page PROGRESS effectivity. */
+(function(root,make){const api=make();if(typeof module==='object'&&module.exports)module.exports=api;else root.CDU_CH11_PROGRESS_V2=api;})(typeof window==='undefined'?globalThis:window,function(){
+ 'use strict';
+ const finite=Number.isFinite, own=(o,k)=>Object.hasOwn(o??{},k), pad=(x,n=2)=>String(x).padStart(n,'0');
+ const pair=(labelL='',valueL='',labelR='',valueR='',extra={})=>({labelL,valueL,labelR,valueR,...extra});
+ const text=(x)=>x??'';
+ const rnd=x=>finite(x)?String(Math.round(x)):'';
+ const fuel=x=>finite(x)&&x>=0?(x/1000).toFixed(1):'';
+ const utc=(x,seconds=false)=>{if(!finite(x))return '';const d=new Date(x);return Number.isNaN(d.getTime())?'':pad(d.getUTCHours())+pad(d.getUTCMinutes())+(seconds?':'+pad(d.getUTCSeconds()):'')+'Z';};
+ const eta=(r,key='eta')=>utc(r?.[key+'Ms'])||(/^\d{4}Z$/.test(r?.[key]??'')?r[key]:'');
+ const track=x=>finite(x)?pad((Math.round(x)%360+360)%360,3)+'°':'';
+ const arrival=s=>s.fmcPageInputs??{};
+ const normal=f=>f.trainingPerformance?.quality==='TRAINING_ESTIMATE'?f.trainingPerformance:f.predictions?.quality==='VALID'?f.predictions:null;
+ const flightTitle=s=>s.active?.FLIGHT?'FLT '+s.active.FLIGHT+' PROGRESS':'PROGRESS';
+ const digits=x=>{const m=/^(\d\d)(\d\d)(?:(\d\d)|\.(\d))?$/.exec(x??'');return m&&+m[1]<24&&+m[2]<60&&+(m[3]??0)<60?m[1]+m[2]+(m[3]??pad(+(m[4]??0)*6)):null;};
+ const rtaTime=x=>{const y=digits(x);return y?y.slice(0,4)+':'+y.slice(4)+'Z':'';};
+ const read=(s,k)=>own(s.pending,k)?s.pending[k]:s.active?.[k]??'';
+ const draftRta=s=>own(s.pending,'RTA_WPT')||own(s.pending,'RTA_TIME');
+ function combine(forecast,geometry){
+  if(!forecast||!geometry)return forecast??geometry??{};
+  if(forecast.ident!==geometry.ident||finite(forecast.index)&&finite(geometry.index)&&forecast.index!==geometry.index)return forecast;
+  return {...geometry,...forecast,distanceNm:forecast.distanceNm??geometry.distanceNm,courseTrueDeg:forecast.courseTrueDeg??geometry.courseTrueDeg};
+ }
+ const cell=(value,start,end,align='left',reverse=false)=>({text:text(value),start,end,align,reverse});
+ function columns(labels,values,rev=false){
+  const grid=(a,v)=>[cell(a[0],0,7,'left',v),cell(a[1],7,13,'right'),cell(a[2],13,19,'right'),cell(a[3],19,24,'right')];
+  return pair(labels[0],values[0],'','',{progressColumns:{labels:grid(labels,false),values:grid(values,rev)}});
+ }
+ function one(s,helpers,rows){
+  const f=arrival(s),q=helpers.sequence(s),mod=helpers.modified(s),p=mod?null:normal(f),g=mod?null:f.guidance?.routeProgress;
+  const live=!mod&&f.guidance?.simulatorCoupled===true?f.guidance.activeLeg:null;
+  const from=q?.lastPassed??(mod?f.sequence?.lastPassed:null)??{}, a=combine(p?.active,g?.active??live), n=combine(p?.next,g?.next);
+  const draft=f.progressMod;
+  const preview=mod&&draft?.key&&draft.key===helpers.modKey?.(s)&&draft.origin===read(s,'ORIGIN')&&draft.dest===read(s,'DEST')&&draft.routeRevision===(s.routeRevision??0)?draft.destination:null;
+  const d=combine(preview??(p?.complete===false?null:p?.destination),g?.destination);
+  const alt=from.altitudeFt,altText=finite(alt)?alt>=(p?.transitionAltitudeFt??18000)?'FL'+pad(Math.round(alt/100),3):rnd(Math.round(alt/10)*10):'';
+  const values=(x,fallback='')=>[x.ident??fallback,rnd(x.distanceNm),eta(x),fuel(x.fuelKg)];
+  rows[0]=columns(['FROM','ALT','ATA','FUEL'],[from.ident,altText,eta(from,'ata'),fuel(from.fuelKg)]);
+  rows[1]=columns([track(a.courseTrueDeg)+(finite(a.courseTrueDeg)?'T':''),'DTG','ETA','FUEL'],values(a),!!a.ident&&!mod);
+  rows[2]=columns([track(n.courseTrueDeg)+(finite(n.courseTrueDeg)?'T':''),'','',''],values(n));
+  rows[3]=columns([mod?'MOD':'','','',''],values(d,read(s,'DEST')));
+  const phase=f.flightPhase?.verticalPhase??p?.guidance?.phase,star=p?.stepForecast;
+  let m=null,label='';
+  if(f.flightPhase?.onGround!==true&&phase==='CLIMB'){m=p?.topOfClimb;label='TO T/C';}
+  else if(f.flightPhase?.onGround!==true&&phase==='CRUISE'){const step=!!s.active?.CRZ_STEP;m=step?(star?.quality==='TRAINING_ESTIMATE'?star:null):p?.topOfDescent;label=step?'TO STEP POINT':'TO T/D';}
+  else if(f.guidance?.descent===true&&finite(f.guidance.vnavDeviationFt)){m=p?.endOfDescent;label='TO E/D';}
+  rows[4]=pair(m?label:'',m?[eta(m),finite(m.distanceNm)?rnd(m.distanceNm)+'NM':''].filter(Boolean).join('/ '):'','FUEL QTY',f.fuel?.quality==='VALID'?fuel(f.fuel.totalKg):'');
+  const radio=f.radioUpdate, irs=f.irsReference==='L'||f.irsReference==='R'?'IRS('+f.irsReference+')':'';
+  const radioLabel=(r)=>r?.usedForPosition===true&&['DME','VOR/DME','LOC'].includes(r.mode)?r.mode:'';
+  const radioValue=(r)=>r?.quality==='VALID'&&/^[A-Z0-9]{1,5}$/.test(r.ident)&&['A','M','P'].includes(r.tuning)&&finite(r.frequencyMHz)?r.ident+' '+r.tuning+r.frequencyMHz.toFixed(2):'';
+  rows[5]=pair(radioLabel(radio?.left),radioValue(radio?.left),radioLabel(radio?.right),radioValue(radio?.right),{centerLabel:irs});
+ }
+ function diagnostics(f,rows){
+  const a=f.airData,valid=a?.quality==='VALID',m=f.motion,g=f.guidance;
+  const wind=finite(m?.windFromDeg)&&finite(m?.windKt)&&m.windKt>=0;
+  if(wind&&finite(m.trueTrackDeg)){
+   const angle=(m.windFromDeg-m.trueTrackDeg)*Math.PI/180,along=m.windKt*Math.cos(angle),cross=m.windKt*Math.sin(angle);
+   rows[0]=pair(along<-.5?'TAILWIND':'HEADWIND',rnd(Math.abs(along))+'KT','CROSSWIND',(Math.abs(cross)<.5?'':cross>0?'R ':'L ')+rnd(Math.abs(cross))+'KT');
+  }else rows[0]=pair('HEADWIND','','CROSSWIND','');
+  const sat=valid?a.satC:null,pa=valid?a.pressureAltitudeFt:null;
+  const isa=finite(pa)?15-.0019812*Math.min(pa,36089):null;
+  const c=x=>(Math.round(x)>0?'+':'')+rnd(x)+'°C';
+  rows[1]=pair('WIND',wind?track(m.windFromDeg)+'/ '+rnd(m.windKt):'','SAT/ISA DEV',finite(sat)?c(sat)+(finite(isa)?' / '+c(sat-isa):''):'');
+  const x=g?.activeLeg?.crossTrackNm,v=g?.vnavDeviationFt;
+  rows[2]=pair('XTK ERROR',finite(x)&&Math.abs(x)<=99.9?(Math.abs(x)<.05?'':x>0?'L ':'R ')+Math.abs(x).toFixed(1)+'NM':'','VERT DEV',g?.descent===true&&finite(v)?rnd(Math.abs(v))+(v<-.5?' LO':v>.5?' HI':''):'');
+  rows[3]=pair('','','TAS',valid&&finite(a.tasKt)?rnd(a.tasKt)+'KT':'');
+ }
+ function candidates(s,helpers){const q=helpers.sequence(s);return (q?.remainingLegs??helpers.visibleLegs({...s,pending:{},stagedRoute:{}})).filter(l=>!l.gap&&!l.conditional&&(!l.type||l.type==='FIX'));}
+ function eligible(s,h,id){return s.routeActivated===true&&!!id&&(candidates(s,h).filter(l=>l.ident===id).length===1||s.active?.DEST===id&&!candidates(s,h).some(l=>l.ident===id));}
+ function record(f,id){const p=normal(f);if(!p||p.modelQuality==='QRH_OEI_ADVISORY')return null;const xs=(p.waypoints??[]).filter(l=>l.ident===id);return xs.length===1?xs[0]:xs.length===0&&p.destination?.ident===id?p.destination:null;}
+ function rta(s,h,rows){
+  const f=arrival(s),draft=draftRta(s),chosen=read(s,'RTA_WPT'),w=eligible(s,h,chosen)?chosen:'',t=w?read(s,'RTA_TIME'):'',prior=s.active?.RTA_PRIOR_WPT,showPrior=!w&&!draft&&eligible(s,h,prior)&&!!digits(s.active?.RTA_PRIOR_TIME);
+  const rec=w?record(f,w):null,r=!draft&&f.rta?.wpt===w?f.rta:null,ground=f.flightPhase?.onGround===true;
+  rows[0]=pair('RTA WPT',w||(!draft&&s.routeActivated?'------':''),w?'RTA':'',rtaTime(t));
+  rows[5]=pair('','<LIMITS','',showPrior?'PRIOR RTA>':'',{separator:true});
+  if(w){
+   const err=r?.errorSec,message=r?.status==='ON TIME'?'ON TIME':finite(err)?(err<0?'EARLY':'LATE')+' '+pad(Math.floor(Math.min(3599,Math.abs(Math.round(err)))/60))+':'+pad(Math.min(3599,Math.abs(Math.round(err)))%60):'';
+   const sp=finite(r?.targetKt)?rnd(r.targetKt)+(finite(r.targetMach)?'/'+r.targetMach.toFixed(3).replace(/^0/,''):''):'';
+   rows[1]=pair(ground?'':'RTA SPD',ground?'':sp,'TIME ERROR',message);
+   rows[2]=pair(ground?'RECMD T/O':'SPD REST',ground?utc(r?.recommendedTakeoffMs,true):text(r?.speedRestriction),'GMT',utc(f.clockUtcMs,true));
+   const dtg=r?.distanceNm??rec?.distanceNm;
+   rows[3]=pair('DIST',finite(dtg)?rnd(dtg)+'NM':'','ETA',utc(r?.etaMs??rec?.etaMs,true)||eta(rec),{fullLabel:'DIST----TO '+w+' ----ETA'});
+   rows[4]=pair('FIRST',utc(r?.windowFirstMs,true),'LAST',utc(r?.windowLastMs,true),{fullLabel:ground?'FIRST--T/O WINDOW---LAST':'FIRST--RTA WINDOW---LAST'});
+  }
+  return (draft?'MOD ':w?'ACT ':'')+'RTA PROGRESS';
+ }
+ function view(s,h){
+  const number=s.page==='PROG'?1:s.subpage===3?3:2,rows=Array.from({length:6},()=>pair());
+  let title=flightTitle(s);if(number===1)one(s,h,rows);else if(number===3)diagnostics(arrival(s),rows);else title=rta(s,h,rows);
+  return {title,number,count:3,rows};
+ }
+ function invoke(s,pages,key,core,h){
+  if(key==='EXEC'&&draftRta(s)){
+   const w=read(s,'RTA_WPT'),t=read(s,'RTA_TIME');if(w&&!eligible(s,h,w)){core.addMessage(s,'NOT IN FLIGHT PLAN');return true;}
+   if(w&&!digits(t)||!w&&t){core.addMessage(s,'ENTER RTA WPT/TIME');return true;}return false;
+  }
+  if(s.page==='PERF_LIMITS'&&key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
+  if(s.page!=='PROG'&&s.page!=='PROG2'||!/^LSK_[LR][1-6]$/.test(key))return false;
+  if(s.page!=='PROG2'||s.subpage===3){core.addMessage(s,'KEY INACTIVE');return true;}
+  const input=String(s.scratch??'').trim(),w=read(s,'RTA_WPT'),p=s.pending;
+  const clear=()=>{s.scratch='';s.message='';return true;},get=(value)=>{s.scratch=value||'';return true;};
+  if(key==='LSK_L6'){core.choose(s,pages,'PERF_LIMITS');s.subpage=2;return true;}
+  if(key==='LSK_R6'&&!w&&!draftRta(s)&&eligible(s,h,s.active?.RTA_PRIOR_WPT)&&digits(s.active?.RTA_PRIOR_TIME)){
+   p.RTA_WPT=s.active.RTA_PRIOR_WPT;p.RTA_TIME=s.active.RTA_PRIOR_TIME;return clear();
+  }
+  if(key==='LSK_L1'){
+   if(!input)return get(w);
+   if(input==='DELETE'&&(w||draftRta(s))){
+    if(s.active.RTA_WPT&&digits(s.active.RTA_TIME)){p.RTA_PRIOR_WPT=s.active.RTA_WPT;p.RTA_PRIOR_TIME=s.active.RTA_TIME;}
+    p.RTA_WPT='';p.RTA_TIME='';return clear();
+   }
+   if(!eligible(s,h,input)){core.addMessage(s,input==='DELETE'?'INVALID DELETE':'NOT IN FLIGHT PLAN');return true;}
+   const rec=record(arrival(s),input);p.RTA_WPT=input;p.RTA_TIME=finite(rec?.etaMs)?utc(rec.etaMs,true).replace(/[:Z]/g,''):digits(eta(rec).replace('Z',''))||'';return clear();
+  }
+  if(key==='LSK_R1'&&w){
+   if(!input)return get(read(s,'RTA_TIME'));
+   const t=digits(input);if(!t){core.addMessage(s,'INVALID ENTRY');return true;}p.RTA_TIME=t;return clear();
+  }
+  core.addMessage(s,'KEY INACTIVE');return true;
+ }
+ return Object.freeze({view,invoke,digits});
+});

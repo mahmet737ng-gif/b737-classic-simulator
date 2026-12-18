@@ -116,7 +116,7 @@ async function verifyFmcBrowser(page){
    return {seat,pages:Object.keys(p).length,count,errors,trial,returned,rtaPage:rt.subpage,rtaTitle:r.view(rt)?.title};
   });
  });
- assert.ok(fieldSmoke.every(x=>x.pages>=38&&x.count===x.pages*12&&x.errors.length===0&&x.trial==='50.0'&&x.returned==='45.0'&&x.rtaPage===3&&x.rtaTitle==='RTA PROGRESS'),JSON.stringify(fieldSmoke));
+ assert.ok(fieldSmoke.every(x=>x.pages>=38&&x.count===x.pages*12&&x.errors.length===0&&x.trial==='50.0'&&x.returned==='45.0'&&x.rtaPage===2&&x.rtaTitle==='RTA PROGRESS'),JSON.stringify(fieldSmoke));
  console.log('LIVE_CDU_FIELD_SMOKE '+JSON.stringify(fieldSmoke));
  console.log('LIVE_NORMAL_QRH_BROWSER_EVIDENCE '+JSON.stringify(normal));
  console.log('LIVE_OEI_QRH_BROWSER_EVIDENCE '+JSON.stringify(oei));

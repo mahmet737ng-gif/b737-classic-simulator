@@ -105,14 +105,15 @@ test('Progress pages consume known data and leave unavailable quantities blank',
  const s=state('PROG');
  s.active.FLIGHT='123';
  s.fmcPageInputs={fuel:{quality:'VALID',totalKg:15200},motion:{windFromDeg:80,windKt:23},
-  airData:{tasKt:426},predictions:{quality:'VALID',destination:{distanceNm:127,fuelKg:null}}};
+  airData:{tasKt:426,quality:'VALID'},predictions:{quality:'VALID',destination:{ident:'OIMM',distanceNm:127,fuelKg:null}}};
  assert.equal(ui.view(s).title,'FLT 123 PROGRESS');
  assert.equal(ui.view(s).rows[4].valueR,'15.2');
- assert.equal(ui.view(s).rows[5].valueL,'080°/23KT');
- assert.equal(ui.view(s).rows[3].valueR,'127');
+ assert.equal(ui.view(s).rows[5].valueL,'');
+ assert.deepEqual(ui.view(s).rows[3].progressColumns.values.map(c=>c.text),['OIMM','127','','']);
  press(s,'NEXT_PAGE');
  assert.equal(ui.view(s).title,'RTA PROGRESS');
  press(s,'NEXT_PAGE');
+ assert.equal(ui.view(s).rows[1].valueL,'080°/ 23');
  assert.equal(ui.view(s).rows[3].valueR,'426KT');
  assert.equal(ui.view(s).number,3);
 });

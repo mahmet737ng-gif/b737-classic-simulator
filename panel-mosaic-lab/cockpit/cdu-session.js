@@ -44,7 +44,18 @@
    shared.lastHoldExit={key:k,ident:event.ident,revision:shared.routeRevision};revision++;
    delivering=true;try{for(const peer of peers.values())deliver(peer);}finally{delivering=false;}notify();return true;
   }
-  return Object.freeze({attach,completeHold,snapshot:()=>copy(shared||{}),revision:()=>revision,subscribe(fn){
+  function completeRta(event){
+   const a=shared?.active,p=shared?.pending;
+   if(delivering||!shared?.routeActivated||!a||!event?.wpt||!event?.time||a.RTA_WPT!==event.wpt||a.RTA_TIME!==event.time||a.ORIGIN!==event.origin||a.DEST!==event.dest||
+    shared.routeRevision!==event.routeRevision||(globalThis.B737AvionicsFmcComputerV1?.planKey&&globalThis.B737AvionicsFmcComputerV1.planKey(shared)!==event.planKey))return false;
+   a.RTA_PRIOR_WPT=a.RTA_WPT;a.RTA_PRIOR_TIME=a.RTA_TIME;delete a.RTA_WPT;delete a.RTA_TIME;
+   if(p?.RTA_WPT===event.wpt){delete p.RTA_WPT;delete p.RTA_TIME;}
+   if(p&&!Object.hasOwn(p,'RTA_WPT'))delete p.RTA_TIME;
+   revision++;
+   delivering=true;try{for(const peer of peers.values())deliver(peer);}finally{delivering=false;}
+   notify();return true;
+  }
+  return Object.freeze({attach,completeHold,completeRta,snapshot:()=>copy(shared||{}),revision:()=>revision,subscribe(fn){
     if(typeof fn!=='function')throw Error('SUBSCRIBER_REQUIRED');
     subscribers.add(fn);fn(copy(shared||{}));return ()=>subscribers.delete(fn);
    }});

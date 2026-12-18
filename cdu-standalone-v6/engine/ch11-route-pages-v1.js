@@ -303,6 +303,7 @@
   if(s.navdbPending){delete s.navdbPending;delete s.navdbStage;}
  }
  function invoke(s,pages,key,core){
+  if(progressOwner()?.invoke(s,pages,key,core,progressContext()))return true;
   if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;
   const rte=RTE.has(s.page),legPage=s.page==='LEGS';
   if(key==='NEXT_PAGE'||key==='PREV_PAGE'){
@@ -407,34 +408,8 @@
  const mass=kg=>Number.isFinite(kg)&&kg>=0?fixed(kg/1000,1):'';
  const wind=(direction,speed)=>Number.isFinite(direction)&&Number.isFinite(speed)?
   String(Math.round(direction)%360).padStart(3,'0')+'°/'+Math.round(speed)+'KT':'';
- function progress(s){
-  const f=s.fmcPageInputs??{},p=f.predictions?.quality==='VALID'?f.predictions:{};
-  const flight=s.active.FLIGHT?'FLT '+s.active.FLIGHT+' ':'';
-  const number=s.page==='PROG'?1:s.subpage===3?3:2;
-  const rows=Array.from({length:6},empty);
-  if(number===2){
-   rows[0]=pair('RTA WPT','-----');
-   return {title:'RTA PROGRESS',number,count:3,rows};
-  }
-  if(number===3){
-   rows[1]=pair('WIND',wind(f.motion?.windFromDeg,f.motion?.windKt),'SAT/ISA DEV',
-    Number.isFinite(f.airData?.satC)?fixed(f.airData.satC)+'°C':'');
-   rows[2]=pair('XTK ERROR',Number.isFinite(f.guidance?.activeLeg?.crossTrackNm)?Math.abs(f.guidance.activeLeg.crossTrackNm).toFixed(2)+(f.guidance.activeLeg.crossTrackNm<0?'R':'L')+'NM':'','VERT DEV',Number.isFinite(f.guidance?.vnavDeviationFt)?Math.round(f.guidance.vnavDeviationFt)+'FT':'');
-   rows[3]=pair('','','TAS',Number.isFinite(f.airData?.tasKt)?fixed(f.airData.tasKt)+'KT':'');
-   return {title:flight+'PROGRESS',number,count:3,rows};
-  }
-  const from=f.sequence?.lastPassed??p.from??{},active=p.active??f.guidance?.activeLeg??{},next=p.next??{},dest=p.destination??{};
-  const metrics=(x,time)=>[fixed(x.distanceNm),utc(time),mass(x.fuelKg)].filter(Boolean).join(' ');
-  rows[0]=pair('FROM',from.ident||'','ALT  ATA  FUEL',
-   [Number.isFinite(from.altitudeFt)?'FL'+Math.round(from.altitudeFt/100):'',utc(from.ata),mass(from.fuelKg)].filter(Boolean).join(' '));
-  rows[1]=pair(track(active.courseTrueDeg),active.ident||'','DTG  ETA  FUEL',metrics(active,active.eta));
-  rows[2]=pair(track(next.courseTrueDeg),next.ident||'','',metrics(next,next.eta));
-  rows[3]=pair(modified(s)?'MOD':'',dest.ident||s.active.DEST||'','',metrics(dest,dest.eta));
-  rows[4]=pair(p.altitudeChange?.label||'',p.altitudeChange?metrics(p.altitudeChange,p.altitudeChange.eta):'',
-   'FUEL QTY',f.fuel?.quality==='VALID'?mass(f.fuel.totalKg):'');
-  rows[5]=pair('WIND',wind(f.motion?.windFromDeg,f.motion?.windKt));
-  return {title:flight+'PROGRESS',number,count:3,rows};
- }
+ const progressOwner=()=>root.CDU_CH11_PROGRESS_V2??(typeof require==='function'?require('./ch11-progress-v2.js'):null),progressContext=()=>({sequence:s=>s.fmcPageInputs?.sequence??null,modified,visibleLegs});
+ function progress(s){return progressOwner().view(s,progressContext());}
  function view(s){
   const performance=root?.CDU_CH11_PERFORMANCE_PAGES?.view(s);if(performance)return performance;
   if(RTE.has(s.page))return route(s);

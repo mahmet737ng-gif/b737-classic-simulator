@@ -101,7 +101,14 @@ function patchCore(s){
  s=once(s,"  const mass=Number.isFinite(s.massKg)?s.massKg:54000;","  const enteredMass=propulsion?.oeiContext?.massKg;\n  const mass=count===1&&Number.isFinite(enteredMass)&&enteredMass>=30000&&enteredMass<=75000?enteredMass:Number.isFinite(s.massKg)?s.massKg:54000;\n  if(count===1&&Number.isFinite(enteredMass)&&enteredMass>=30000&&enteredMass<=75000)s.massKg=mass;");
  return patchSelectedVsCore(s);
 }
+function patchScenarioGpsPacket(s){
+ // Keep observed wind and V/S on the pinned simulator position packet; its
+ // preferred GPS fix previously displaced the IRS packet's wind with null.
+ return once(s,"  const pos={lat:state.lat,lon:state.lon,gsKt:state.gsKt,trackDeg:state.trueTrackDeg,\n   fixValid:Number.isFinite(state.lat)&&Number.isFinite(state.lon),source:'FLIGHT_SCENARIO_V1_TRAINING'};",
+  "  const pos={lat:state.lat,lon:state.lon,gsKt:state.gsKt,trackDeg:state.trueTrackDeg,\n   fixValid:Number.isFinite(state.lat)&&Number.isFinite(state.lon)&&Math.abs(state.lat)<=90&&Math.abs(state.lon)<=180,\n   verticalSpeedFpm:state.vsFpm,windFromDeg:state.windFromDeg,windKt:state.windKt,source:'FLIGHT_SCENARIO_V1_TRAINING'};");
+}
 function patchPanel(s){
+ s=patchScenarioGpsPacket(s);
  s=once(s,"Math.abs(Core.angle(t.headingDeg,action.value))<.01;","Math.abs(Core.angle(t.headingDeg,action.value))<.01&&t.lateralAuthority===action.lateralAuthority;");
  s=once(s,"  if(!fast&&!chain?.phase){lastPropulsion=null;return null;}","  const gear=win.B737LandingGearUnifiedV1?.getState?.();\n  const positions=Object.values(gear?.progress??{}).filter(Number.isFinite);\n  const gearExtension=positions.length===3?positions.reduce((a,b)=>a+b,0)/3:undefined;\n  const parkingBrake=win.B737UnifiedParkingBrakeV1?.getState?.()?.engaged===true;\n  const config={gearExtension,parkingBrake};\n  if(!fast&&!chain?.phase){lastPropulsion={valid:false,...config};return lastPropulsion;}");
  s=once(s,"running:fast?.engines?.[id]?.running??(chain?.phase?.[id]==='RUNNING'),","running:fast?.engines?.[id]?.running??(typeof chain?.phase?.[id]==='string'?chain.phase[id]==='RUNNING':null),");
@@ -181,4 +188,4 @@ function install({bytes}){
  for(const [file,name,patch] of instrumentPatches){const s=bytes.get(file)?.toString('utf8');if(!s)throw Error('Missing instrument bundle '+file);const m=extract(s,name);const next=patch(m.source);new Function(next);bytes.set(file,Buffer.from(s.slice(0,m.start)+next+s.slice(m.end)));}
  const entry='panel-mosaic-lab/cockpit/index.html';let h=bytes.get(entry).toString('utf8');for(const file of new Set([...patches,...instrumentPatches].map(p=>p[0]))){const basename=file.split('/').pop();const old=basename+'?';if(!h.includes(old))throw Error('Flight bundle not referenced '+basename);h=h.replaceAll(old,old+'flight=PERF-AFDS-INSTR-20261215&amp;');}bytes.set(entry,Buffer.from(h));
 }
-module.exports={install,patchCore,patchPanel,patchToga};
+module.exports={install,patchCore,patchPanel,patchToga,patchScenarioGpsPacket};

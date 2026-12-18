@@ -67,6 +67,17 @@ function markEntryPlaceholder(span){
  span.style.overflow='visible';
  span.replaceChildren(glyphs);
 }
+function makeProgressGridLine(top,cells,small){
+ const row=document.createElement('div');row.className='fmc-line fmc-progress-grid'+(small?' fmc-small':'');row.style.top=top+'%';
+ for(const c of cells){
+  const span=document.createElement('span');span.className='fmc-progress-cell';
+  span.style.cssText='position:absolute;white-space:pre;top:0;left:'+100*c.start/24+'%;width:'+100*(c.end-c.start)/24+'%;text-align:'+c.align;
+  span.dataset.column=String(c.start);
+  const token=document.createElement('span');token.textContent=c.text;token.style.whiteSpace='pre';if(c.reverse&&c.text)token.className='fmc-progress-reverse';
+  span.appendChild(token);row.appendChild(span);
+ }
+ return row;
+}
 function makePairRow(topPct,leftText,rightText,isScratch=false,isSmall=false){const d=document.createElement('div'); d.className='fmc-line'+(isScratch?' scratch':'')+(isSmall?' fmc-small':'')+' fmc-pairline'; d.style.top=topPct+'%'; const l=document.createElement('span'); l.className='fmc-left'; l.textContent=leftText||''; const r=document.createElement('span'); r.className='fmc-right'; r.textContent=rightText||''; if(!isScratch&&!isSmall){for(const span of [l,r]){if(isEntryPromptText(span.textContent))markEntryPlaceholder(span);else if(isNavigationLSKText(span.textContent))span.classList.add('cdu-lsk-prompt');}} if(isScratch){l.classList.add('full'); r.remove(); d.appendChild(l);} else {d.appendChild(l); d.appendChild(r);} return d;}
 /* FCOM Vol.2 11.40.32: DEP/ARR INDEX is a THREE-COLUMN origin/dest
  * page, not a generic route-field menu. Keep the approved photo & LSK map.
@@ -186,10 +197,16 @@ function applyCDUScreenTypography(box){
   const f=small?'BoeingCDUSmall':'BoeingCDULarge';
   const isScratch=el.classList.contains('scratch');
   const isHeader=el.classList.contains('fmc-header');
-  const size=isScratch||isHeader?px:small?labelSize:pageSize;
+  const grid=el.classList.contains('fmc-progress-grid');
+  let size=isScratch||isHeader?px:small?labelSize:pageSize;
+  if(grid&&ctx){ctx.font='400 '+size+'px "'+f+'"';const measured=ctx.measureText('000000000000000000000000').width,available=el.getBoundingClientRect().width;
+   if(measured>0&&available>0)size=Math.min(size,size*(available-2)/measured);}
+
   for(const node of [el,...el.querySelectorAll('*')]){
    if(node.classList?.contains('cdu-square-glyphs'))continue;
-   node.style.setProperty('color',green,'important');
+   const reversed=node.classList?.contains('fmc-progress-reverse');
+   node.style.setProperty('color',reversed?'#071208':green,'important');
+   if(reversed)node.style.setProperty('background-color',green,'important');
    node.style.setProperty('font-family',f,'important');
    const entry=node.classList?.contains('cdu-entry-placeholder');
    const navigation=node.classList?.contains('cdu-lsk-prompt');
@@ -245,9 +262,13 @@ function update(){const box=$('fmc-lines'); const frame=document.createElement('
  const n1=v19SafeN1();
  if(state.page==='DEP_ARR')renderDepArrIndex(frame);
  else if(chapter11){
-   chapter11.rows.forEach(({labelL,valueL,labelR,valueR},index)=>{
+   chapter11.rows.forEach(({labelL,valueL,labelR,valueR,centerLabel,fullLabel,separator},index)=>{
      const {label,value}=lskTextTops(index+1);
-     frame.appendChild(makePairRow(label,labelL,labelR,false,true));
+     const progress=chapter11.rows[index].progressColumns;
+     if(progress){frame.appendChild(makeProgressGridLine(label,progress.labels,true));frame.appendChild(makeProgressGridLine(value,progress.values,false));return;}
+     if(centerLabel||fullLabel||separator){
+      frame.appendChild(makeProgressGridLine(label,[{text:labelL,start:0,end:7,align:'left'},{text:separator?'------------------------':fullLabel??centerLabel,start:0,end:24,align:'center'},{text:labelR,start:17,end:24,align:'right'}],true));
+     }else frame.appendChild(makePairRow(label,labelL,labelR,false,true));
      frame.appendChild(makePairRow(value,valueL,valueR));
    });
  }else for(let row=1;row<=6;row++){ const pair=page.rows[row-1]; const {label:labelTop,value:valueTop}=lskTextTops(row);

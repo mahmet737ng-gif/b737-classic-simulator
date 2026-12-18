@@ -81,7 +81,10 @@
    n1Ready,idle,engines:engineCount,engineAI,wingAI,
    failedSide:win.B737QrhOeiV1?.failedSide({engines:{engine1:engineSignals[0],engine2:engineSignals[1]}},f?.airborne===true)??null,
    utcMs:utc,fuelFlowKgHr:engineSignals.every(x=>finiteNumber(x?.fuelFlowKgHr))?engineSignals.reduce((sum,x)=>sum+x.fuelFlowKgHr,0):null,fuelKg};
-  const key=JSON.stringify([planKey,source?.activeRevision??source?.revision,source?.connected,source?.activeContext?.origin??source?.origin,source?.activeContext?.destination??source?.destination,conditions.failedSide,navVariation,
+  const trainerApi=win.B737FmcTrainingGuidanceV1;
+  const hasMod=!!source?.modified||Object.keys(session?.pending??{}).length>0;
+  const draftKey=hasMod?trainerApi?.modificationKey?.(session??{},source):null;
+  const key=JSON.stringify([planKey,draftKey,source?.activeRevision??source?.revision,source?.connected,source?.activeContext?.origin??source?.origin,source?.activeContext?.destination??source?.destination,conditions.failedSide,navVariation,
    activeScenario,preview,preflight,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.trueTrackDeg,f?.gsKt,f?.windKt,f?.windFromDeg,
    output?.values?.altitude,output?.modes?.vertical,n1Ready,idle,engineCount,engineAI,wingAI,fuelKg,value?.navigationAccuracy?.anpNm,Math.floor((utc??0)/1000)]);
   let sample;
@@ -90,6 +93,10 @@
    sample=fmcTrainer&&(activeScenario||preflight)?fmcTrainer.evaluate(session,source,f,output,conditions):
     {fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,reason:'NO_ACTIVE_SCENARIO'};
    // ANP/RNP comes from the qualified position source, never XTK.
+   if(draftKey&&trainerApi?.modifiedProgress){
+    const progressMod=trainerApi.modifiedProgress(session,source,f,conditions,sample.sequence);
+    if(progressMod)sample={...sample,progressMod};
+   }
    const navAcc=accuracy?.(session,sample.sequence,value?.flightPhase?.phase,ground,fix?.source?read(fix.source):null);
    if(engineCount===null)sample={...sample,fmcVerticalValid:false,vnavEngage:false,verticalReason:'ENGINE_STATE_UNAVAILABLE'};
    if(navAcc?.status==='EXCEEDED'||!activeScenario){
@@ -99,6 +106,7 @@
    sampleCache=sample;sampleKey=key;sampleAt=Date.now();
    lastFmc={...sample,position:hasFix?{lat:fix.latitudeDeg,lon:fix.longitudeDeg}:null,observedAtMs:sampleAt};
    if(sample.holdExited?.expected)win.B737UnifiedFmc?.completeHold?.(sample.holdExited);
+   if(sample.rtaSequenced?.time&&activeScenario)win.B737UnifiedFmc?.completeRta?.(sample.rtaSequenced);
    const p=directorPublisher();
    if(p)try{p.publish('fmc.guidance',lastFmc,{quality:'VALID',origin:'TRAINING_SCENARIO'});}
    catch(e){sourceError=String(e?.message||e);}

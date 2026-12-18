@@ -35,9 +35,9 @@
    route.origin===state.active?.ORIGIN&&route.dest===state.active?.DEST&&
    route.routeRevision===(state.routeRevision??0)&&route.planKey===planKey(state);
   return {position:value.position?.quality==='VALID'?value.position:null,airData:value.airData,
-   motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,navigationAccuracy:value.navigationAccuracy,anpSampleEligible:value.anpSampleEligible===true,
+   motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,clockUtcMs:value.clockUtcMs??null,irsReference:value.irsReference??null,radioUpdate:value.radioUpdate??null,navigationAccuracy:value.navigationAccuracy,anpSampleEligible:value.anpSampleEligible===true,
    fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,approachNavigation:matching?value.approachNavigation??null:null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,turbulenceReference:value.turbulenceReference??null,climbReference:value.climbReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
-   route,routeMatches:matching,predictions:matching?value.predictions:null,
+   route,routeMatches:matching,predictions:matching?value.predictions:null,progressMod:matching?value.progressMod??null:null,
    trainingPerformance:matching?value.trainingPerformance:null,engineOut:value.engineOut??null,
    guidance:matching?value.guidance:null,sequence:matching?value.guidance?.sequence??null:null,
    rta:matching?value.rta:null};
@@ -83,7 +83,13 @@
   data.position=fix?{latitudeDeg:fix.value.lat,longitudeDeg:fix.value.lon,source:fix.topic,
     origin:fix.origin,quality:'VALID',method:gpsFix?'GPS_UPDATE':'IRS_REFERENCE'}:
     {latitudeDeg:null,longitudeDeg:null,source:null,quality:'UNKNOWN',method:'NO_VALID_POSITION'};
-  data.radioUpdate={availableCandidates:radioCandidates,fixComputed:false,
+  const tuned=channel=>{
+   const record=inputs['navigation.dme'+channel];if(!valid(record))return null;
+   const v=record.value,seat=channel===1?'CAPT':'FO',selected=globalThis.B737UnifiedVHFNavControlsV1?.getState?.(seat);
+   if(!/^[A-Z0-9]{1,5}$/.test(v?.stationIdent??'')||!Number.isFinite(v?.tunedFrequencyMHz)||selected?.activeFrequencyKhz!==Math.round(v.tunedFrequencyMHz*1000))return null;
+   return {quality:'VALID',ident:v.stationIdent,frequencyMHz:v.tunedFrequencyMHz,tuning:'M',usedForPosition:false};
+  };
+  data.radioUpdate={left:tuned(1),right:tuned(2),availableCandidates:radioCandidates,fixComputed:false,
     reason:'RADIO_FIX_REQUIRES_VALIDATED_NAVAID_GEOMETRY_AND_TUNING'};
   if(!fix)issues.push('POSITION_SOURCE_MISSING');
   data.airData=adc?{source:adc.topic,pressureAltitudeFt:adc.value.pressureAltitudeFt??null,
@@ -225,7 +231,7 @@
   }
   if(performance?.quality==='QRH_OEI_ADVISORY'&&performance.complete===true&&actualSide===performance.actualFailedSide){data.predictions={quality:'VALID',modelQuality:'QRH_OEI_ADVISORY',source:performance.source??'QRH_EXISTING_ROUTE_OEI',origin:performance.origin,dest:performance.dest,routeRevision:performance.routeRevision,from:sequence?.lastPassed??null,waypoints:[],destination:performance.destination??null,fuelAtDestinationKg:performance.fuelAtDestinationKg??null};}
   data.guidance={routeEvidenceReady:ready||training,canCommandAircraft:false,authority:training?'SIMULATOR_FCC_ONLY':'ADVISORY_ONLY',
-   simulatorCoupled:training,sequence,activeLeg:navActive,hold:training?live.hold??null:null,
+   simulatorCoupled:training,sequence,activeLeg:navActive,routeProgress:training?live.routeProgress??null:null,hold:training?live.hold??null:null,
    holdMetrics:training?live.holdMetrics??null:null,holdExited:current?live.holdExited??null:null,
    lnavActive:training&&mcp?.value?.lateralMode==='LNAV',vnavActive:vertical,
    descent:vertical&&live.vertical?.phase==='DESCENT',commandCasKt:vertical?live.targetKt:null,
@@ -237,9 +243,9 @@
    effectiveSpeedPhase:verticalPhase,verticalReason:training?live.verticalReason??null:null,
    reason:training?'EXECUTED_TRAINING_GUIDANCE':ready?'INPUT_EVIDENCE_READY_NO_ACTUATOR_AUTHORITY':'SOURCE_OR_ROUTE_NOT_VERIFIED'};
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
-   radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
-   route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,
-   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,turbulenceReference,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+   radioUpdate:data.radioUpdate,irsReference:irsFix?(irs.topic==='irs.left'?'L':'R'):null,clockUtcMs:valid(inputs['clock.utc'])&&Number.isFinite(inputs['clock.utc'].value?.epochMs)?inputs['clock.utc'].value.epochMs:null,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
+   route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,progressMod:current?live.progressMod??null:null,
+   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,turbulenceReference,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:current&&(training||onGround===true)?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
