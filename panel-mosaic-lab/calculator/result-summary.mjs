@@ -18,7 +18,7 @@ const formatters=new Map([
  ['total_million_ft_lb',['Total brake energy per brake','M ft·lb']]
 ]);
 const byMode={
- landing:['distance_ft','distance_m'],brake:['ground_min','inflight_gear_down_min'],
+ landing:['distance_ft','distance_m'],brake:['ground_min'],
  coolBti:['ground_min','inflight_gear_down_min'],taxi:['total_million_ft_lb'],
  drift:['kias','speed_kt','level_ft','altitude_ft','alt_ft'],driftTime:['time_min'],
  driftRange:['time_min','fuel_kg','air_nm'],route:['time_min','fuel_kg','air_nm'],

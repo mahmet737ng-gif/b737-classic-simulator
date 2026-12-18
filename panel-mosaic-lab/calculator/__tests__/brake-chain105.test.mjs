@@ -115,3 +115,12 @@ test('all seven QRH cooling tables expose printed neighbours, never infer a zone
  assert.deepEqual([printed.reference_million_ft_lb,printed.adjusted_million_ft_lb,printed.total_million_ft_lb,printed.ground_min],[10,10,13,undefined]);
  assert.deepEqual(printed.pages,[617,618]);assert.equal(training.ground_min,37.5);
 });
+
+test('the reported PDF 398 case yields one interpolated ground result from columns 16 and 18',()=>{
+ const variant=Object.keys(zones).find(id=>zones[id].pdf_page===398).split('/')[0];
+ const r=readCooling(core,zones,variant,'A',16.5215,'training');
+ assert.equal(r.status,'TRAINING_INTERPOLATION');
+ assert.ok(Math.abs(r.ground_min-55.086)<1e-10);
+ assert.deepEqual([r.cooling_trace.node.lower.values[0],r.cooling_trace.node.upper.values[0]],[53,61]);
+ assert.equal(readCooling(core,zones,variant,'A',18,'training').ground_min,61);
+});

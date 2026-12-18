@@ -11,10 +11,10 @@ import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
 import {renderProof} from './proof.mjs?v=112';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
-import {resultMetrics} from './result-summary.mjs?v=112';
+import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
 const read=async n=>{let response=await fetch('./'+n+'.json.gz?v='+(['performance','oei-cruise103'].includes(n)?109:102));if(!response.ok)throw Error('Data download failed: '+n);let buf=await response.arrayBuffer();if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return JSON.parse(new TextDecoder().decode(buf))};
-const titles={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',speed_source:'Brake-on speed input',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',cooling_method:'Cooling readout',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
+const titles={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',speed_source:'Brake-on speed input',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
 const trace={trace:true};
 const gaPairs=[[-50,-48],[-40,-38],[-30,-28],[-20,-18],[-10,-8],[0,3],[5,8],[10,13],[15,18],[20,23],[25,28],[30,33],[35,38],[40,43],[45,48],[50,53],[55,58]];
 function gaOat(t){const i=gaPairs.findIndex(p=>p[1]>=t);if(i<0||t<gaPairs[0][1])throw Error('TAT outside printed GA conversion range');if(gaPairs[i][1]===t)return gaPairs[i][0];const [a,b]=[gaPairs[i-1],gaPairs[i]];return a[0]+(t-a[1])*(b[0]-a[0])/(b[1]-a[1]);}
@@ -104,24 +104,6 @@ function result(data,context){
  }else if(metrics.length)renderMetrics(box,metrics);
  else if(data.status!=='OUTSIDE_PUBLISHED_QRH_RANGE')box.append(element('div','No published result for these inputs','result'));
  if(data.status==='TRAINING_INTERPOLATION')box.append(element('p','Simulator training estimate only. The QRH does not print this result.','p-note'));
- if(data.cooling_columns){
-  const axis=context.operation==='coolBti'?'BTI':'M ft·lb per brake';
-  box.append(element('h3','Adjacent published columns'));
-  for(const column of data.cooling_columns){
-   const row=element('div',undefined,'kv');row.append(element('span',column.input+' '+axis),
-    element('b',column.ground_min+' min ground · '+column.inflight_gear_down_min+' min in-flight, gear down'));
-   box.append(row);
-  }
-  if(data.cooling_training_available&&context.operation==='brake'){
-   const optIn=element('button','Calculate training estimate','proof-link');optIn.type='button';
-   optIn.id='calculate-training-cooling';
-   optIn.onclick=()=>{
-    const field=$('form').elements.namedItem('cooling_method');
-    if(field){field.value='training';$('form').requestSubmit();}
-   };
-   box.append(optIn);
-  }
- }
  if(data.withheld_fields?.length)box.append(element('p','Unconfirmed fields: '+data.withheld_fields.map(pretty).join(', ')+'; other values are exact printed cells.','error'));
  if(data.published_distance_basis==='actual_unfactored')box.append(element('p','Actual, unfactored landing distance.','p-note'));
  else if(data.published_distance_basis==='factored')box.append(element('p','Factored landing distance.','p-note'));
@@ -159,7 +141,7 @@ const variants=[...new Set(landing.rows.map(r=>r.variant))];const rawRows=new Ma
 const catalog=[
  ...Object.entries(groupTitles).map(([id,title])=>({id:'landing:'+id,title,landing:id})),
  ...['CLB','GA','MCT_INITIAL','MCT_OEI'].map(mode=>({id:'n1:'+mode,title:({'CLB':'Max climb N1','GA':'Go-around N1','MCT_INITIAL':'MCT initial N1 (partial)','MCT_OEI':'MCT engine-out N1 (partial)'})[mode],mode})),
- {id:'brake',title:'Brake energy → adjustments → cooling (Category A)',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,x)},
+ {id:'brake',title:'Brake energy → adjustments → cooling (Category A)',run:(v,x)=>calculateBrakeChain(core,audit,coolingData.zones,v,{...x,cooling_method:'training'})},
  {id:'coolBti',title:'Brake cooling · Category A (indicator reading)',axes:['bti'],run:(v,x)=>readCoolingBTI(coolingData.tables,coolingData.zones,v,x.bti)},
  {id:'taxi',title:'Taxi & residual brake energy',axes:['adjusted_million_ft_lb','taxi_miles','residual_million_ft_lb'],run:(v,x)=>audit.taxiResidual(v,x)},
  {id:'drift',title:'Drift down speed / level-off altitude',axes:['start_kg','isa_delta_c'],run:(v,x)=>audit.driftDown(v,x)},
@@ -245,7 +227,6 @@ function render(op){clearResult();active=op;controls={};selectedRow=null;$('fiel
     setEvents(values.event??'rto');
     reverse.onchange=()=>{setEvents(events.value);invalidate()};
     add('taxi_miles',null,0);add('residual_million_ft_lb',null,0);
-    add('cooling_method',[['printed','Published columns only'],['training','Training estimate · between numeric columns']],'printed');
     $('note').textContent=v==='ground'?'QRH ground-speed entry: table altitude sea level, temperature +15°C, wind ignored.':v==='indicated'?'Headwind positive; tailwind negative. The QRH wind correction is applied.':'Enter a speed already corrected according to the chart.';
    }else{
     add('start_kg');
@@ -255,7 +236,7 @@ function render(op){clearResult();active=op;controls={};selectedRow=null;$('fiel
   }
   sel.onchange=()=>{rebuild();invalidate()};rebuild();return;
  }
- for(const [i,k] of (op.axes||[]).entries()){if(k==='anti_ice')field(k,[['off','Off'],['engine','Engine'],['engine_wing','Engine and wing']],'off');else if(k==='apu_allowance')field(k,[[true,'Include the published allowance'],[false,'Engine fuel only']],true);else if(k==='reverse')field(k,['two','none']);else if(k==='event')field(k,['rto','manual','max_auto','ab3','ab2','ab1']);else if(k==='cooling_method')field(k,[['printed','Published columns only'],['training','Training estimate · between numeric columns']],'printed');else if(k==='rsep')field(k,[[true,'Installed'],[false,'Not installed']],true);else if(k==='flaps'&&op.id==='maneuver')field(k,[[0,'UP'],...[1,5,10,15,25,30,40].map(n=>[n,'Flaps '+n])],0);else if(k==='flaps')field(k,v.startsWith('737-300')?[1,5,15]:[5,15],5);else if(op.table){const vals=[...new Set(op.table.records.map(r=>r[i]))].filter(Number.isFinite).sort((a,b)=>a-b);field(k,op.table.exact_axes?.includes(k)?vals:null,vals[0]);}else field(k,null);}
+ for(const [i,k] of (op.axes||[]).entries()){if(k==='anti_ice')field(k,[['off','Off'],['engine','Engine'],['engine_wing','Engine and wing']],'off');else if(k==='apu_allowance')field(k,[[true,'Include the published allowance'],[false,'Engine fuel only']],true);else if(k==='reverse')field(k,['two','none']);else if(k==='event')field(k,['rto','manual','max_auto','ab3','ab2','ab1']);else if(k==='rsep')field(k,[[true,'Installed'],[false,'Not installed']],true);else if(k==='flaps'&&op.id==='maneuver')field(k,[[0,'UP'],...[1,5,10,15,25,30,40].map(n=>[n,'Flaps '+n])],0);else if(k==='flaps')field(k,v.startsWith('737-300')?[1,5,15]:[5,15],5);else if(op.table){const vals=[...new Set(op.table.records.map(r=>r[i]))].filter(Number.isFinite).sort((a,b)=>a-b);field(k,op.table.exact_axes?.includes(k)?vals:null,vals[0]);}else field(k,null);}
  if(op.table)$('note').textContent='Printed table lookup · unsupported ranges and withheld cells return no result.';
  }
  function invalidate(){
@@ -264,6 +245,6 @@ function render(op){clearResult();active=op;controls={};selectedRow=null;$('fiel
  $('fields').addEventListener('input',invalidate);
  $('fields').addEventListener('change',invalidate);
  $('variant').onchange=config;config();
- $('form').onsubmit=e=>{e.preventDefault();const v=$('variant').value,x={};try{for(const [k,el] of Object.entries(controls)){if(k==='landing_row')continue;if(el.value==='')throw Error('Enter '+pretty(k));if(el.tagName==='INPUT'&&signedFields.has(k)){const n=readSignedNumber(el.value);if(!Number.isFinite(n))throw Error('Enter a valid number for '+pretty(k));x[k]=n;continue}x[k]=['manual_speedbrakes','engine_ai','wing_ai','rsep','apu_allowance'].includes(k)?el.value==='true':['packs','reverse','event','temperature_type','cooling_method','speed_source','distance_source','anti_ice','category'].includes(k)?el.value:Number(el.value)}let r;if(active.landing)r=api.landing(selectedRow.id,x);else if(active.mode){if(active.mode==='MCT_INITIAL')x.mach=.74;if(active.mode==='GA'){const {temperature_type,temperature_c,...rest}=x;x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};}else r=api.n1(v,active.mode,x)}else if(active.run)r=active.run(v,x);else if(active.table)r=rawWithPartial(core,active.table,x);else throw Error('Source required');result(r,{variant:v,operation:active.id,title:active.title,inputs:x,landing:selectedRow,gaPairs})}catch(e){const gap=sourceGap20(v,active.id,x,e);if(gap)result(gap,{variant:v,operation:active.id,title:active.title,inputs:x,gaPairs});else error(e)}};
+ $('form').onsubmit=e=>{e.preventDefault();const v=$('variant').value,x={};try{for(const [k,el] of Object.entries(controls)){if(k==='landing_row')continue;if(el.value==='')throw Error('Enter '+pretty(k));if(el.tagName==='INPUT'&&signedFields.has(k)){const n=readSignedNumber(el.value);if(!Number.isFinite(n))throw Error('Enter a valid number for '+pretty(k));x[k]=n;continue}x[k]=['manual_speedbrakes','engine_ai','wing_ai','rsep','apu_allowance'].includes(k)?el.value==='true':['packs','reverse','event','temperature_type','speed_source','distance_source','anti_ice','category'].includes(k)?el.value:Number(el.value)}let r;if(active.landing)r=api.landing(selectedRow.id,x);else if(active.mode){if(active.mode==='MCT_INITIAL')x.mach=.74;if(active.mode==='GA'){const {temperature_type,temperature_c,...rest}=x;x.temperature_type==='OAT'?rest.oat_c=temperature_c:rest.tat_c=temperature_c;r=api.n1(v,active.mode,rest);r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};}else r=api.n1(v,active.mode,x)}else if(active.run)r=active.run(v,x);else if(active.table)r=rawWithPartial(core,active.table,x);else throw Error('Source required');result(r,{variant:v,operation:active.id,title:active.title,inputs:x,landing:selectedRow,gaPairs})}catch(e){const gap=sourceGap20(v,active.id,x,e);if(gap)result(gap,{variant:v,operation:active.id,title:active.title,inputs:x,gaPairs});else error(e)}};
 }
 start().catch(e=>{error(e,{startup:true});$('note').textContent='Unable to load source data. Reload the page.'});
