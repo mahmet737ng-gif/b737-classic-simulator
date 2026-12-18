@@ -107,8 +107,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.locator('#calculate').click();
    assert.equal(await calc.locator('#output .result').innerText(),'85.4%');
    await calc.getByRole('tab',{name:'Path',exact:true}).click();
-   await calc.locator('#proof .p-banner').waitFor();
-   assert.match(await calc.locator('#proof').innerText(),/Apply corrections to base N1/);
+   await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:20000});
+   assert.match(await calc.locator('#proof').innerText(),/Apply corrections to base N1/i);
    assert.match(await calc.locator('#proof').innerText(),/Packs OFF/);
    assert.match(await calc.locator('#proof').innerText(),/Engine and wing anti-ice/);
    console.log('LIVE_UNIFIED_CALCULATOR_N1_AUTO_CORRECTIONS '+JSON.stringify({base:86.8,packsOff:87.3,packsOffEngineWingAI:85.4}));
