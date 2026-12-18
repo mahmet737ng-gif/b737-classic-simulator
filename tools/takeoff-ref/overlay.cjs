@@ -12,6 +12,11 @@ function install({bytes,root}){
  once("CI:'',FLAPS:''","CI:'',FLAPS:'5'");
  once('if(item.field){field(st,item);return;}','if(item.field){if(!globalThis.CDU_TAKEOFF_REF_V1?.enter(st,item,addMessage,validate))field(st,item);return;}');
  new Function(s);bytes.set(core,Buffer.from(s));
+ const app=cdu+'app.js';let renderer=String(bytes.get(app));
+ const marker="   if(n1&&state.page==='TAKEOFF'&&row===3){";
+ if(renderer.split(marker).length!==2)throw Error('Takeoff advisory renderer marker changed');
+ renderer=renderer.replace(marker,"   if(state.page==='TAKEOFF'&&[2,3].includes(row)){const key=row===2?'VR':'V2',estimate=window.CDU_TAKEOFF_REF_V1?.estimate(state,key);if(!state.active[key]&&Number.isFinite(estimate)){labelR=key+' EST';valueR=String(estimate);}}\n"+marker);
+ new Function(renderer);bytes.set(app,Buffer.from(renderer));
  const stage='panel-mosaic-lab/cockpit/cdu-stage.html';
  const html=String(bytes.get(stage));
  const re=/<script src="data\/page-definitions\.js[^"]*"[^>]*><\/script>/g;

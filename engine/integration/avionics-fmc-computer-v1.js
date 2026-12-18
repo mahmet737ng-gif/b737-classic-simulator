@@ -36,7 +36,7 @@
    route.routeRevision===(state.routeRevision??0)&&route.planKey===planKey(state);
   return {position:value.position?.quality==='VALID'?value.position:null,airData:value.airData,
    motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,navigationAccuracy:value.navigationAccuracy,
-   fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
+   fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
    route,routeMatches:matching,predictions:matching?value.predictions:null,
    trainingPerformance:matching?value.trainingPerformance:null,engineOut:value.engineOut??null,
    guidance:matching?value.guidance:null,sequence:matching?value.guidance?.sequence??null:null,
@@ -167,10 +167,20 @@
   const eo=host?.B737QrhOeiV1,prop={engines:Object.fromEntries([1,2].map(n=>['engine'+n,valid(inputs['propulsion.engine'+n])?inputs['propulsion.engine'+n].value:null]))},actualSide=eo?.failedSide(prop,onGround===false)??null;
   const eoInput=eo?.flightInputs(session,frame,network);
   const approachVariant=eo?.runtimeContext?.('LT',{},network)?.variant;
-  const manualLandingWeight=String(session?.active?.LANDING_WEIGHT??'').trim();
-  const landingMass= /^\d{2,3}(?:\.\d+)?$/.test(manualLandingWeight)?Number(manualLandingWeight)*1000:eoInput?.massKg;
+  const a=session?.active??{},manualLandingWeight=String(a.LANDING_WEIGHT??'').trim();
+  const zfw=/^\d{2,3}(?:\.\d+)?$/.test(String(a.ZFW??''))?Number(a.ZFW)*1000:null;
+  const destFuel=performance?.quality==='TRAINING_ESTIMATE'&&performance.complete===true?performance.fuelAtDestinationKg:null;
+  const predictedMass=Number.isFinite(zfw)&&Number.isFinite(destFuel)&&destFuel>=0?zfw+destFuel:null;
+  const landingMass=/^\d{2,3}(?:\.\d+)?$/.test(manualLandingWeight)?Number(manualLandingWeight)*1000:predictedMass??eoInput?.massKg;
+  const massSource=manualLandingWeight?'PILOT_ENTRY':Number.isFinite(predictedMass)?'PREDICTED_LANDING_WEIGHT':'CURRENT_WEIGHT';
   const qr=host?.B737QrhNormalV1;
-  const approachReference=operational&&qr&&approachVariant&&Number.isFinite(landingMass)?{variant:approachVariant,massKg:landingMass,source:'QRH_REV06_CALCULATOR',speeds:Object.fromEntries([15,30,40].map(f=>[f,qr.vref(approachVariant,landingMass,f)]))}:null;
+  const left=eo?.runtimeContext?.('RT',{},network),right=eo?.runtimeContext?.('LT',{},network);
+  const engines=Object.values(prop.engines).every(p=>typeof p?.running==='boolean')?Object.values(prop.engines).filter(p=>p.running).length:null;
+  const n1Input={alt_ft:eoInput?.altitudeFt,tat_c:eoInput?.tatC,engines,packs:left?.packs===right?.packs?left?.packs:null,engine_ai:left?.engineAI===right?.engineAI?left?.engineAI:null,wing_ai:left?.wingAI===right?.wingAI?left?.wingAI:null};
+  const normalLimits=operational&&qr&&approachVariant?{GA:qr.n1(approachVariant,'GA',n1Input),CLB:qr.n1(approachVariant,'CLB',n1Input)}:null;
+  const approachReference=operational&&qr&&approachVariant&&Number.isFinite(landingMass)?{variant:approachVariant,massKg:landingMass,massSource,source:'QRH_REV06_CALCULATOR',gaN1:normalLimits?.GA??null,speeds:Object.fromEntries([15,30,40].map(f=>[f,qr.vref(approachVariant,landingMass,f)]))}:null;
+  const oat=/^([+-]?\d+)(?:°?C)?$/i.exec(String(a.OAT??'').trim()),departure=onGround===true?host?.B737PerformanceEngineV07?.takeoffContext?.(a.ORIGIN,oat?{oatC:Number(oat[1])}:{}):null;
+  const takeoffReference=operational&&departure?.departureMatched!==false&&departure?.onGround===true&&qr&&approachVariant&&Number.isFinite(eoInput?.massKg)?qr.takeoff(approachVariant,{massKg:eoInput.massKg,flaps:Number(a.FLAPS||5),altFt:departure.altFt,oatC:departure.oatC}):null;
   const engineOut=operational&&eo?{actualSide,options:Object.fromEntries(['LT','RT'].map(side=>[side,(()=>{const context=eo.runtimeContext(side,eoInput,network),r=eo.evaluate(context);return {...r,continuousPoint:eo.point(context)};})()])),routePrediction:current&&actualSide?forecast?.engineOut??null:null,livePerformance:actualSide?frame?.propulsion?.oeiPerformance??null:null}:null;
   const descentMode=mcp?.value?.verticalMode;
   const evidence={power:operational,onGround,scenarioPhase,
@@ -218,7 +228,7 @@
   return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
    radioUpdate:data.radioUpdate,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
    route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,
-   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,flightPhase,navigationAccuracy,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,takeoffReference,normalLimits,flightPhase,navigationAccuracy,alerts,rta:training?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');

@@ -71,6 +71,21 @@ async function verifyFmcBrowser(page){
  assert.equal(oei.sides[0].speed,oei.sides[1].speed);assert.equal(oei.sides[0].levelOff,oei.sides[1].levelOff);
  assert.ok(oei.physical.every(p=>p?.calibrated===true&&Math.abs(p.availableClimbFpm-100)<1));
  assert.ok(oei.displays.every(d=>d.left===d.right&&d.leftSelected===true&&d.rightSelected===true&&d.pending===0));
+ const normal=await page.evaluate(()=>{
+  const q=window.B737QrhNormalV1;
+  const variants=window.B737QrhOeiV1.variants;
+  const ref=q.vref('737-300@20000',35000,40);
+  const n1=q.n1('737-300@20000','GA',{alt_ft:0,tat_c:20,engines:2,packs:'AUTO',engine_ai:false,wing_ai:false});
+  const screens=['CAPT','FO'].map(seat=>{
+   const m=document.getElementById('cduFrame'+seat).contentWindow.CDU_CH11_PERFORMANCE_PAGES;
+   const s={page:'APP_REF',active:{},pending:{},scratch:'',fmcPageInputs:{approachReference:{massKg:35000,gaN1:n1,speeds:{40:ref}}}};
+   return {vref:m.view(s).rows[2].valueR,ga:m.view(s).rows[1].valueL};
+  });
+  return {ref,n1,screens,coverage:variants.map(v=>({v,hasVref:[15,30,40].some(f=>q.vref(v,45000,f)!==null)})),unsupported:q.takeoff('737-500@20000',{massKg:50000,flaps:5,altFt:0,oatC:20})};
+ });
+ assert.equal(normal.ref.speedKt,107);assert.ok(normal.n1?.n1Pct>0);assert.ok(normal.coverage.every(x=>x.hasVref));assert.equal(normal.unsupported,null);
+ assert.ok(normal.screens.every(s=>s.vref==='107'&&s.ga===normal.n1.n1Pct.toFixed(1)));
+ console.log('LIVE_NORMAL_QRH_BROWSER_EVIDENCE '+JSON.stringify(normal));
  console.log('LIVE_OEI_QRH_BROWSER_EVIDENCE '+JSON.stringify(oei));
  console.log('LIVE_FMC_BROWSER_MODULE_EVIDENCE '+JSON.stringify(out));
  return out;

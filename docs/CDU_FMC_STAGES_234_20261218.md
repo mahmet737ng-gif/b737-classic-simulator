@@ -6,3 +6,10 @@
 - QRH VREF from the existing Calculator data is exposed only for an exact airframe/rating and source-qualified lookup, then projected by the FMC to both CDU APP REF pages. Unsupported data remain unavailable. A changed landing weight never reuses a stale calculated speed. No new QRH numbers created.
 - Existing APP REF field locations and generic editing remain; no replacement for unavailable GA N1 or ILS frequency. Remaining work includes full takeoff/landing and climb coverage, complete field/LSK validation, all-model source reconciliation and browser QA.
 - Simulation only, not for real flight planning.
+
+## Follow-up
+- Reuse all seven QRH normal VREF/CLB/GA source banks. Actual bleed/anti-ice/engine evidence is required for QRH N1; no unknown-to-off substitution. GA N1 appears on APP REF. The existing N1 LIMIT and TO N1 owners stay intact.
+- Predicted landing gross weight now uses executed-route destination fuel + ZFW when available. Manual reference takes priority; stale MOD calculations are suppressed.
+- Existing AFM partial trace is exposed as explicit simulator-only VR/V2 advisory for 737-300 20K; pilot acceptance is required; V1 stays manual. No runway/obstacle certification or source chart upgrades. No AFM extrapolation outside table support.
+- ECON cruise uses a common approximate fuel/time objective, respects manual/LRC selections and bounds. Descent fuel remains a time-anchored training estimate, not a transcribed fuel table.
+- Nine model/rating route predictions passed local module smoke tests; browser release QA now checks the actual QRH bank and both CDU projections. Native 300/500 FCOM and 400 FPPM are not equivalent to dedicated source data for every rating; proxies remain explicitly labeled. Further source digitization, full field/LSK audit and 737-400 OEI remain outstanding. Navigation untouched.

@@ -7,7 +7,7 @@ function build(root){
  const dir=path.join(root,'panel-mosaic-lab/calculator'),read=n=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir,n+'.json.gz'))));
  const [base,review,drift,cruise,route]=['performance','n1_review090','drift089','oei-cruise103','route103'].map(read);
  if(base.meta.sources.QRH.sha256!==sha||[review,drift,cruise,route].some(d=>d.meta.source_sha256!==sha))throw Error('OEI QRH source mismatch');
- const only=t=>Object.fromEntries(Object.entries(t).filter(([k,v])=>v.source==='QRH'&&/^737-(300|500)W?@/.test(v.variant)&&/^(oei_driftdown|oei_lrc|drift_|n1_MCT|bleed_MCT|diversion_|vref_f)/.test(v.name)));
+ const only=t=>Object.fromEntries(Object.entries(t).filter(([k,v])=>v.source==='QRH'&&/^737-(300|500)W?@/.test(v.variant)&&/^(oei_driftdown|oei_lrc|drift_|n1_(?:MCT|CLB|GA)|bleed_(?:MCT|CLB|GA)|diversion_|vref_f)/.test(v.name)));
  const b={meta:base.meta,tables:only(base.tables)},r={meta:review.meta,tables:only(review.tables)},d={meta:drift.meta,tables:only(drift.tables)};
  const tables={...b.tables,...r.tables,...d.tables,...only(cruise.tables),...only(route.tables)};
  for(const v of ['737-300@20000','737-300@22000','737-300W@20000','737-300W@22000','737-500@18500','737-500@20000','737-500W@18500']){
@@ -16,8 +16,13 @@ function build(root){
  const src=n=>fs.readFileSync(path.join(dir,n),'utf8').replace(/^import .*;\s*$/gm,'').replace(/\bexport function\b/g,'function');
  const wrap=(file,names,args='')=>'((function('+args+'){'+src(file)+'\nreturn {'+names+'};})('+args+'))';
  const adapter=fs.readFileSync(path.join(root,'engine/fmc/qrh-oei-v1.js'),'utf8');
+ const normal=fs.readFileSync(path.join(root,'engine/fmc/qrh-normal-v1.js'),'utf8');
+ const afmTables=Object.fromEntries(Object.entries(base.tables).filter(([k,t])=>t.source==='AFM'&&t.variant==='737-300@20000'&&/^afm_(vr|v2|speed_transfer)_f(1|5|15)$/.test(t.name)));
+ for(const v of ['737-300@20000','737-300@22000','737-300W@20000','737-300W@22000','737-500@18500','737-500@20000','737-500W@18500']){
+  for(const n of ['vref_f15','vref_f30','vref_f40','n1_CLB','n1_GA'])if(!tables[v+'/'+n])throw Error('Missing normal QRH table '+v+'/'+n);
+ }
  const model=fs.readFileSync(path.join(root,'engine/fmc/oei-performance-model-v2.js'),'utf8');
- const generated=model+'\n'+adapter+'\n;(function(root){\n'+
+ const generated=model+'\n'+adapter+'\n'+normal+'\n;(function(root){\n'+
   'const {createPerformance}='+wrap('performance.mjs','createPerformance')+';\n'+
   'const {createReviewed090}='+wrap('pi_review090.mjs','createReviewed090','createPerformance')+';\n'+
   'const {driftRange}='+wrap('qrh-completion.mjs','driftRange')+';\n'+
@@ -26,7 +31,9 @@ function build(root){
   'const base='+JSON.stringify(b)+',review='+JSON.stringify(r)+',drift='+JSON.stringify(d)+',tables='+JSON.stringify(tables)+';\n'+
   'const core=createPerformance({...base,tables}),reviewed=createReviewed090(base,review,drift,{allowProvisional:true,normalizePrintedDecimal:false});\n'+
   'root.B737QrhOeiV1.install({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl,tables});\n'+
-  'root.B737QrhNormalV1=Object.freeze({vref(variant,massKg,flaps){if(![15,30,40].includes(flaps)||!Number.isFinite(massKg)||massKg<=0)return null;const t=tables[variant+"/vref_f"+flaps];if(!t||t.source!=="QRH"||t.axes.length!==1||t.axes[0]!=="mass_kg")return null;try{const r=core.lookup(variant,t.name,{mass_kg:massKg});if(r.quality.some(q=>/review_required|approx|estimate|partial|anomaly/i.test(q)))return null;const speed=r.values.kias??r.values.vref_kt;if(!Number.isFinite(speed)||speed<=0)return null;return {speedKt:Math.round(speed),source:"QRH_REV06_CALCULATOR",variant,massKg,flaps,pages:r.pages,interpolated:r.interpolated,simulationOnly:true};}catch(e){if(e instanceof RangeError)return null;throw e;}}});\n})(globalThis);\n';
+  'const afmCore=createPerformance({...base,tables:'+JSON.stringify(afmTables)+'});\n'+
+  'root.B737QrhNormalV1=root.B737QrhNormalFactoryV1.create({core,reviewed,tables,afmCore});\n'+
+  'if(root.B737QrhNormalV1.vref("737-300@20000",35000,40)?.speedKt!==107)throw Error("NORMAL QRH SOURCE ANCHOR");\n})(globalThis);\n';
  new Function(generated);return generated;
 }
 function install({bytes,root}){

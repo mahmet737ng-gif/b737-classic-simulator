@@ -8,6 +8,7 @@
 })(typeof globalThis==='object'?globalThis:null,function(){
  'use strict';
  const speeds=['V1','VR','V2'];
+ function estimate(st,key){const r=st.fmcPageInputs?.takeoffReference;if(!r||r.quality!=='TRAINING_ESTIMATE'||!['VR','V2'].includes(key)||st.fmcOnGroundVerified===false||Number(st.active.FLAPS||5)!==r.flaps||Object.keys(st.pending||{}).some(k=>['GW_CG','ZFW','OAT','FLAPS','ORIGIN','SEL_TEMP','TO_DERATE'].includes(k)))return null;const oat=/^([+-]?\d+)(?:°?C)?$/i.exec(String(st.active.OAT??'').trim());if(oat&&Number(oat[1])!==r.oatC)return null;return Number.isFinite(r[key])?r[key]:null;}
  function install(pages){
   const first=pages?.TAKEOFF?.rows?.[0],last=pages?.TAKEOFF?.rows?.[5];
   if(first?.[0]?.field==='FLAPS')return true;
@@ -22,7 +23,7 @@
   if(st.page!=='TAKEOFF'||!['FLAPS',...speeds].includes(item.field))return false;
   const f=item.field,flaps=f==='FLAPS';
   const value=String(st.scratch??'').trim();
-  if(!value){const stored=st.active[f]??(flaps?'5':'');if(stored)st.scratch=String(stored);else addMessage(st,'INVALID ENTRY');return true;}
+  if(!value){const stored=st.active[f]??(flaps?'5':'');const advisory=estimate(st,f);if(stored)st.scratch=String(stored);else if(advisory!==null){st.scratch=String(advisory);st.message='';}else addMessage(st,'INVALID ENTRY');return true;}
   if(value!=='DELETE'&&!(flaps?/^(1|5|15)$/.test(value):validate('SPEED',value))){
    addMessage(st,'INVALID ENTRY');return true;
   }
@@ -43,5 +44,5 @@
   delete st.pending[f];st.scratch='';
   return true;
  }
- return Object.freeze({install,enter});
+ return Object.freeze({install,enter,estimate});
 });

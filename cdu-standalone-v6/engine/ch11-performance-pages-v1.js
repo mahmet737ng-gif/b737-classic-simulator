@@ -58,7 +58,7 @@
   const active=(s.fmcPageInputs?.flightPhase?.phase??p?.guidance?.phase)==='CRUISE',alt=entered(s,'CRZ_ALT');
   const actual=s.fmcPageInputs?.motion,est=wind(entered(s,'CRZ_STEP_WIND')),w=est||((finite(actual?.windFromDeg)&&finite(actual?.windKt))?{from:actual.windFromDeg,kt:actual.windKt}:null);
   const target=manual||(finite(p?.phaseSpeeds?.CRUISE)?whole(p.phaseSpeeds.CRUISE):'');
-  const fuel=step?.fuelAtDestinationKg??p?.fuelAtDestinationKg;
+  const fuel=p?.complete===false?null:step?.fuelAtDestinationKg??p?.fuelAtDestinationKg;
   const point=step&&finite(step.distanceNm)?step.distanceNm<.05&&step.savingsPct>0?'NOW':stamp(step):'';
   const savings=step&&finite(step.savingsPct)?Math.abs(step.savingsPct).toFixed(1)+'%':'';
   const opt=finite(p?.optimumAltitudeFt)||finite(p?.maximumOperatingAltitudeFt)?'FL'+shortFL(p?.optimumAltitudeFt)+'/'+shortFL(p?.maximumOperatingAltitudeFt):'';
@@ -101,7 +101,7 @@
   const speed=f=>entered(s,'VREF'+f)||whole(r?.speeds?.[f]?.speedKt);
   return {title:'APPROACH REF',number:1,count:1,rows:[
    pair('GROSS WT',manual||(r?(r.massKg/1000).toFixed(1):''),'FLAPS 15 VREF',speed(15)),
-   pair('GA N1','NOT CALCULATED','FLAPS 30 VREF',speed(30)),
+   pair('GA N1',finite(r?.gaN1?.n1Pct)?r.gaN1.n1Pct.toFixed(1):'','FLAPS 30 VREF',speed(30)),
    pair('RUNWAY',entered(s,'APP_RUNWAY'),'FLAPS 40 VREF',speed(40)),
    pair('ILS FREQ','NOT AVAILABLE','FRONT CRS',entered(s,'APP_CRS')),
    pair('','<INDEX','',''),pair()
