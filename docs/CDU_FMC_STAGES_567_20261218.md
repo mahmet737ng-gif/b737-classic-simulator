@@ -17,3 +17,6 @@ FCOM source: SHI 4.10.13 (LNAV capture), 11.31.35–42 (path descent), 11.31.49 
 
 ## DES NOW and speed-only descent follow-up
 - FCOM 11.43.7–8: DES NOW is a scoped, pending CDU transaction, effective only after EXEC; early PATH descent approximately 1000 fpm until interception, and SPD descent with known executed fixed leg and explicit descent intent can operate without E/D. MCP/active lower constraint protects level-off. No invented vertical path or destination forecast.
+
+## 737-400 supplementary source bank
+- Added same-rating FCOM 737-400/22K PI.33 (PDF 585–593) and 23.5K PI.23 (PDF 553–561) drift, LRC capability/control, MCT and diversion data. Native source cells and missing entries remain separate from modeled outputs; 22K combined drift range uses interpolated readable endpoints and a training wind conversion (explicit TRAINING_ESTIMATE). No QRH calculator changes. Continuous OEI energy model now accepts these supplemental sources through the same actual failed-side interface. Source-limited conditions remain unavailable; no claim of operational or net-obstacle performance.

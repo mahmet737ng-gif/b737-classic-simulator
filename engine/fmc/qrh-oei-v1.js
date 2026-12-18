@@ -9,7 +9,7 @@
  const source='QRH_REV06_CALCULATOR';
  const safe=fn=>{try{return fn()}catch(e){if(e instanceof RangeError)return {error:e.message};throw e;}};
  const value=r=>r&&!r.error?r:null;
- function variant(profile){const model=profile?.aircraftModel??profile?.model,rating=profile?.ratingLbf??profile?.rating??ratings[profile?.engineVariant];const id=model+'@'+rating;return variants.has(id)?id:null;}
+ function variant(profile){const model=profile?.aircraftModel??profile?.model,rating=profile?.ratingLbf??profile?.rating??ratings[profile?.engineVariant];const id=model+'@'+rating;return variants.has(id)||root?.B737Oei400FcomV1?.has(id)?id:null;}
  function failedSide(snapshot,airborne){
   const e=snapshot?.engines;if(airborne!==true||typeof e?.engine1?.running!=='boolean'||typeof e?.engine2?.running!=='boolean'||e.engine1.running===e.engine2.running)return null;
   return e.engine1.running?'RT':'LT';
@@ -44,9 +44,11 @@
  }
  function create({core,reviewed,driftRange,routeFuel,oeiLrcCapability,oeiLrcControl,tables}){
   if(typeof core?.lookup!=='function'||typeof reviewed?.n1!=='function')throw Error('QRH_OWNER_REQUIRED');
-  const surface=root.B737OeiPerformanceModelV2?.create({tables,core,reviewed,oeiLrcCapability})??null;
+  const extra=root.B737Oei400FcomV1,modelCore={lookup:(v,n,x)=>extra?.has(v)?extra.lookup(v,n,x):core.lookup(v,n,x)},modelReviewed={n1:(v,n,x)=>extra?.has(v)?extra.n1(v,n,x):reviewed.n1(v,n,x)};
+  const surface=root.B737OeiPerformanceModelV2?.create({tables:{...tables,...extra?.tables},core:modelCore,reviewed:modelReviewed,oeiLrcCapability})??null;
   function evaluate(x){
    const v=x.variant,side=x.side;
+   if(extra?.has(v))return extra.evaluate(x);
    const result={schema:'B737_QRH_OEI_V1',source,simulationOnly:true,variant:v,failedSide:side,operatingSide:side==='LT'?'RT':side==='RT'?'LT':null,quality:'UNAVAILABLE',issues:[],pages:[],drift:null,capability:null,lrc:null,mct:null,trip:null};
    if(!variants.has(v)||!sides.includes(side)||!finite(x.massKg)||!finite(x.isa)){result.issues.push('EXACT_VARIANT_WEIGHT_ISA_REQUIRED');return result;}
    function add(key,fn){const r=safe(fn);if(r?.error){result.issues.push(key+':'+r.error);return null;}result.pages.push(...(r?.pages||[]));return r;}
@@ -88,11 +90,12 @@
    const sat=15-1.9812*Math.min(h,36089)/1000+x.isa;
    if(!finite(flight?.mach))return null;
    const tat=(sat+273.15)*(1+.2*flight.mach*flight.mach)-273.15;
-   const m=value(safe(()=>reviewed.n1(x.variant,'MCT_OEI',{alt_ft:h,tat_c:tat,kias,engines:1,packs:'AUTO',engine_ai:false,wing_ai:false})));
+   const m=value(safe(()=>modelReviewed.n1(x.variant,'MCT_OEI',{alt_ft:h,tat_c:tat,kias,engines:1,packs:'AUTO',engine_ai:false,wing_ai:false})));
    if(!finite(m?.n1_pct))return null;
-   return {quality:'QRH_ANCHORED_TRAINING',variant:x.variant,failedSide:x.side,altitudeFt:h,massKg:d.levelOffMassKg,kias,n1Pct:m.n1_pct,criterionFpm:100,pages:[...new Set([...d.pages,...m.pages])],temperatureSource:'TRAINING_IDEAL_TAT_FROM_ISA_AND_MACH'};
+   return {quality:'QRH_ANCHORED_TRAINING',variant:x.variant,failedSide:x.side,altitudeFt:h,massKg:d.levelOffMassKg,kias,n1Pct:m.n1_pct,criterionFpm:100,pages:[...new Set([...d.pages,...m.pages])],temperatureSource:'TRAINING_IDEAL_TAT_FROM_ISA_AND_MACH',source:extra?.has(x.variant)?'FCOM_400_SUPPLEMENT':source};
   }
-  return Object.freeze({evaluate,calibration,point:x=>surface?.point(x)??null,profile:x=>surface?.profile(x)??null,database:()=>surface?.database()??null});
+  const annotate=(x,r)=>r&&extra?.has(x.variant)?{...r,source:'FCOM_400_SUPPLEMENT',provenance:{...r.provenance,reference:'FCOM_400_SAME_RATING',certification:'SIMULATION_ONLY'}}:r;
+  return Object.freeze({evaluate,calibration,point:x=>annotate(x,surface?.point(x)??null),profile:x=>annotate(x,surface?.profile(x)??null),database:()=>surface?.database()??null});
  }
  function install(deps){installed=create(deps);return installed;}
  function evaluate(x){return installed?.evaluate(x)??{schema:'B737_QRH_OEI_V1',source,quality:'UNAVAILABLE',failedSide:x?.side,issues:['QRH_DATA_NOT_LOADED']};}
@@ -124,5 +127,5 @@
   const actualRating=root?.B737PerformanceEngineV07?.selectedRating?.(profile?.aircraftModel);
   return {...config(side,network),variant:variant({...profile,...(finite(actualRating)?{ratingLbf:actualRating}:{})}),side,...overrides};
  }
- return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,flightInputs,calibration,point,profile,database,variants:[...variants]});
+ return Object.freeze({create,install,evaluate,variant,failedSide,config,runtimeContext,flightInputs,calibration,point,profile,database,variants:[...variants],supplementalVariants:root?.B737Oei400FcomV1?.variants??[]});
 });

@@ -218,7 +218,7 @@
     destination:performance.complete===true?performance.destination??null:null,
     fuelAtDestinationKg:performance.complete===true?performance.fuelAtDestinationKg??null:null};
   }
-  if(performance?.quality==='QRH_OEI_ADVISORY'&&performance.complete===true&&actualSide===performance.actualFailedSide){data.predictions={quality:'VALID',modelQuality:'QRH_OEI_ADVISORY',source:'QRH_EXISTING_ROUTE_OEI',origin:performance.origin,dest:performance.dest,routeRevision:performance.routeRevision,from:sequence?.lastPassed??null,waypoints:[],destination:performance.destination??null,fuelAtDestinationKg:performance.fuelAtDestinationKg??null};}
+  if(performance?.quality==='QRH_OEI_ADVISORY'&&performance.complete===true&&actualSide===performance.actualFailedSide){data.predictions={quality:'VALID',modelQuality:'QRH_OEI_ADVISORY',source:performance.source??'QRH_EXISTING_ROUTE_OEI',origin:performance.origin,dest:performance.dest,routeRevision:performance.routeRevision,from:sequence?.lastPassed??null,waypoints:[],destination:performance.destination??null,fuelAtDestinationKg:performance.fuelAtDestinationKg??null};}
   data.guidance={routeEvidenceReady:ready||training,canCommandAircraft:false,authority:training?'SIMULATOR_FCC_ONLY':'ADVISORY_ONLY',
    simulatorCoupled:training,sequence,activeLeg:navActive,hold:training?live.hold??null:null,
    holdMetrics:training?live.holdMetrics??null:null,holdExited:current?live.holdExited??null:null,

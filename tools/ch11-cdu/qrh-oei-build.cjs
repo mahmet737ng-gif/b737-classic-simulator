@@ -16,13 +16,14 @@ function build(root){
  const src=n=>fs.readFileSync(path.join(dir,n),'utf8').replace(/^import .*;\s*$/gm,'').replace(/\bexport function\b/g,'function');
  const wrap=(file,names,args='')=>'((function('+args+'){'+src(file)+'\nreturn {'+names+'};})('+args+'))';
  const adapter=fs.readFileSync(path.join(root,'engine/fmc/qrh-oei-v1.js'),'utf8');
+ const extra400=fs.readFileSync(path.join(root,'engine/fmc/oei-400-fcom-v1.js'),'utf8');
  const normal=fs.readFileSync(path.join(root,'engine/fmc/qrh-normal-v1.js'),'utf8');
  const afmTables=Object.fromEntries(Object.entries(base.tables).filter(([k,t])=>t.source==='AFM'&&t.variant==='737-300@20000'&&/^afm_(vr|v2|speed_transfer)_f(1|5|15)$/.test(t.name)));
  for(const v of ['737-300@20000','737-300@22000','737-300W@20000','737-300W@22000','737-500@18500','737-500@20000','737-500W@18500']){
   for(const n of ['vref_f15','vref_f30','vref_f40','n1_CLB','n1_GA'])if(!tables[v+'/'+n])throw Error('Missing normal QRH table '+v+'/'+n);
  }
  const model=fs.readFileSync(path.join(root,'engine/fmc/oei-performance-model-v2.js'),'utf8');
- const generated=model+'\n'+adapter+'\n'+normal+'\n;(function(root){\n'+
+ const generated=model+'\n'+extra400+'\n'+adapter+'\n'+normal+'\n;(function(root){\n'+
   'const {createPerformance}='+wrap('performance.mjs','createPerformance')+';\n'+
   'const {createReviewed090}='+wrap('pi_review090.mjs','createReviewed090','createPerformance')+';\n'+
   'const {driftRange}='+wrap('qrh-completion.mjs','driftRange')+';\n'+

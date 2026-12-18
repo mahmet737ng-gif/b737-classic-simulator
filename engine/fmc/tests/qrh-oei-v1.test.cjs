@@ -11,7 +11,7 @@ test('all seven QRH variants, left/right symmetric table values, no cross-rating
   assert.equal(l.operatingSide,'RT');assert.equal(r.operatingSide,'LT');assert.equal(l.drift.speedKt,r.drift.speedKt);assert.equal(l.drift.levelOffAltitudeFt,r.drift.levelOffAltitudeFt);
   assert.ok(l.pages.length);assert.equal(l.trip?.kind,'DRIFT_DOWN_PLUS_LRC',variant);assert.ok(l.trip?.fuelKg>0);assert.ok(l.trip?.timeMin>0);
  }
- assert.equal(api.evaluate({variant:'737-400@22000',massKg:55000,isa:10,side:'LT'}).quality,'UNAVAILABLE');
+ assert.equal(api.evaluate({variant:'737-400@22000',massKg:55000,isa:10,side:'LT'}).quality,'FCOM_SOURCE_ADVISORY');
  assert.equal(api.failedSide({engines:{engine1:{running:false},engine2:{running:true}}},true),'LT');
  assert.equal(api.failedSide({engines:{engine1:{running:true},engine2:{running:false}}},true),'RT');
  assert.equal(api.failedSide({engines:{engine1:{running:false},engine2:{running:false}}},true),null);
@@ -33,3 +33,5 @@ test('QRH reference is side symmetric and unavailable with unmodeled bleed/anti-
  assert.equal(l.criterionFpm,100);assert.equal(l.n1Pct,r.n1Pct);assert.equal(l.altitudeFt,r.altitudeFt);
  assert.equal(api.calibration({...x,side:'LT',engineAI:true}),null);
 });
+
+test('400 supplemental source exact nodes and independent side-specific route projections',()=>{for(const [variant,expected] of [['737-400@22000',19800],['737-400@23500',22000]]){const x={variant,massKg:56000,isa:10,altitudeFt:33000,mach:.74,tatC:-20,packs:'AUTO',engineAI:false,wingAI:false,apuRunning:true,groundNm:400,headwindKt:0};const l=api.evaluate({...x,side:'LT'}),r=api.evaluate({...x,side:'RT'});assert.equal(l.drift.levelOffAltitudeFt,expected);assert.equal(l.drift.speedKt,220);assert.equal(l.drift.levelOffAltitudeFt,r.drift.levelOffAltitudeFt);assert.ok(l.mct.n1Pct>90);assert.ok(l.trip.fuelKg>0);assert.equal(l.trip.kind,'DRIFT_DOWN_PLUS_LRC');assert.equal(l.operatingSide,'RT');assert.equal(r.operatingSide,'LT');const q=api.point({...x,side:'LT',iasKt:220});assert.ok(q&&q.source==='FCOM_400_SUPPLEMENT');assert.equal(api.evaluate({...x,side:'LT',groundNm:10000}).trip,null);assert.equal(api.evaluate({...x,side:'LT',packs:null}).trip,null);}});
