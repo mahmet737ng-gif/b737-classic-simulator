@@ -19,6 +19,13 @@ test('battery, spin-up, accuracy, cage and power loss use separate states',()=>{
  assert.equal(project({...s,pitch:null},1000+SETTLE).gyroFlag,true);
  assert.deepEqual(banks,[-60,-45,-30,-20,-10,0,10,20,30,45,60]);
 });
+test('a mechanical ball remains parked on loss of power and never tracks invalid data',()=>{
+ const s={since:null,power:false,pitch:-12,roll:60,held:false,lastPitch:9,lastRoll:25};
+ const p=project(s,100000000);
+ assert.deepEqual([p.gyroFlag,p.reliable,p.visible,p.pitch,p.roll],[true,false,false,9,25]);
+ const cold=project({...s,lastPitch:null,lastRoll:null},0);
+ assert.deepEqual([cold.gyroFlag,cold.pitch,cold.roll],[true,0,0]);
+});
 test('both raw and smoothed scenario frames supply native pitch and bank',()=>{
  const frame={schema:'B737_FLIGHT_SCENARIO_STATE_V1',pitchDeg:9,bankDeg:25};
  assert.deepEqual(readAttitude(frame),{pitch:9,roll:25});

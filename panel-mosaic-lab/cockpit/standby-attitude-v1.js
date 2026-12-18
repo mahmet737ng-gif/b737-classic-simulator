@@ -12,15 +12,20 @@ function readAttitude(sample){
 function project(s,now){
  const ms=s.since===null?0:Math.max(0,now-s.since),caged=s.power===true&&s.held;
  const attended=degree(s.pitch,90)&&degree(s.roll,180);
- return {ms,caged,warmed:ms>=SETTLE,reliable:s.power===true&&ms>=SETTLE&&attended&&!caged,
-  gyroFlag:s.power!==true||ms<SPIN||!attended||caged,visible:(s.power===true&&ms>=SPIN&&attended)||caged,
-  pitch:caged?0:attended?s.pitch:0,roll:caged?0:attended?s.roll:0};
+ const live=s.power===true&&ms>=SPIN&&attended;
+ const parked=degree(s.lastPitch,90)&&degree(s.lastRoll,180);
+ return {ms,caged,warmed:ms>=SETTLE,reliable:live&&ms>=SETTLE&&!caged,
+  // This is a mechanical ball. Removing power invalidates the indication,
+  // not its rendering; retain the last tracked pose behind the GYRO flag.
+  gyroFlag:!live||caged,visible:live||caged,
+  pitch:caged?0:live?s.pitch:parked?s.lastPitch:0,
+  roll:caged?0:live?s.roll:parked?s.lastRoll:0};
 }
 if(typeof module==='object'&&module.exports){module.exports={project,readAttitude,banks,SPIN,SETTLE};return;}
-const d=w.document,s={power:null,since:null,held:false,pitch:null,roll:null};
+const d=w.document,s={power:null,since:null,held:false,pitch:null,roll:null,lastPitch:null,lastRoll:null};
 const modes=[
- ['#region-main .texture-piece[data-piece="engine"]',1235,1274,[49,452,191,194],[329,690,43]],
- ['#region-main .conventional-engine-photo-wrap-v1',1463,1075,[55,376,185,184],[250,562,20]]
+ ['#region-main .texture-piece[data-piece="engine"]',1235,1274,[46,450,198,200],[329,690,43]],
+ ['#region-main .conventional-engine-photo-wrap-v1',1463,1075,[53,374,189,188],[250,562,20]]
 ];
 const homes=new Map(),pct=(v,span)=>v/span*100+'%';
 const pad=(node,x,y,ww,hh,sw,sh)=>Object.assign(node.style,{left:pct(x,sw),top:pct(y,sh),width:pct(ww,sw),height:pct(hh,sh)});
@@ -55,7 +60,8 @@ const css=`
 .sai-ladder text,.sai-flag text{stroke:none;fill:#f4f4e9;font:700 11px Arial,sans-serif;text-anchor:middle}
 .sai-aircraft{stroke:#3a2616;stroke-width:7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sai-aircraft-light{stroke:#d9b670;stroke-width:4}
-.sai-face[data-attitude="false"] .sai-visor,.sai-face[data-attitude="false"] .sai-index{visibility:hidden}
+.sai-face[data-attitude="false"] .sai-visor{opacity:.64}
+.sai-face[data-attitude="false"] .sai-index{visibility:hidden}
 .sai-face[data-flag="false"] .sai-flag{visibility:hidden}
 /* EIS retains the photographed outer bank graduation; only Non-EIS needs internal ticks. */
 .texture-piece[data-piece="engine"] .sai-rim{display:none}
@@ -71,11 +77,13 @@ const sheet=d.createElement('style');sheet.textContent=css;d.head.append(sheet);
 let timer=0,painted='',mountPending=false;
 function render(){
  const p=project(s,w.performance.now());
- const key=[s.held,p.visible,p.gyroFlag,p.reliable,p.warmed,p.visible?p.pitch.toFixed(2):0,p.visible?p.roll.toFixed(2):0].join(',');
+ if(p.visible&&!p.caged){s.lastPitch=p.pitch;s.lastRoll=p.roll;}
+ const key=[s.held,p.visible,p.gyroFlag,p.reliable,p.warmed,p.pitch.toFixed(2),p.roll.toFixed(2)].join(',');
  if(key===painted)return;painted=key;
  for(const v of homes.values()){
   v.face.dataset.attitude=String(p.visible);v.face.dataset.valid=String(p.reliable);
   v.face.dataset.warmed=String(p.warmed);v.face.dataset.flag=String(p.gyroFlag);
+  v.face.setAttribute('aria-label',p.gyroFlag?'Standby attitude indicator, GYRO flag, unreliable':'Standby attitude indicator');
   v.bank.setAttribute('transform','translate(100 100) rotate('+(-p.roll)+')');
   v.pitch.setAttribute('transform','translate(0 '+(p.pitch*2.65)+')');
   v.index.setAttribute('transform','rotate('+(-p.roll)+' 100 100)');
