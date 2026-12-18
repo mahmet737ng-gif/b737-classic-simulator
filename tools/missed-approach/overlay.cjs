@@ -69,7 +69,7 @@ function cdu(s){
  s=once(s,'const all=visibleLegs(s),q=sequence(s);','const all=visibleLegs(s,true),q=sequence(s);');
  s=once(s,"previousGap?'':hold?'HOLD AT '+angle:angle","previousGap?'':hold?'HOLD AT '+angle:leg.missedStart?'MISSED APP':angle");
  s=once(s,"if(l&&!l.gap&&!l.conditional){s.scratch=l.ident;","if(l&&!l.gap&&!l.conditional&&!l.missedPreview){s.scratch=l.ident;");
- s=once(s,"const matches=leg?.ident?p?.waypoints?.filter(w=>w.ident===leg.ident)||[]:[];","if(leg?.missedPreview){core.addMessage(s,'KEY INACTIVE');return true;}\n    const matches=leg?.ident?p?.waypoints?.filter(w=>w.ident===leg.ident)||[]:[];");
+ if(s.includes(".routeWindEdit("))s=once(s,"const matches=leg?.ident?p?.waypoints?.filter(w=>w.ident===leg.ident)||[]:[];","if(leg?.missedPreview){core.addMessage(s,'KEY INACTIVE');return true;}\n    const matches=leg?.ident?p?.waypoints?.filter(w=>w.ident===leg.ident)||[]:[];");
  s=once(s,'   const typed=pilotGeometryLegs(g,key);\n   if(typed)return [...result,...',`
    const typed=pilotGeometryLegs(g,key);
    if(includeMissed&&typed&&kind==='APP'&&Array.isArray(program?.missedInput?.legs)){
@@ -96,8 +96,7 @@ function cdu(s){
 }
 function install(bytes){
  for(const [path,apply] of [['engine/fmc/iran-navdata-client-v2.js',nav],
-  ['panel-mosaic-lab/cockpit/cdu-sg-ehsi-preview-v1.js',ehsi],
-  ['panel-mosaic-lab/cockpit/desktop-bundle-d98e6f1d2a33c62b.js',ehsi],
+  ['efis-display-lab/desktop-bundle-d98e6f1d2a33c62b.js',ehsi],
   ['cdu-standalone-v6/engine/ch11-route-pages-v1.js',cdu]]){
   const next=apply(String(bytes.get(path)));new Function(next);bytes.set(path,Buffer.from(next));
  }
