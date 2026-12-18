@@ -17,3 +17,11 @@ test('launch numerator adds the observed physical and scenario gates, reserving 
  assert.equal(loadingPercent({...setup,scenario:true}),86);
  assert.equal(loadingPercent({...setup,scenario:true,faces:true}),93);
 });
+test('loading overlay leaves original welcome art visible and keeps the ring small and centered at the bottom',()=>{
+ const fs=require('node:fs');
+ const code=fs.readFileSync(require.resolve('./overlay.cjs'),'utf8');
+ assert.doesNotMatch(code,/unifiedWelcome > \.welcome-card/);
+ assert.match(code,/width:clamp\(44px,9vmin,56px\)/);
+ assert.match(code,/left:50%;bottom:calc\(12px \+ env\(safe-area-inset-bottom/);
+ assert.match(code,/welcome.dataset.stage=show\|\|!setup\?'welcome':'setup'/);
+});

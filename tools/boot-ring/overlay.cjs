@@ -22,14 +22,22 @@ const markup=`<div id="unifiedBootRing" role="progressbar" aria-label="Cockpit r
  </div>`;
 const css=`<style id="unified-boot-ring-style">
 #unifiedBootRing{display:none}
-html[data-unified-boot-loading="true"] #unifiedWelcome{background:#071016;overflow:hidden}
-html[data-unified-boot-loading="true"] #unifiedWelcome > .welcome-card,
+/* Keep the original branded welcome art visible; mask only loading copy
+   and controls that are waiting for the real readiness gate. */
+html[data-unified-boot-loading="true"] #unifiedWelcome{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+html[data-unified-boot-loading="true"] #unifiedWelcomeSetup,
+html[data-unified-boot-loading="true"] #unifiedWelcome .welcome-footer,
+html[data-unified-boot-loading="true"] #unifiedWelcomeError,
 html[data-unified-boot-loading="true"] #unifiedBootRecovery,
 #unifiedWelcome .welcome-progress{display:none!important}
-html[data-unified-boot-loading="true"] #unifiedBootRing{width:clamp(104px,24vmin,148px);aspect-ratio:1;display:grid;place-items:center;position:relative;isolation:isolate;color:#eaf8ff;font:650 clamp(25px,6vmin,36px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+html[data-unified-boot-loading="true"] #unifiedBootRing{
+ width:clamp(44px,9vmin,56px);aspect-ratio:1;display:grid;place-items:center;
+ position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+ isolation:isolate;pointer-events:none;color:#eaf8ff;font:700 clamp(12px,2.7vmin,15px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums
+}
 #unifiedBootRing .boot-ring-disc,#unifiedBootRing .boot-ring-disc::after{position:absolute;inset:0;border-radius:50%;box-sizing:border-box}
-#unifiedBootRing .boot-ring-disc{background:conic-gradient(#82d9fb calc(var(--ready)*1%),#213745 0);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px))}
-#unifiedBootRing .boot-ring-disc::after{content:"";border:5px solid transparent;border-top-color:#e1f7ff;animation:unified-boot-ring-spin .95s linear infinite}
+#unifiedBootRing .boot-ring-disc{background:conic-gradient(#82d9fb calc(var(--ready)*1%),#213745 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.7px));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.7px))}
+#unifiedBootRing .boot-ring-disc::after{content:"";border:3px solid transparent;border-top-color:#e1f7ff;animation:unified-boot-ring-spin .95s linear infinite}
 #unifiedBootRing[aria-valuenow="100"] .boot-ring-disc::after{display:none}
 #unifiedBootRing .boot-ring-number{z-index:1}
 @keyframes unified-boot-ring-spin{to{transform:rotate(1turn)}}
@@ -72,11 +80,15 @@ function install(bytes){
   }
   function showBoot(show){
     stage.unifiedBootLoading=String(show);
-
+    welcome.dataset.stage=show||!setup?'welcome':'setup';
   }
   // Give the already-earned 100% a paint before revealing the next screen.
   const afterPaint = callback => win.requestAnimationFrame(() => win.requestAnimationFrame(callback));
   let finishingSetup = false,finishingEntry = false;`);
+ // Preparing inputs may finish before the cockpit; do not replace the
+ // original welcome animation until the ring has reached genuine readiness.
+ s=exact(s,"    welcome.dataset.stage = 'setup';",
+  "    if(stage.unifiedBootLoading!=='true')welcome.dataset.stage = 'setup';");
  // Existing confirmed readiness and scenario ownership remain unchanged.
  s=exact(s,'  function beginFlight(now) {','  function beginFlight(now) {\n    if(finishingEntry)return;');
  s=exact(s,'    restoreWelcomeLocation();\n    for (const [node, anchor]',`    finishingEntry=true;
