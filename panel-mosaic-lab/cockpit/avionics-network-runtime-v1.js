@@ -400,7 +400,7 @@
   getDisplaySnapshot:()=>{flushRefresh();return network.displaySnapshot()},
   getDiagnostics:()=>{flushRefresh();return {...network.audit(),adapterErrors:clone(faults)}},
   getFmcInputs:()=>{flushRefresh();return computer.getState()},subscribe:(...args)=>{flushRefresh();return network.subscribe(...args)},
-  connectExternal,refresh:()=>{refresh();return network.audit();},topics:network.topics,
+  connectExternal,batchRadioObservations:apply=>computer.batch(apply),refresh:()=>{refresh();return network.audit();},topics:network.topics,
   configureSensorIngress(options){
    if(!sensorIngress)throw Error('SENSOR_INGRESS_MODULE_NOT_LOADED');
    if(options?.equipment)for(const [kind,nums] of Object.entries(options.equipment)){

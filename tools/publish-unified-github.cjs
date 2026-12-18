@@ -236,6 +236,7 @@ function publish(){
   }
   require('./oh19-gauges/overlay.cjs').install({bytes,root:ROOT});
   const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
+  require('./training-radio-position/overlay.cjs').install({bytes,root:ROOT});
   require('./fast-cockpit-boot/overlay.cjs').install(bytes);
   require('./boot-diagnostics/overlay.cjs').install(bytes);
   require('./boot-ring/overlay.cjs').install(bytes);
@@ -248,6 +249,9 @@ function publish(){
   require('./steady-perf/thrust-context.cjs').install(bytes);
   require('./steady-perf/structural-paint.cjs').install(bytes);
   require('./missed-approach/overlay.cjs').install(bytes);
+  require('./ch11-cdu/direct-entry.cjs').install(bytes);
+  require('./flt-phase-zfw/overlay.cjs').install(bytes);
+  bytes.set(COCKPIT+'unified-workspace-v1.js',fs.readFileSync(path.join(ROOT,COCKPIT+'unified-workspace-v1.js')));
   console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));
   bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||window.B737UnifiedWelcomeGateV2?.snapshot()?.canEnter===true){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<25000||link)return;link=document.createElement('a');link.id='unifiedBootRecovery';link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
   // Give static startup requests the same content identity whether issued

@@ -88,7 +88,7 @@
    const record=inputs['navigation.dme'+channel];if(!valid(record))return null;
    const v=record.value,seat=channel===1?'CAPT':'FO',selected=globalThis.B737UnifiedVHFNavControlsV1?.getState?.(seat);
    if(!/^[A-Z0-9]{1,5}$/.test(v?.stationIdent??'')||!Number.isFinite(v?.tunedFrequencyMHz)||selected?.activeFrequencyKhz!==Math.round(v.tunedFrequencyMHz*1000))return null;
-   return {quality:'VALID',ident:v.stationIdent,frequencyMHz:v.tunedFrequencyMHz,tuning:'M',usedForPosition:false};
+   return {quality:'VALID',ident:v.stationIdent,frequencyMHz:v.tunedFrequencyMHz,tuning:selected?.mode==='auto'?'A':'M',usedForPosition:false};
   };
   data.radioUpdate={left:tuned(1),right:tuned(2),availableCandidates:radioCandidates,fixComputed:false,
     reason:'RADIO_FIX_REQUIRES_VALIDATED_NAVAID_GEOMETRY_AND_TUNING'};
@@ -116,6 +116,21 @@
    (fmcFeed?.modeledSupply===true&&[primary,secondary].includes('UNKNOWN')));
   const powerReady=provenPower&&fmcFeed?.failed!==true;
   if(!powerReady)issues.push('FMC_EQUIPMENT_FEED_NOT_PROVEN_PRESENT');
+  const radioSolver=globalThis.B737TrainingRadioPositionV1,stations=globalThis.B737IranRadioNavaidsV1?.STATIONS;
+  if(powerReady&&radioSolver&&stations){
+   const controls=['CAPT','FO'].map(s=>globalThis.B737UnifiedVHFNavControlsV1?.getState?.(s));
+   const radio=radioSolver.solve({records:inputs,controls,stations,anchor:irsFix?irs.value:gpsFix?gps.value:null,
+    altitudeFt:adc?.value?.pressureAltitudeFt??null,now:Date.now()});
+   const applied=radio.fixComputed&&!gpsFix&&!!irsFix;
+   data.radioUpdate={...radio,availableCandidates:radioCandidates,positionApplied:applied,
+    ...(radio.fixComputed?{reason:applied?'TRAINING_RADIO_POSITION_UPDATE':'GPS_POSITION_PREFERRED'}:{})};
+   for(const [i,side] of ['left','right'].entries()){
+    const recv=data.radioUpdate[side]??tuned(i+1);
+    data.radioUpdate[side]=recv?{...recv,usedForPosition:!!(applied&&radio.channels.includes(i))}:null;
+   }
+   if(applied)data.position={latitudeDeg:radio.fix.lat,longitudeDeg:radio.fix.lon,source:'TRAINING_RADIO',
+    origin:'TRAINING_SCENARIO',quality:'VALID',method:radio.method};
+  }
   const route=valid(plan)?plan.value:{};
   const active=route?.active===true&&(!route.origin||/^[A-Z]{4}$/.test(route.origin))&&
    /^[A-Z]{4}$/.test(route.dest||'')&&route.origin!==route.dest;

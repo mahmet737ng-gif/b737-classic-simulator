@@ -127,7 +127,7 @@
  const services={
   airStarterAttached:false,airStarterFlow:false,airStarterPressurePsi:35,
   conditionedAirAttached:false,conditionedAirOn:false,
-  fuelDoorOpen:false,fuelHoseAttached:false,fuelPower:false,fuelAuxPower:false,fuelTest:false,lampTest:null,
+  fuelDoorOpen:false,fuelDoorInitialized:false,fuelDoorFault:false,fuelHoseAttached:false,fuelAuxPower:false,fuelTest:false,lampTest:null,
   fuelRunOnKg:{main1:0,center:0,main2:0},fuelRunOnMode:{main1:'REFUEL',center:'REFUEL',main2:'REFUEL'},fuelIsFlowing:{main1:false,center:false,main2:false},
   fuelMode:'REFUEL',fuelRunning:false,
   fuelTargets:{main1:4555,center:7029,main2:4555},
@@ -593,7 +593,41 @@
  const fuelStepRound=n=>Math.round(n/10)*10;
  const fuelHasRunOn=()=>tankKeys.some(t=>services.fuelRunOnKg[t]>.01);
  const fuelAnyOpen=()=>tankKeys.some(t=>services.valves[t]);
- function valvePowered(){return services.fuelPower||services.fuelAuxPower;}
+ // FCOM 12.10.6–8 / SP.12.2–3: the door switch controls the fueling
+ // station, not its power source. AUX only bypasses the door switch.
+ function fuelingSupply(){
+  const network=win.B737UnifiedElectricalLive?.snapshot?.();
+  const cfg=win.B737ISNCockpitV1?.getElectricalState?.()?.config;
+  if(!cfg||!network?.nodes)return false;
+  const fault=win.B737UnifiedBusFailureInjectionV1?.live;
+  const feed=(node,bus,volts)=>network.nodes[node]?.powered===true&&!fault?.isUnavailable(bus,volts);
+  const ac=feed('GROUND_SERVICE','groundService','115VAC')||
+   feed('TRANSFER_1','transfer1','115VAC')||feed('TRANSFER_2','transfer2','115VAC');
+  const battery=cfg.standbySelector==='BAT'&&feed('AC_STANDBY','acStandby','115VAC')&&
+   feed('DC_STANDBY','dcStandby','28VDC');
+  return cfg.batterySwitch===true&&(ac||battery);
+ }
+ function valvePowered(){
+  return onGround()&&services.fuelDoorOpen&&(services.fuelAuxPower||!services.fuelDoorFault)&&fuelingSupply();
+ }
+ function openFuelService(){
+  if(!services.fuelDoorInitialized&&onGround()){
+   services.fuelDoorInitialized=true;
+   services.fuelDoorOpen=true;
+  }
+  ensureP15Photo();
+  drawFuelPanel();
+ }
+ function showFuelPowerState(powered,q){
+  const node=$('flightFuelPowerState');if(!node)return;
+  node.dataset.powered=String(powered);
+  if(powered){node.textContent='P15 POWER ON';return;}
+  if(!onGround()){node.textContent='P15 UNAVAILABLE · GROUND SERVICE ONLY';return;}
+  const reason=!services.fuelDoorOpen?'DOOR CLOSED':services.fuelDoorFault?'DOOR SWITCH FAILURE':'NO ELECTRICAL SUPPLY';
+  const quantities=q?tankKeys.filter(tank=>Number.isFinite(q[tank]))
+   .map(tank=>tankLabels[tank]+' '+Math.round(q[tank])+' KG').join(' · '):'';
+  node.textContent='P15 POWER OFF · '+reason+(quantities?' · TRAINER PREVIEW ONLY: '+quantities:'');
+ }
  function updateFuelValveControls(){
   for(const tank of tankKeys){
    const node=$('flightFuelValve_'+tank);
@@ -630,22 +664,24 @@
   const c=canvas.getContext('2d');if(!c)return;
   const w=canvas.width,h=canvas.height;
   c.clearRect(0,0,w,h);
+  const fuel=liveFuel(),q=fuel?.indications?.tanksKg??fuel?.tanksKg;
+  const powered=valvePowered();
+  showFuelPowerState(powered,q);
+  lastFuelDraw=Date.now();
   if(!p15PhotoReady){
    c.fillStyle='#1c2732';c.fillRect(0,0,w,h);
    c.fillStyle='#c4d7e4';c.textAlign='center';c.font='bold 19px Arial,sans-serif';
-   c.fillText(p15PhotoFailed?'P15 PHOTO UNAVAILABLE':'P15 PHOTO LOADS WHEN FUEL SERVICE IS EXPANDED',w/2,h/2);
+   c.fillText(p15PhotoFailed?'P15 PHOTO UNAVAILABLE':'LOADING P15 PHOTO',w/2,h/2);
    return;
   }
   c.drawImage(p15Photo,0,0,w,h);
-  const fuel=liveFuel(),q=fuel?.indications?.tanksKg??fuel?.tanksKg;
-  const powered=valvePowered();
   for(const part of p15TankCoords){
    const raw=q?.[part.id],cap=fuel?.capacitiesKg?.[part.id]??tankCaps[part.id];
    const usableKg=Number.isFinite(raw)?Math.max(0,Math.min(raw,cap)):NaN;
    // P15 indication is total usable fuel, not gross tank contents.
-   paintFuelDigits(c,part.screenX,Number.isFinite(usableKg)?fuelStepRound(usableKg):NaN,powered,services.fuelTest);
-   paintPhotoLight(c,part.lampX,(services.lampTest===part.id)||services.fuelTest||
-    (powered&&services.valves[part.id]&&Number.isFinite(usableKg)&&usableKg<cap-.2));
+   paintFuelDigits(c,part.screenX,Number.isFinite(usableKg)?fuelStepRound(usableKg):NaN,powered,powered&&services.fuelTest);
+   paintPhotoLight(c,part.lampX,powered&&((services.lampTest===part.id)||services.fuelTest||
+    (services.valves[part.id]&&Number.isFinite(usableKg)&&usableKg<cap-.2)));
    paintFuelToggle(c,part.leverX,services.valves[part.id]);
   }
   paintTestToggle(c);
@@ -704,12 +740,7 @@
   onGroundGuard();
   if(open===services.valves[tank])return;
   if(open){
-   // Instructor convenience: entering P15 refueling is equivalent to
-   // accessing the fueling station and opening its door. A separate hose
-   // connection is NOT a prerequisite in this training scenario.
-   if(!services.fuelDoorOpen){
-    services.fuelDoorOpen=true;services.fuelPower=true;
-   }
+   if(!valvePowered())throw Error('P15 power unavailable. Check station supply and fuel door.');
    services.fuelRunOnKg[tank]=0;
    services.valves[tank]=true;
    services.fuelIsFlowing[tank]=false;
@@ -749,7 +780,7 @@
   // Momentary switch: top TEST, bottom AUX FUEL DOOR SWITCH BYPASS.
   if(x>=12&&x<=158&&y>=116&&y<=288){
    if(y<202)services.fuelTest=true;
-   else services.fuelAuxPower=true;
+   else {services.fuelAuxPower=true;if(valvePowered()&&fuelAnyOpen())startFuelTicker();}
    drawFuelPanel();
   }
  }
@@ -825,7 +856,7 @@
   canvas.title='Click each physical valve switch to move OPEN / CLOSED. Top-left spring toggle: TEST GAGES or AUX. Click blue lenses to test lights.';
   canvas.style.cursor='pointer';canvas.tabIndex=0;
   const fuelFold=host.closest('[data-service="fuel"]');
-  fuelFold?.addEventListener('toggle',()=>{if(fuelFold.open){ensureP15Photo();drawFuelPanel();}});
+  fuelFold?.addEventListener('toggle',()=>{if(fuelFold.open)openFuelService();});
   canvas.addEventListener('pointerdown',event=>{
    const rect=canvas.getBoundingClientRect();
    fuelPanelHit((event.clientX-rect.left)*canvas.width/Math.max(rect.width,1),
@@ -877,18 +908,20 @@
   });
   const status=element('p','flight-service-status','Select a tank valve to begin.',op);
   status.id='flightFuelStatus';status.setAttribute('role','status');
+  element('p','flight-service-status','',op).id='flightFuelPowerState';
   const aux=element('details','flight-service-fold flight-fuel-aux',undefined,host);
   element('summary','', '2 · FUEL SERVICE / FAULTS / AUXILIARY CONTROLS',aux);
   const auxBody=element('div','flight-service-body',undefined,aux);
-  element('p','flight-service-hint','The normal training flow automatically energizes the P15 station on first use. These controls simulate a door switch failure or interrupt service.',auxBody);
+  element('p','flight-service-hint','Opening Fuel Service opens the modeled access door. Electrical indications and valve transfer require live station power. Unpowered preview and Quick Fill are separate instructor features.',auxBody);
   const actions=element('div','flight-service-actions',undefined,auxBody);
   serviceButton(actions,'OPEN REFUEL DOOR / RESTORE POWER',()=>{
-   try{onGroundGuard();services.fuelDoorOpen=true;services.fuelPower=true;fuelMessage('Door power restored.');if(fuelAnyOpen())startFuelTicker();drawFuelPanel();}
+   try{onGroundGuard();services.fuelDoorInitialized=true;services.fuelDoorOpen=true;services.fuelDoorFault=false;fuelMessage('Door switch normal · check P15 electrical supply.');if(fuelAnyOpen()&&valvePowered())startFuelTicker();drawFuelPanel();}
    catch(e){fuelMessage(e.message,true);}
   });
   serviceButton(actions,'SIMULATE DOOR POWER FAILURE',()=>{
-   services.fuelDoorOpen=true;services.fuelPower=false;
-   fuelMessage('Door power failure · momentary AUX switch bypass available.',true);drawFuelPanel();
+   if(!onGround())return;
+   services.fuelDoorInitialized=true;services.fuelDoorOpen=true;services.fuelDoorFault=true;
+   stopFuel('Door switch failure · momentary AUX bypass requires a live supply.');msg('flightFuelStatus',fuelStatus,true);
   });
   serviceButton(actions,'ABORT / STOP ALL TRANSFER',()=>{
    tankKeys.forEach(t=>services.valves[t]=false);updateFuelValveControls();
@@ -898,11 +931,20 @@
    if(fuelAnyOpen()||fuelHasRunOn()){
     fuelMessage('Close all valves and wait for residual flow before closing the refuel door.',true);return;
    }
-   services.fuelDoorOpen=false;services.fuelPower=false;
+   services.fuelDoorInitialized=true;services.fuelDoorOpen=false;
    fuelMessage('Refuel door closed · P15 power OFF.');drawFuelPanel();
   });
   element('small','flight-service-hint','FCOM 12.10.7–8: OPEN energizes related valve; CLOSED de-energizes. Blue valve position lamp indicates OPEN with tank not full. Displays represent usable fuel in KG. The 50 KG post-closure quantity, 18 KG/s transfer rate and ten-kg display increments are training approximations, not certified Boeing performance.',auxBody);
   drawFuelPanel();
+  for(const name of ['b737:electrical-distribution-changed','b737:bus-failure-injection-changed'])
+   win.addEventListener(name,()=>{
+    if(!fuelFold?.open||!$('flightScenarioDialog')?.open)return;
+    const interrupted=services.fuelRunning&&!valvePowered();
+    if(interrupted){
+     stopFuel('P15 electrical supply lost · transfer stopped.');
+     msg('flightFuelStatus',fuelStatus,true);
+    }else drawFuelPanel();
+   });
   win.addEventListener('b737:unified-ecu-observation',()=>{
    const q=getQty();
    if(q)for(const tank of tankKeys){
@@ -945,7 +987,7 @@
  function start(){
   initLabs();initServices();groupControls();win.B737WorkspaceHideLegacyHeaderV1?.();
  }
- win.B737UnifiedGroundServicesV1=Object.freeze({snapshot:()=>({...services,valves:{...services.valves}}),
+ win.B737UnifiedGroundServicesV1=Object.freeze({snapshot:()=>({...services,fuelPower:valvePowered(),valves:{...services.valves}}),
   isAirStarterAvailable:()=>onGround()&&services.airStarterAttached&&services.airStarterFlow,
   isConditionedAirAvailable:()=>onGround()&&services.conditionedAirAttached&&services.conditionedAirOn,
   stopFuel:()=>stopFuel('Fuel transfer stopped by instructor.')});

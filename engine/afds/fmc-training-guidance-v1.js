@@ -81,7 +81,25 @@
    if(hold.ppos){const matches=legs.map((l,j)=>same(l,hold.anchor)?j:-1).filter(j=>j>=0);if(matches.length!==1)continue;const j=matches[0];legs.splice(j,0,{type:'FIX',kind:'RTE',ident:'PPOS',lat:hold.lat,lon:hold.lon,from:null,flyOver:true,hold:{...hold,key}});}
    else{const matches=legs.filter(l=>same(l,hold));if(matches.length!==1)continue;matches[0].hold={...hold,key};matches[0].flyOver=true;}
   }
-  return {origin,dest,legs,revision:session.routeRevision||0,planKey:globalThis.B737AvionicsFmcComputerV1?.planKey?.(session)??null,originResetRevision:session.originResetRevision??0,performance:{...a},originPoint:coord(start)?{lat:start.lat,lon:start.lon,elevationFt:originElevationFt??null}:null,destinationPoint:geo['RUNWAY_ARR@'+dest]?.fixes?.[0]||session.activeNavFixEvidence?.DEST||globalThis.B737FlightScenarioCoreV1?.AIRPORTS?.[dest]||null};
+  const direct=bank?.directTo;
+  let directToSerial=null;
+  if(direct?.origin===origin&&direct.destination===dest&&validFix(direct.target)){
+   const same=(l,p)=>l.type==='FIX'&&validFix(p)&&l.ident===p.ident&&length(vec(l,p))<.05;
+   const find=p=>p?legs.map((l,i)=>same(l,p)?i:-1).filter(i=>i>=0)[p.ordinal??0]:undefined;
+   const target=direct.target,existing=direct.existing?find(target):undefined;
+   if(Number.isInteger(existing)){
+    legs.splice(0,existing);legs[0]={...legs[0],from:null,turnDir:null,directTo:true};
+    directToSerial=direct.serial;
+   }else if(!direct.existing){
+    const resume=find(direct.resume);
+    const onward=Number.isInteger(resume)?legs.slice(resume):[];
+    if(onward.length&&direct.joined===true)onward[0]={...onward[0],from:{ident:target.ident,lat:target.lat,lon:target.lon}};
+    legs.splice(0,legs.length,{type:'FIX',kind:'RTE',ident:target.ident,lat:target.lat,lon:target.lon,from:null,altitude:null,speed:null,flyOver:false,directTo:true},
+     ...(direct.joined===true&&onward.length?[]:[{type:'GAP',reason:'ROUTE_DISCONTINUITY',directToGap:true}]),...onward);
+    directToSerial=direct.serial;
+   }
+  }
+  return {origin,dest,legs,directToSerial,revision:session.routeRevision||0,planKey:globalThis.B737AvionicsFmcComputerV1?.planKey?.(session)??null,originResetRevision:session.originResetRevision??0,performance:{...a},originPoint:coord(start)?{lat:start.lat,lon:start.lon,elevationFt:originElevationFt??null}:null,destinationPoint:geo['RUNWAY_ARR@'+dest]?.fixes?.[0]||session.activeNavFixEvidence?.DEST||globalThis.B737FlightScenarioCoreV1?.AIRPORTS?.[dest]||null};
  }
  const RAD=Math.PI/180;
  function routeArc(a,b){
@@ -665,16 +683,50 @@
   pts.push(p(-L,2*sign*radius));for(let i=1;i<=12;i++){const t=Math.PI*i/12;pts.push(p(-L-radius*Math.sin(t),sign*radius*(1+Math.cos(t))));}
   pts.push(p(0,0));return pts;
  }
- function holdEntry(fix,course,arrival,gs,altitude,bank){
+ function holdEntry(fix,course,arrival,gs,altitude,bank,arrivalTrack=arrival){
   const race=holdGeometry(fix,course,gs,altitude,bank),dir=fix.hold.dir==='L'?-1:1,d=dir*delta(course,arrival);
-  // Conventional sector approximation for training; not a protected-airspace calculation.
+  // FAA AIM 5-3-8 j.2(d), k, Fig. 5-3-8: heading at fix; mirrored
+  // 110-degree parallel and 70-degree teardrop sectors. Training only.
   const kind=d>110?'TEARDROP':d< -70?'PARALLEL':'DIRECT';
-  if(kind==='DIRECT')return {kind,points:race,race};
-  const L=fix.hold.dist??gs*(fix.hold.time??(altitude>14000?1.5:1))/60;
-  const project=(brg,nm)=>({lat:fix.lat+Math.cos(brg*Math.PI/180)*nm/60,lon:fix.lon+Math.sin(brg*Math.PI/180)*nm/(60*Math.cos(fix.lat*Math.PI/180))});
-  if(kind==='TEARDROP'){const p=project(norm(course+180-dir*30),L);return {kind,points:[race[0],p,race[13],...race.slice(14)],race};}
-  const end=project(norm(course+180),L),intercept=project(norm(course+180),Math.max(.3,L*.45));
-  return {kind,points:[race[0],end,project(norm(course+180-dir*45),L*.65),intercept,race[0]],race};
+  if(kind==='DIRECT'&&Math.abs(delta(course,arrivalTrack))<3)return {kind,points:race,race};
+  const radius=clamp((Math.max(100,gs)*.514444)**2/(9.80665*Math.tan(clamp(bank,10,30)*RAD))/1852,.2,8);
+  const L=fix.hold.dist??gs/60;
+  const cos=Math.cos(fix.lat*RAD),p=(x,y)=>({lat:fix.lat+y/60,lon:fix.lon+x/(60*cos)});
+  const points=[race[0]];let x=0,y=0,h=arrivalTrack;
+  const advance=(heading,nm)=>{x+=Math.sin(heading*RAD)*nm;y+=Math.cos(heading*RAD)*nm;points.push(p(x,y));};
+  const turn=(heading,direction)=>{
+   const sweep=direction*norm(direction*(heading-h)),n=Math.ceil(Math.abs(sweep)/10),start=h*RAD;
+   const ox=x,oy=y,r=radius*direction;
+   for(let i=1;i<=n;i++){const angle=(h+sweep*i/n)*RAD;
+    x=ox+r*(Math.cos(start)-Math.cos(angle));y=oy+r*(Math.sin(angle)-Math.sin(start));points.push(p(x,y));}
+   h=norm(heading);
+  };
+  const outbound=norm(course+180);
+  if(kind==='DIRECT'){
+   turn(outbound,dir);
+   // Join the authored outbound leg before its far turn. Never use a
+   // direct-to-fix chord to shortcut the first turnaround.
+   points.push(race[13],...race.slice(14));
+  }else{
+   const first=norm(outbound-(kind==='TEARDROP'?dir*30:0));
+   turn(first,delta(h,first)<0?-1:1);advance(first,L);
+   // Both entries turn in the pattern direction. A parallel reversal
+   // goes beyond 180 degrees to intercept the inbound course.
+   turn(kind==='PARALLEL'?norm(course+dir*30):course,dir);
+   const along=x*Math.sin(course*RAD)+y*Math.cos(course*RAD);
+   const side=x*Math.cos(course*RAD)-y*Math.sin(course*RAD);
+   const intercept=Math.min(-.20,along+Math.max(.35,Math.abs(side)));
+   points.push(p(intercept*Math.sin(course*RAD),intercept*Math.cos(course*RAD)),race[0]);
+  }
+  return {kind,points,race};
+ }
+ function crossesHoldFix(previous,frame,fix,radius){
+  if(length(vec(fix,frame))<=radius)return true;
+  if(!coord(previous))return false;
+  const a=vec(fix,previous),b=vec(fix,frame),ab={x:b.x-a.x,y:b.y-a.y},l2=dot(ab,ab);
+  if(l2<.000001||l2>4)return false; // ignore relocation/discontinuity
+  const t=-dot(a,ab)/l2;
+  return t>0&&t<=1&&length({x:a.x+t*ab.x,y:a.y+t*ab.y})<=radius;
  }
  // Explicitly approximate training performance, separate from certified Boeing tables.
  function holdBestSpeed(performance,fuelKg){
@@ -748,7 +800,7 @@ function followHold(points,step,frame,gs){
   return [...(normalLegPlans.get(plan)?.values()??[])].filter(p=>p.index>=index);
  }
  function create(){
-  let holding=null,completed=new Map();
+  let holding=null,holdApproach=null,completed=new Map();
   let plan=null,signature='',index=0,from=null,previousAltitude=null,previousCondition=null,directed=null,lastElapsed=null,wasDescending=false,priorAirborne=false,history=[],turnHistory=new Map();
   function sequenceState(){
    if(!plan)return null;
@@ -771,22 +823,26 @@ function followHold(points,step,frame,gs){
    return frame.airborne===true&&matches.length===1&&history.some(x=>x.type==='FIX'&&x.ident===a.RTA_WPT&&plan.legs[x.index]===matches[0]&&x.routeRevision===plan.revision)
     ?{wpt:a.RTA_WPT,time:a.RTA_TIME,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,planKey:plan.planKey}:null;
   }
-  function reset(){directed=null;turnHistory.clear();holding=null;completed.clear();plan=null;signature='';index=0;from=null;previousAltitude=null;previousCondition=null;lastElapsed=null;wasDescending=false;priorAirborne=false;history=[];}
+  function reset(){directed=null;turnHistory.clear();holding=null;holdApproach=null;completed.clear();plan=null;signature='';index=0;from=null;previousAltitude=null;previousCondition=null;lastElapsed=null;wasDescending=false;priorAirborne=false;history=[];}
   function evaluate(session,source,frame,mcp,conditions={}){
    const off={fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,reason:'NO_EXECUTED_ROUTE'};
    if(!session?.routeActivated){reset();return off;}
    const a=session.active||{},revision=session.routeRevision||0;
    // Pending changes to the reference context cannot replace the committed plan.
-   if(source?.connected!==true){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'NAV_SOURCE_LOST',sequence:sequenceState()};}
+   if(source?.connected!==true){previousCondition=null;previousAltitude=null;holdApproach=null;priorAirborne=false;return {...off,reason:'NAV_SOURCE_LOST',sequence:sequenceState()};}
    if((source.activeContext?.origin??source.origin??'')===(a.ORIGIN||'')&&(source.activeContext?.destination??source.destination)===a.DEST){
     const sig=JSON.stringify([revision,a,source.activeRevision??source.active]);
-    if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];priorAirborne=false;}const old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));index=newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(sameGeometry&&plan.planKey===next.planKey&&plan.revision===next.revision&&normalLegPlans.has(plan))normalLegPlans.set(next,normalLegPlans.get(plan));if(!sameGeometry){directed=null;turnHistory.clear();from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}plan=next;}else{plan=null;index=0;}signature=sig;}
-   }else{previousCondition=null;previousAltitude=null;priorAirborne=false;if(!plan||plan.origin!==(a.ORIGIN||'')||plan.dest!==a.DEST||plan.revision!==revision)reset();return {...off,reason:'EXECUTED_NAV_CONTEXT_MISMATCH',sequence:sequenceState()};}
+    if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];priorAirborne=false;}const old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));const directChanged=next.directToSerial!==null&&next.directToSerial!==plan?.directToSerial,directRejoined=next.directToSerial!==null&&next.directToSerial===plan?.directToSerial&&old?.directToGap===true&&next.legs[1]?.type==='FIX';index=directChanged?0:directRejoined?1:newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(sameGeometry&&plan.planKey===next.planKey&&plan.revision===next.revision&&normalLegPlans.has(plan))normalLegPlans.set(next,normalLegPlans.get(plan));if(!sameGeometry){holdApproach=null;directed=null;turnHistory.clear();from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}plan=next;}else{plan=null;index=0;}signature=sig;}
+   }else{previousCondition=null;previousAltitude=null;holdApproach=null;priorAirborne=false;if(!plan||plan.origin!==(a.ORIGIN||'')||plan.dest!==a.DEST||plan.revision!==revision)reset();return {...off,reason:'EXECUTED_NAV_CONTEXT_MISMATCH',sequence:sequenceState()};}
    if(!plan)return off;
    // Use the executed departure runway/airport, not the current gate/IRS
    // position. This forecast cannot supply track, servo or VNAV authority.
    const takeoffFt=plan.originPoint?.elevationFt??frame?.altitudeFt;
-   const groundStart=conditions.preflight===true&&conditions.power&&finite(conditions.fuelKg)&&conditions.fuelKg>=0&&coord(plan.originPoint)&&finite(takeoffFt)?
+   // Match routeForecast's fuel source precedence: qualified live
+   // summation first, otherwise use only the executed PERF INIT FUEL.
+   const enteredFuel=num(a.FUEL);
+   const preflightFuelKnown=finite(conditions.fuelKg)&&conditions.fuelKg>=0||enteredFuel!==null&&enteredFuel>=0;
+   const groundStart=conditions.preflight===true&&conditions.power&&preflightFuelKnown&&coord(plan.originPoint)&&finite(takeoffFt)?
     {...plan.originPoint,altitudeFt:takeoffFt,airborne:false,trueHeadingDeg:0}:null;
    const groundConditions=groundStart?{...conditions,engines:2,directedTurnState:null,variation:conditions.variationAt?.(groundStart)??conditions.variation}:null;
    const groundForecast=()=>routeForecast(plan,0,groundStart,groundConditions);
@@ -794,7 +850,7 @@ function followHold(points,step,frame,gs){
     const forecast=groundForecast();
     return {...off,reason:'GROUND_ADVISORY_ONLY',sequence:{...sequenceState(),retainedLegPlan:retainedLegPlan(plan,forecast,0)},performance:forecast,rta:progressRta(plan,0,groundStart,groundConditions,forecast)};
    }
-   if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt)){previousCondition=null;previousAltitude=null;priorAirborne=false;return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};}
+   if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt)){previousCondition=null;previousAltitude=null;holdApproach=null;priorAirborne=false;return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};}
    if(finite(lastElapsed)&&finite(frame.elapsedSec)&&frame.elapsedSec<lastElapsed){directed=null;turnHistory.clear();index=0;from=null;previousAltitude=null;previousCondition=null;wasDescending=false;holding=null;completed.clear();history=[];priorAirborne=false;}
    lastElapsed=frame.elapsedSec;
    let leg=plan.legs[index];
@@ -839,14 +895,14 @@ function followHold(points,step,frame,gs){
    let holdStatus=null,holdExited=null;
    const hold=leg.hold,mag=hold?(conditions.variationAt?.(leg)??conditions.variation):null;
    if(hold&&finite(mag)&&frame.airborne===true){
-    const inbound=norm(hold.inbound+mag),atFix=length(vec(frame,leg))<=.22;
-    const arrival=coord(leg.from)?bearing(vec(leg.from,leg)):frame.trueHeadingDeg;
-    const gs=Math.max(100,frame.gsKt||frame.iasKt||180),bank=20;
+    const inbound=norm(hold.inbound+mag),gs=Math.max(100,frame.gsKt||frame.iasKt||180),bank=20;
     const config=JSON.stringify([hold.inbound,hold.dir,hold.time,hold.dist,hold.speed]);
     const geometry=()=>holdGeometry(leg,inbound,gs,frame.altitudeFt,bank);
-    const arrivalSeg=coord(leg.from)?segment(leg.from,leg,frame,frame.trueHeadingDeg):null;
-    if(!holding&&(atFix||arrivalSeg&&arrivalSeg.along>=arrivalSeg.len&&Math.abs(arrivalSeg.xtk)<.25)){
-     const entry=holdEntry(leg,inbound,arrival,gs,frame.altitudeFt,bank);
+    const approachKey=JSON.stringify([plan.originResetRevision,plan.revision,index,hold.key,leg.lat,leg.lon]);
+    const prior=holdApproach?.key===approachKey?holdApproach.position:null;
+    holdApproach={key:approachKey,position:{lat:frame.lat,lon:frame.lon}};
+    if(!holding&&crossesHoldFix(prior,frame,leg,.22)){
+     const entry=holdEntry(leg,inbound,frame.trueHeadingDeg,gs,frame.altitudeFt,bank,motion);
      holding={key:hold.key,points:entry.points,race:entry.race,entry:entry.kind,step:1,laps:0,config,exitInhibited:false,exitPath:false};
     }
     if(holding?.key===hold.key){

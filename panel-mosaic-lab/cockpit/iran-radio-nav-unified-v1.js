@@ -7,7 +7,8 @@
  const GEO=root.B737IranRadioNavaidsV1;
  if(!GEO||!root.document)return;
  const owners={},errors={},seats=['CAPT','FO'];
- let lastReason='NO_VALID_AIRCRAFT_POSITION',lastState={},started=false;
+ let lastReason='NO_VALID_AIRCRAFT_POSITION',lastState={},started=false,nextTuneAt=0,pendingRefresh=false;
+ const crewAutoOverride=new Set();
  function connect(){
   const net=root.B737UnifiedAvionicsNetworkV1;
   if(!net?.connectExternal)return false;
@@ -52,9 +53,32 @@
    origin:'TRAINING_SCENARIO',reason:payload?null:reason||'NO_TUNED_REFERENCE_SIGNAL'});}
   catch(err){errors[owner]=String(err.message||err);}
  }
+ function autoTune(aircraft,now){
+  if(!aircraft||now<nextTuneAt||!root.B737TrainingRadioPositionV1)return;
+  nextTuneAt=now+3500;
+  const snapshot=root.B737UnifiedAvionicsNetworkV1?.getSnapshot?.();
+  const feeds=snapshot?.['electrical.fmcFeeds'],mcp=snapshot?.['mcp.state'];
+  if(feeds?.quality!=='VALID'||feeds.value?.failed===true||
+     ![feeds.value?.FMC1?.feed,feeds.value?.FMC2?.feed].includes('PRESENT'))return;
+  // Do not retune a receiver being used for VOR/LOC or APP guidance.
+  if(mcp?.quality!=='VALID'||mcp.value?.powered!==true)return;
+  const m=mcp.value,isGuidance=v=>['VOR_LOC','VOR/LOC','LOC','APP'].includes(v);
+  if(m.pending?.approach||isGuidance(m.armed?.roll)||isGuidance(m.capture?.roll)||isGuidance(m.lateralMode))return;
+  const stations=root.B737TrainingRadioPositionV1.select(aircraft,GEO.STATIONS,GEO);
+  const automatic=seats.filter(seat=>!crewAutoOverride.has(seat)&&root.B737UnifiedVHFNavControlsV1?.getState?.(seat)?.mode==='auto');
+  for(const [i,seat] of automatic.entries()){
+   const station=stations[i],ctl=root.B737UnifiedVHFNavControlsV1.getState(seat);
+   if(!station||ctl.activeFrequencyKhz===station.freqKhz)continue;
+   root.dispatchEvent(new CustomEvent('b737:nav-auto-frequency',{detail:{
+    seat,frequencyKhz:station.freqKhz,ident:station.ident,source:'TRAINING_FMC_RADIO_AUTO'
+   }}));
+  }
+ }
  function refresh(){
   if(!connect())return false;
-  const aircraft=position();
+  const aircraft=position(),radioSampleMs=Date.now();
+  autoTune(aircraft,radioSampleMs);
+  const publish=()=>{
   lastReason=aircraft?'TRAINING_RADIONAV_ACTIVE':'NO_VALID_AIRCRAFT_POSITION';lastState={};
   for(let i=0;i<2;i++){
    const seat=seats[i],ch=i+1,ctl=root.B737UnifiedVHFNavControlsV1?.getState?.(seat);
@@ -78,6 +102,7 @@
     stationIdent:vor.ident,stationLat:vor.lat,stationLon:vor.lon,
     tunedFrequencyMHz:vor.freqKhz/1000,bearingDeg:calculated.bearingDeg,
     bearingReference:'TRUE',radialDeg:calculated.radialMagDeg,
+    radialTrueDeg:GEO.ground(vor,aircraft).bearingTrue,radioSampleMs,
     toFrom:calculated.toFrom,deviationDots:calculated.deviationDots,
     trainingOnly:true,source:calculated.source}:null;
    const ilsData=ilsValid?{
@@ -91,7 +116,7 @@
    const dmeData=(vorValid||ilsValid)?{
     stationIdent:source.ident,stationLat:source.lat,stationLon:source.lon,
     distanceNm:calculated.distanceNm,tunedFrequencyMHz:source.freqKhz/1000,
-    trainingOnly:true,slantRange:true,source:calculated.source}:null;
+    trainingOnly:true,slantRange:true,radioSampleMs,source:calculated.source}:null;
    emit('VHF_NAV','navigation.vor'+ch,vorData,vor?'VOR_OUT_OF_RANGE':'NO_VOR_MATCH');
    emit('DME','navigation.dme'+ch,dmeData,'NO_VALID_DME');
    emit('ILS','navigation.ils'+ch,ilsData,ils?'ILS_NOT_IN_FRONT_COURSE':'NO_ILS_MATCH');
@@ -100,9 +125,18 @@
     positionSource:aircraft.source,
     reason:vorValid||ilsValid?'TRAINING_GEOMETRY_VALID':'STATION_OUT_OF_RANGE_OR_NO_FRONT_COURSE'};
   }
+  };
+  const n=root.B737UnifiedAvionicsNetworkV1;
+  if(n?.batchRadioObservations)n.batchRadioObservations(publish);else publish();
   return true;
  }
- function schedule(){root.setTimeout?.(refresh,0);}
+ function schedule(){if(!pendingRefresh){pendingRefresh=true;root.setTimeout?.(()=>{pendingRefresh=false;refresh();},0);}}
+ root.addEventListener('b737:vhf-nav-mode',event=>{
+  const d=event.detail??{};
+  if(!seats.includes(d.seat))return;
+  if(d.reason==='auto-window-tuned')crewAutoOverride.add(d.seat);
+  if(d.reason==='select'&&d.mode==='auto'){crewAutoOverride.delete(d.seat);nextTuneAt=0;}
+ });
  for(const event of ['b737:vhf-nav-mode','b737:unified-vhf-frequency',
   'b737:nav-auto-frequency','b737:flight-scenario-state',
   'b737:flight-scenario-stopped','b737:efis-preset-change',

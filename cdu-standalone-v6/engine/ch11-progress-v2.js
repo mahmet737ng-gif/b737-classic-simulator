@@ -50,7 +50,7 @@
   else if(f.guidance?.descent===true&&finite(f.guidance.vnavDeviationFt)){m=p?.endOfDescent;label='TO E/D';}
   rows[4]=pair(m?label:'',m?[eta(m),finite(m.distanceNm)?rnd(m.distanceNm)+'NM':''].filter(Boolean).join('/ '):'','FUEL QTY',f.fuel?.quality==='VALID'?fuel(f.fuel.totalKg):'');
   const radio=f.radioUpdate, irs=f.irsReference==='L'||f.irsReference==='R'?'IRS('+f.irsReference+')':'';
-  const radioLabel=(r)=>r?.usedForPosition===true&&['DME','VOR/DME','LOC'].includes(r.mode)?r.mode:'';
+  const radioLabel=(r)=>r?.usedForPosition===true&&['DME','VOR/DME','VOR/VOR','LOC'].includes(r.mode)?r.mode:'';
   const radioValue=(r)=>r?.quality==='VALID'&&/^[A-Z0-9]{1,5}$/.test(r.ident)&&['A','M','P'].includes(r.tuning)&&finite(r.frequencyMHz)?r.ident+' '+r.tuning+r.frequencyMHz.toFixed(2):'';
   rows[5]=pair(radioLabel(radio?.left),radioValue(radio?.left),radioLabel(radio?.right),radioValue(radio?.right),{centerLabel:irs});
  }

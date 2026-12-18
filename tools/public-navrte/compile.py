@@ -14,6 +14,8 @@ RWY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 FIX = re.compile(r'[A-Z0-9._-]{1,24}')
 RANGE = lambda a, b: 19 <= a <= 44 and 38 <= b <= 68
 POSITION = re.compile(r'([+-]?\d{1,2}\.\d{6})\s*([+-]?\d{1,3}\.\d{6})')
+VHF_AID_TYPES = {'VOR', 'VORD', 'VORT', 'DME', 'ILS', 'ILSD', 'LOC', 'LOCD'}
+VHF_TAIL = re.compile(r'\s*(\d{3}\.\d{2})([A-Z])?\s*')
 RUNWAY_SPLIT = re.compile(r'\bRNW ((?:0[1-9]|[12][0-9]|3[0-6])[LRC]?)\b')
 
 
@@ -47,6 +49,16 @@ def build(blob):
             r = dict(ident=ident, lat=p[0], lon=p[1])
             if target is aids:
                 r['type'] = line[29:33].strip()
+                # Project the existing fixed-width measurement fields; the
+                # service letter is raw evidence, not a decoded service volume.
+                if r['type'] in VHF_AID_TYPES:
+                    tail = line[33:].lstrip()
+                    antenna = POSITION.match(tail)
+                    vhf = VHF_TAIL.fullmatch(tail[antenna.end():]) if antenna else None
+                    if vhf and 108.0 <= float(vhf[1]) <= 117.95:
+                        r['frequencyMHz'] = float(vhf[1])
+                        if vhf[2]:
+                            r['serviceClass'] = vhf[2]
             target.append(r)
 
     candidates = collections.defaultdict(set)
@@ -194,3 +206,4 @@ def build(blob):
 
 if __name__ == '__main__':
     print(json.dumps(build(sys.stdin.buffer.read()),separators=(',',':'),allow_nan=False))
+
