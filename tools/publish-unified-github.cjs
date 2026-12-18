@@ -175,7 +175,12 @@ function publish(){
   if(!/^[a-f0-9]{40}$/.test(peerBuild))throw Error('Invalid P2P release commit');
   let h=standalone(bytes.get(entry).toString('utf8'),peerBuild);
   const lamps=bytes.get(COCKPIT+'performance/boot-lamp-sources.json');
-  if(lamps)h=exact(h,'</head>','<script>window.B737BootLampSources=Promise.resolve('+lamps.toString('utf8').replace(/</g,'\\u003c')+');</script></head>');
+  if(lamps){
+   const lampId=crypto.createHash('sha256').update(lamps).digest('hex').slice(0,16);
+   // Fetch the same atlas in parallel; do not make each navigation re-download
+   // and parse its 1.2 MB JSON as executable HTML before cockpit startup.
+   h=exact(h,'<meta charset="utf-8">','<meta charset="utf-8"><script>window.B737BootLampSources=fetch("./performance/boot-lamp-sources.json?ghRelease='+lampId+'",{cache:"force-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);</script>');
+  }
   bytes.set(entry,Buffer.from(h));
   const lobby=bytes.get(COCKPIT+'crew-room-v1.js').toString('utf8').trim();
   const crew=bytes.get(COCKPIT+'crew-cockpit-v1.js').toString('utf8').trim();
@@ -227,12 +232,13 @@ function publish(){
    bytes.set(sprite,fs.readFileSync(path.join(ROOT,sprite)));
   }
   const afdsSourceProof=require('./verify-afds-release.cjs').install(ROOT,bytes);
+  require('./fast-cockpit-boot/overlay.cjs').install(bytes);
   console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));
-  bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||w.dataset.stage==='setup'){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<12000||link)return;link=document.createElement('a');link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
+  bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||window.B737UnifiedWelcomeGateV2?.snapshot()?.canEnter===true){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<25000||link)return;link=document.createElement('a');link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));
   // Give static startup requests the same content identity whether issued
   // by <link preload> or a later dynamic script element. Never alias APIs,
   // navigation, HTML, room credentials or arbitrary query-driven resources.
-  const startupPaths=new Set([COCKPIT+'assembly.json',COCKPIT+'boot-trace.js']);
+  const startupPaths=new Set([COCKPIT+'assembly.json',COCKPIT+'boot-trace.js',COCKPIT+'performance/boot-lamp-sources.json']);
   const startupHtml=bytes.get(entry).toString('utf8');
   for(const match of startupHtml.matchAll(/<link\b[^>]*\brel="preload"[^>]*\bas="script"[^>]*\bhref="([^"]+)"/g)){
    const u=new URL(match[1].replaceAll('&amp;','&'),'https://static.invalid'+PROJECT+entry);
@@ -240,7 +246,7 @@ function publish(){
   }
   const startupHashes={};
   for(const key of startupPaths){const data=bytes.get(key);if(data)startupHashes[PROJECT+key]=crypto.createHash('sha256').update(data).digest('hex');}
-  if(Object.keys(startupHashes).length<15)throw Error('Missing critical startup cache identities');
+  if(!startupHashes[PROJECT+COCKPIT+'assembly.json']||!startupHashes[PROJECT+COCKPIT+'boot-trace.js']||!startupHashes[PROJECT+COCKPIT+'performance/boot-lamp-sources.json']||!Object.keys(startupHashes).some(key=>key.startsWith(PROJECT+COCKPIT+'ecu-boot-')))throw Error('Missing critical startup cache identities');
   const swPath=COCKPIT+'sw.js';
   const sw=bytes.get(swPath).toString('utf8');
   bytes.set(swPath,Buffer.from(exact(sw,'const root=new URL', 'const STARTUP_HASHES='+JSON.stringify(startupHashes)+';\\nconst root=new URL').replace('};\\nconst root','};\nconst root')));
