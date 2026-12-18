@@ -220,8 +220,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.locator('#calculate').click();
    await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
-   assert.equal(await calc.locator('#original-chart .qrh-markup').count(),3,'reference, adjustment and cooling need independent marked crops');
-   assert.match(await calc.locator('#original-chart').innerText(),/10 → 19 min.*12 → 32 min/s);
+   assert.equal(await calc.locator('#original-chart .qrh-markup').count(),4,'reference, adjustment, taxi rule and cooling each need independent marked crops');
+   assert.match(await calc.locator('#original-chart').innerText(),/Total Energy.*10 → 19 min.*12 → 32 min/s);
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    await calc.getByRole('tab',{name:'Result',exact:true}).click();
@@ -229,7 +229,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('[name=taxi_miles]').fill('1');
    assert.equal(await calc.locator('#proof').isVisible(),false,'stale walkthrough must clear when inputs change');
-   console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
+   console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:4}));
    await calc.locator('#variant').selectOption('737-300W@22000');
    await calc.locator('#operation-heading').selectOption('route:diversion');
    assert.equal(await calc.locator('#qrh-chart').count(),0);
