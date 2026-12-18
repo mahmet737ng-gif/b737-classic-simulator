@@ -38,5 +38,7 @@ test('all supported lookup IDs keep their source headings; no machine-name fallb
 test('landing lookup preserves available flaps and published headings instead of database keys',()=>{
  const row=read('landing090').rows[0];
  assert.equal(landingPlate(row,'normal'),'Normal Configuration Landing Distance / Flaps 15 · Dry · MAX MANUAL · PDF 374');
- assert.match(landingPlate({condition:'te_asym_30_to_40',pdf_page:434},'te_asym'),/TRAILING EDGE FLAP ASYMMETRY \(Flap Lever 30\)/);
+ assert.match(landingPlate({condition:'te_asym_30_to_40',pdf_page:434},'te_asym'),/TRAILING EDGE FLAP ASYMMETRY \(30 ≤ Flaps <40\)/);
+ assert.match(landingPlate({condition:'te_asym_30',pdf_page:666},'te_asym'),/TRAILING EDGE FLAP ASYMMETRY \(Flap Lever 30\)/);
+ assert.match(landingPlate({condition:'te_disagree_15_to_30',pdf_page:434},'te_disagree'),/TRAILING EDGE FLAP DISAGREE \(15 ≤ Flaps <30\)/);
 });

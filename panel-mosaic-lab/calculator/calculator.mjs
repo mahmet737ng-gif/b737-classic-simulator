@@ -13,7 +13,7 @@ import {sourceGap20} from './source-gaps105.mjs?v=109';
 import {renderResultCards} from './result-cards.mjs?v=122';
 import {withSourcePrecision} from './source-precision.mjs?v=122';
 import {loadQrhStartup} from './qrh-startup.mjs?v=117';
-import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=125';
+import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=126';
 import {groupOperations,choicesAt,operatingInputs,n1BleedInput,landingFlapInput,landingAxesFor} from './qrh-entry-ui.mjs?v=125';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
@@ -109,7 +109,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
  const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=125').then(({renderProof})=>{
+  import('./proof.mjs?v=126').then(({renderProof})=>{
    if(currentPath!==showPath)return;
    const show=renderProof(proof,data,context,ready);
    return show();

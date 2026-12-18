@@ -122,7 +122,7 @@ export function landingLabels(row,group){
    const flap=key.match(/(?:_f|_v)(15|30|40)/)?.[1]??(group==='antiskid'?'40':null);
    if(flap)title+=' (Flaps '+flap+')';
   }else if(group==='te_asym'||group==='te_disagree'){
-   const lower=key.match(/_(?:f)?(1|15|30)(?:_|to)/)?.[1];
+   const lower=key.match(/_(?:f)?(1|15|30)(?:_|to|$)/)?.[1];
    const compact=[434,610].includes(row.pdf_page);
    const compactBands={1:'(1 ≤ Flaps <15)',15:'(15 ≤ Flaps <30)',30:'(30 ≤ Flaps <40)'};
    const band=(compact?compactBands:group==='te_asym'?asym:disagree)[lower];if(band)title+=' '+band;
