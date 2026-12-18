@@ -245,6 +245,31 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
     }finally{await cdu.close();}
    }
    console.log('LIVE_UNIFIED_CDU_REGISTRATION_WEIGHT_LIMITS '+JSON.stringify(cduWeights));
+   // Exercise deployed trajectory and FMC owners with an EXEC'd route, 6t
+   // quantity, no IRS fix, and two reserve/fuel alert outcomes.
+   const groundFuel=await page.evaluate(()=>{
+    const {B737FmcTrainingGuidanceV1:t,B737AvionicsFmcComputerV1:f}=window;
+    if(!t||!f)return null;
+    const origin='OIII',dest='OIMM';
+    const make=degrees=>{
+     const flight={routeActivated:true,routeRevision:1,active:{ORIGIN:origin,DEST:dest,TO1:'TEST1',ZFW:'43.0',RESERVES:'2.0',CI:'40',CRZ_ALT:'FL310'},activeNavFixEvidence:{
+      ORIGIN:{lat:35,lon:51,elevationFt:3962},
+      TO1:{ident:'TEST1',lat:35,lon:51+degrees/2},DEST:{lat:35,lon:51+degrees,elevationFt:3263}
+     }};
+     const g=t.create().evaluate(flight,{origin,destination:dest,connected:true},null,null,{power:true,positionValid:false,preflight:true,engines:2,fuelKg:6000,utcMs:Date.now()});
+     return {reason:g.reason,authority:g.fmcTrackValid||g.fmcVerticalValid,tripKg:Math.round(g.performance?.requiredFuelKg),warnings:g.performance?.reserveWarnings};
+    };
+    const candidates=[16,17,18,19,20,21,22,23,24,26,29,32].map(make);
+    return [candidates.find(x=>x.tripKg>4000&&x.tripKg<5100),candidates.find(x=>x.tripKg>5100)].filter(Boolean);
+   });
+   assert.equal(groundFuel?.length,2);
+   assert.ok(groundFuel.every(x=>x.reason==='GROUND_ADVISORY_ONLY'&&x.authority===false));
+   assert.ok(groundFuel[0].tripKg>4000&&groundFuel[0].tripKg<5100);
+   assert.deepEqual(groundFuel[0].warnings,['USING RSV FUEL']);
+   assert.ok(groundFuel[1].tripKg>5100);
+   assert.deepEqual(groundFuel[1].warnings,['INSUFFICIENT FUEL','USING RSV FUEL']);
+   console.log('LIVE_UNIFIED_GROUND_TRIP_FUEL '+JSON.stringify(groundFuel));
+
   }
   await page.waitForFunction(()=>window.B737PressurizationIntegration?.getSelected()==='CPCS'&&
    ['NORMAL','UNPOWERED'].includes(window.B737PressurizationIntegration.read('CPCS').controller.lifecycle),null,{timeout:30000});

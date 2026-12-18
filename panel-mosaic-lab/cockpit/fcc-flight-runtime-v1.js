@@ -54,12 +54,15 @@
   const heading=frame?.trueHeadingDeg??read('irs.left')?.value?.headingDeg??read('irs.right')?.value?.headingDeg;
   // Only for the advisory ground profile, verified ECU field elevation may
   // substitute for missing ADC. It must never authorize VNAV or AFDS motion.
-  const preview=!activeScenario&&ground===true&&hasFix&&finiteNumber(value?.trainingFlightContext?.pressureAltitudeFt??adc?.pressureAltitudeFt);
+  const preflight=ground===true&&frame?.airborne!==true&&frame?.phase!=='LANDING_ROLL'&&value?.flightPhase?.phase!=='LANDING_ROLL';
+  const briefingAltitude=value?.trainingFlightContext?.pressureAltitudeFt??adc?.pressureAltitudeFt;
+  const preview=!activeScenario&&preflight&&hasFix&&finiteNumber(briefingAltitude);
+  const forecastFrame=activeScenario?frame:(finiteNumber(briefingAltitude)?{altitudeFt:briefingAltitude,airborne:false}:null);
   const f=(activeScenario||preview)&&hasFix?{...(frame||{}),lat:fix.latitudeDeg,lon:fix.longitudeDeg,
    altitudeFt:adcValid?adc.pressureAltitudeFt:activeScenario?frame.altitudeFt:(value?.trainingFlightContext?.pressureAltitudeFt??adc?.pressureAltitudeFt),
    iasKt:adcValid?adc.casKt:activeScenario?frame.iasKt:0,radioAltitudeFt:finiteNumber(ra)?ra:null,
    trueHeadingDeg:finiteNumber(heading)?heading:preview?0:null,airborne:activeScenario?frame.airborne:false,
-   gsKt:value.motion?.gsKt??frame?.gsKt??0}:frame;
+   gsKt:value.motion?.gsKt??frame?.gsKt??0}:forecastFrame;
   const engineValues=win.B737ISNCockpitV1?.getPropulsionSnapshot?.()?.engines;
   const running=Object.values(engineValues||{}).filter(x=>x?.running===true),idle=running.length>0&&running.every(x=>finiteNumber(x.throttle)&&x.throttle<=.06);
   const limit=win.B737ManualN1LiveV1?.getState?.(),n1Ready=[1,2].every(n=>limit?.[n]?.automaticSource==='FMC'&&finiteNumber(limit[n].automaticPct));
@@ -74,17 +77,17 @@
   const posField=win.B737WMM2025V1?.evaluate?.({lat:f?.lat,lon:f?.lon,altitudeFt:f?.altitudeFt});
   const navVariation=posField?.valid===true?posField.declinationDeg:variation;
   const accuracy=win.B737AvionicsFmcComputerV1?.accuracy;
-  const conditions={power,positionValid:hasFix,adcValid,variation:navVariation,variationAt:p=>{const w=win.B737WMM2025V1?.evaluate?.({lat:p.lat,lon:p.lon,altitudeFt:0});return w?.valid===true?w.declinationDeg:null;},
+  const conditions={power,preflight,positionValid:hasFix,adcValid,variation:navVariation,variationAt:p=>{const w=win.B737WMM2025V1?.evaluate?.({lat:p.lat,lon:p.lon,altitudeFt:0});return w?.valid===true?w.declinationDeg:null;},
    n1Ready,idle,engines:engineCount,engineAI,wingAI,
    failedSide:win.B737QrhOeiV1?.failedSide({engines:{engine1:engineSignals[0],engine2:engineSignals[1]}},f?.airborne===true)??null,
    utcMs:utc,fuelFlowKgHr:engineSignals.every(x=>finiteNumber(x?.fuelFlowKgHr))?engineSignals.reduce((sum,x)=>sum+x.fuelFlowKgHr,0):null,fuelKg};
   const key=JSON.stringify([planKey,source?.activeRevision??source?.revision,source?.connected,source?.activeContext?.origin??source?.origin,source?.activeContext?.destination??source?.destination,conditions.failedSide,navVariation,
-   activeScenario,preview,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.trueTrackDeg,f?.gsKt,f?.windKt,f?.windFromDeg,
+   activeScenario,preview,preflight,power,hasFix,adcValid,f?.elapsedSec,f?.lat,f?.lon,f?.altitudeFt,f?.iasKt,f?.radioAltitudeFt,f?.trueHeadingDeg,f?.trueTrackDeg,f?.gsKt,f?.windKt,f?.windFromDeg,
    output?.values?.altitude,output?.modes?.vertical,n1Ready,idle,engineCount,engineAI,wingAI,fuelKg,value?.navigationAccuracy?.anpNm,Math.floor((utc??0)/1000)]);
   let sample;
   if(sampleCache&&key===sampleKey&&Date.now()-sampleAt<500)sample=sampleCache;
   else{
-   sample=fmcTrainer&&(activeScenario||preview)?fmcTrainer.evaluate(session,source,f,output,conditions):
+   sample=fmcTrainer&&(activeScenario||preflight)?fmcTrainer.evaluate(session,source,f,output,conditions):
     {fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,reason:'NO_ACTIVE_SCENARIO'};
    // ANP/RNP comes from the qualified position source, never XTK.
    const navAcc=accuracy?.(session,sample.sequence,value?.flightPhase?.phase,ground,fix?.source?read(fix.source):null);
