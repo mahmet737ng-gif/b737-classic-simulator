@@ -97,7 +97,9 @@
  }
  function tick(){
   const now=performance.now();
-  const dt=last?Math.min(.5,Math.max(0,(now-last)/1000)):.2;
+  const rate=win.B737UnifiedFlightScenarioV1?.getRate?.()??1;
+  const wallDt=last?Math.min(rate>1?.3:.5,Math.max(0,(now-last)/1000)):.2;
+  const dt=Math.min(1,wallDt*rate);
   last=now;
   const src=getSources();
   if(now>=overrideUntil)manualOverride=false;

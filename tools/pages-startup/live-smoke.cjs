@@ -71,7 +71,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    }
    await calc.locator('#calculate').click();
    assert.equal(await calc.locator('#proof').isVisible(),false,'walkthrough must be explicitly opened');
-   await calc.getByRole('button',{name:'View calculation path'}).click();
+   await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart .qrh-markup').first().waitFor({timeout:15000});
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/= 3,385 ft/);
    await calc.locator('#original-chart .qrh-term').nth(1).click();
@@ -88,19 +88,22 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    const reset=await fit();
    assert.ok(reset.scroll<=reset.width+1&&reset.left===0,'Fit chart must restore every column and clear horizontal offset');
    console.log('LIVE_UNIFIED_CALCULATOR_MOBILE_CHART_FIT '+JSON.stringify({resultFt:3385,fitted,zoomed,reset}));
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation').selectOption('brake');
    for(const [name,value] of Object.entries({mass_kg:55000,corrected_kias:80,alt_ft:4000,oat_c:15,taxi_miles:0,residual_million_ft_lb:0})){
     await calc.locator('[name='+name+']').fill(String(value));
    }
-   await calc.locator('[name=cooling_method]').selectOption('training');
    await calc.locator('#calculate').click();
-   await calc.getByRole('button',{name:'View calculation path'}).click();
+   await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
    assert.equal(await calc.locator('#original-chart .qrh-markup').count(),3,'reference, adjustment and cooling need independent marked crops');
    assert.match(await calc.locator('#original-chart').innerText(),/10 → 19 min.*12 → 32 min/s);
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
-   await calc.locator('[name=cooling_method]').selectOption('printed');
+   await calc.locator('#back-to-result').click();
+   assert.match(await calc.locator('#output .result').innerText(),/28\.1 min/);
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
+   await calc.locator('[name=taxi_miles]').fill('1');
    assert.equal(await calc.locator('#proof').isVisible(),false,'stale walkthrough must clear when inputs change');
    console.log('LIVE_UNIFIED_CALCULATOR_WALKTHROUGH '+JSON.stringify({groundMin:28.1,sourcePages:[397,398],markedCrops:3}));
    await calc.locator('#variant').selectOption('737-300W@22000');
@@ -109,20 +112,23 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
     await calc.locator('[name='+name+']').fill(String(value));
    }
    await calc.locator('#calculate').click();
-   assert.match(await calc.locator('#output .result').innerText(),/8,200.*Adjusted fuel/);
-   await calc.getByRole('button',{name:'View calculation path'}).click();
+   assert.match(await calc.locator('#output').innerText(),/Fuel\s+8,200 kg/);
+   await calc.getByRole('tab',{name:'Path',exact:true}).click();
    await calc.locator('#original-chart:not([aria-busy])').waitFor({timeout:15000});
    assert.equal(await calc.locator('#original-chart img[src*="qrh-extra/740-"]').count(),3);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    console.log('LIVE_UNIFIED_CALCULATOR_ROUTE '+JSON.stringify({variant:'737-300W@22000',fuelKg:8200,pdf:740}));
+   await calc.locator('#back-to-result').click();
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('#operation').selectOption('coolBti');
    await calc.locator('[name=bti]').fill('3.2');
    await calc.locator('#calculate').click();
    assert.match(await calc.locator('#output .result').innerText(),/32/);
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('[name=bti]').fill('6.3');
    await calc.locator('#calculate').click();
    assert.match(await calc.locator('#output').innerText(),/both adjacent zones/);
-   assert.equal(await calc.locator('#output .result').count(),0);
+   assert.equal(await calc.locator('#output .result-hero').count(),0);
    console.log('LIVE_UNIFIED_CALCULATOR_STRICT_BTI');
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));

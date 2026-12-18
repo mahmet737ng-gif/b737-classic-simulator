@@ -2,9 +2,66 @@
 (function(doc){
  'use strict';
  const selector='#procedureTrainerOpen,[data-procedure-open],#aircraftSettingsOpen,#inspectorToggle,[data-crew-open]';
+ function dockFlightControls(){
+  const controls=doc.getElementById('cockpitSimControls'), rates=doc.getElementById('cockpitSimRates'), scene=doc.getElementById('scene');
+  if(!controls||!rates)return;
+  const buttons=[...rates.querySelectorAll('button[data-flight-rate]')];
+  const restriction=doc.getElementById('cockpitSimRateRestriction');
+  let observer;
+  function refreshRates(){
+   const owner=window.B737UnifiedFlightScenarioV1;
+   const ready=typeof owner?.setRate==='function'&&typeof owner?.getRate==='function';
+   const available=ready&&(typeof owner.canSetRate!=='function'||owner.canSetRate()===true);
+   const rate=ready?owner.getRate():1;
+   const reason=available?'':ready?'Simulation speed can be changed only in an active solo flight.':'Simulation speed control is unavailable.';
+   if(restriction&&restriction.textContent!==reason)restriction.textContent=reason;
+   if(reason){
+    rates.title=reason;
+    rates.setAttribute('aria-describedby','cockpitSimRateRestriction');
+   }else{
+    rates.removeAttribute('title');
+    rates.removeAttribute('aria-describedby');
+   }
+   for(const button of buttons){
+    if(button.disabled===available)button.disabled=!available;
+    if(reason)button.title=reason;else button.removeAttribute('title');
+    const selected=String(rate===Number(button.dataset.flightRate));
+    if(button.getAttribute('aria-pressed')!==selected)button.setAttribute('aria-pressed',selected);
+   }
+  }
+  function dock(){
+   const toggle=doc.getElementById('flightScenarioSceneToggle');
+   if(!toggle)return false;
+   // Move the existing node, so its original scenario listener and
+   // crew/START/PAUSE interlocks remain the sole authority.
+   if(toggle.parentElement!==controls)controls.insertBefore(toggle,rates);
+   observer?.disconnect();
+   refreshRates();
+   return true;
+  }
+  if(!dock()&&scene){
+   observer=new MutationObserver(dock);
+   observer.observe(scene,{childList:true});
+  }
+  rates.addEventListener('click',event=>{
+   const button=event.target.closest('button[data-flight-rate]');
+   if(!button||button.disabled)return;
+   const owner=window.B737UnifiedFlightScenarioV1;
+   if(typeof owner?.canSetRate==='function'&&owner.canSetRate()!==true){refreshRates();return;}
+   try{owner?.setRate?.(Number(button.dataset.flightRate));}
+   catch(error){console.warn('Simulation speed was not changed:',error);}
+   finally{refreshRates();}
+  });
+  window.addEventListener('b737:simulation-rate',refreshRates);
+  window.addEventListener('b737:flight-scenario-loaded',refreshRates);
+  window.addEventListener('b737:flight-scenario-stopped',refreshRates);
+  window.addEventListener('b737:crew-enter',refreshRates);
+  refreshRates();
+ }
  function start(){
   const header=doc.querySelector('body > header.unified-minimal-header .header-settings');
   if(!header)return;
+  dockFlightControls();
   function dock(){
    const palette=doc.getElementById('workspaceLabsMenu');
    if(!palette)return false;

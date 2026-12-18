@@ -83,6 +83,7 @@
   const servo=Servo();if(!servo)return;
   const phase=fm.thrust==='CLIMB_LIMIT'?'CLB':state.phase==='TO'?'TO':'GA';
   const engines=owner()?.getPropulsionSnapshot?.()?.engines;
+  const simRate=getFlight()?.getRate?.()??1;
   const finger=state.phase+':'+state.presses+':'+state.throttleFraction+':'+state.n1SelectedAfterArm;
   // Closed-loop N1 tracking continues until mode changes; never latch a stale command.
   const result=[];let attempts=0,reason='NO_RUNNING_ENGINE';
@@ -97,8 +98,8 @@
     const vs=scenario()?.vsFpm;
     const demand=fm.thrust==='GA_REDUCED'?
      Math.min(servo.throttleForN1(limit.pct),Number.isFinite(vs)&&vs>500&&Number.isFinite(e?.throttle)?
-      Math.max(.25,Math.min(1,e.throttle+Math.max(-.025,Math.min(.025,(1500-vs)*.000025)))):.86):
-     servo.n1Feedback(e,limit.pct,.15);
+      Math.max(.25,Math.min(1,e.throttle+Math.max(-.025,Math.min(.025,(1500-vs)*.000025))*simRate)):.86):
+     servo.n1Feedback(e,limit.pct,.15*simRate);
     if(demand===null){reason='N1_FEEDBACK_UNAVAILABLE';continue;}
     const r=owner()?.togaThrottleCommand?.({engine:id,
      value:demand,controller:'B737_TOGA_CH4_TRAINING',
