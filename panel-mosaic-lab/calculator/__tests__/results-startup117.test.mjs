@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {qrhSources,loadQrhStartup} from '../qrh-startup.mjs';
-import {renderResultCards} from '../result-cards.mjs';
+import {formatResultNumber,renderResultCards} from '../result-cards.mjs';
 import {resultMetrics} from '../result-summary.mjs';
 
 test('Pages package returns all nine source datasets in one request with bytes decoded faithfully',async()=>{
@@ -36,12 +36,12 @@ test('distinct Driftdown values are equal result cards and units stay attached',
  const box=node(),doc={createElement:node};
  renderResultCards(box,resultMetrics('drift',{kias:212.9,level_ft:18940}),doc);
  assert.deepEqual(box.children[0].children.map(c=>[c.className,c.dataset.metric,c.children[1].className,c.children[1].textContent,c.children[1].children[0].textContent]),[
-  ['calc-result-card','kias','result','212.9',' kt'],['calc-result-card','level_ft','result','18,940',' ft']
+  ['calc-result-card','kias','result','213',' kt'],['calc-result-card','level_ft','result','18,940',' ft']
  ]);
  const landing=node();
  renderResultCards(landing,resultMetrics('landing:normal',{distance_ft:3385,distance_m:1031.748}),doc);
  assert.equal(landing.children[0].children.length,1);
- assert.equal(landing.children[0].children[0].children[2].textContent,'Metric equivalent: 1,031.748 m');
+ assert.equal(landing.children[0].children[0].children[2].textContent,'Metric equivalent: 1,032 m');
  const blocked=node();renderResultCards(blocked,resultMetrics('brake',{zone_actions:{},ground_min:123}),doc);assert.equal(blocked.children.length,0);
 });
 
@@ -51,4 +51,23 @@ test('engine ratings use K for all 4 display formats without changing lookup ide
   assert.equal(aircraftLabel('737-300W@'+suffix),'737-300W / '+display);
  }
  assert.equal(aircraftLabel('737-500'),'737-500');
+});
+
+test('Result display precision follows the quantity and leaves source values untouched',()=>{
+ const cases=[
+  ['ground_min','min',25.235,'25'],['distance_ft','ft',6254.548,'6,255'],
+  ['n1_pct','%',91.3,'91.3'],['n1_pct','%',91,'91.0'],['pitch_deg','°',6.5,'6.5'],
+  ['pitch_deg','°',-3.25,'-3.25'],['mach','',0.735,'0.735'],
+  ['vs_fpm','ft/min',-3950.3,'-3,950'],['vs_fpm','ft/min',-0.1,'0'],
+  ['bti','',6.3,'6.3'],['total_million_ft_lb','M ft·lb',16.5215,'16.52'],
+  ['distance_nm','NM',1.25,'1.3'],['distance_nm','NM',209.94,'210']
+ ];
+ for(const [key,unit,value,expected] of cases){
+  const metric=Object.freeze({key,unit,value});
+  assert.equal(formatResultNumber(metric),expected,key);
+  assert.equal(metric.value,value);
+ }
+ const box=node(),doc={createElement:node};
+ renderResultCards(box,[{key:'n1_pct',label:'N1',unit:'%',value:91.3},{key:'pitch_deg',label:'Pitch',unit:'°',value:6.5}],doc);
+ assert.deepEqual(box.children[0].children.map(c=>c.children[1].textContent+c.children[1].children[0].textContent),['91.3%','6.5°']);
 });

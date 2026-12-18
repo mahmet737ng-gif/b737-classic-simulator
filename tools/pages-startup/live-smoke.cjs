@@ -140,7 +140,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.match(await calc.locator('#original-chart .qrh-work').last().innerText(),/19 \+ .* = 28\.1/);
    assert.ok(await calc.locator('#original-chart img').evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)));
    await calc.locator('#back-to-result').click();
-   assert.match(await calc.locator('#output .result').innerText(),/28\.1 min/);
+   assert.equal(await calc.locator('#output .result').innerText(),'28 min');
    await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    await calc.locator('[name=taxi_miles]').fill('1');
    assert.equal(await calc.locator('#proof').isVisible(),false,'stale walkthrough must clear when inputs change');
