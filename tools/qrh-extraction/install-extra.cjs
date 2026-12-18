@@ -20,3 +20,6 @@ try{
  execFileSync('unzip',['-q','-o',z,'-d',out]);
  console.log('Verified QRH extra pages:',pages.length,'crops:',wanted.length);
 }finally{fs.rmSync(tmp,{force:true,recursive:true})}
+
+// The same Pages preparation step packages the original QRH startup tables.
+execFileSync(process.execPath,[path.join(__dirname,'../build-calculator-startup.mjs'),path.resolve(__dirname,'../../web-dist/panel-mosaic-lab/calculator')],{stdio:'inherit'});

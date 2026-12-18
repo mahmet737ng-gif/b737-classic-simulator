@@ -9,13 +9,13 @@ import {routeFuel} from './route-fuel.mjs?v=103';
 import {oeiLrcCapability,oeiLrcControl} from './lrc-conditions.mjs?v=104';
 import {driftRange,rawWithPartial} from './qrh-completion.mjs?v=109';
 import {sourceGap20} from './source-gaps105.mjs?v=109';
-import {renderProof} from './proof.mjs?v=115';
+import {renderResultCards} from './result-cards.mjs?v=117';
+import {loadQrhStartup} from './qrh-startup.mjs?v=117';
 import {qrhTitle,sections,landingGroups,landingLabels} from './qrh-titles.mjs?v=115';
 import {groupOperations,chartAxes,choicesAt} from './qrh-entry-ui.mjs?v=115';
 import {signedFields,normalizeNumber,readSignedNumber,toggleSign} from './signed-number.mjs?v=111';
 import {resultMetrics} from './result-summary.mjs?v=113';
 const $=id=>document.getElementById(id);
-const read=async n=>{let response=await fetch('./'+n+'.json.gz?v='+(['performance','oei-cruise103'].includes(n)?109:102));if(!response.ok)throw Error('Data download failed: '+n);let buf=await response.arrayBuffer();if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return JSON.parse(new TextDecoder().decode(buf))};
 const titles={anti_ice:'Anti-ice',apu_allowance:'Include APU fuel allowance',capability_ft:'Altitude capability (ft)',base_capability_ft:'Base altitude capability (ft)',cruise_fuel_flow_kg_h:'Total cruise fuel flow (kg/h)',ff_kg_h_eng:'Engine fuel flow (kg/h)',speed_source:'Brake-on speed input',brake_speed_kt:'Brake-on speed (kt)',bti:'Brake temperature indicator (BTI)',distance_source:'Distance input',adjusted_million_ft_lb:'Adjusted brake energy (M ft·lb per brake)',taxi_million_ft_lb:'Taxi energy (M ft·lb per brake)',residual_million_ft_lb:'Residual energy (M ft·lb per brake)',matching_energy_column:'Matching energy column (M ft·lb per brake)',inflight_gear_down_min:'In-flight, gear down (min)',category:'Brake category',reference_million_ft_lb:'Reference brake energy (M ft·lb per brake)',withheld_fields:'Not available from the source',rsep:'Rudder System Enhancement Program',kias:'IAS (kt)',mass_kg:'Weight (kg)',distance_ft:'Landing distance (ft)',distance_m:'Landing distance (m)',n1_pct:'N1 (%)',base_n1_pct:'Base N1 (%)',corrected_kias:'Wind-corrected brake-on speed (kt)',ground_min:'Ground cooling (min)',total_million_ft_lb:'Energy per brake (M ft·lb)',start_kg:'Starting weight (kg)',alt_ft:'Pressure altitude (ft)',headwind_kt:'Headwind (kt; negative = tailwind)',downhill_pct:'Downhill slope (%; negative = uphill)',above_chart_speed_kt:'Speed above chart reference (kt)',isa_delta_c:'ISA deviation (°C)',temperature_type:'Temperature type',temperature_c:'Temperature (°C)',tat_c:'TAT (°C)',oat_c:'OAT (°C)',reversers:'Operative reversers',manual_speedbrakes:'Manual speedbrakes',air_nm:'Air distance (NM)',ground_nm:'Ground distance (NM)',reference_kg:'Reference fuel (kg)',reference_fuel_kg:'Reference fuel (kg)',delta_fuel_kg:'Weight correction (kg)',fuel_kg:'Adjusted fuel (kg)',uphill_pct:'Uphill slope (%)',normal_limit_kg:'Normal obstacle limit (kg)',flaps:'Flaps',engines:'Operating engines',packs:'Packs',engine_ai:'Engine anti-ice',wing_ai:'Wing anti-ice'};
 const trace={trace:true};
 const gaPairs=[[-50,-48],[-40,-38],[-30,-28],[-20,-18],[-10,-8],[0,3],[5,8],[10,13],[15,18],[20,23],[25,28],[30,33],[35,38],[40,43],[45,48],[50,53],[55,58]];
@@ -72,21 +72,6 @@ function clearResult(){
  if(activeTab!=='entry')selectTab('entry',{focus:false});
  return hadResult;
 }
-const prettyNumber=n=>n.toLocaleString('en-US',{maximumFractionDigits:3});
-function renderMetrics(box,items){
- const [first,...secondary]=items;
- if(!first)return;
- const hero=element('div',undefined,'result-hero');
- hero.append(element('div',first.label,'calc-result-label'),
-  element('div',prettyNumber(first.value)+(first.unit?' '+first.unit:''),'result'));
- box.append(hero);
- for(const metric of secondary){
-  const row=element('div',undefined,'kv');
-  const label=metric.key==='distance_m'?'Metric equivalent':metric.label;
-  row.append(element('span',label),element('b',prettyNumber(metric.value)+(metric.unit?' '+metric.unit:'')));
-  box.append(row);
- }
-}
 function selectionLabel(box,context){
  const section=element('div',undefined,'calc-selection');
  const descriptions=[...(context.details??[]),context.variant.replace('@',' / ')];
@@ -108,7 +93,7 @@ function result(data,context){
    data.status==='COOLING_SOURCE_NOT_AVAILABLE'?'Cooling source unavailable':
    data.cooling_columns?'Between published columns':'No printed cooling time';
   box.append(element('div',heading,'result'),element('p',data.cooling_explanation,'p-note'));
- }else if(metrics.length)renderMetrics(box,metrics);
+ }else if(metrics.length)renderResultCards(box,metrics);
  else if(data.status!=='OUTSIDE_PUBLISHED_QRH_RANGE')box.append(element('div','No published result for these inputs','result'));
  if(data.status==='TRAINING_INTERPOLATION')box.append(element('p','Simulator training estimate only. The QRH does not print this result.','p-note'));
  if(data.withheld_fields?.length)box.append(element('p','Unconfirmed fields: '+data.withheld_fields.map(pretty).join(', ')+'; other values are exact printed cells.','error'));
@@ -121,11 +106,17 @@ function result(data,context){
  if(data.status==='NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT')box.append(element('p','No verified reverse/braking adjustment at this entry. No adjusted energy or cooling time calculated.','error'));
  const proof=$('proof');
  proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
- currentPath=()=>{
+ const showPath=()=>{
   const ready=()=>{$('path-loading').hidden=true};
-  const show=renderProof(proof,data,context,ready);
-  show();
+  import('./proof.mjs?v=115').then(({renderProof})=>{
+   if(currentPath!==showPath)return;
+   const show=renderProof(proof,data,context,ready);
+   return show();
+  }).catch(()=>{
+   if(currentPath===showPath)$('path-loading').textContent='The calculation path could not be displayed. Try calculating again.';
+  });
  };
+ currentPath=showPath;
  $('tab-result').disabled=false;$('tab-path').disabled=false;$('view-calculation-path').hidden=false;
  selectTab('result');
 }
@@ -146,7 +137,7 @@ function error(e,{startup=false,context}={}){
  selectTab('result');
 }
 async function start(){
-const [base,landing,n1,drift,pmc,batch10,route,cruise,uas]=await Promise.all(['performance','landing090','n1_review090','drift089','pmc089','batch10','route103','oei-cruise103','uas300-103'].map(read));
+const [base,landing,n1,drift,pmc,batch10,route,cruise,uas]=await loadQrhStartup({retry:new URLSearchParams(location.search).get('retry')||''});
 const api=createPerformance094(base,landing,n1,drift,{trainingOnly:true,trace:true}),audit=createYellowAudit(base,trace);
 const coolingData=extendCooling(batch10,base.meta.sources.QRH.sha256);
 if([route,cruise,uas].some(d=>d.meta.source_sha256!==base.meta.sources.QRH.sha256))throw Error('QRH ROUTE SOURCE MISMATCH');
@@ -361,4 +352,4 @@ function render(op,details=[]){
   }
  };
 }
-start().catch(e=>{error(e,{startup:true});$('note').textContent='Unable to load source data. Reload the page.'});
+start().catch(e=>{error(e,{startup:true});$('note').textContent=e?.message==='QRH data connection timed out'?'Unable to load source data: connection timed out.':'Unable to load source data. Reload the page.'});

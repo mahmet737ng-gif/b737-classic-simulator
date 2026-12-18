@@ -51,7 +51,9 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(await calculator.count(),1);
    const box=await calculator.boundingBox();
    assert.ok(box&&box.x>=0&&box.x+box.width<=412,'Calculator must fit on the mobile viewport');
+   const startupResponse=ctx.waitForEvent('response',{predicate:r=>r.url().includes('/qrh-startup-117.json.gz'),timeout:30000});
    const [calc]=await Promise.all([page.waitForEvent('popup'),calculator.click()]);
+   assert.equal((await startupResponse).status(),200);
    await calc.waitForURL(/\/panel-mosaic-lab\/calculator\//,{timeout:15000});
    await calc.waitForFunction(()=>document.querySelector('#variant')?.options.length>1&&!document.querySelector('#variant').disabled,null,{timeout:20000});
    const supported=await calc.locator('#variant option').evaluateAll(options=>options.map(o=>o.value));
@@ -65,6 +67,20 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    assert.equal(scopedAtlas.version,'102');
    assert.ok(Object.keys(scopedAtlas.pages).every(p=>Number(p)<466||Number(p)>537));
    console.log('LIVE_UNIFIED_CALCULATOR_SCOPE '+JSON.stringify({supported,atlasPages:Object.keys(scopedAtlas.pages).length}));
+   // A selected Driftdown chart must show both final metrics with equal emphasis.
+   await calc.locator('#variant').selectOption('737-500@20000');
+   await calc.locator('#operation-heading').selectOption('drift');
+   await calc.locator('[name=start_kg]').fill('50000');
+   await calc.locator('[name=isa_delta_c]').fill('0');
+   await calc.locator('#calculate').click();
+   const drift=await calc.locator('#output .calc-result-card').evaluateAll(cards=>cards.map(c=>{
+    const value=c.querySelector('.result');
+    return [c.dataset.metric,value.textContent,getComputedStyle(value).fontSize,c.scrollWidth<=c.clientWidth+1];
+   }));
+   assert.deepEqual(drift.map(v=>v.slice(0,2)),[['kias','208 kt'],['level_ft','21,850 ft']]);
+   assert.equal(drift[0][2],drift[1][2]);
+   assert.ok(drift.every(v=>v[3]),'Driftdown cards fit the mobile viewport');
+   await calc.getByRole('tab',{name:'Data Entry',exact:true}).click();
    // Replay the reported Flaps 15 / Dry landing chart at the mobile width.
    await calc.locator('#variant').selectOption('737-500@18500');
    await calc.locator('#operation-heading').selectOption('landing:normal');
@@ -137,7 +153,7 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.locator('[name=bti]').fill('6.3');
    await calc.locator('#calculate').click();
    assert.match(await calc.locator('#output').innerText(),/both adjacent zones/);
-   assert.equal(await calc.locator('#output .result-hero').count(),0);
+   assert.equal(await calc.locator('#output .calc-result-card').count(),0);
    console.log('LIVE_UNIFIED_CALCULATOR_STRICT_BTI');
    await calc.close();
    console.log('LIVE_UNIFIED_CALCULATOR_TOOLBAR '+JSON.stringify({mobile:true,calculator:box,secondaryActions:4}));
