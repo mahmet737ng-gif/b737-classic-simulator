@@ -39,13 +39,14 @@ function patchHold(s){
  return s.slice(0,a)+`
       const leg=[...(validSequence?.flownLegs||[]),...(validSequence?.remainingLegs||[])].find(p=>p.holdKey===key);
       const variation=win.B737CduSgBridgeV1?.magneticVariation?.(hold);
-      // The HOLD picture is the planned course, not the live AFDS racetrack.
+      // ACT MAP follows the same armed hold geometry as the FMC; MOD/PLAN retain the plan.
       const gs=positive(leg?.turnSpeedKt,hold.speed,planned,previewSpeed);
       const rawAlt=String(performance.CRZ_ALT||''),cruise=/^FL\\d{2,3}$/.test(rawAlt)?Number(rawAlt.slice(2))*100:/^\\d{3,5}$/.test(rawAlt)?Number(rawAlt):null;
       const altitude=[leg?.altitude?.ft,hold.altitudeFt,cruise,0].find(Number.isFinite);
       if(!Number.isFinite(variation)){screen.host.dataset.holdGeometryStatus='MAG_VAR_UNAVAILABLE';return;}
-      const points=guidance.holdGeometry({...hold,hold},hold.inbound+variation,gs,altitude,20);
-      const estimated=true;
+      const livePath=!mod&&mode!=='PLAN'&&live?.key===key&&live.active&&Array.isArray(live.points)&&live.points.length>=2?live.points:null;
+      const points=livePath??guidance.holdGeometry({...hold,hold},hold.inbound+variation,gs,altitude,guidance.holdTurnBank?.(gs)??25);
+      const estimated=!livePath;
 `+s.slice(b);
 }
 function install(bytes){

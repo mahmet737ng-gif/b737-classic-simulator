@@ -60,7 +60,7 @@
   const fdCommand=fn=>fn===true&&mcp.flightDirectorBarsRetracted!==true;
   const bankLimit=[10,15,20,25,30].includes(mcp.bankAngleLimit)?mcp.bankAngleLimit:20;
   const direction=m.lateral;
-  const lnavBank=nav?.hold?.active===true?20:25,independentBank=15;
+  const lnavBank=25,independentBank=15;
   const speedForPitch=valid(flight.tasKt)?flight.tasKt:flight.iasKt;
   const pitchForVs=vs=>Laws?.pitchForVs(vs,speedForPitch)??clamp(
    2+Math.atan2(vs*.3048/60,Math.max(speedForPitch*.514444,35))*180/Math.PI,-10,15);
@@ -116,10 +116,10 @@
    // initial capture flag. All other explicit capture losses stay rejected.
    if(nav?.fmcTrackValid===true&&valid(nav.trackDeg)&&(nav.lnavEngage!==false||nav.lnavRecenterVerified===true)){
     const heading=valid(nav.steeringHeadingDeg)?nav.steeringHeadingDeg:nav.trackDeg;
-    out.actions.push({type:'HEADING',value:norm(heading),lateralAuthority:nav.hold?.active===true?undefined:'FMC_LNAV'});
-    out.actions.push({type:'BANK_LIMIT',value:lnavBank});
-    out.rollCommandDeg=nav.hold?.active===true?bankForHeading(heading,lnavBank):
-     (Laws?.bankForLnav(flight,heading,lnavBank)??bankForHeading(heading,lnavBank));
+    const cap=nav.hold?.active===true&&valid(nav.hold.maxBankDeg)?Math.max(10,Math.min(lnavBank,nav.hold.maxBankDeg)):lnavBank;
+    out.actions.push({type:'HEADING',value:norm(heading),lateralAuthority:'FMC_LNAV'});
+    out.actions.push({type:'BANK_LIMIT',value:cap});
+    out.rollCommandDeg=Laws?.bankForLnav(flight,heading,cap)??bankForHeading(heading,cap);
     out.rollValid=true;
    }else out.reasons.push('LNAV_ACTIVE_LEG_TRACK_NOT_VERIFIED');
   }else if(direction==='VOR_LOC'||mcp.capture?.roll==='VOR_LOC'){

@@ -829,55 +829,89 @@
    todNm:g.topOfDescentNm??forecast.topOfDescentNm??null,pathAltitudeFt:g.descentPathFt,verticalDeviationFt:g.verticalDeviationFt,guidanceSource:g.source,reason:reason??(activeClimbValid?(turnMinimum?'TURN_ALTITUDE_FORECAST_LIMITED':'FUTURE_ALTITUDE_CONSTRAINT_UNREACHABLE'):null)};
  }
  // Approximate simulator racetrack; no certified holding performance model.
- function holdGeometry(fix,course,gs,altitude,bank=20){
-  const hold=fix.hold,sign=hold.dir==='L'?-1:1,rad=course*Math.PI/180;
-  const radius=clamp((Math.max(100,gs)*.514444)**2/(9.80665*Math.tan(clamp(bank,10,30)*Math.PI/180))/1852,.2,8);
-  const L=hold.dist??Math.max(.2,gs*(hold.time??(altitude>14000?1.5:1))/60);
-  const p=(x,y)=>({lat:fix.lat+(x*Math.cos(rad)-y*Math.sin(rad))/60,lon:fix.lon+(x*Math.sin(rad)+y*Math.cos(rad))/(60*Math.cos(fix.lat*Math.PI/180))});
+ function holdGeometry(fix,course,gs,altitude,bank=25,frame={}){
+  const hold=fix.hold,sign=hold.dir==='L'?-1:1,rad=course*RAD;
+  const outbound=norm(course+180),outGs=vectorWind({...frame,gsKt:gs},outbound).along??gs;
+  const radius=clamp(groundTurnRadius(Math.max(80,outGs),bank,crabCos(frame,outbound)),.18,12);
+  const L=hold.dist??Math.max(.2,outGs*(hold.time??(altitude>14000?1.5:1))/60);
+  const p=(x,y)=>project(fix,norm(course+Math.atan2(y,x)/RAD),Math.hypot(x,y));
   const pts=[p(0,0)];for(let i=1;i<=12;i++){const t=Math.PI*i/12;pts.push(p(radius*Math.sin(t),sign*radius*(1-Math.cos(t))));}
   pts.push(p(-L,2*sign*radius));for(let i=1;i<=12;i++){const t=Math.PI*i/12;pts.push(p(-L-radius*Math.sin(t),sign*radius*(1+Math.cos(t))));}
   pts.push(p(0,0));return pts;
  }
- function holdEntry(fix,course,arrival,gs,altitude,bank,arrivalTrack=arrival){
-  const race=holdGeometry(fix,course,gs,altitude,bank),dir=fix.hold.dir==='L'?-1:1,d=dir*delta(course,arrival);
-  // FAA AIM 5-3-8 j.2(d), k, Fig. 5-3-8: heading at fix; mirrored
-  // 110-degree parallel and 70-degree teardrop sectors. Training only.
+ // ICAO Doc 8168 Vol I, Part II Section 6 Ch.2 §§2.1–2.3 and Fig II-6-2-1.
+ // Training ground-track synthesis, not protection-area/procedure design.
+ function holdTurnBank(tas){
+  return Math.min(25,Math.atan(Math.max(1,tas)*.514444*(3*RAD)/9.80665)/RAD);
+ }
+ function holdEntry(fix,course,arrival,gs,altitude,bank,arrivalTrack=arrival,frame={}){
+  const dir=fix.hold.dir==='L'?-1:1,d=dir*delta(course,arrival);
+  // Deterministic nominal sector boundaries within ICAO's ±5° flexibility.
   const kind=d>110?'TEARDROP':d< -70?'PARALLEL':'DIRECT';
-  if(kind==='DIRECT'&&Math.abs(delta(course,arrivalTrack))<3)return {kind,points:race,race};
-  const radius=clamp((Math.max(100,gs)*.514444)**2/(9.80665*Math.tan(clamp(bank,10,30)*RAD))/1852,.2,8);
-  const L=fix.hold.dist??gs/60;
-  const cos=Math.cos(fix.lat*RAD),p=(x,y)=>({lat:fix.lat+y/60,lon:fix.lon+x/(60*cos)});
-  const points=[race[0]];let x=0,y=0,h=arrivalTrack;
-  const advance=(heading,nm)=>{x+=Math.sin(heading*RAD)*nm;y+=Math.cos(heading*RAD)*nm;points.push(p(x,y));};
-  const turn=(heading,direction)=>{
-   const sweep=direction*norm(direction*(heading-h)),n=Math.ceil(Math.abs(sweep)/10),start=h*RAD;
-   const ox=x,oy=y,r=radius*direction;
-   for(let i=1;i<=n;i++){const angle=(h+sweep*i/n)*RAD;
-    x=ox+r*(Math.cos(start)-Math.cos(angle));y=oy+r*(Math.sin(angle)-Math.sin(start));points.push(p(x,y));}
-   h=norm(heading);
+  const tas=finite(frame.tasKt)?frame.tasKt:gs;
+  const maxBank=holdTurnBank(tas),radius=clamp((Math.max(80,gs)*.514444)**2/(9.80665*Math.tan(maxBank*RAD))/1852,.18,12);
+  const local=(x,y)=>project(fix,norm(course+dir*Math.atan2(y,x)/RAD),Math.hypot(x,y));
+  const outboundTrack=norm(course+180-dir*(kind==='TEARDROP'?30:0));
+  const outboundGs=[frame.tasKt,frame.windKt,frame.windFromDeg].every(finite)?
+   vectorWind(frame,outboundTrack).along??gs:gs;
+  const minutes=fix.hold.time??(altitude>14000?1.5:1);
+  const L=fix.hold.dist??Math.max(.2,outboundGs*minutes/60);
+  const race=holdGeometry(fix,course,gs,altitude,maxBank,frame);
+  if(kind==='DIRECT'&&Math.abs(delta(course,arrivalTrack))<3)return {kind,points:race,race,maxBank,nominalOutboundSec:fix.hold.dist==null?minutes*60:null,outboundTrack};
+  const first=kind==='TEARDROP'?150:180;
+  const initial={x:0,y:0,h:dir*delta(course,arrivalTrack)};
+  const advance=(a,length)=>({x:a.x+Math.cos(a.h*RAD)*length,y:a.y+Math.sin(a.h*RAD)*length,h:a.h});
+  const turn=(a,heading,sign,emit,turnRadius=radius)=>{
+   const sweep=sign*norm(sign*(heading-a.h)),n=Math.ceil(Math.abs(sweep)/6),r=turnRadius*sign;
+   const at=h=>({x:a.x+r*(Math.sin(h*RAD)-Math.sin(a.h*RAD)),y:a.y+r*(Math.cos(a.h*RAD)-Math.cos(h*RAD)),h});
+   if(emit)for(let i=1;i<=n;i++)emit(at(a.h+sweep*i/n));
+   return at(a.h+sweep);
   };
-  const outbound=norm(course+180);
-  if(kind==='DIRECT'){
-   turn(outbound,dir);
-   // Join the authored outbound leg before its far turn. Never use a
-   // direct-to-fix chord to shortcut the first turnaround.
-   points.push(race[13],...race.slice(14));
-  }else{
-   const first=norm(outbound-(kind==='TEARDROP'?dir*30:0));
-   turn(first,delta(h,first)<0?-1:1);advance(first,L);
-   // Both entries turn in the pattern direction. A parallel reversal
-   // goes beyond 180 degrees to intercept the inbound course.
-   turn(kind==='PARALLEL'?norm(course+dir*30):course,dir);
-   const along=x*Math.sin(course*RAD)+y*Math.cos(course*RAD);
-   const side=x*Math.cos(course*RAD)-y*Math.sin(course*RAD);
-   const intercept=Math.min(-.20,along+Math.max(.35,Math.abs(side)));
-   points.push(p(intercept*Math.sin(course*RAD),intercept*Math.cos(course*RAD)),race[0]);
+  const points=[{lat:fix.lat,lon:fix.lon}],phases=['FIX'];
+  const emit=phase=>a=>{points.push(local(a.x,a.y));phases.push(phase);};
+  const outTurn=kind==='DIRECT'?1:kind==='PARALLEL'?-1:delta(initial.h,first)<0?-1:1;
+  // The straight leg starts on the reciprocal/offset tangent. The geometry
+  // uses wind-adjusted ground travel for the authored time or leg distance.
+  const returnSign=kind==='PARALLEL'?-1:1;
+  let join=null;
+  // Solve turn–tangent–turn continuity against the inbound course *before*
+  // the fix. Never extend the specified outbound leg for a forced solution.
+  const nominal=kind==='DIRECT'?1.18:1;
+  for(const entryScale of kind==='DIRECT'?[nominal,1,1.08,1.35,1.55,1.8]:[nominal,1.12,1.3,1.50]){
+   const a=advance(turn(initial,first,outTurn,null,radius*entryScale),L);
+   for(const angle of [25,20,30,35,15,40,45,50,55,60,65,70,75,80,85]){
+    for(const heading of [angle,-angle])for(const scale of [1,1.07,1.18,1.30,1.45]){
+    const b=turn(a,heading,returnSign,null,radius*scale);
+    const straightEnd=turn(b,0,-Math.sign(heading));
+    const dist=-straightEnd.y/Math.sin(heading*RAD);
+    if(dist<.015||!finite(dist))continue;
+    const c=advance(b,dist),end=turn(c,0,-Math.sign(heading));
+    if(end.x>-.35)continue;
+    const cost=Math.abs(angle-25)*.017+dist*.12+Math.abs(end.x)*.012+
+     Math.abs(norm(returnSign*(heading-a.h)))*.002+(scale-1)*.4+Math.abs(entryScale-nominal)*2;
+     if(!join||cost<join.cost)join={heading,dist,end,cost,scale,entryScale};
+    }
+   }
   }
-  return {kind,points,race};
+  if(join){
+   const out=turn(initial,first,outTurn,emit('ENTRY TURN'),radius*join.entryScale);
+   const a=advance(out,L);emit('ENTRY OUTBOUND')(a);
+   const b=turn(a,join.heading,returnSign,emit('ENTRY RETURN TURN'),radius*join.scale);
+   const c=advance(b,join.dist);emit('INBOUND INTERCEPT')(c);
+   turn(c,0,-Math.sign(join.heading),emit('INBOUND CAPTURE'));
+   points.push(race[0]);phases.push('INBOUND');
+  }else{
+   // Inhibited geometry: do not claim a flyable entry or sequence a fix.
+   return {kind,points:[],race,maxBank,unavailable:true,outboundTrack};
+  }
+  return {kind,points,race,maxBank,phases,nominalOutboundSec:fix.hold.dist==null?minutes*60:null,outboundTrack,
+   inboundCaptureNm:-join.end.x,interceptDeg:dir*join.heading};
  }
  function crossesHoldFix(previous,frame,fix,radius){
-  if(length(vec(fix,frame))<=radius)return true;
-  if(!coord(previous))return false;
+  // A near-side sample is not fix passage: the prior-to-current sweep must
+  // actually reach the perpendicular closest point, especially when an
+  // offset entry begins immediately with no turn.
+  if(!coord(previous))return length(vec(fix,frame))<=.025;
   const a=vec(fix,previous),b=vec(fix,frame),ab={x:b.x-a.x,y:b.y-a.y},l2=dot(ab,ab);
   if(l2<.000001||l2>4)return false; // ignore relocation/discontinuity
   const t=-dot(a,ab)/l2;
@@ -912,7 +946,7 @@
   return out;
  }
 function followHold(points,step,frame,gs){
- const n=points.length-1;let j=Math.max(1,Math.min(step,n)),s=segment(points[j-1],points[j],frame,frame.trueHeadingDeg);
+ const n=points.length-1;if(n<1)return {done:false,step:1,track:null,xtk:null};let j=Math.max(1,Math.min(step,n)),s=segment(points[j-1],points[j],frame,frame.trueHeadingDeg);
  // Follow the nearest point on a short future window; monotonic progress.
  let best=Infinity,along=0;
  for(let k=j;k<=Math.min(n,j+5);k++){
@@ -923,8 +957,12 @@ function followHold(points,step,frame,gs){
   if(dist<best){best=dist;step=k;along=t*l;}
  }
  j=step;s=segment(points[j-1],points[j],frame,frame.trueHeadingDeg);
- if(j===n&&(length(vec(frame,points[n]))<=.22||s&&s.along>=s.len&&Math.abs(s.xtk)<.22))return {done:true,step:j};
- let look=Math.max(.35,Math.min(1.15,gs/3600*14)),target=points[n];
+ if(j===n&&s){
+  const m=finite(frame.trueTrackDeg)?frame.trueTrackDeg:frame.trueHeadingDeg;
+  if((s.along>=s.len||length(vec(frame,points[n]))<=.09)&&Math.abs(s.xtk)<.13&&Math.abs(delta(m,s.course))<15)return {done:true,step:j};
+  return {done:false,step:j,track:lineIntercept(s.course,s.xtk,gs),xtk:s.xtk,finalInbound:true};
+ }
+ let look=Math.max(.25,Math.min(.9,gs/3600*8.5)),target=points[n];
  for(let k=j;k<=n;k++){
   const a=points[k-1],b=points[k],l=length(vec(a,b)),offset=k===j?along:0;
   if(look<=l-offset&&l>0){const f=(offset+look)/l;target={lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f};break;}
@@ -1094,12 +1132,12 @@ function followHold(points,step,frame,gs){
     track=headingOnly?course:lineIntercept(course,xtk,frame.gsKt);
     engage=Math.abs(delta(headingOnly?frame.trueHeadingDeg:motion,course))<=90||Math.abs(xtk??Infinity)<=3;
    }
-   let holdStatus=null,holdExited=null,holdReturn=null;
+   let holdStatus=null,holdExited=null,holdReturn=null,holdEntryUnavailable=false;
    const hold=leg.hold,mag=hold?(conditions.variationAt?.(leg)??conditions.variation):null;
    if(hold&&finite(mag)&&frame.airborne===true){
-    const inbound=norm(hold.inbound+mag),gs=Math.max(100,frame.gsKt||frame.iasKt||180),bank=20;
+    const inbound=norm(hold.inbound+mag),gs=Math.max(100,frame.gsKt||frame.iasKt||180),bank=holdTurnBank(frame.tasKt??gs);
     const config=JSON.stringify([hold.inbound,hold.dir,hold.time,hold.dist,hold.speed]);
-    const geometry=()=>holdGeometry(leg,inbound,gs,frame.altitudeFt,bank);
+    const geometry=()=>holdGeometry(leg,inbound,gs,frame.altitudeFt,bank,frame);
     const approachKey=JSON.stringify([plan.originResetRevision,plan.revision,index,hold.key,leg.lat,leg.lon]);
     const prior=holdApproach?.key===approachKey?holdApproach.position:null;
     const passed=history.at(-1),qualifiedAxis=coord(leg.from)||passed?.index===index-1&&coord(passed);
@@ -1116,17 +1154,20 @@ function followHold(points,step,frame,gs){
      turnaround=project(leg,inboundLeg.course,Math.max(3,3.8*radius));
     }
     if(coord(turnaround)&&length(vec(frame,turnaround))<.7)turnaround=null;
-    holdApproach={key:approachKey,position:{lat:frame.lat,lon:frame.lon},returning,turnaround};
-    if(!holding&&crossesHoldFix(prior,frame,leg,.22)){
-     const entry=holdEntry(leg,inbound,frame.trueHeadingDeg,gs,frame.altitudeFt,bank,motion);
-     holding={key:hold.key,points:entry.points,race:entry.race,entry:entry.kind,step:1,laps:0,config,exitInhibited:false,exitPath:false};
+    holdApproach={key:approachKey,position:{lat:frame.lat,lon:frame.lon},returning,turnaround,entryUnavailable:holdApproach?.key===approachKey&&holdApproach?.entryUnavailable===true};
+    if(!holding&&crossesHoldFix(prior,frame,leg,.10)){
+     const entry=holdEntry(leg,inbound,frame.trueHeadingDeg,gs,frame.altitudeFt,bank,motion,frame);
+     holdEntryUnavailable=entry.unavailable===true;
+     if(!holdEntryUnavailable)holding={key:hold.key,points:entry.points,race:entry.race,entry:entry.kind,entrySpec:entry,step:1,laps:0,config,exitInhibited:false,exitPath:false};
     }else if(returning){
      holdReturn={course:inboundLeg.course,xtk:inboundLeg.xtk,track:bearing(vec(frame,turnaround??leg)),distance:distanceToFix};
     }
     if(holding?.key===hold.key){
      if(holding.config!==config){holding.config=config;holding.exitInhibited=true;}
      if(hold.exit&&!holding.exitInhibited&&!holding.exitPath){
-      holding.exitPath=true;holding.points=[{lat:frame.lat,lon:frame.lon},{lat:leg.lat,lon:leg.lon}];holding.step=1;
+      // EXIT HOLD is armed until the verified inbound crossing. A direct
+      // shortcut to the fix would exit from the wrong direction.
+      holding.exitPath=true;
      }
      let p=followHold(holding.points,holding.step,frame,gs);holding.step=p.step;
      if(p.done){
@@ -1135,9 +1176,18 @@ function followHold(points,step,frame,gs){
      }
      if(holding){
       track=p.track;course=inbound;engage=true;remaining=length(vec(frame,leg));bearingTo=bearing(vec(frame,leg));xtk=p.xtk;
-      holdStatus={key:hold.key,active:true,exit:hold.exit===true,exitInhibited:holding.exitInhibited,lap:holding.laps,entry:holding.entry,points:holding.race,phase:holding.exitPath?'EXIT':holding.points!==holding.race?'ENTRY':holding.step<=12?'OUTBOUND TURN':holding.step===13?'OUTBOUND':holding.step<=25?'INBOUND TURN':'INBOUND'};
+      if(p.finalInbound)turnSteering=norm(vectorWind(frame,track).heading-rolloutTrackLead(frame,motion));
+      holdStatus={key:hold.key,active:true,exit:hold.exit===true,exitInhibited:holding.exitInhibited,
+       lap:holding.laps,entry:holding.entry,maxBankDeg:bank,points:holding.points,patternPoints:holding.race,
+       nominalOutboundSec:holding.entrySpec.nominalOutboundSec,outboundTrack:holding.entrySpec.outboundTrack,
+       inboundCaptureNm:holding.entrySpec.inboundCaptureNm??null,
+       phase:holding.exitPath?'EXIT':holding.points!==holding.race?holding.entrySpec.phases?.[holding.step]??'ENTRY':holding.step<=12?'OUTBOUND TURN':holding.step===13?'OUTBOUND':holding.step<=25?'INBOUND TURN':'INBOUND'};
      }
     }
+   }
+   if(holdEntryUnavailable){holdApproach={...holdApproach,entryUnavailable:true};}
+   if(holdApproach?.entryUnavailable===true&&hold&&!holding){
+    return {...off,reason:'HOLD_ENTRY_GEOMETRY_UNAVAILABLE',activeIndex:index,sequence:sequenceState(),rtaSequenced};
    }
    if(holdStatus){/* the holding controller owns lateral guidance until exit */}
    else if(holdReturn){({track,course,xtk,distance:remaining}=holdReturn);bearingTo=bearing(vec(frame,leg));engage=true;}
@@ -1280,5 +1330,5 @@ function followHold(points,step,frame,gs){
   }
   return {evaluate,reset};
  }
- return Object.freeze({compile,segment,directToPath,progressGeometry,vertical,perfInputs,phaseSpeed,sharedEconomy,climbReference,crossoverAltitudeFt,speedCap,routeForecast,retainedLegPlan,rtaCommand,progressRta,modifiedProgress,modificationKey,casAtMach,tasAtCas,holdGeometry,holdEntry,holdStats,holdBestSpeed,create});
+ return Object.freeze({compile,segment,directToPath,progressGeometry,vertical,perfInputs,phaseSpeed,sharedEconomy,climbReference,crossoverAltitudeFt,speedCap,routeForecast,retainedLegPlan,rtaCommand,progressRta,modifiedProgress,modificationKey,casAtMach,tasAtCas,holdGeometry,holdEntry,holdTurnBank,holdStats,holdBestSpeed,create});
 });
