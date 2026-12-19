@@ -278,14 +278,37 @@
   const callsign='SIM'+match[1];
   return {...item,state:{...item.state,callsign},briefingFa:String(item.briefingFa).replaceAll(old,callsign)};
  }
+ async function enterThroughWelcome(w,{timeoutMs=65000}={}){
+  const d=w.document,stage=d.documentElement.dataset;
+  if(stage.unifiedWelcome==='entered')return;
+  if(stage.unifiedWelcome!=='active'||isRoom(w))throw Error('QRH exercise entry is available in the local cockpit only.');
+  const start=d.getElementById('unifiedWelcomeStart'),normal=d.querySelector('#unifiedWelcomeScenarios input[name="welcomeScenario"][value="NONE"]');
+  if(!start||start.hidden||!normal)throw Error('The welcome screen is still preparing its flight controls.');
+  const invalid=[...(d.getElementById('unifiedWelcomeFlight')?.querySelectorAll('input, select')||[])]
+   .find(el=>!el.closest('[hidden]')&&!el.checkValidity());
+  if(invalid)throw Error('Check the invalid value under Flight Phase on the welcome screen.');
+  // A QRH selection supersedes any other welcome failure preset. The
+  // existing START owner still runs its own panel, audio and readiness gates.
+  if(!normal.checked)normal.click();
+  const error=d.getElementById('unifiedWelcomeError');
+  if(start.disabled)throw Error('The welcome screen is already starting a flight or is not ready.');
+  start.click();
+  const begun=Date.now();
+  while(stage.unifiedWelcome!=='entered'){
+   if(isRoom(w))throw Error('The local exercise was not started because a crew session opened.');
+   if(error&&!error.hidden&&error.textContent)throw Error('Could not enter the cockpit: '+error.textContent);
+   if(Date.now()-begun>=timeoutMs)throw Error('Cockpit entry has not finished. No QRH failure was triggered.');
+   await new Promise(resolve=>w.setTimeout(resolve,125));
+  }
+ }
  function mount(w){
   const d=w.document,begin=()=>{
    const owner=d.querySelector('#flightScenarioDialog');
    if(!owner||d.getElementById('qrhPhase1Open'))return;
    const node=(tag,host,text)=>{const a=d.createElement(tag);if(text!=null)a.textContent=text;host.append(a);return a;};
    const open=node('button',owner,'QRH TRAINER · STEP 1');open.id='qrhPhase1Open';open.type='button';
-   const q=node('dialog',d.body);q.id='qrhPhase1Dialog';q.dir='rtl';q.lang='fa';
-   const top=node('header',q);node('h2',top,'سناریوی QRH · مرحلهٔ ۱');
+   const q=node('dialog',d.body);q.id='qrhPhase1Dialog';q.dir='rtl';q.lang='fa';q.setAttribute('aria-labelledby','qrhPhase1Heading');
+   const top=node('header',q);node('h2',top,'سناریوی QRH · مرحلهٔ ۱').id='qrhPhase1Heading';
    const close=node('button',top,'بستن');close.type='button';close.onclick=()=>q.close();
    node('p',q,'تمرین شبیه‌ساز؛ نه برای پرواز واقعی. این مرحله فقط شامل داستان، وضعیت اولیه و نشانهٔ شروع است.');
    const search=node('input',q);search.type='search';search.placeholder='عنوان، فصل یا شمارهٔ QRH';
@@ -407,7 +430,7 @@
     load.textContent='Load briefing flight';
     manual.textContent='Load CDU route after manual setup';
     load.disabled=pending||!x||!!mismatch||p.kind==='INSTRUCTOR_ONLY'||api.used()||isRoom(w);
-    manual.disabled=pending||!x||!!mismatch||api.used()||isRoom(w);
+    manual.disabled=pending||!x||!!mismatch||api.used()||isRoom(w)||d.documentElement.dataset.unifiedWelcome!=='entered';
     localOnly.disabled=load.disabled;
     cue.disabled=pending||!x||!api.route(x.id)||api.used()||isRoom(w);
    }
@@ -427,9 +450,18 @@
    }
    function showRoute(x,value){routeInfo=value;routeMessage=value?'Active CDU route verified: '+x.state.callsign+' · '+x.state.origin+' → '+x.state.destination+'.':routeMessage;}
    async function loadBrief(cockpitOnly=false){
-    if(!selected)return;const x=selected;manualConfirmed=false;pending=true;refresh();status.textContent='Checking cockpit and CDU readiness…';
+    if(!selected||pending)return;const x=selected;manualConfirmed=false;pending=true;refresh();status.textContent='Checking cockpit and CDU readiness…';
     try{
-     const result=await api.load(x,{cockpitOnly,preparedRoute});
+     let route=preparedRoute;
+     if(d.documentElement.dataset.unifiedWelcome==='active'){
+      w.B737NonPropulsionAudioV1?.unlock?.();
+      if(!cockpitOnly&&!route)route=await routeOwner.prepare(w,x);
+      if(!cockpitOnly)routeOwner.assertEmpty?.(w);
+      status.textContent='Opening the cockpit for the selected QRH flight…';
+      await enterThroughWelcome(w);
+     }
+     status.textContent='Setting the scenario and checking the CDU…';
+     const result=await api.load(x,{cockpitOnly,preparedRoute:route});
      if(result.route)showRoute(x,result.route);
      if(result.kind==='BASELINE_COLD')status.textContent='Cold & Dark is loaded. Power the CDU, then use Load CDU route after manual setup; the event has not started.';
      else if(result.kind==='BASELINE_READY')status.textContent=cockpitOnly?'Cockpit loaded without a CDU route.':'Cockpit and CDU route verified. Start the exercise when ready.';
@@ -447,16 +479,18 @@
     catch(e){status.textContent=e.message;}finally{pending=false;refresh();}
    };
    cue.onclick=()=>{if(selected)runCue(selected);};
-   open.onclick=async()=>{if(!q.open)q.showModal();if(cases.length||pending)return;
+   const openBriefing=async()=>{if(!q.open)q.showModal();if(cases.length||pending)return;
     pending=true;refresh();status.textContent='در حال دریافت فهرست تمرین‌ها…';
     try{const url=new URL('./qrh-phase1-catalog.json',d.baseURI);const catalogRev=d.querySelector('script[data-qrh-phase1]')?.dataset.qrhPhase1;if(catalogRev)url.searchParams.set('ghRelease',catalogRev);
      const r=await w.fetch(url,{credentials:'same-origin'});if(!r.ok)throw Error('دریافت فهرست تمرین‌ها ممکن نبود.');
      cases=validate(await r.json()).cases;filter();}
     catch(e){status.textContent=e.message;}finally{pending=false;refresh();}};
+   open.onclick=openBriefing;
+   w.addEventListener('b737:qrh-welcome-open',()=>{if(d.documentElement.dataset.unifiedWelcome==='active')void openBriefing();});
    w.addEventListener('b737:aircraft-profile-change',()=>{if(q.open)refresh();});
    w.B737QRHPhase1V1=Object.freeze({getCases:()=>cases.slice(),getCapability:id=>nativeCapability(w,cases.find(x=>x.id===id)||id).kind,plan});
   };
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',begin,{once:true});else begin();
  }
- return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,onLoad,profileMismatch,trainingIdentity,validateRpl,assignRpl,rplCandidates,casForTas});
+ return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,onLoad,profileMismatch,enterThroughWelcome,trainingIdentity,validateRpl,assignRpl,rplCandidates,casForTas});
 });

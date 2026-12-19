@@ -43,6 +43,9 @@ function install({bytes,root}){
  const cduScript=/(cdu-bridge\.js\?[^"]+)\"/g;
  if(!stageIn||Array.from(stageIn.matchAll(cduScript)).length!==1)throw Error('Captain CDU training script mount missing');
  bytes.set(stage,Buffer.from(stageIn.replace(cduScript,(_,u)=>u+'&amp;qrhRev='+portRev+'"')));
+ const welcome=prefix+'unified-welcome-v1.js',welcomeIn=bytes.get(welcome)?.toString();
+ if(!welcomeIn)throw Error('Unified welcome scenarios owner missing');
+ const welcomeOut=patchWelcomeTrainer(welcomeIn);new Function(welcomeOut);bytes.set(welcome,Buffer.from(welcomeOut));
  const briefBytes=Buffer.from(JSON.stringify(data));
  const rev=crypto.createHash('sha256').update(briefBytes).digest('hex').slice(0,16);
  const moduleBytes=Buffer.from(['fault-pneumatic.js','fault-fuel.js','fault-electrical.js','fault-pressure.js','briefing.js','briefing-route.js','runtime.js']
@@ -71,4 +74,16 @@ function attachFaultDesign(data,table){
   return {...c,failure};
  })};
 }
-module.exports={install,setCruiseContext,attachFaultDesign,entry,runtime,catalog};
+function patchWelcomeTrainer(source){
+ const previous="trainerButton.dataset.procedureOpen='';";
+ const oldAria="trainerButton.setAttribute('aria-controls','procedureTrainerDialog');";
+ const current="trainerButton.id='unifiedWelcomeQrhTrainer';trainerButton.addEventListener('click',()=>win.dispatchEvent(new Event('b737:qrh-welcome-open')));";
+ if(source.includes(previous)){
+  if(source.split(previous).length!==2||source.split(oldAria).length!==2)throw Error('Ambiguous welcome QRH launcher');
+  return source.replace(previous,current).replace(oldAria,"trainerButton.setAttribute('aria-controls','qrhPhase1Dialog');");
+ }
+ const marker="    by('unifiedWelcomeSetup').append(scenarios);";
+ if(source.split(marker).length!==2)throw Error('Unique welcome Scenarios section missing');
+ return source.replace(marker,marker+"\n    const trainerButton=doc.createElement('button');trainerButton.type='button';trainerButton.textContent='OPEN QRH PROCEDURE TRAINER';"+current+"trainerButton.setAttribute('aria-haspopup','dialog');trainerButton.setAttribute('aria-controls','qrhPhase1Dialog');trainerButton.style.cssText='width:100%;margin:10px 0 0;';scenarios.append(trainerButton);");
+}
+module.exports={install,setCruiseContext,attachFaultDesign,patchWelcomeTrainer,entry,runtime,catalog};
