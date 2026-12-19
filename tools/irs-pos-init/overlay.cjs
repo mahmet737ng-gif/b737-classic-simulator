@@ -2,9 +2,9 @@
 // Preserve the late deployed ARP, seat routing, and scenario transaction.
 const fs=require('node:fs'),path=require('node:path');
 const adapter='panel-mosaic-lab/cockpit/cdu-irs-adapter-v1.js',policy='engine/ch11/irs-pos-init-policy-v1.js';
-const renderer='cdu-standalone-v6/app.js',stage='panel-mosaic-lab/cockpit/cdu-stage.html';
+const renderer='cdu-standalone-v6/app.js',stage='panel-mosaic-lab/cockpit/cdu-stage.html',clock='panel-mosaic-lab/cockpit/cdu-pos-init-minute-clock-v1.js';
 const bridge='panel-mosaic-lab/cockpit/flight-phase-position-bridge-v1.js',bundle='engine/afds/desktop-bundle-041e2850eaa0172a.js';
-const mount='<script src="../engine/ch11/irs-pos-init-policy-v1.js?v=IRS-POS-ENTRY-01"></script>';
+const mount='<script src="../engine/ch11/irs-pos-init-policy-v1.js?v=IRS-POS-ENTRY-01"></script><script src="../panel-mosaic-lab/cockpit/cdu-pos-init-minute-clock-v1.js?v=POS-INIT-UTC-01"></script>';
 function once(s,a,b){if(s.split(a).length!==2)throw Error('IRS CDU marker '+a);return s.replace(a,()=>b);}
 function posRefOverlay(s){
  const old=`  const L=snapshot.units.L,R=snapshot.units.R;
@@ -44,11 +44,45 @@ function adapterOverlay(s,canonical){
    "accepted=(result.sides||[]).filter(s=>raw?.units?.[s]?.entrySource==='FMC'&&matches(irsPolicy?.crewEntry(raw.units[s])));");
  s=once(s,"accepted=['L','R'].filter(s=>snap?.units?.[s]?.powered===true&&snap.units[s].mode==='NAV'&&snap.units[s].positionValid===true&&matches(raw?.units?.[s]?.enteredPosition));",
    "accepted=['L','R'].filter(s=>irsPolicy?.navPosition(snap?.units?.[s])&&matches(irsPolicy.crewEntry(raw?.units?.[s])));");
- return posRefOverlay(s);
+ return installMinutePaint(posRefOverlay(s));
+}
+function installMinutePaint(s){
+ const a='window.updateStage5View=update;';
+ const b=`const posUtc=window.B737CDUPosInitUtcV1;
+ let stopPosUtc=null;
+ function paintPosUtc(text){
+  if(state.page!=='POS_INIT')return;
+  const value=document.querySelector('#fmc-lines [data-pos-init-utc]');
+  if(value&&value.textContent!==text)value.textContent=text;
+ }
+ function detachPosUtc(){if(stopPosUtc){stopPosUtc();stopPosUtc=null;}}
+ function syncPosUtc(){
+  if(!posUtc)return;
+  if(state.page!=='POS_INIT'){detachPosUtc();return;}
+  if(!stopPosUtc)stopPosUtc=posUtc.shared(parent).subscribe(paintPosUtc);
+  else paintPosUtc(posUtc.peek(parent));
+ }
+ const updateBeforePosUtc=update;
+ update=function(){updateBeforePosUtc();syncPosUtc();};
+ window.updateStage5View=update;
+ window.addEventListener('pagehide',detachPosUtc);
+ syncPosUtc();`;
+ return once(s,a,b);
 }
 function renderOverlay(s){
- return once(s,"valueR=state.irsPositionDisplay||state.active.IRS_POS||preflight.irsPositionPrompt(sources)||(state.fmcOnGroundVerified!==false?'□□□□':'');",
+ s=once(s,"valueR=state.irsPositionDisplay||state.active.IRS_POS||preflight.irsPositionPrompt(sources)||(state.fmcOnGroundVerified!==false?'□□□□':'');",
   "valueR=typeof state.irsPositionDisplay==='string'?state.irsPositionDisplay:preflight.irsPositionPrompt(sources);");
+ return installMinuteFields(s);
+}
+function installMinuteFields(s){
+ s=s.replace("if(state.page==='POS_INIT'&&(row===2||row===4))valueLine.querySelector('.fmc-right')?.style.setProperty('width','76%','important');","if(state.page==='POS_INIT'&&row===2)valueLine.querySelector('.fmc-right')?.style.setProperty('width','76%','important');");
+ s=once(s,'valueL=preflight.clock(sources);',"valueL=window.B737CDUPosInitUtcV1?.peek(parent)??preflight.clock(sources);");
+ return once(s,'   const valueLine=makePairRow(valueTop,valueL,valueR);',`   const valueLine=makePairRow(valueTop,valueL,valueR);
+   if(state.page==='POS_INIT'&&row===4&&valueR&&state.irsPositionRequired!==true){
+    const value=valueLine.querySelector('.fmc-right');
+    if(value){value.dataset.posInitIrs='entry';value.style.setProperty('width','100%','important');}
+   }
+   if(state.page==='POS_INIT'&&row===5)valueLine.querySelector('.fmc-left')?.setAttribute('data-pos-init-utc','true');`);
 }
 function mountOverlay(s){
  const m=s.match(/<script src="\.\.\/panel-mosaic-lab\/cockpit\/cdu-irs-adapter-v1\.js[^"]*"[^>]*><\/script>/)?.[0];
@@ -63,6 +97,7 @@ function referenceOverlay(s,source){
 function install({bytes,root}){
  const canonical=fs.readFileSync(path.join(root,adapter),'utf8'),code=fs.readFileSync(path.join(root,policy),'utf8');
  new Function(code);bytes.set(policy,Buffer.from(code));
+ const minute=fs.readFileSync(path.join(root,clock));new Function(minute.toString());bytes.set(clock,minute);
  const pin=adapterOverlay(String(bytes.get(adapter)),canonical),app=renderOverlay(String(bytes.get(renderer)));
  new Function(pin);new Function(app);
  bytes.set(adapter,Buffer.from(pin));bytes.set(renderer,Buffer.from(app));
@@ -71,4 +106,4 @@ function install({bytes,root}){
  bytes.set(bundle,Buffer.from(referenceOverlay(String(bytes.get(bundle)),reference)));
  if(bytes.has(bridge))bytes.set(bridge,Buffer.from(reference));
 }
-module.exports={install,adapterOverlay,posRefOverlay,renderOverlay,mountOverlay,referenceOverlay};
+module.exports={install,adapterOverlay,posRefOverlay,renderOverlay,mountOverlay,referenceOverlay,installMinutePaint,installMinuteFields};

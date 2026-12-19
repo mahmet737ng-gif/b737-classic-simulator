@@ -304,7 +304,7 @@ function update(){const box=$('fmc-lines'); const frame=document.createElement('
      if(row===3&&!core.readValue(state,'REF_AIRPORT','POS_INIT'))valueL='-----';
      if(row===4){valueR=typeof state.irsPositionDisplay==='string'?state.irsPositionDisplay:preflight.irsPositionPrompt(sources);}
      if(row===5){
-       valueL=preflight.clock(sources);
+       valueL=window.B737CDUPosInitUtcV1?.peek(parent)??preflight.clock(sources);
        if(!preflight.irsHeadingAvailable(sources)){labelR='';valueR='';}
        else valueR=preflight.posValue('IRS_HDG',sources,state.active);
      }
@@ -321,6 +321,11 @@ function update(){const box=$('fmc-lines'); const frame=document.createElement('
    if(n1&&state.page==='TAKEOFF'&&row===3){labelL='TO N1 EST';valueL=n1.maxN1Pct.toFixed(1)+'% EST';}
    frame.appendChild(makePairRow(labelTop,labelL,labelR,false,true));
    const valueLine=makePairRow(valueTop,valueL,valueR);
+   if(state.page==='POS_INIT'&&row===4&&valueR&&state.irsPositionRequired!==true){
+    const value=valueLine.querySelector('.fmc-right');
+    if(value){value.dataset.posInitIrs='entry';value.style.setProperty('width','100%','important');}
+   }
+   if(state.page==='POS_INIT'&&row===5)valueLine.querySelector('.fmc-left')?.setAttribute('data-pos-init-utc','true');
    if(state.page==='POS_INIT'&&row===1){
      valueLine.querySelector('.fmc-left')?.classList.add('full');
    }

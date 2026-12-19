@@ -102,7 +102,25 @@ function syncIrsAlerts(snapshot){
  irsOwnedMessage='';return false;
 }
 update=function(){syncPosInitEvidence();syncEnteredPosition();originalUpdate();patchPositionPages();};
-window.updateStage5View=update;
+const posUtc=window.B737CDUPosInitUtcV1;
+ let stopPosUtc=null;
+ function paintPosUtc(text){
+  if(state.page!=='POS_INIT')return;
+  const value=document.querySelector('#fmc-lines [data-pos-init-utc]');
+  if(value&&value.textContent!==text)value.textContent=text;
+ }
+ function detachPosUtc(){if(stopPosUtc){stopPosUtc();stopPosUtc=null;}}
+ function syncPosUtc(){
+  if(!posUtc)return;
+  if(state.page!=='POS_INIT'){detachPosUtc();return;}
+  if(!stopPosUtc)stopPosUtc=posUtc.shared(parent).subscribe(paintPosUtc);
+  else paintPosUtc(posUtc.peek(parent));
+ }
+ const updateBeforePosUtc=update;
+ update=function(){updateBeforePosUtc();syncPosUtc();};
+ window.updateStage5View=update;
+ window.addEventListener('pagehide',detachPosUtc);
+ syncPosUtc();
 send=function(key){
  const normalized=String(key).replace(/^CDU_(?:CAPT|FO)_/,'');
  if(state.page==='POS_INIT'&&normalized==='LSK_R4'){
