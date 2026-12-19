@@ -9,7 +9,13 @@ function transform(bundle,source){
  if(!helper)throw Error('Missing canonical Test Labs URL resolver');
  const old=bundle.match(workspace)?.[0];
  if(!old||old.split(oldBase).length!==3||old.split(anchor).length!==2)throw Error('Pinned Test Labs workspace owner drift');
- const updated=old.replace(anchor,anchor+helper).replaceAll(oldBase,'cockpitLabBase(doc.baseURI)');
+ const labs=/((?:^|\n) const LABS=\[\n)([\s\S]*?)(\n \];)/;
+ const checked=source.match(labs)?.[2];
+ if(!checked||!labs.test(old))throw Error('Missing canonical or pinned Test Labs list');
+ // The source is the one menu inventory. Otherwise a pinned copy continues
+ // linking to retired labs even after the canonical source is updated.
+ const updated=old.replace(anchor,anchor+helper).replaceAll(oldBase,'cockpitLabBase(doc.baseURI)')
+  .replace(labs,(_,head,oldRows,foot)=>head+checked+foot);
  const out=bundle.replace(old,()=>updated);new Function(out);return out;
 }
 function install({bytes,root}){

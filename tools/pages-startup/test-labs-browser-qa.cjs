@@ -13,7 +13,9 @@ async function verifyTestLabs(page){
  await menu.getByRole('button',{name:'SHOW ALL LABS'}).click();
  const list=await menu.locator('.workspace-lab-item[href]').evaluateAll(nodes=>nodes.map(a=>[a.textContent.trim(),a.href,a.getAttribute('href')]));
  const external=list.filter(x=>!x[2].startsWith('#'));
- assert.ok(external.length>=37);
+ assert.ok(external.length>=36);
+ assert.equal(external.filter(([label])=>label==='CDU Standalone Trainer').length,1);
+ assert.ok(!external.some(([label])=>/CDU Font Test|EFIS\/CDU Integration Lab/.test(label)));
  assert.deepEqual(list.filter(x=>x[2].startsWith('#')).map(x=>x[2]),['#flightFuelService']);
  for(const [name,url] of external){const u=new URL(url);assert.equal(u.origin,cockpit.origin,name);assert.ok(u.pathname.startsWith(pathRoot),name+': lost project base: '+url);}
  const checked=[];
@@ -33,7 +35,7 @@ async function verifyTestLabs(page){
  };
  for(let i=0;i<external.length;i+=6)await Promise.all(external.slice(i,i+6).map(tryLab));
  const clicks=[];
- for(const [name,expected] of [['DCPCS Lab',/DCPCS.*Cabin Pressurization Lab/i],['TCAS Test Lab',/TCAS Scenario Lab/i]]){
+ for(const [name,expected] of [['DCPCS Lab',/DCPCS.*Cabin Pressurization Lab/i],['TCAS Test Lab',/TCAS Scenario Lab/i],['CDU Standalone Trainer',/CDU.*Standalone Trainer/i]]){
   const found=external.find(x=>x[0]===name);
   const created=page.context().waitForEvent('page');
   await menu.getByRole('link',{name,exact:true}).click();
@@ -42,6 +44,18 @@ async function verifyTestLabs(page){
    await lab.waitForURL(found[1],{timeout:20000,waitUntil:'domcontentloaded'});
    assert.match(await lab.title(),expected);clicks.push(name);
    if(name==='TCAS Test Lab')assert.equal(await lab.getByRole('button',{name:'LOAD SCENARIO',exact:true}).count(),1);
+   if(name==='CDU Standalone Trainer'){
+    assert.match(new URL(lab.url()).pathname,/\/cdu-standalone-v6\/$/);
+    await lab.waitForFunction(()=>document.querySelector('#ehsi-svg')?.children.length>0&&
+     document.querySelector('#efis-control-panel [data-knob="range"]')&&document.querySelector('#clickmap .hotspot'),null,{timeout:15000});
+    assert.equal(await lab.locator('#cdu-stage').count(),1);
+    assert.equal(await lab.locator('#unifiedWelcome').count(),0);
+    await lab.locator('#clickmap').getByRole('button',{name:'RTE',exact:true}).click();
+    assert.match(await lab.locator('#fmc-lines').textContent(),/RTE/);
+    const range=lab.locator('#ehsi-range-val'),initial=await range.textContent();
+    await lab.locator('#efis-control-panel [data-knob="range"]').click();
+    await lab.waitForFunction(previous=>document.querySelector('#ehsi-range-val')?.textContent!==previous,initial);
+   }
   }finally{await lab.close();}
  }
  await menu.getByRole('button',{name:'Close test labs'}).click();

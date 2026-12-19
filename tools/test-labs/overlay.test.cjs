@@ -6,7 +6,9 @@ test('real lab table stays inside project path for Pages, local and nested mirro
  const helper=source.match(/\n function cockpitLabBase\(base\)\{[\s\S]*?\n \}/)[0];
  const base=vm.runInNewContext(helper+'\ncockpitLabBase',{URL});
  const rows=[...source.split('const LABS=[')[1].split('];')[0].matchAll(/\[\d+,'([^']+)','([^']+)'\]/g)].map(([,label,url])=>[label,url]);
- assert.ok(rows.length>=38);
+ assert.ok(rows.length>=37);
+ assert.deepEqual(rows.filter(([l])=>/^CDU Standalone/.test(l)),[['CDU Standalone Trainer','../../cdu-standalone-v6/']]);
+ assert.equal(rows.some(([l])=>/CDU Font Test|EFIS\/CDU Integration Lab/.test(l)),false);
  for(const prefix of ['', '/b737-classic-simulator', '/mirror/trainer']){
   for(const entry of ['cockpit/','cockpit/index.html?new','unified/','unified?alias']){
    const u=base('https://example.test'+prefix+'/panel-mosaic-lab/'+entry);
@@ -18,10 +20,12 @@ test('real lab table stays inside project path for Pages, local and nested mirro
   }
  }
 });
-test('Pages bridge changes only the two lab URL resolutions in the pinned workspace',()=>{
+test('Pages bridge updates the pinned lab inventory and URL resolutions without touching adjacent code',()=>{
  const note=/\n \/\/ Use the cockpit's own directory[^\n]*\n \/\/ project Pages[^\n]*/;
  const prior=source.replace(note,'').replace(/\n function cockpitLabBase\(base\)\{[\s\S]*?\n \}/,'').replaceAll("cockpitLabBase(doc.baseURI)","new URL('/panel-mosaic-lab/cockpit/index.html',doc.baseURI)");
+ const retired=prior.replace("  [11,'CDU Standalone Trainer','../../cdu-standalone-v6/'],",
+  "  [11,'CDU Font Test','../../cdu-font-test/'],\n  [11,'EFIS/CDU Integration Lab','../../integration-lab/efis-cdu.html'],");
  const tail='\n/* frozen panel section is not patched */\n';
- assert.equal(patch.transform(prior+tail,source),source.replace(note,'')+tail);
+ assert.equal(patch.transform(retired+tail,source),source.replace(note,'')+tail);
  assert.throws(()=>patch.transform(prior.replace("new URL('/panel-mosaic-lab/cockpit/index.html',doc.baseURI)",'null'),source),/workspace owner drift/);
 });
