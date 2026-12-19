@@ -124,6 +124,21 @@
  const groundTurnRadius=(gs,bank,cosCrab=1)=>(gs*TURN_KT_TO_MPS)**2/
    (TURN_G*Math.tan(bank*RAD)*clamp(cosCrab,.65,1))/1852;
  const crabCos=(frame,course)=>Math.cos(delta(course,vectorWind(frame,course).heading)*RAD);
+ // A later tailwind can require a wider ground arc than the entry speed
+ // alone. Choose the most demanding groundspeed in the committed course
+ // change using current TAS and the scenario's own constant wind vector.
+ function windFeasibleRadius(frame,course,deflection,gs){
+  let radius=groundTurnRadius(gs,TURN_BANK_DEG,crabCos(frame,course));
+  if(!finite(frame.windKt)||frame.windKt<=0||!finite(frame.windFromDeg))return radius;
+  const courses=[course+deflection],tail=norm(frame.windFromDeg+180);
+  if(norm(Math.sign(deflection)*(tail-course))<=Math.abs(deflection))courses.push(tail);
+  for(const heading of courses){
+   const wind=vectorWind(frame,heading);
+   if(finite(wind.along)&&wind.along>0)
+    radius=Math.max(radius,groundTurnRadius(wind.along,TURN_BANK_DEG,crabCos(frame,heading)));
+  }
+  return radius;
+ }
  const liveTurnSpeed=(frame,course,fallback)=>{
   if(!finite(fallback))return null;
   const current=finite(frame.gsKt)&&frame.gsKt>=70&&frame.gsKt<=400?frame.gsKt:null;
@@ -165,7 +180,7 @@
   const sweep=Math.abs(deflection),sign=Math.sign(deflection),course=inbound.course;
   const gs=liveTurnSpeed(frame,course,at.speed??frame.gsKt);
   if(!finite(gs)||gs<70||gs>400||sweep<=2||sweep>=150)return null;
-  const radiusNm=groundTurnRadius(gs,TURN_BANK_DEG,crabCos(frame,course));
+  const radiusNm=windFeasibleRadius(frame,course,deflection,gs);
   const leadNm=radiusNm*Math.tan(sweep*RAD/2);
   if(leadNm>inbound.len*.45||leadNm>length(vec(at,next))*.45)return null;
   const entry=project(at,course+180,leadNm),exit=project(at,outbound,leadNm);
@@ -176,10 +191,10 @@
   return {points,entry,exit,center,start,sweep,sign,radiusNm,turnSpeedKt:gs,
    bankDeg:TURN_BANK_DEG,exitCourse:outbound,leadNm,flyBy:true};
  }
- function directedTurnPath(entry,entryTrack,fix,turnSpeedKt,cosCrab=1){
+ function directedTurnPath(entry,entryTrack,fix,turnSpeedKt,cosCrab=1,radiusOverride=null){
   if(!coord(entry)||!coord(fix)||!finite(entryTrack)||!finite(turnSpeedKt)||turnSpeedKt<70||turnSpeedKt>400)return null;
   const sign=fix.turnDir==='Right'?1:fix.turnDir==='Left'?-1:0;if(!sign)return null;
-  const radiusNm=groundTurnRadius(turnSpeedKt,TURN_BANK_DEG,cosCrab);
+  const radiusNm=radiusOverride??groundTurnRadius(turnSpeedKt,TURN_BANK_DEG,cosCrab);
   const center=project(entry,entryTrack+sign*90,radiusNm),start=bearing(vec(center,entry));
   const target=vec(center,fix),distance=length(target);if(distance<=radiusNm+.003)return null;
   const angle=Math.acos(radiusNm/distance)/RAD,base=bearing(target);
@@ -188,6 +203,21 @@
   const count=Math.max(3,Math.ceil(sweep/3));
   const points=[entry];for(let i=1;i<=count;i++)points.push(project(center,start+sign*sweep*i/count,radiusNm));
   return {points,center,start,sweep,sign,radiusNm,turnSpeedKt,bankDeg:TURN_BANK_DEG,exit:points.at(-1),exitCourse:norm(end+sign*90)};
+ }
+ // The endpoint tangent changes as the radius widens. Iterate the common
+ // chart/steering geometry a few times, keeping the min-bank safe curve.
+ function measuredDirectedTurn(entry,track,fix,gs,frame){
+  const cosine=crabCos(frame,track);
+  let p=directedTurnPath(entry,track,fix,gs,cosine);
+  if(!(frame.windKt>0))return p;
+  for(let i=0;p&&i<3;i++){
+   const radius=windFeasibleRadius(frame,track,p.sign*p.sweep,gs);
+   if(radius<=p.radiusNm+.003)break;
+   const widened=directedTurnPath(entry,track,fix,gs,cosine,radius);
+   if(!widened)break; // retain the authored turn when no wider tangent exists
+   p=widened;
+  }
+  return p;
  }
  // Direct-to chooses the shortest forward tangent of either bank direction;
  // normal/authored left/right legs continue to use directedTurnPath unchanged.
@@ -1157,7 +1187,7 @@ function followHold(points,step,frame,gs){
       const error=finite(intercept)?delta(frame.trueHeadingDeg,vectorWind(frame,intercept).heading):0;
       const before=plan.legs[index-1],turnSpeed=conditionalTurnSpeed(plan,index,before?.altitude?.ft);
       const gs=liveTurnSpeed(frame,motion,turnSpeed);
-      const path=gs&&coord(from)?directedTurnPath(from,motion,leg,gs,crabCos(frame,motion)):null;
+      const path=gs&&coord(from)?measuredDirectedTurn(from,motion,leg,gs,frame):null;
       directed={index,turning:path?true:!!desiredTurn&&Math.abs(error)>8,path,progress:0};
       if(path)turnHistory.set(index,{...path,index,ident:leg.ident,status:'CAPTURED'});
      }
@@ -1219,8 +1249,8 @@ function followHold(points,step,frame,gs){
     progressFromMeasuredClimb(plan,index,frame,conditions,liveAltitudePoints):null);
    const term=liveAltitudePoints.at(-1),next=plan.legs[term?.index+1],before=plan.legs[term?.index];
    const plannedTurn=before&&finite(term.trackTrueDeg)?conditionalTurnSpeed(plan,term.index+1,before.altitude.ft):null;
-   const predicted=plannedTurn?directedTurnPath(term,term.trackTrueDeg,next,
-    liveTurnSpeed(frame,term.trackTrueDeg,plannedTurn),crabCos(frame,term.trackTrueDeg)):null;
+   const predicted=plannedTurn?measuredDirectedTurn(term,term.trackTrueDeg,next,
+    liveTurnSpeed(frame,term.trackTrueDeg,plannedTurn),frame):null;
    if(predicted)sequence.directedTurns.push({...predicted,index:term.index+1,ident:next.ident,status:'PREDICTED'});
    if(pendingFlyby)sequence.directedTurns.push(pendingFlyby);
    const routeProgress=progressGeometry(plan,index,frame,{course,activeDistance:remaining,

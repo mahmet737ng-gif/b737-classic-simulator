@@ -114,3 +114,55 @@ test('LNAV roll-in and roll-out are faster while actual bank remains at or below
  const patched=patchCore(published.slice(i,k));new Function(patched);
  assert.match(patched,/lateralAuthority==='FMC_LNAV'\)s\.bankDeg=clamp\(s\.bankDeg,-25,25\)/);
 });
+test('adjacent committed and upcoming turns draw only the tangent-to-tangent shared segment',()=>{
+ routeEngine();
+ const p0={lat:35,lon:50},p1={lat:35,lon:50.25},p2={lat:35.3,lon:50.25},p3={lat:35.3,lon:50.8};
+ const a={entry:{lat:35,lon:50.21},exit:{lat:35.04,lon:50.25},radiusNm:1.9};
+ const b={entry:{lat:35.24,lon:50.25},exit:{lat:35.3,lon:50.29},radiusNm:2};
+ const t1={...a,index:1,ident:'TWO',flyBy:true,status:'CAPTURED',points:[a.entry,{lat:35.01,lon:50.24},a.exit]};
+ const t2={...b,index:2,ident:'THREE',flyBy:true,status:'PREDICTED',points:[b.entry,{lat:35.28,lon:50.27},b.exit]};
+ const row=(p,index,ident)=>({...p,index,ident,type:'FIX',kind:'RTE',turnSpeedKt:250});
+ const q={activeIndex:1,routeStart:p0,legStart:p1,
+  flownLegs:[row(p1,0,'ONE')],remainingLegs:[row(p2,1,'TWO'),row(p3,2,'THREE')],directedTurns:[t1,t2]};
+ try{
+  const path=makeRoute(q,null,p0,null,'MAP',offset).displayPaths.map(p=>p.points);
+  const rounded=paths=>JSON.stringify(paths.map(points=>points.map(({x,y})=>[x.toFixed(9),y.toFixed(9)])));
+  assert.deepEqual(rounded(path),rounded([[p0,a.entry],t1.points,[a.exit,b.entry],t2.points,[b.exit,p3]]
+   .map(points=>points.map(x=>offset(p0,x)))));
+ }finally{delete globalThis.B737RouteEngine;}
+});
+test('25-knot signed winds preserve the bank ceiling, tangent and controlling centerline',()=>{
+ routeEngine();
+ function windFlight(wind,spec={}){
+  const windKt=25,f=load(spec),heading=90+Math.asin(windKt/f.tasKt*Math.sin((wind-90)*Math.PI/180))*180/Math.PI;
+  return Core.step(Core.command({...f,trueHeadingDeg:heading},{type:'WIND',direction:wind,speed:windKt}),.1);
+ }
+ try{for(const wind of [0,90,180,270]){
+  for(const sign of [-1,1]){
+   let overshoot=0,endXtk;
+   const {bank}=simulate({flight:windFlight(wind,{lat:35+sign*.0125}),observe(nav){
+    overshoot=Math.max(overshoot,-nav.crossTrackNm*sign);endXtk=nav.crossTrackNm;
+    assert.ok(Math.abs(delta(nav.courseTrueDeg,nav.trackDeg))<=20.000001);
+   }});
+   assert.ok(bank<23);assert.ok(overshoot<.023);assert.ok(Math.abs(endXtk)<.013);
+  }
+  for(const sign of [-1,1]){
+   const course=sign===1?0:180;
+   const s={...session,active:{...session.active,TO2:'EXIT'},activeNavFixEvidence:{...session.activeNavFixEvidence,
+    TO1:{ident:'TEST',lat:35,lon:50.25},TO2:{ident:'EXIT',lat:35+sign*.3,lon:50.25}}};
+   let radius=null,worstRollout=0,endXtk;
+   simulate({s,count:1900,flight:windFlight(wind),observe(nav,f){
+    const t=nav.sequence.directedTurns.find(x=>x.flyBy&&x.status==='CAPTURED');
+    if(t&&radius===null){
+     radius=t.radiusNm;
+     const map=makeRoute(nav.sequence,nav.performance,f,null,'MAP',offset);
+     assert.deepEqual(map.displayPaths.find(p=>p.turnRadiusNm===radius)?.points,t.points.map(x=>offset(f,x)));
+    }
+    if(nav.activeIndex===1&&nav.courseTrueDeg===course)worstRollout=Math.max(worstRollout,-sign*nav.crossTrackNm);
+    endXtk=nav.crossTrackNm;
+   }});
+   assert.ok(radius>=1.94);assert.ok(worstRollout<.02,JSON.stringify({wind,sign,worstRollout}));
+   assert.ok(Math.abs(endXtk)<.013,JSON.stringify({wind,sign,endXtk}));
+  }
+ }}finally{delete globalThis.B737RouteEngine;}
+});

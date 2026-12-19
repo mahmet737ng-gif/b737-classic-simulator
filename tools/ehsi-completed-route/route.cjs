@@ -94,8 +94,9 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
   Math.abs(p.lat-planCenter.lat)<.001&&Math.abs(p.lon-planCenter.lon)<.001)?planCenter:null;
  const selected=requested??points[firstUpcoming]??points.findLast(p=>!p.hidden)??own;
  const anchor=mode==='PLAN'?selected:own;
- // Render a fly-by only for a waypoint with a speed recorded in the
- // executed LEGS plan. Missing data, holds and fly-over fixes stay angular.
+ // An active simulated turn uses the exact tangent taken from guidance.
+ // Farther-away previews may use an entered LEGS speed; authored holds,
+ // fly-over legs and unknown future speeds do not become synthetic fly-bys.
  // Cache the geographic turn geometry independently of either EHSI's position.
  let displayPaths=null;
  const engine=globalThis.B737RouteEngine;
@@ -117,13 +118,13 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
   if(sharedTurns.size||segments.some(s=>s.type==='FLY_BY'||s.type==='TURN'))displayPaths=segments.flatMap(s=>{
    const tail=s.points.at(-1),start=s.points[0];
    const p=s.type==='DIRECT'?points.find((p,i)=>p.sharedTurn&&p.name===s.ident&&same(p,tail)&&same(points[i-1],start)):null;
-   if(p)return [
-    {turnRadiusNm:p.sharedTurn.radiusNm,points:p.sharedTurn.points.map(x=>offset(anchor,x))},
-    {turnRadiusNm:null,points:[p.sharedTurn.exit,tail].map(x=>offset(anchor,x))}
-   ];
    const inbound=s.type==='DIRECT'&&points.find((p,i)=>flybyCorners.has(p.index)&&
     p.name===s.ident&&same(p,tail)&&same(points[i-1],start)&&points[i+1]?.sharedTurn?.flyBy);
    const inboundTurn=inbound&&sharedTurns.get(inbound.index+1);
+   if(p)return [
+    {turnRadiusNm:p.sharedTurn.radiusNm,points:p.sharedTurn.points.map(x=>offset(anchor,x))},
+    {turnRadiusNm:null,points:[p.sharedTurn.exit,inboundTurn?.entry??tail].map(x=>offset(anchor,x))}
+   ];
    return [{turnRadiusNm:['FLY_BY','TURN'].includes(s.type)?s.radiusNm:null,
     points:(inboundTurn?[...s.points.slice(0,-1),inboundTurn.entry]:s.points).map(p=>offset(anchor,p))}];
   });

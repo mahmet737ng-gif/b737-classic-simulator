@@ -92,24 +92,37 @@ test('CMD LNAV + VNAV stay coupled during the right turn using the curved flight
  assert.ok(curvedProfile&&end&&f.altitudeFt>=9000&&f.iasKt>=287);
  assert.ok(maxBelow<250.5);
 });
-test('ORDO1A uses nominal 250 kt and 25 degrees, then locks a tangent on crossing 6000',()=>{
- const g=Fmc.create(),start=seed();
- const report=(vsFpm)=>Fmc.create().evaluate(rte,src(),{...start,altitudeFt:4800,vsFpm},mode,cond);
- const slow=report(850).sequence.directedTurns[0],fast=report(1800).sequence.directedTurns[0];
- assert.equal(fast.turnSpeedKt,250);assert.equal(fast.bankDeg,25);
- assert.ok(Math.abs(fast.radiusNm-1.954)<.01);
+test('ORDO1A radius follows measured GS at 25°, uses a nominal fallback only without measured speed, and commits at 6000',()=>{
+ const g=Fmc.create(),start={...seed(),windKt:0,trueTrackDeg:309.5,gsKt:225};
+ const report=(vsFpm,gsKt,plan=rte)=>Fmc.create().evaluate(plan,src(),
+  {...start,altitudeFt:4800,vsFpm,gsKt},mode,cond);
+ const slow=report(850,225).sequence.directedTurns[0],fast=report(1800,225).sequence.directedTurns[0];
+ const faster=report(1800,285).sequence.directedTurns[0];
+ const expected=gs=>(gs*.514444)**2/(9.80665*Math.tan(25*Math.PI/180))/1852;
+ assert.equal(fast.turnSpeedKt,225);assert.equal(fast.bankDeg,25);
+ assert.equal(faster.turnSpeedKt,285);assert.equal(faster.bankDeg,25);
+ assert.ok(Math.abs(fast.radiusNm-expected(225))<1e-10);
+ assert.ok(Math.abs(faster.radiusNm-expected(285))<1e-10);
  assert.equal(slow.radiusNm,fast.radiusNm);
  assert.notDeepEqual(slow.points[0],fast.points[0]);
  const withConstraint={...rte,active:{...rte.active,LEG_CONSTRAINT_OIMM_OIII_2_MSD:'210/9000A'}};
- const a=Fmc.create().evaluate(withConstraint,src(),{...start,altitudeFt:4800,vsFpm:1800},mode,cond);
- assert.equal(a.sequence.directedTurns[0].turnSpeedKt,210);
- assert.ok(Math.abs(a.sequence.directedTurns[0].radiusNm/fast.radiusNm-(210/250)**2)<1e-10);
+ // A constraint is still retained but does not overwrite the observed
+ // speed of a trainer already approaching the turn.
+ const a=report(1800,225,withConstraint);
+ assert.equal(a.sequence.directedTurns[0].turnSpeedKt,225);
+ assert.equal(a.sequence.remainingLegs.find(l=>l.ident==='MSD').turnSpeedKt,210);
  const crossing={...start,lat:36.253,lon:59.612,altitudeFt:6001,gsKt:250,trueTrackDeg:309.5,elapsedSec:10};
+ const unmeasured={...crossing,gsKt:null,tasKt:null,iasKt:null};
+ for(const [plan,nominal] of [[rte,250],[withConstraint,210]]){
+  const fallback=Fmc.create().evaluate(plan,src(),unmeasured,mode,cond).sequence.directedTurns[0];
+  assert.equal(fallback.turnSpeedKt,nominal);
+  assert.ok(Math.abs(fallback.radiusNm-expected(nominal))<1e-10);
+ }
  g.evaluate(rte,src(),{...crossing,altitudeFt:5900,elapsedSec:9},mode,cond);
  const b=g.evaluate(rte,src(),crossing,mode,cond);
  const committed=b.sequence.directedTurns[0];
  assert.equal(committed.status,'CAPTURED');assert.equal(b.activeIdent,'MSD');
- assert.equal(committed.points[0].lat,crossing.lat);
+ assert.equal(committed.turnSpeedKt,250);assert.equal(committed.points[0].lat,crossing.lat);
  const c=g.evaluate(rte,src(),{...crossing,gsKt:211,vsFpm:970,elapsedSec:11},mode,cond);
  assert.deepEqual(c.sequence.directedTurns[0],committed);
  assert.ok(Number.isFinite(c.steeringHeadingDeg));
@@ -123,7 +136,7 @@ test('straight LNAV responds promptly to a half-mile lateral disturbance then re
  let capturedAt=null;
  for(let i=0;i<320;i++){
   const n=nav.evaluate(plan,source,f,mode,cond);
-  if(i===0){assert.ok(n.crossTrackNm<-.4);assert.ok(Math.abs(Flight.angle(0,n.trackDeg))>=20);}
+  if(i===0){const intercept=Flight.angle(0,n.trackDeg);assert.ok(n.crossTrackNm<-.4);assert.ok(intercept>=-20&&intercept<=-10);}
   if(Math.abs(n.crossTrackNm)<.1){capturedAt=i*.25;break;}
   let g=Fcc.evaluate(fcc,mode,f,n);fcc=g.state;
   for(const a of g.actions)f=Flight.command(f,{...a,source:'FCC_CMD'});

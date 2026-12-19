@@ -126,6 +126,7 @@ jobs:
           node engine/afds/fma-mode-engine-v1.test.cjs
           node --test tests/afds-unified-ch4-regression.test.cjs
           node --test tests/stages567-guidance-integrity-v1.test.cjs tests/lnav-ordo1a-replay-v1.test.cjs tests/vnav-climb-speed-v1.test.cjs
+          node --test tools/lnav-intercept-replay.test.cjs tests/vnav-shared-econ-v1.test.cjs
           node --test tools/at-n1-limit/test.cjs
           node --test engine/integration/tests/fmc-central-projection.test.cjs engine/integration/tests/fmc-ground-fuel.test.cjs engine/integration/tests/fmc-flight-phase.test.cjs engine/runtime/tests/avionics-data-network-v1.test.cjs cdu-standalone-v6/tests/ch11-descent-forecast-v1.test.cjs cdu-standalone-v6/tests/ch11-descent-view-v1.test.cjs cdu-standalone-v6/tests/ch11-rte-data-wind-v1.test.cjs cdu-standalone-v6/tests/ch11-cruise-view-v1.test.cjs engine/fmc/tests/qrh-oei-v1.test.cjs engine/fmc/tests/oei-performance-model-v2.test.cjs panel-mosaic-lab/cockpit/cdu-session-authority.test.cjs
           node engine/afds/mcp-cws-axis-v1.test.cjs
