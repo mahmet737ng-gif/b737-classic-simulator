@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 async function verifyStandaloneReplay(page){
  await page.waitForFunction(()=>window.CDU_SG_API&&window.B737CduSgBridgeV1?.isConnected(),null,{timeout:35000});
- const order=await page.evaluate(()=>['ehsi-svg','cdu-stage','efis-control-panel'].map(id=>document.getElementById(id).getBoundingClientRect().left));
+ const order=await page.evaluate(()=>['unifiedEhsiCAPT','cdu-stage','efis-control-panel'].map(id=>document.getElementById(id).getBoundingClientRect().left));
  assert.ok(order[0]<order[1]&&order[1]<order[2],'EHSI/CDU/EFIS physical order');
  const key=async(k,value)=>page.evaluate(([k,val])=>{if(val)state.scratch=val;send('CDU_CAPT_'+k);},[k,value??null]);
  await key('RTE');await key('LSK_L1','OIII');await key('LSK_R1','OIMM');await key('NEXT_PAGE');await key('LSK_R1','ORDOB');
@@ -21,7 +21,14 @@ async function verifyStandaloneReplay(page){
   await page.locator('[data-offset="'+offset+'"]').click();
   assert.match(await display.textContent(),new RegExp('PAUSED · ORDOB · '+offset+'\\.0 NM'));
  }
- assert.ok(await page.locator('svg [data-standalone-replay="route"]').count());
+ assert.equal(await page.locator('#standalone-flight-controls').getAttribute('data-replay'),'active');
+ await page.locator('#unifiedEhsiCAPT [data-segment="route-segments"] line').first().waitFor({state:'attached'});
+ assert.ok(await page.locator('#unifiedEhsiCAPT [data-segment="route-segments"] line').count());
+ const mode=page.locator('#efis-control-panel [data-detent="mode"][data-value="PLAN"]');
+ await mode.click();
+ await page.waitForFunction(()=>window.B737UnifiedEHSI.getDisplay('CAPT').mode==='PLAN');
+ await page.locator('#efis-control-panel [data-detent="range"][data-value="80"]').click();
+ await page.waitForFunction(()=>window.B737UnifiedEHSI.getDisplay('CAPT').range===80);
  console.log('LIVE_STANDALONE_ROUTE_REPLAY · OIII 29L → ORDOB · 32× · 2/5 NM');
 }
 function timeout(ms){return {timeout:ms};}

@@ -1,47 +1,24 @@
-/* Standalone entry only; the embedded CDU geometry, fonts and controls are untouched. */
-.standalone-cockpit-view{
- background:#171a1d;
- min-height:100vh;
-}
-.standalone-cockpit-view>header,
-.standalone-cockpit-view>footer,
-.standalone-cockpit-view .sidebar,
-.standalone-cockpit-view :is(.instrument-heading,.bezel-bottom,.ehsi-telemetry,.sensor-banner,.efis-heading,.photo-source-picker,.photo-efis-feedback,.photo-sim-controls){
- display:none!important;
-}
-.standalone-cockpit-view #standalone-panorama{
- display:block;
- width:100%;
- max-width:none;
- margin:0;
- padding:0;
- overflow-x:auto;
- overscroll-behavior-x:contain;
-}
-.standalone-cockpit-view #standalone-panorama:focus-visible{
- outline:2px solid #a7c7da;
- outline-offset:-2px;
-}
+/* Scale the approved assemblies together with their original hitboxes. */
+.standalone-cockpit-view{background:#191c1e;min-height:100vh}
+.standalone-cockpit-view>header,.standalone-cockpit-view>footer,.standalone-cockpit-view .sidebar{display:none!important}
+.standalone-cockpit-view #standalone-panorama{display:block;width:100%;max-width:none;margin:0;padding:0;overflow-x:auto;overscroll-behavior-x:contain}
+.standalone-cockpit-view #standalone-panorama:focus-visible{outline:2px solid #a7c7da;outline-offset:-2px}
 .standalone-cockpit-view .cockpit-stack{
- display:grid;
- grid-template-columns:minmax(265px,1fr) minmax(360px,1.08fr) minmax(315px,1fr);
- align-items:start;
- gap:clamp(10px,1.4vw,25px);
- min-width:964px;
- max-width:1420px;
- padding:clamp(12px,2vw,30px);
- margin-inline:auto;
+ display:grid;grid-template-columns:minmax(370px,1fr) minmax(440px,1.15fr) minmax(340px,1fr);
+ align-items:start;gap:clamp(12px,1.6vw,26px);width:max(100%,1210px);
+ max-width:1600px;padding:clamp(12px,1.8vw,25px);margin-inline:auto;box-sizing:border-box;
 }
-.standalone-cockpit-view .ehsi-panel{
- display:contents;
+.standalone-cockpit-view .instrument-column{grid-column:1;grid-row:1;min-width:0}
+.standalone-cockpit-view .cockpit{grid-column:2;grid-row:1;min-width:0;width:100%;padding:0}
+.standalone-cockpit-view .efis-assembly{grid-column:3;grid-row:1;min-width:0;padding:0;background:none;border:0}
+.standalone-cockpit-view #cdu-stage{width:100%;touch-action:pan-x pan-y}
+#standalone-unified-ehsi{position:relative;overflow:hidden;background:#171819}
+#standalone-unified-ehsi .region-native{position:absolute;inset:0}
+#standalone-unified-ehsi [data-piece="captain"]{position:absolute;pointer-events:none}
+#standalone-unified-ehsi .standalone-captain-photo{display:block;width:100%;height:100%;max-width:none;user-select:none;pointer-events:none}
+@media(max-width:700px){
+ .standalone-cockpit-view .cockpit-stack{
+  grid-template-columns:clamp(310px,calc(100vw - 24px),430px) clamp(340px,calc(100vw - 22px),460px) clamp(315px,calc(100vw - 28px),420px);
+  width:max-content;max-width:none;gap:12px;padding:12px
+ }
 }
-.standalone-cockpit-view .instrument-column{grid-column:1;grid-row:1}
-.standalone-cockpit-view .cockpit{grid-column:2;grid-row:1}
-.standalone-cockpit-view .efis-assembly{grid-column:3;grid-row:1}
-.standalone-cockpit-view .ehsi-panel section{
- padding:0;
- background:none;
- border:none;
-}
-.standalone-cockpit-view .ehsi-bezel{padding-bottom:21px}
-.standalone-cockpit-view .photo-face{touch-action:pan-x pan-y}

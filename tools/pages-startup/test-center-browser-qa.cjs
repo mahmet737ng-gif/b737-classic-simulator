@@ -34,7 +34,10 @@ async function verifyWelcomeTestCenter(page){
   assert.ok(await cdu.isVisible());
   assert.equal(await center.getByRole('link',{name:/TCAS Scenario/}).isVisible(),false);
   await cdu.click();await center.waitForURL(/\/cdu-standalone-v6\/$/);
-  await center.locator('#efis-control-panel [data-knob="range"]').waitFor({state:'visible'});
+  await center.locator('#efis-control-panel [data-rotor="range"]').waitFor({state:'visible'});
+  await center.locator('#unifiedEhsiCAPT[data-renderer]').waitFor({state:'visible'});
+  assert.equal(await center.locator('#ehsi-svg,.photo-face').count(),0);
+  await center.locator('#efis-control-panel img.uefis-photo').evaluate(async img=>{await img.decode();assertPhoto(img);function assertPhoto(i){if(!i.src.includes('/panel-mosaic-lab/cockpit/assets/efis-cp-photo-plate-v1.webp')||i.naturalWidth!==1448)throw Error('Not the Unified EFIS face');}});
   await center.locator('#clickmap').getByRole('button',{name:'RTE',exact:true}).click();
   assert.match(await center.locator('#fmc-lines').textContent(),/RTE/);
   if(page.viewportSize()?.width>=800)await require('./standalone-replay-browser-qa.cjs').verifyStandaloneReplay(center);

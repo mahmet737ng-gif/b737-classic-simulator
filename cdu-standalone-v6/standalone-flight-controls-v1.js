@@ -8,7 +8,7 @@
  }
 })(typeof window==='undefined'?null:window,function(){
  'use strict';
- const R=3440.065,D=Math.PI/180,GS=250,RATES=[1,2,4,8,16,32],NS='http://www.w3.org/2000/svg';
+ const R=3440.065,D=Math.PI/180,GS=250,RATES=[1,2,4,8,16,32];
  const norm=n=>(n%360+360)%360,valid=p=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180&&(p.lat!==0||p.lon!==0);
  const fix=p=>valid(p)&&/^[A-Z0-9._-]{1,24}$/.test(p.ident||'')?{ident:p.ident,lat:p.lat,lon:p.lon}:null;
  function arc(a,b){
@@ -78,12 +78,12 @@
   const point=advance(leg.from,leg.track,c.nm);return {point,track:arc(point,leg.target).track,left:Math.max(0,leg.nm-c.nm)};
  }
  function mount(w,s,core){
-  const d=w.document,host=d.getElementById('standalone-flight-controls'),api=w.EHSI_ENGINE,svg=d.getElementById('ehsi-svg');
-  if(!host||!s||!core||!api||!svg||host.dataset.ready==='yes')return null;
+  const d=w.document,host=d.getElementById('standalone-flight-controls'),display=w.B737StandaloneUnifiedDisplayV1;
+  if(!host||!s||!core||!display?.ready()||host.dataset.ready==='yes')return null;
   host.dataset.ready='yes';host.setAttribute('aria-label','Standalone flight controls');
   host.innerHTML='<div class="sfr-main"><strong>ROUTE REPLAY</strong><button type="button" data-action="start" disabled>Start Flight</button><button type="button" data-action="pause" disabled>Pause</button><label>Sim Rate <select data-rate aria-label="Simulation rate">'+RATES.map(n=>'<option value="'+n+'">'+n+'×</option>').join('')+'</select></label><button type="button" data-action="jump" aria-expanded="false" disabled>Jump</button></div><div data-picker hidden><label>Executed waypoint <select data-waypoint aria-label="Executed waypoint"></select></label><button type="button" data-offset="2">2 NM Before</button><button type="button" data-offset="5">5 NM Before</button></div><output data-replay-status aria-live="off">Execute a route with verified waypoints.</output>';
   const find=q=>host.querySelector(q),btn=k=>find('[data-action="'+k+'"]'),output=find('[data-replay-status]'),picker=find('[data-picker]'),way=find('[data-waypoint]'),rate=find('[data-rate]');
-  let r=null,c=null,oldInputs=null,owned=null,raf=0,stamp=null,lastPaint=0,lastCDU=0,srcToken=null,oldHeading=null;
+  let r=null,c=null,oldInputs=null,owned=null,raf=0,stamp=null,lastPaint=0,lastCDU=0,srcToken=null;
   const text=x=>{if(output.textContent!==x)output.textContent=x;};
   const holdMessages={HOLD:'Stopped at published hold. Holding is not simulated.',BLOCKED:'Stopped before an unresolved or unsupported route leg.',COMPLETE:'Route replay complete.'};
   function publish(){
@@ -102,7 +102,7 @@
   function invalidate(){
    if(raf)w.cancelAnimationFrame(raf);raf=0;stamp=null;c=null;
    if(s.fmcPageInputs===owned&&owned){if(oldInputs===undefined)delete s.fmcPageInputs;else s.fmcPageInputs=oldInputs;}
-   if(oldHeading){s.ehsi.track=oldHeading.track;s.ehsi.heading=oldHeading.heading;oldHeading=null;}
+   display.update(null);
    owned=null;oldInputs=null;
   }
   function controls(){
@@ -127,35 +127,14 @@
      if(ix<0&&v.from&&v.nm>=2)ix=i;
     });if(ix>=0)way.value=String(ix);
    }
-   controls();
+   controls();showDisplay();
   }
-  function draw(st,sv){
-   if(st!==s||sv!==svg||!r||!c)return;
-   const m=st.ehsi;if(!m?.efis?.sgValid||!['MAP','CTR_MAP','PLAN'].includes(m.mode))return;
-   const q=position(r,c);if(!q)return;
-   const box=api.geometry(m.mode),scale=(box.full?135:175)/m.range,ref=m.mode==='PLAN'?0:q.track;
-   const node=(parent,tag,attrs,t)=>{const a=d.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))a.setAttribute(k,String(v));if(t)a.textContent=t;parent.appendChild(a);return a;};
-   const xy=p=>{const z=arc(q.point,p),a=(z.track-ref)*D;return [box.cx+z.nm*Math.sin(a)*scale,box.cy-z.nm*Math.cos(a)*scale];};
-   const g=node(svg,'g',{'data-standalone-replay':'route',...(svg.querySelector('#efis-screen-clip')?{'clip-path':'url(#efis-screen-clip)'}:{})});
-   r.rows.forEach((leg,i)=>{
-    if(!leg.from)return;const a=xy(leg.from),b=xy(leg.target),passed=i<c.i;
-    if(Math.min(a[0],b[0])>440||Math.max(a[0],b[0])<0||Math.min(a[1],b[1])>440||Math.max(a[1],b[1])<0)return;
-    node(g,'line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:passed?'#846398':'#ef6afc','stroke-width':2,'stroke-dasharray':passed?'4 5':''});
-    if(b[0]>25&&b[0]<407&&b[1]>40&&b[1]<405){node(g,'rect',{x:b[0]-3,y:b[1]-3,width:6,height:6,fill:'none',stroke:'#ef6afc',transform:'rotate(45 '+b.join(' ')+')'});if(i===c.i||m.options.wpt&&m.range<=40)node(g,'text',{x:b[0]+7,y:b[1]-7,fill:'#ef6afc','font-size':11},leg.target.ident);}
-   });
-   for(const t of svg.querySelectorAll('text')){if(t.textContent==='NO NAV POSITION DATA')t.remove();else if(m.mode!=='PLAN'&&t.getAttribute('x')==='220'&&t.getAttribute('y')==='30')t.textContent=String(Math.round(q.track)%360).padStart(3,'0')+' T';}
-   if(m.mode==='PLAN')node(g,'circle',{cx:box.cx,cy:box.cy,r:4,fill:'#fff','data-replay-position':'simulated'});
-   node(g,'text',{x:220,y:432,fill:'#ffb748','font-size':10,'text-anchor':'middle'},'ROUTE REPLAY · 250 KT SIM');
+  function showDisplay(){
+   display.update(r?{rows:r.rows,index:c?.i??null,position:c?position(r,c):null}:null);
+   if(c&&(c.status==='RUNNING'||c.status==='PAUSED'))host.dataset.replay='active';
+   else delete host.dataset.replay;
   }
-  const original=api.renderToDom;
-  api.renderToDom=function(st,co,sv,doc){
-   if(st===s&&c){const x=position(r,c);if(x){
-    if(!oldHeading)oldHeading={track:st.ehsi.track,heading:st.ehsi.heading};
-    st.ehsi.track=x.track;st.ehsi.heading=x.track;st.ehsi.options.demoRoute=false;
-   }}
-   const result=original.call(this,st,co,sv,doc);draw(st,sv);return result;
-  };
-  function paint(full){publish();controls();if(full)w.updateStage5View?.();else api.renderToDom(s,core,svg,d);}
+  function paint(full){publish();controls();showDisplay();if(full)w.updateStage5View?.();}
   function frame(now){
    raf=0;check();if(c?.status!=='RUNNING')return;
    if(stamp===null)stamp=now;
