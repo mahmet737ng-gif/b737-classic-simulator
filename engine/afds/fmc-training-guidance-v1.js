@@ -58,7 +58,7 @@
     gap(t==='Discontinuity'?'ROUTE_DISCONTINUITY':'UNSUPPORTED_'+String(t));
    }
   }
-  if(bank?.selections?.['SID@'+origin])append(geo['SID@'+origin],'SID');
+  if(bank?.selections?.['SID@'+origin]){append(geo['SID@'+origin],'SID');if(a.QRH_SID_GAP==='1')gap('ROUTE_DISCONTINUITY');}
   const rows=Object.keys(a).map(k=>/^TO(\d+)$/.exec(k)).filter(Boolean).map(m=>Number(m[1])).sort((x,y)=>x-y);
   for(const n of rows){const g=geo['RTE@'+n],to=a['TO'+n];if(!to)continue;
    if(g?.program?.input?.legs?.length&&g.fixes?.at(-1)?.ident===to)append(g,'RTE');
@@ -878,6 +878,7 @@ function followHold(points,step,frame,gs){
  }
  function create(){
   let holding=null,holdApproach=null,completed=new Map(),explicitDirect=null;
+  let qrhStartPending=false;
   let plan=null,signature='',index=0,from=null,previousAltitude=null,previousCondition=null,directed=null,lastElapsed=null,wasDescending=false,priorAirborne=false,history=[],turnHistory=new Map(),routePathHistory=new Map();
   function sequenceState(){
    if(!plan)return null;
@@ -904,7 +905,7 @@ function followHold(points,step,frame,gs){
    return frame.airborne===true&&matches.length===1&&history.some(x=>x.type==='FIX'&&x.ident===a.RTA_WPT&&plan.legs[x.index]===matches[0]&&x.routeRevision===plan.revision)
     ?{wpt:a.RTA_WPT,time:a.RTA_TIME,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,planKey:plan.planKey}:null;
   }
-  function reset(){explicitDirect=null;directed=null;turnHistory.clear();routePathHistory.clear();holding=null;holdApproach=null;completed.clear();plan=null;signature='';index=0;from=null;previousAltitude=null;previousCondition=null;lastElapsed=null;wasDescending=false;priorAirborne=false;history=[];}
+  function reset(){qrhStartPending=false;explicitDirect=null;directed=null;turnHistory.clear();routePathHistory.clear();holding=null;holdApproach=null;completed.clear();plan=null;signature='';index=0;from=null;previousAltitude=null;previousCondition=null;lastElapsed=null;wasDescending=false;priorAirborne=false;history=[];}
   function evaluate(session,source,frame,mcp,conditions={}){
    const off={fmcTrackValid:false,fmcVerticalValid:false,lnavEngage:false,vnavEngage:false,reason:'NO_EXECUTED_ROUTE'};
    if(!session?.routeActivated){reset();return off;}
@@ -913,9 +914,23 @@ function followHold(points,step,frame,gs){
    if(source?.connected!==true){previousCondition=null;previousAltitude=null;holdApproach=null;priorAirborne=false;return {...off,reason:'NAV_SOURCE_LOST',sequence:sequenceState()};}
    if((source.activeContext?.origin??source.origin??'')===(a.ORIGIN||'')&&(source.activeContext?.destination??source.destination)===a.DEST){
     const sig=JSON.stringify([revision,a,source.activeRevision??source.active]);
-    if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];routePathHistory.clear();priorAirborne=false;}const oldIndex=index,old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));const directChanged=next.directToSerial!==null&&next.directToSerial!==plan?.directToSerial,directRejoined=next.directToSerial!==null&&next.directToSerial===plan?.directToSerial&&old?.directToGap===true&&next.legs[1]?.type==='FIX';index=directChanged?0:directRejoined?1:newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(sameGeometry&&plan.planKey===next.planKey&&plan.revision===next.revision&&normalLegPlans.has(plan))normalLegPlans.set(next,normalLegPlans.get(plan));else preserveHoldEdit(plan,next);if(directChanged||!sameFlight||next.directToSerial===null)explicitDirect=null;if(!sameGeometry||directChanged){const sameActivePrefix=sameFlight&&!directChanged&&!directRejoined&&index===oldIndex&&JSON.stringify(plan.legs.slice(0,index+1))===JSON.stringify(next.legs.slice(0,index+1));holdApproach=null;if(!sameActivePrefix){directed=null;turnHistory.clear();routePathHistory.clear();from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}else {for(const i of turnHistory.keys())if(i>index)turnHistory.delete(i);for(const i of routePathHistory.keys())if(i>=index)routePathHistory.delete(i);}}plan=next;}else{plan=null;index=0;}signature=sig;}
+    if(sig!==signature){const next=compile(session,source);if(next){const sameFlight=plan?.origin===next.origin&&plan?.dest===next.dest&&plan?.originResetRevision===next.originResetRevision;const sameGeometry=sameFlight&&JSON.stringify(plan.legs)===JSON.stringify(next.legs);if(!sameFlight){history=[];routePathHistory.clear();priorAirborne=false;qrhStartPending=typeof a.QRH_START_LEG==='string';}const oldIndex=index,old=plan?.legs?.[index],match=old?.ident?next.legs.map((l,i)=>l.ident===old.ident&&l.type===old.type?i:-1).filter(i=>i>=0):[];const newPpos=next.legs.findIndex(l=>l.hold?.ppos&&!plan?.legs?.some(x=>x.hold?.key===l.hold.key));const directChanged=next.directToSerial!==null&&next.directToSerial!==plan?.directToSerial,directRejoined=next.directToSerial!==null&&next.directToSerial===plan?.directToSerial&&old?.directToGap===true&&next.legs[1]?.type==='FIX';index=directChanged?0:directRejoined?1:newPpos>=0?newPpos:sameGeometry?Math.min(index,next.legs.length):sameFlight&&match.length===1?match[0]:0;if(!next.legs[index]?.hold||next.legs[index].hold.key!==holding?.key)holding=null;if(sameGeometry&&plan.planKey===next.planKey&&plan.revision===next.revision&&normalLegPlans.has(plan))normalLegPlans.set(next,normalLegPlans.get(plan));else preserveHoldEdit(plan,next);if(directChanged||!sameFlight||next.directToSerial===null)explicitDirect=null;if(!sameGeometry||directChanged){const sameActivePrefix=sameFlight&&!directChanged&&!directRejoined&&index===oldIndex&&JSON.stringify(plan.legs.slice(0,index+1))===JSON.stringify(next.legs.slice(0,index+1));holdApproach=null;if(!sameActivePrefix){directed=null;turnHistory.clear();routePathHistory.clear();from=null;previousAltitude=null;previousCondition=null;wasDescending=false;}else {for(const i of turnHistory.keys())if(i>index)turnHistory.delete(i);for(const i of routePathHistory.keys())if(i>=index)routePathHistory.delete(i);}}plan=next;}else{plan=null;index=0;}signature=sig;}
    }else{previousCondition=null;previousAltitude=null;holdApproach=null;priorAirborne=false;if(!plan||plan.origin!==(a.ORIGIN||'')||plan.dest!==a.DEST||plan.revision!==revision)reset();return {...off,reason:'EXECUTED_NAV_CONTEXT_MISMATCH',sequence:sequenceState()};}
    if(!plan)return off;
+   // A simulator exercise may begin partway down an executed, verified leg.
+   // Preserve the published route and never synthesize waypoint passage/ATA.
+   if(qrhStartPending&&frame?.airborne===true&&coord(frame)&&conditions.positionValid===true){
+    qrhStartPending=false;
+    let seed=null;try{seed=JSON.parse(a.QRH_START_LEG);}catch(_){}
+    const same=(x,y)=>coord(x)&&coord(y)&&x.ident===y.ident&&length(vec(x,y))<.06;
+    if(coord(seed)&&coord(seed.from)&&coord(seed.to)&&frame.elapsedSec>=0&&frame.elapsedSec<=45&&length(vec(seed,frame))<=2){
+     const u=vec(seed.from,seed.to),v=vec(seed.from,frame),d=length(u);
+     const progress=d>.1?dot(u,v)/(d*d):-1,crossTrack=d>.1?Math.abs(cross(u,v))/d:99;
+     const picks=plan.legs.map((l,i)=>l.type==='FIX'&&same(l,seed.to)&&same(l.from,seed.from)?i:-1).filter(i=>i>=0);
+     if(progress>=.02&&progress<=.98&&crossTrack<=1.5&&picks.length===1){index=picks[0];from=plan.legs[index].from;}
+    }
+   }
+
    // Use the executed departure runway/airport, not the current gate/IRS
    // position. This forecast cannot supply track, servo or VNAV authority.
    const takeoffFt=plan.originPoint?.elevationFt??frame?.altitudeFt;

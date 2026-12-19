@@ -91,3 +91,14 @@ test('a time-driven component failure resumes simulation and only succeeds after
  assert.equal(typeof result.then,'function');assert.equal((await result).kind,'NATIVE_CONFIRMED');
  assert.deepEqual(events,['inject','committed','resume']);
 });
+test('live route load has to pass readback before ON_LOAD failure command',async()=>{
+ const {w,events}=harness();
+ const x={...bleed,state:{...bleed.state,startTrigger:'ON_LOAD'}};
+ const owner={prepare:async()=>{events.push('nav checked');return {id:1};},load:async()=>{events.push('CDU EXEC verified');return {revision:1};},confirm:()=>true};
+ const s=T.create(w,{requireRoute:true,routeOwner:owner});
+ assert.equal((await s.load(x)).kind,'NATIVE_CONFIRMED');
+ assert.deepEqual(events,['nav checked',true,'CDU EXEC verified',{type:'SENSOR',key:'bleed1Overlimit',value:true},false]);
+ const y=harness(),failed=T.create(y.w,{requireRoute:true,routeOwner:{...owner,load:async()=>{throw Error('CDU mismatch');}}});
+ await assert.rejects(failed.load(x),/CDU mismatch/);assert.deepEqual(y.events,[true]);
+ assert.throws(()=>failed.cue(x),/CDU route/);
+});

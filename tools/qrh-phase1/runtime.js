@@ -84,9 +84,13 @@
    return 'ابتدا سامانهٔ فشار کابین را مطابق متن سناریو انتخاب کن: '+s.pressureController+'.';
   return '';
  }
- function create(w){
+ function create(w,{routeOwner=null,requireRoute=false}={}){
   let ready=null,loading=false,used=false;
-  async function load(item){
+  async function prepareRoute(item){
+   if(!routeOwner?.prepare)throw Error('The CDU route loader is unavailable.');
+   return routeOwner.prepare(w,item);
+  }
+  async function load(item,{cockpitOnly=false,preparedRoute=null}={}){
    if(isRoom(w))throw Error('این مرحله فقط برای کابین محلی است.');
    const p=plan(item);if(p.kind==='INSTRUCTOR_ONLY')throw Error(p.reason);
    const mismatch=profileMismatch(w,item);if(mismatch)throw Error(mismatch);
@@ -99,6 +103,8 @@
    if(used)throw Error('این کابین یک رخداد تمرینی تحویل گرفته؛ برای تمرین بعد کابین تازه باز کن.');
    loading=true;ready=null;
    try{
+    const routePlan=requireRoute&&!cockpitOnly?(preparedRoute||await prepareRoute(item)):null;
+    if(routePlan)routeOwner.assertEmpty?.(w);
     const before=power.getStatus();
     const s=flight.loadScenario(p.config);flight.pause(true);
     if(!s||s.preset!==p.config.preset||s.icao!==p.config.airport||s.airborne!==(p.kind==='AIRBORNE'))throw Error('وضعیت اولیه از شبیه‌ساز تأیید نشد.');
@@ -117,15 +123,36 @@
     if(p.kind==='AIRBORNE'&&(!number(current?.lat,-90,90)||Math.abs(current.lat-p.config.lat)>.04||
      Math.abs(current.lon-p.config.lon)>.04||Math.abs(current.altitudeFt-p.config.altitudeFt)>300||
      Math.abs(current.iasKt-p.config.speedKt)>15||Math.abs(current.vsFpm-p.config.vsFpm)>150))throw Error('بازخوانی موقعیت، ارتفاع یا سرعت با سناریو مطابق نیست.');
-    ready={id:item.id,item,airport:p.config.airport,preset:p.config.preset};
+    ready={id:item.id,item,airport:p.config.airport,preset:p.config.preset,route:null,routePlan,cockpitOnly};
+    if(routePlan&&cold)return {id:ready.id,kind:'BASELINE_COLD'};
+    if(routePlan){ready.route=await routeOwner.load(w,item,routePlan);if(!ready.route)throw Error('CDU route was not confirmed. No fault was triggered.');}
     if(onLoad(item)){
      const result=await cue(item);
-     return {id:ready.id,...result};
+     return {id:ready.id,route:ready.route,...result};
     }
-    return {id:ready.id,kind:'BASELINE_READY'};
+    return {id:ready.id,kind:'BASELINE_READY',route:ready.route};
    }finally{loading=false;}
   }
-  function cue(item,{manualConfirmed=false}={}){
+  async function loadManualRoute(item,preparedRoute){
+   if(used||loading)throw Error('Start a fresh cockpit to load a different exercise route.');
+   if(isRoom(w))throw Error('The QRH route loader is local only.');
+   const pendingRoute=preparedRoute||ready?.routePlan||await prepareRoute(item);
+   const flight=w.B737UnifiedFlightScenarioV1,current=flight?.getState?.();
+   if(flight?.getDiagnostics?.()?.active!==true||!current)throw Error('Set up the stated flight phase before loading its CDU route.');
+   if((current.icao||current.airport)!==item.state.origin||current.airborne!==item.state.airborne)
+    throw Error('Cockpit airport or air/ground state differs from the briefing.');
+   if(current.airborne&&(!number(current.altitudeFt,0,42000)||Math.abs(current.altitudeFt-item.state.altitudeFt)>400||
+      !number(current.iasKt,0,450)||Math.abs(current.iasKt-item.state.iasKt)>20))
+    throw Error('Cockpit altitude or speed differs from the briefing.');
+   if(current.airborne&&number(item.state.lat,-90,90)&&number(item.state.lon,-180,180)&&
+     (!number(current.lat,-90,90)||!number(current.lon,-180,180)||Math.hypot((current.lat-item.state.lat)*60,(current.lon-item.state.lon)*45)>3))
+    throw Error('Cockpit position differs from the stated airborne start.');
+   const route=await routeOwner.load(w,item,pendingRoute);
+   if(!route)throw Error('CDU route was not confirmed.');
+   ready={id:item.id,item,airport:current.icao,preset:current.preset,route,routePlan:pendingRoute,cockpitOnly:false};
+   return route;
+  }
+  function cue(item,{manualConfirmed=false,cockpitOnly=false}={}){
    if(isRoom(w))throw Error('این مرحله فقط برای کابین محلی است.');
    if(used)throw Error('رخداد این کابین قبلاً تحویل داده شده است.');
    const flight=w.B737UnifiedFlightScenarioV1;
@@ -133,6 +160,10 @@
     throw Error('کابین محلی و وضعیت تمرین هنوز آماده نیستند.');
    if(ready?.id===item.id&&(flight.getState()?.icao!==ready.airport||flight.getState()?.preset!==ready.preset))ready=null;
    if(ready?.item!==item&&!manualConfirmed)throw Error('ابتدا وضعیت اولیه را بارگذاری یا دستی تأیید کن.');
+   if(requireRoute&&!cockpitOnly&&!(ready?.item===item&&ready.cockpitOnly)){
+    if(ready?.item!==item||!ready.route)throw Error('Load and verify the CDU route before starting this exercise.');
+    if(routeOwner.confirm&&!routeOwner.confirm(w,item,ready.route))throw Error('The active CDU route no longer matches the briefing.');
+   }
    const expected=flight.getState();
    let resumed=false;
    const resume=()=>{if(!resumed){resumed=true;flight.pause(false);}};
@@ -146,7 +177,7 @@
    };
    return typeof out?.then==='function'?out.then(finish):finish(out);
   }
-  return {load,cue,prepared:id=>!!id&&ready?.id===id,hasPrepared:()=>!!ready,busy:()=>loading,used:()=>used};
+  return {load,loadManualRoute,cue,route:id=>ready?.id===id?ready.route:null,prepared:id=>!!id&&ready?.id===id,hasPrepared:()=>!!ready,busy:()=>loading,used:()=>used};
  }
  const RPL_KEY='unified.qrh.rpl.v1';
  const rplTypes=Object.freeze({B733:'737-300',B734:'737-400',B735:'737-500'});
@@ -240,6 +271,13 @@
   Object.assign(s,{callsign:r.callsign, destination:r.destination, routePlan:r.segments});
   return {...item,state:s,rpl:{row:r,relocate,activeLeg:relocate?legs.find(l=>l.from===s.fromFix&&l.to===s.toFix&&l.airway===s.airway):null},briefingFa:`پرواز تمرینی ${r.callsign} از ${r.origin} به ${r.destination}. ${relocate?`در کروز، روی ${s.airway} بین ${s.fromFix} و ${s.toFix} هستید. `:''}شما PF هستید و مربی نقش PM یا منبع گزارش را دارد. ${item.cueFa} اولین واکنش شما چیست؟`};
  }
+ function trainingIdentity(item){
+  if(!item||item.rpl)return item;
+  const old=String(item.state?.callsign||''),match=/^SHI\s*(\d{4})$/.exec(old);
+  if(!match)return item;
+  const callsign='SIM'+match[1];
+  return {...item,state:{...item.state,callsign},briefingFa:String(item.briefingFa).replaceAll(old,callsign)};
+ }
  function mount(w){
   const d=w.document,begin=()=>{
    const owner=d.querySelector('#flightScenarioDialog');
@@ -254,6 +292,18 @@
    const select=node('select',q);select.setAttribute('aria-label','تمرین QRH');
    const title=node('h3',q),story=node('p',q),state=node('dl',q),route=node('p',q),cap=node('p',q);
    route.dir='auto';
+   const briefing=node('section',q);briefing.id='qrhFullBriefing';briefing.lang='en';briefing.dir='ltr';
+   q.insertBefore(briefing,title);
+   node('h3',briefing,'Flight briefing');
+   const briefFlight=node('p',briefing),briefRoute=node('p',briefing),briefProcedures=node('dl',briefing),briefReadback=node('p',briefing);
+   briefReadback.setAttribute('aria-live','polite');
+   const briefStory=node('p',briefing);briefStory.lang='fa';briefStory.dir='rtl';
+   const briefEvent=node('p',briefing);
+   node('h4',briefing,'What to practise');
+   const briefTasks=node('ol',briefing),briefGoal=node('p',briefing),briefRef=node('p',briefing);
+   const setup=node('details',q);setup.lang='en';setup.dir='ltr';
+   q.insertBefore(setup,state);node('summary',setup,'Cockpit starting values');setup.append(state);
+
    const failure=node('details',q);failure.dir='ltr';failure.lang='en';
    node('summary',failure,'Failure model · component and effects');
    const faultState=node('p',failure),faultDesign=node('dl',failure),faultMechanism=node('p',failure),faultLimits=node('p',failure);
@@ -269,13 +319,28 @@
    const action=node('div',q);action.className='qrh1-actions';
    const load=node('button',action,'بارگذاری وضعیت کابین');load.type='button';
    const manual=node('button',action,'وضعیت را دستی تنظیم کردم');manual.type='button';
-   const cue=node('button',action,'شروع رخداد / مشاهدهٔ نشانه');cue.type='button';
+   const cue=node('button',action,'Start exercise');cue.type='button';
+   const fallback=node('details',q);fallback.lang='en';fallback.dir='ltr';
+   node('summary',fallback,'Instructor mode without CDU route');
+   node('p',fallback,'Only use this if you intend to run a systems exercise without a loaded CDU flight plan.');
+   const localOnly=node('button',fallback,'Load cockpit only');localOnly.type='button';
    const status=node('p',q);status.setAttribute('role','status');
-   const api=create(w);let cases=[],baseItem=null,selected=null,manualConfirmed=false,pending=false,bank=null;const choices=new Map();
+   const routeOwner=w.B737QRHBriefingRouteV1,lesson=w.B737QRHBriefingV1;
+   const api=create(w,{routeOwner,requireRoute:true});let cases=[],baseItem=null,selected=null,manualConfirmed=false,pending=false,bank=null;
+   let inspectedItem=null,preparedRoute=null,routeInfo=null,routeMessage='';const choices=new Map();
+   function inspectRoute(x){
+    inspectedItem=x;preparedRoute=null;routeInfo=null;routeMessage=x?'Checking AIRAC data…':'';
+    if(!x)return;
+    if(!routeOwner?.prepare){routeMessage='CDU route loader unavailable.';return;}
+    Promise.resolve().then(()=>routeOwner.prepare(w,x)).then(result=>{
+     if(inspectedItem!==x)return;
+     preparedRoute=result;routeMessage='Validated plan; not yet loaded in the CDU.';refresh();
+    },error=>{if(inspectedItem!==x)return;routeMessage=String(error?.message||'No qualified CDU route.');refresh();});
+   }
    try{const saved=w.localStorage.getItem(RPL_KEY);if(saved)bank=validateRpl(JSON.parse(saved));}catch(_){}
    function choose(base,again=false){
     const previous=again?selected?.rpl?.row.id:null;
-    baseItem=base;selected=!again&&choices.has(base?.id)?choices.get(base.id):assignRpl(base,rplCandidates(base,bank),Math.random,previous);if(base)choices.set(base.id,selected);
+    baseItem=base;selected=!again&&choices.has(base?.id)?choices.get(base.id):trainingIdentity(assignRpl(base,rplCandidates(base,bank),Math.random,previous));if(base)choices.set(base.id,selected);if(inspectedItem!==selected)inspectRoute(selected);
    }
    input.onchange=async()=>{
     const f=input.files?.[0];if(!f)return;
@@ -295,17 +360,35 @@
     if(reset){manualConfirmed=false;status.textContent='';}
     const x=selected,p=plan(x),n=nativeCapability(w,x),mismatch=profileMismatch(w,x);
     const pool=rplCandidates(baseItem,bank),r=x?.rpl?.row,locked=pending||api.used()||api.hasPrepared();
-    input.disabled=locked;clear.disabled=locked||!bank;reroll.disabled=locked||pool.length<2;
+    select.disabled=pending;search.disabled=pending;input.disabled=locked;clear.disabled=locked||!bank;reroll.disabled=locked||pool.length<2;
     source.textContent=bank?`RPL ${bank.source.serial} · ${bank.source.validFrom} to ${bank.source.validUntil} · ${bank.rows.length} rows`:'No local RPL bank imported.';
     planDetail.textContent=r?`${r.callsign} · ${r.origin} → ${r.destination} · ${r.sid} / ${r.route} / ${r.star} · Initial filed ${r.speed} TAS / ${r.level} · PDF p.${r.pdfPage}, row ${r.tableRow}. ${x.rpl.relocate?`Active leg ${x.rpl.activeLeg.from} → ${x.rpl.activeLeg.to}: ${x.rpl.activeLeg.speed} TAS / ${x.rpl.activeLeg.level}. KIAS uses ISA conversion.`:'Filed context only; the exercise keeps its own cockpit start.'}`:bank&&x?'No matching RPL flight for this exercise. Original scenario retained.':'';
+    const bl=lesson?.build(x),qRoute=routeInfo||preparedRoute;
+    briefing.hidden=!bl;
     title.textContent=x?x.section+' · '+x.title:'تمرین مطابق جستجو نیست';title.dir='ltr';
-    story.textContent=x?.briefingFa||'';
+    q.insertBefore(title,briefing);story.hidden=true;route.hidden=true;
+    briefFlight.textContent=bl?.narrative||'';
+    briefRoute.textContent=bl?.route?'Enroute: '+bl.route:'Enroute: not available in the briefing.';
+    briefReadback.textContent=routeMessage;
+    briefStory.textContent=bl?.story||'';
+    briefEvent.textContent=bl?'Trigger: '+bl.event+'.':'';
+    briefTasks.replaceChildren(...(bl?.tasks||[]).map(t=>{const el=d.createElement('li');el.textContent=t;return el;}));
+    briefGoal.textContent=bl?'Success looks like: '+bl.outcome:'';
+    briefRef.textContent=bl?.reference||'';
+    briefProcedures.replaceChildren();
+    function proc(x){return typeof x==='string'?x:x?.ident||x?.name||null;}
+    for(const [k,v] of [['SID',proc(qRoute?.sid)||(bl?.filedSid?bl.filedSid+' (filed, not verified)':'Not verified')],
+      ['STAR',proc(qRoute?.star)||(bl?.filedStar?bl.filedStar+' (filed, not verified)':'Not verified')],['Approach',proc(qRoute?.approach||qRoute?.app)||'Not verified']]){
+      node('dt',briefProcedures,k);node('dd',briefProcedures,v);
+    }
+    const warnings=qRoute?.warnings;
+    if(bl&&Array.isArray(warnings)&&warnings.length)briefReadback.textContent+=' '+warnings.filter(s=>typeof s==='string').join(' ');
     state.replaceChildren();
     for(const [k,v] of Object.entries(fields)){
      if(x?.state?.[k]==null)continue;node('dt',state,v);node('dd',state,String(x.state[k])).dir='auto';
     }
     route.textContent=Array.isArray(x?.state?.routePlan)&&x.state.routePlan.length?'مسیر تمرینی: '+x.state.routePlan.map(j=>j.entry+' '+j.airway+' '+j.exit).join(' · '):'';
-    cap.textContent=x?(p.kind==='INSTRUCTOR_ONLY'?'شروع دستی: '+p.reason:'وضعیت اولیه از مالک واقعی کابین خوانده می‌شود. مسیر نمایش‌داده‌شده در متن است و خودکار وارد FMC نمی‌شود.')+
+    cap.textContent=x?(p.kind==='INSTRUCTOR_ONLY'?'شروع دستی: '+p.reason:'وضعیت اولیه از مالک واقعی کابین خوانده می‌شود. بارگذاری مسیر CDU جداگانه بازخوانی می‌شود.')+
      (x.state.groundReferenceOnly?' جایگاه دقیق زمینی از روی مرجع باند تأیید نمی‌شود.':'')+
      ' '+(n.kind==='NATIVE'?'مسیر تزریق در دسترس است؛ فعال شدن فقط پس از بازخوانی تأیید می‌شود.':n.reason):'';
     if(mismatch)cap.textContent+=' '+mismatch;
@@ -321,11 +404,12 @@
      [n.describe?.mechanism,n.describe?.effects].flat().filter(Boolean).join(' ');
     faultLimits.textContent=[n.describe?.limits,n.kind==='INSTRUCTOR_ONLY'?n.reason:null].flat().filter(Boolean).join(' ');
 
-    load.textContent=onLoad(x)?'بارگذاری کابین و شروع سناریو':'بارگذاری وضعیت کابین';
-    manual.textContent=onLoad(x)?'تأیید تنظیم دستی و شروع سناریو':'وضعیت را دستی تنظیم کردم';
+    load.textContent='Load briefing flight';
+    manual.textContent='Load CDU route after manual setup';
     load.disabled=pending||!x||!!mismatch||p.kind==='INSTRUCTOR_ONLY'||api.used()||isRoom(w);
-    manual.disabled=pending||!x||api.used()||isRoom(w);
-    cue.disabled=pending||!x||(!api.prepared(x.id)&&!manualConfirmed)||api.used()||isRoom(w);
+    manual.disabled=pending||!x||!!mismatch||api.used()||isRoom(w);
+    localOnly.disabled=load.disabled;
+    cue.disabled=pending||!x||!api.route(x.id)||api.used()||isRoom(w);
    }
    function filter(){
     const term=search.value.trim().toLocaleLowerCase(),found=cases.filter(x=>(x.title+' '+x.section+' '+x.chapter).toLocaleLowerCase().includes(term));
@@ -341,16 +425,26 @@
       result.kind==='INSTRUCTOR_ONLY'?'Instructor cue only; no system fault was injected. '+x.cueFa:result.reason;
     refresh();if(live&&onLoad(x)){q.close();if(owner.open)owner.close();}
    }
-   load.onclick=async()=>{if(!selected)return;const x=selected;manualConfirmed=false;pending=true;refresh();status.textContent='در انتظار بازخوانی وضعیت اولیهٔ کابین…';
-    try{const result=await api.load(x);if(result.kind==='BASELINE_READY')status.textContent='وضعیت اولیه تأیید شد. کابین مکث دارد؛ رخداد هنوز فعال نشده است.';else showCue(result,x);}
-    catch(e){status.textContent=e.message;}finally{pending=false;refresh();}};
+   function showRoute(x,value){routeInfo=value;routeMessage=value?'Active CDU route verified: '+x.state.callsign+' · '+x.state.origin+' → '+x.state.destination+'.':routeMessage;}
+   async function loadBrief(cockpitOnly=false){
+    if(!selected)return;const x=selected;manualConfirmed=false;pending=true;refresh();status.textContent='Checking cockpit and CDU readiness…';
+    try{
+     const result=await api.load(x,{cockpitOnly,preparedRoute});
+     if(result.route)showRoute(x,result.route);
+     if(result.kind==='BASELINE_COLD')status.textContent='Cold & Dark is loaded. Power the CDU, then use Load CDU route after manual setup; the event has not started.';
+     else if(result.kind==='BASELINE_READY')status.textContent=cockpitOnly?'Cockpit loaded without a CDU route.':'Cockpit and CDU route verified. Start the exercise when ready.';
+     else showCue(result,x);
+    }catch(e){status.textContent=e.message;}finally{pending=false;refresh();}
+   }
+   load.onclick=()=>loadBrief(false);localOnly.onclick=()=>loadBrief(true);
    async function runCue(x){
     pending=true;refresh();try{showCue(await api.cue(x,{manualConfirmed}),x);}catch(e){status.textContent=e.message;}
     finally{pending=false;refresh();}
    }
-   manual.onclick=()=>{manualConfirmed=true;refresh();
-    if(onLoad(selected))runCue(selected);
-    else status.textContent='وضعیت اولیه با تأیید دستی مربی ثبت شد.';
+   manual.onclick=async()=>{
+    if(!selected)return;const x=selected;pending=true;refresh();status.textContent='Checking the manually configured cockpit and CDU…';
+    try{showRoute(x,await api.loadManualRoute(x,preparedRoute));manualConfirmed=true;status.textContent='Cockpit and CDU route verified. Start the exercise when ready.';}
+    catch(e){status.textContent=e.message;}finally{pending=false;refresh();}
    };
    cue.onclick=()=>{if(selected)runCue(selected);};
    open.onclick=async()=>{if(!q.open)q.showModal();if(cases.length||pending)return;
@@ -364,5 +458,5 @@
   };
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',begin,{once:true});else begin();
  }
- return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,onLoad,profileMismatch,validateRpl,assignRpl,rplCandidates,casForTas});
+ return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,onLoad,profileMismatch,trainingIdentity,validateRpl,assignRpl,rplCandidates,casForTas});
 });

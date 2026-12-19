@@ -32,9 +32,20 @@ function install({bytes,root}){
   const out=setCruiseContext(s);new Function(out);bytes.set(name,Buffer.from(out));n++;
  }
  if(!n)throw Error('Pinned powered preset runtime missing');
+ const bridge=prefix+'cdu-bridge.js',bridgeAnchor=' // A CDU reset clears its screen/input;';
+ const port=fs.readFileSync(path.join(dir,'cdu-port.inc'),'utf8');
+ const bridgeIn=bytes.get(bridge)?.toString();
+ if(bridgeIn?.split(bridgeAnchor).length!==2)throw Error('Captain CDU training input seam missing');
+ const bridgeOut=bridgeIn.replace(bridgeAnchor,()=>port+bridgeAnchor);
+ new Function(bridgeOut);bytes.set(bridge,Buffer.from(bridgeOut));
+ const stage=prefix+'cdu-stage.html',stageIn=bytes.get(stage)?.toString();
+ const portRev=crypto.createHash('sha256').update(bridgeOut).digest('hex').slice(0,16);
+ const cduScript=/(cdu-bridge\.js\?[^"]+)\"/g;
+ if(!stageIn||Array.from(stageIn.matchAll(cduScript)).length!==1)throw Error('Captain CDU training script mount missing');
+ bytes.set(stage,Buffer.from(stageIn.replace(cduScript,(_,u)=>u+'&amp;qrhRev='+portRev+'"')));
  const briefBytes=Buffer.from(JSON.stringify(data));
  const rev=crypto.createHash('sha256').update(briefBytes).digest('hex').slice(0,16);
- const moduleBytes=Buffer.from(['fault-pneumatic.js','fault-fuel.js','fault-electrical.js','fault-pressure.js','runtime.js']
+ const moduleBytes=Buffer.from(['fault-pneumatic.js','fault-fuel.js','fault-electrical.js','fault-pressure.js','briefing.js','briefing-route.js','runtime.js']
   .map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n;\n'));
  new Function(moduleBytes.toString());
  const runtimeRev=crypto.createHash('sha256').update(moduleBytes).digest('hex').slice(0,16);
