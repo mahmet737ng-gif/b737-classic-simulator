@@ -26,7 +26,7 @@ function install({bytes,root}){
   if(found!==1)throw Error('Missing or duplicated pinned NAV readout owner '+short);
  }
  const navCss='pedestal-vhf-nav-controls-v1.css';
- const canonicalCss=fs.readFileSync(path.join(root,prefix,navCss),'utf8').trim();
+ const canonicalCss=fs.readFileSync(path.join(root,prefix,navCss),'utf8');
  const cssBlock=new RegExp('(/\\* BEGIN '+esc(navCss)+' [^\\n]+\\*/\\n)[\\s\\S]*?(\\n/\\* END '+esc(navCss)+' \\*/)','g');
  let cssOwners=0;
  for(const [name,body] of bytes){

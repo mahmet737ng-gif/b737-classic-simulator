@@ -248,14 +248,14 @@
 
 /* END pedestal-vhf-comm-test-v1.css */
 
-/* BEGIN pedestal-vhf-nav-controls-v1.css 3cbf18a5d78fa496d883f8f35bf41c0ef2fe8ad8 */
-/* PD-VHF-NAV-CONTROLS-0002 — photo-registered 1799x813 NAV panel controls. */
+/* BEGIN pedestal-vhf-nav-controls-v1.css 591916e851f81c90518507d1c767d6f525699a36 */
+/* PD-VHF-NAV-CONTROLS-0004 — photo-registered 1799x813 NAV panel controls. */
 #unified-pedestal-faceplates .pd-freq-mechanical[data-kind="NAV"] .pd-freq-index{display:none}
-/* The user-requested inactive-side bar is 14% tall, with COMM's orange finish.
-   Note: unlike this shared visual cue, the FCOM only calls for MANUAL bar in AUTO. */
+/* Keep orange on the inactive NAV window. Use the bottom edge so the
+   retained mechanical digits remain readable in both modes. */
 #unified-pedestal-faceplates .unified-pedestal-faceplate[data-nav-mode="auto"] .pd-freq-mechanical[data-mechanical-frequency$="-manual"] .pd-freq-index,
 #unified-pedestal-faceplates .unified-pedestal-faceplate[data-nav-mode="manual"] .pd-freq-mechanical[data-mechanical-frequency$="-auto"] .pd-freq-index{
- display:block;left:5%;right:5%;top:40%;bottom:auto;width:auto;height:14%;
+ display:block;left:5%;right:5%;top:auto;bottom:2%;width:auto;height:12%;
  clip-path:none;border-radius:2px;
  background:linear-gradient(180deg,#ffd0a0 0%,#ff9656 18%,#fc884d 56%,#f67d38 85%,#d65c26 100%);
  box-shadow:0 1px 2px #000b,0 -1px 1px #ffcf924d;
