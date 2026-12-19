@@ -112,7 +112,7 @@
   state.at.origin=ORIGIN.MCP;
   state.pitch.active=sourceMode(output.capture?.pitch,
    {ALT_ACQ:'ALT ACQ',ALT_HOLD:'ALT HOLD','G/S':'G/S',FLARE:'FLARE'})||
-   (m.vertical==='VNAV'&&output.fmcGuidance?.vertical===true?output.fmcGuidance.mode||'':sourceMode(m.vertical,{LVL_CHG:'MCP SPD',ALT_HLD:'ALT HOLD',VS:'V/S'}));
+   (m.vertical==='VNAV'&&(output.fmcGuidance?.vertical===true||output.fmcGuidance?.pendingVertical===true)?output.fmcGuidance.mode||'':sourceMode(m.vertical,{LVL_CHG:'MCP SPD',ALT_HLD:'ALT HOLD',VS:'V/S'}));
   state.roll.active=sourceMode(output.capture?.roll,{VOR_LOC:'VOR/LOC'})||
    sourceMode(m.lateral,{HDG_SEL:'HDG SEL',LNAV:output.fmcGuidance?.lateral===false?'':'LNAV'});
   if(output.togaActive===true){

@@ -51,7 +51,7 @@ function initialState(){return {
  capture:{pitch:null,roll:null},altAcquireReferenceFt:null,altHoldReferenceFt:null,override:{pitch:false,roll:false,altHold:false},
  nav:{loc:false,gs:false},togaActive:false,togaPhase:null,togaSingleEngine:false,togaAtMode:null,togaTargetKt:null,togaDual:false,togaFdAutoPopUp:false,togaRollDefault:null,landing:{airborneSeen:false,touchdownSec:null,gaArmed:false},dualApproach:{second:null,coupled:false,flareArmed:false,flareEngaged:false,retard:false,touchdownStartSec:null},flight:null,targets:{pitch:null,roll:null},
  speedLimit:SpeedLimit?.initialState?.()??null,flightDirectorBarsRetracted:false,
- lastRejection:null,lastAutopilotDisengagement:null
+ lastRejection:null,lastAutopilotDisengagement:null,lastFmcModeDisengagement:null
 };}
 function globalPowerPossible(bus){
  if(!bus||typeof bus!=="object")return null;
@@ -383,6 +383,7 @@ function transition(state,action){
    s.modes.thrust='SPEED';s.autoThrustByPitch=false;
   }else if(result.reversion==='AP_DISENGAGE_FD_RETRACT'){
    // FD SELECT switches remain ON; command bars retract independently.
+   if(s.modes.autopilot)s.lastAutopilotDisengagement={reason:'MINIMUM_SPEED_CLIMB_UNMAINTAINABLE',source:'SIMULATED_FCC'};
    s.modes.autopilot=null;s.flightDirectorBarsRetracted=true;
   }
   // AFDS_VMO_SPEED_CONTROL is an evidence-gated demand, not a named
@@ -405,9 +406,26 @@ function transition(state,action){
   const g=action.sample;
   if(g?.confirmed!==true||g.source!=='SIMULATED_FCC'||typeof g.lateral!=='boolean'||typeof g.vertical!=='boolean')return rejected(s,'INVALID_FMC_GUIDANCE');
   const vertical=g.vertical&&['VNAV SPD','VNAV PTH'].includes(g.mode);
-  s.fmcGuidance={lateral:g.lateral,vertical,lnavEngage:g.lnavEngage===true,vnavEngage:g.vnavEngage===true,mode:['VNAV SPD','VNAV PTH'].includes(g.mode)?g.mode:null,targetKt:Number.isFinite(g.targetKt)?g.targetKt:null,reason:typeof g.reason==='string'?g.reason:null,thrust:['FMC SPD','N1','RETARD','ARM'].includes(g.thrust)?g.thrust:null};
-  if(!g.lateral&&s.modes.lateral==='LNAV'){s.modes.lateral=null;s.capture.roll=null;}
-  if(!vertical&&s.modes.vertical==='VNAV'){s.modes.vertical=null;s.capture.pitch=null;s.modes.thrust=null;}
+  // A bounded publication gap suspends guidance; it is not evidence that
+  // a selected mode dropped. It cannot grant an initial selector capture.
+  const pendingLateral=!g.lateral&&g.pendingLateral==='TRANSPORT_STALE'&&s.modes.lateral==='LNAV';
+  const pendingVertical=!vertical&&g.pendingVertical==='TRANSPORT_STALE'&&s.modes.vertical==='VNAV';
+  const reason=typeof g.reason==='string'?g.reason:null;
+  const lateralReason=typeof g.lateralReason==='string'?g.lateralReason:reason;
+  const verticalReason=typeof g.verticalReason==='string'?g.verticalReason:reason;
+  const previous=s.fmcGuidance;
+  s.fmcGuidance={lateral:g.lateral,vertical,lnavEngage:g.lateral&&g.lnavEngage===true,vnavEngage:vertical&&g.vnavEngage===true,
+   mode:pendingVertical?previous?.mode??null:['VNAV SPD','VNAV PTH'].includes(g.mode)?g.mode:null,
+   targetKt:vertical&&Number.isFinite(g.targetKt)?g.targetKt:null,reason,lateralReason,verticalReason,pendingLateral,pendingVertical,
+   thrust:vertical&&['FMC SPD','N1','RETARD','ARM'].includes(g.thrust)?g.thrust:null};
+  const lost={};
+  if(!g.lateral&&!pendingLateral&&s.modes.lateral==='LNAV'){
+   s.modes.lateral=null;s.capture.roll=null;lost.lateral={mode:'LNAV',reason:lateralReason??'FMC_LATERAL_GUIDANCE_UNAVAILABLE'};
+  }
+  if(!vertical&&!pendingVertical&&s.modes.vertical==='VNAV'){
+   s.modes.vertical=null;s.capture.pitch=null;s.modes.thrust=null;lost.vertical={mode:'VNAV',reason:verticalReason??'FMC_VERTICAL_GUIDANCE_UNAVAILABLE'};
+  }
+  if(lost.lateral||lost.vertical)s.lastFmcModeDisengagement={...lost,source:g.source,revision:s.revision+1};
   if(s.modes.vertical==='VNAV'&&s.autoThrottleArm)s.modes.thrust=s.fmcGuidance.thrust==='FMC SPD'?'FMC_SPD':s.fmcGuidance.thrust;
   return done();
  }
@@ -914,6 +932,7 @@ function output(s){
   speedLimit:SpeedLimit?.view(s.speedLimit)??null,
   flightDirectorBarsRetracted:s.flightDirectorBarsRetracted,
   lastAutopilotDisengagement:s.lastAutopilotDisengagement?{...s.lastAutopilotDisengagement}:null,
+  lastFmcModeDisengagement:s.lastFmcModeDisengagement?clone(s.lastFmcModeDisengagement):null,
   modes:{...s.modes},fmcGuidance:s.fmcGuidance?{...s.fmcGuidance}:null,togaActive:s.togaActive===true,togaPhase:s.togaPhase,togaAtMode:s.togaAtMode,togaTargetKt:s.togaTargetKt,togaSingleEngine:s.togaSingleEngine===true,togaDual:s.togaDual,togaFdAutoPopUp:s.togaFdAutoPopUp,togaRollDefault:s.togaRollDefault,landing:{...s.landing},earlyTakeoffThrustInhibit:s.earlyTakeoffThrustInhibit,dualApproach:{...s.dualApproach},lvlChgPhase:s.lvlChgPhase,axisControl:axisControl(s,powered),
   armed:{...s.armed},capture:{...s.capture},altAcquireReferenceFt:s.altAcquireReferenceFt,altHoldReferenceFt:s.altHoldReferenceFt,nav:{...s.nav},
   flight:s.flight?{...s.flight}:null,
