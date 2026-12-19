@@ -3,9 +3,9 @@
 // The Android client checks this manifest only after an explicit user action.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const OUT='android-update-v1.json';
-const EXT=/\.(?:html?|js|mjs|css|json|webmanifest|wasm|svg|png|jpe?g|webp|gif|ico|avif|bmp|mp3|ogg|wav|m4a|mp4|webm|ttf|otf|woff2?|txt|csv|pdf)$/i;
+const EXT=/\.(?:html?|js|mjs|css|json(?:\.gz)?|b64|webmanifest|wasm|svg|png|jpe?g|webp|gif|ico|avif|bmp|mp3|ogg|wav|m4a|mp4|webm|ttf|otf|woff2?|txt|csv|pdf)$/i;
 const EXCLUDED=/^(?:android-app|desktop|unity|gateway|sync-server|docs|tools|tests)\//i;
-const REQUIRED=['panel-mosaic-lab/cockpit/index.html','panel-mosaic-lab/cockpit/assembly.json','engine/fmc/navrte-2611-v1.json'];
+const REQUIRED=['panel-mosaic-lab/cockpit/index.html','panel-mosaic-lab/cockpit/assembly.json','engine/fmc/navrte-2611-v1.json','panel-mosaic-lab/calculator/performance.json.gz','panel-mosaic-lab/calculator/lookup-anchors.json.gz','panel-mosaic-lab/cockpit/assets/mcp-switches/owner13-photo-part0.b64'];
 function eligible(p){
  return p!==OUT&&EXT.test(p)&&!EXCLUDED.test(p)&&!p.split('/').some(s=>!s||s.startsWith('.'))&&
   !/(?:^|\/)(?:__tests__|node_modules)\/|\.(?:test|spec)\.(?:js|mjs)$/i.test(p)&&!/['\x00-\x1f\x7f\\?#]/.test(p);
