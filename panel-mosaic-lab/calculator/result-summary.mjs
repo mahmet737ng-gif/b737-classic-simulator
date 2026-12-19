@@ -2,7 +2,7 @@
 // intermediate happened to appear first in a result.
 const formatters=new Map([
  ['distance_ft',['Landing distance','ft']],['distance_m',['Landing distance','m']],
- ['ground_min',['Ground cooling time','min']],['inflight_gear_down_min',['Cooling time in flight · gear down','min']],
+ ['ground_min',['Ground Cooling Time','min']],['inflight_gear_down_min',['Flight Cooling Time (gear down)','min']],
  ['time_min',['Time','min']],['fuel_kg',['Fuel','kg']],['reference_fuel_kg',['Reference fuel only','kg']],
  ['air_nm',['Air distance','NM']],['kias',['Indicated airspeed','kt']],['speed_kt',['Speed','kt']],
  ['alt_ft',['Altitude','ft']],['capability_ft',['Altitude capability','ft']],
@@ -17,16 +17,17 @@ const formatters=new Map([
  ['delta_n1_pct',['N1 correction','percentage points']],['mach',['Mach','']],
  ['total_million_ft_lb',['Total brake energy per brake','M ft·lb']]
 ]);
+const coolingTimes=['ground_min','inflight_gear_down_min'];
 const byMode={
- landing:['distance_ft','distance_m'],brake:['ground_min'],
- coolBti:['ground_min','inflight_gear_down_min'],taxi:['total_million_ft_lb'],
+ landing:['distance_ft','distance_m'],brake:coolingTimes,
+ coolBti:coolingTimes,taxi:['total_million_ft_lb'],
  drift:['kias','speed_kt','level_ft','altitude_ft','alt_ft'],driftTime:['time_min'],
  driftRange:['time_min','fuel_kg','air_nm'],route:['time_min','fuel_kg','air_nm'],
  oeiCapability:['capability_ft','alt_ft'],oeiFuel:['cruise_fuel_flow_kg_h'],
  gear:['capability_ft','alt_ft'],maneuver:['kias'],n1:['n1_pct'],
  pmcObstacle:['delta_kg'],pmcWeight:['delta_kg'],pmcSpeed:['delta_kt']
 };
-const absent=new Set(['NO_SPECIAL_PROCEDURE_TABLE','NO_PRINTED_VALUE','NO_EXACT_PRINTED_COOLING_CELL','COOLING_SOURCE_NOT_AVAILABLE',
+const absent=new Set(['CAUTION','FUSE_PLUG_MELT_ZONE','NO_SPECIAL_PROCEDURE_TABLE','NO_PRINTED_VALUE','NO_EXACT_PRINTED_COOLING_CELL','COOLING_SOURCE_NOT_AVAILABLE',
  'AMBIGUOUS_PRINTED_BTI_BOUNDARY','NO_VERIFIED_REFERENCE_ENERGY','NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT','OUTSIDE_PUBLISHED_QRH_RANGE']);
 export function resultMetrics(operation,data){
  if(data.zone_actions||absent.has(data.status))return [];

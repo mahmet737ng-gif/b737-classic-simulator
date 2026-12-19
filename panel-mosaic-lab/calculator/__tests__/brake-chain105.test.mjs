@@ -8,6 +8,7 @@ import {createYellowAudit} from '../pi_yellow_audit.mjs';
 import {createPerformance} from '../performance.mjs';
 import {chartSpecs,selectPlate} from '../chart-map.mjs';
 import {sourceGap20} from '../source-gaps105.mjs';
+import {resultMetrics} from '../result-summary.mjs';
 const read=n=>JSON.parse(gunzipSync(readFileSync(new URL('../'+n+'.json.gz',import.meta.url))));
 const base=read('performance'), audit=createYellowAudit(base);
 const {tables,zones}=extendCooling(read('batch10'),sourceHash);
@@ -123,4 +124,23 @@ test('the reported PDF 398 case yields one interpolated ground result from colum
  assert.ok(Math.abs(r.ground_min-55.086)<1e-10);
  assert.deepEqual([r.cooling_trace.node.lower.values[0],r.cooling_trace.node.upper.values[0]],[53,61]);
  assert.equal(readCooling(core,zones,variant,'A',18,'training').ground_min,61);
+});
+test('all seven source charts yield both timed Result cards and the same original folios for both modes',()=>{
+ for(const id of Object.keys(zones)){
+  const [variant,category]=id.split('/');
+  const cols=[['brake',readCooling(core,zones,variant,category,12,'training')],
+   ['coolBti',readCoolingBTI(tables,zones,variant,3.2)]];
+  for(const [operation,data] of cols){
+   assert.equal(data.status,'PRINTED_CELL');
+   assert.deepEqual(resultMetrics(operation,data).map(x=>[x.key,x.value]),[['ground_min',32],['inflight_gear_down_min',3]]);
+   assert.equal(data.cooling_source.pdf_page,zones[id].pdf_page);
+   assert.equal(data.cooling_source.printed_folio,zones[id].printed_folio);
+   assert.equal(chartSpecs(data).find(s=>s.name.startsWith('brake_cooling')).page,zones[id].pdf_page);
+  }
+  const estimate=readCooling(core,zones,variant,category,13,'training');
+  assert.deepEqual(resultMetrics('brake',estimate).map(x=>x.value),[37.5,3.5]);
+  for(const energy of [8,9,18.3,18.5,23.75,23.8]){
+   assert.deepEqual(resultMetrics('brake',readCooling(core,zones,variant,category,energy,'training')),[]);
+  }
+ }
 });

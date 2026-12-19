@@ -60,6 +60,7 @@ function goodGeom(raw){if(!raw||typeof raw!=="object")return false;return Object
 function useGeometry(raw){if(!goodGeom(raw))return false;Object.keys(initial).forEach(function(k){var p=raw[k];state.geometry[k]={x:+p.x,y:+p.y,r:+p.r,rY:initial[k].type==="meter"?(Number.isFinite(+p.rY)?+p.rY:+p.r*(.902/.930)):undefined,type:initial[k].type};});return true;}
 function geoExport(){return JSON.stringify({schema:"b737.p5-13.photo-stage.geometry.v1",source:{path:"../panel-mosaic-lab/assets/locked/2026-10-23/OH10-ELEC-LOSSLESS-9a1ca4d6cfb2.png",width:W,height:H,sha256:"9a1ca4d6cfb277ec1404f3a464e957d81be9d9689a0810883364342d57b0f1ea"},markers:state.geometry,status:"PROVISIONAL_NOT_APPROVED",unifiedMountAllowed:false},null,2);}
 function setupElectrical(mode){
+ if(!E||!window.B737AcDcMeteringModel)return;
  sim.mode=mode;sim.model=E.initialState();sim.dc="BAT";sim.ac="GEN1";sim.resid=false;sim.galley=true;
  function set(k,v){sim.model=E.apply(sim.model,{type:"CONTROL",key:k,value:v});}
  set("engine1Running",false);set("engine2Running",false);
@@ -247,8 +248,8 @@ $("zoomin").onclick=function(){zoomSet(state.scale+.1);};
 $("zoomout").onclick=function(){zoomSet(state.scale-.1);};
 $("fit").onclick=function(){var width=$("viewport").clientWidth-50;zoomSet(width/W);};
 document.querySelectorAll("[data-mode]").forEach(function(b){b.onclick=function(){setupElectrical(b.dataset.mode);};});
-$("genfail").onclick=function(){sim.model=E.apply(sim.model,{type:"FAULT",id:"GEN1_FAILED",active:!sim.model.faults.GEN1_FAILED,instructor:true});render();};
-$("trfail").onclick=function(){sim.model=E.apply(sim.model,{type:"FAULT",id:"TR1_FAILED",active:!sim.model.faults.TR1_FAILED,instructor:true});render();};
+$("genfail").onclick=function(){if(!sim.model)return;sim.model=E.apply(sim.model,{type:"FAULT",id:"GEN1_FAILED",active:!sim.model.faults.GEN1_FAILED,instructor:true});render();};
+$("trfail").onclick=function(){if(!sim.model)return;sim.model=E.apply(sim.model,{type:"FAULT",id:"TR1_FAILED",active:!sim.model.faults.TR1_FAILED,instructor:true});render();};
 $("restart").onclick=function(){setupElectrical("engines");};
 function adjust(dx,dy,dr){
  if(!state.calibration){log("Activate native pixel calibration first.");return;}
@@ -311,6 +312,8 @@ ref.addEventListener("error",function(){
  log("ERROR: source image unavailable.");
 });
 async function init(){
+ // A delayed optional photo geometry request must not block powered controls.
+ setupElectrical("engines");zoomSet(.70);
  try{
   var req=await fetch("./photo-geometry.v1.json",{cache:"no-store"});
   if(req.ok){var manifest=await req.json();
@@ -320,7 +323,7 @@ async function init(){
  }catch(err){log("Geometry manifest unavailable: "+err.message);}
  try{var saved=JSON.parse(localStorage.getItem(STORAGE));if(saved&&useGeometry(saved))log("Restored local calibration.");}
  catch(err){log("Local geometry unavailable.");}
- setupElectrical("engines");zoomSet(.70);
+ render();
 }
 if(!E||!window.B737AcDcMeteringModel){status("Required electrical model or Unified photographic meter model is missing; no readings can be produced.",false);log("ERROR: electrical or calibrated meter source not loaded.");}
 else init();

@@ -1,8 +1,15 @@
 'use strict';
 const assert=require('node:assert/strict');
 async function verifyWelcomeTestCenter(page){
+ const transition=await page.evaluate(()=>{
+  const welcome=document.querySelector('#unifiedWelcome'),link=document.querySelector('#unifiedWelcomeTestCenter');
+  return {stage:welcome?.dataset.stage,shown:!!link&&link.getClientRects().length>0};
+ });
+ if(transition.stage==='welcome')assert.equal(transition.shown,false,'Test Center link must not appear on the loading splash');
+ await page.waitForFunction(()=>document.querySelector('#unifiedWelcome')?.dataset.stage==='setup',null,{timeout:60000});
  const launcher=page.getByRole('link',{name:'Open Test Lab Center',exact:true});
  await launcher.waitFor({state:'visible',timeout:15000});
+ assert.ok(await launcher.evaluate(a=>a.previousElementSibling?.id==='unifiedWelcomeQrhTrainer'&&!!a.closest('#unifiedWelcomeSetup')&&!a.closest('.welcome-footer')));
  const state=()=>page.evaluate(()=>document.documentElement.dataset.unifiedWelcome);
  assert.notEqual(await state(),'entered');
  const [center]=await Promise.all([page.waitForEvent('popup'),launcher.click()]);
@@ -27,6 +34,7 @@ async function verifyWelcomeTestCenter(page){
   await center.locator('#efis-control-panel [data-knob="range"]').waitFor({state:'visible'});
   await center.locator('#clickmap').getByRole('button',{name:'RTE',exact:true}).click();
   assert.match(await center.locator('#fmc-lines').textContent(),/RTE/);
+  if(page.viewportSize()?.width>=800)await require('./standalone-replay-browser-qa.cjs').verifyStandaloneReplay(center);
  }finally{await center.close();}
  assert.notEqual(await state(),'entered');
  console.log('LIVE_TEST_CENTER_WITHOUT_START '+JSON.stringify({width:page.viewportSize()?.width}));

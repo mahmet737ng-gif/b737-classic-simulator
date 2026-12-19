@@ -19,7 +19,7 @@ const details=Object.freeze({
  '../../bus-consumer-test-lab/v3.html':row('power','Electrical Bus Consumers Lab','Explore how electrical buses feed their loads.','ata 24'),
  '../../electrical-lab/':row('power','Electrical Supply Lab','Operate electrical sources and observe bus switching.'),
  '../../electrical-load-lab/':row('power','Electrical Load Lab','Explore electrical consumption and load behavior.'),
- '../../acdc-metering-lab/':{...row('power','AC/DC Metering Lab','Use the source selectors and electrical meters.'),destination:'../../acdc-metering-lab/photo-stage.html?v=OH10-PHOTO-STAGE-CLEAN-0009'},
+ '../../acdc-metering-lab/':{...row('benches','AC/DC Metering Bench','Use the source selectors and electrical meters; photo geometry is provisional.'),destination:'../../acdc-metering-lab/photo-stage.html?v=OH10-PHOTO-STAGE-CLEAN-0009'},
  '../../cb-panel-lab/':row('power','Circuit Breaker Lab','Operate the circuit breaker panel.','cb'),
  '../../isn-electrical-pack-lab/':row('power','Electrical System Integration Lab','Exercise generation, distribution and related indication.','isn pack'),
  '../apu-test-lab/':row('engines','APU Operation Lab','Practice APU controls and monitor its indications.'),

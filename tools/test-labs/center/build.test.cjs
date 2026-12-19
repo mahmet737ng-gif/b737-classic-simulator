@@ -18,12 +18,27 @@ test('curated standalone center covers the existing inventory without developer 
  assert.match(c.center(rows),/<a class="lab" href="\.\.\/cdu-standalone-v6\/">/);
  assert.doesNotMatch(c.center(rows),/unifiedWelcome(Start|Gate)|iframe/);
 });
-test('Welcome anchor is available outside setup before Start without boot code or handlers',()=>{
+test('Welcome link mounts immediately below the existing QRH Trainer in Scenarios',()=>{
  const html=fs.readFileSync(path.join(root,'panel-mosaic-lab/cockpit/index.html'),'utf8');
  const modified=c.patchWelcome(html);
  assert.equal(c.patchWelcome(modified),modified);
- assert.match(modified,/<a id="unifiedWelcomeTestCenter" href="..\/..\/test-lab-center\/" target="_blank" rel="noopener">Open Test Lab Center<\/a>/);
- assert.ok(modified.indexOf('id="unifiedWelcomeTestCenter"')<modified.indexOf('id="unifiedWelcomeSetup"'));
- // Reversing the two exact changes preserves every previously approved mount.
- assert.equal(modified.replace(c.markup+'\n','').replace(c.stylesheet+'\n',''),html);
+ assert.equal(modified.replace(c.stylesheet+'\n',''),html);
+ assert.doesNotMatch(modified,/id="unifiedWelcomeTestCenter"/);
+ const fixture="function mount(){const trainerButton=doc.createElement('button');trainerButton.id='unifiedWelcomeQrhTrainer';scenarios.append(trainerButton);}";
+ const changed=c.patchLauncher(fixture);
+ assert.equal(changed.replace(c.launch,''),fixture);
+ assert.match(changed,/scenarios\.append\(trainerButton\);[\s\S]*testCenterLink\.id='unifiedWelcomeTestCenter'[\s\S]*scenarios\.append\(testCenterLink\)/);
+ const css=fs.readFileSync(path.join(__dirname,'welcome-launch.css'),'utf8');
+ assert.match(css,/#unifiedWelcome #unifiedWelcomeTestCenter\{display:none\}/);
+ assert.match(css,/#unifiedWelcome\[data-stage="setup"\] #unifiedWelcomeTestCenter\{display:flex\}/);
+});
+test('directory presents each topic once and every system as an accessible disclosure',()=>{
+ const rows=c.targets(source),html=c.center(rows);
+ assert.equal((html.match(/<section class="topic"/g)||[]).length,3);
+ assert.equal((html.match(/<details class="group"[^>]+open>/g)||[]).length,3);
+ assert.equal((html.match(/<details class="group"/g)||[]).length,new Set(rows.map(r=>r.group)).size);
+ assert.equal((html.match(/<a class="lab"/g)||[]).length,rows.length);
+ assert.match(html,/<svg class="hero-art"[^>]+aria-hidden="true"/);
+ assert.match(html,/<label for="lab-search">Search labs/);
+ assert.match(html,/label for="lab-system">System/);
 });
