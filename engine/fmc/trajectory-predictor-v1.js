@@ -136,7 +136,7 @@
     fuelSources.add(f(external)&&external>0?"EXTERNAL_PERFORMANCE_PROVIDER":tableFlow?.source??"PHASE_FUEL_TRAINING_MODEL");
     if(influence>0)fuelSources.add("NEAR_TERM_MEASURED_FLOW_BLEND");
     burn+=flow*hours;seconds+=hours*3600;
-    samples.push({distanceNm:x2,altitudeFt:h2,phase,gradientFtNm:grad,casKt:Math.round(cas),mach,tasKt:tas,gsKt:gs,fuelKg:Math.max(0,fuelKg-burn),elapsedSec:seconds,legIndex:l.index??i-1});
+    samples.push({distanceNm:x2,altitudeFt:h2,phase,gradientFtNm:grad,casKt:Math.round(cas),mach,tasKt:tas,gsKt:gs,fuelKg:Math.max(0,fuelKg-burn),elapsedSec:seconds,legIndex:l.index??i-1,...(o.rtaActive?{rta:{nm:dx,ft:mid,headKt:head,crossKt:crosswind,isa:phase==="DESCENT"?descentIsa:isa,casLimit:maxCas,machLimit:left<2?restriction.mach:null}}:{})});
    }
    const ft=hi[i],selected=schedule(phase,ft,l.courseTrueDeg,Math.max(gw-fuelKg,gw-burn),cs[i],true),cas=selected.cas,spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa),etaMs=f(nowMs)?nowMs+seconds*1000:null;
    const atWind=phase==='DESCENT'?descentWind(o.descentWinds,ft,fallbackWind):phase==='CRUISE'?cruiseWind(l):fallbackWind;

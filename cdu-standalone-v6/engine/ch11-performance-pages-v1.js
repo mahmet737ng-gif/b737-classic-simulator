@@ -75,6 +75,9 @@
  function targetDisplay(s,p,phase,manual){
   const f=s.fmcPageInputs??{},g=f.guidance;
   const matches=g?.effectiveSpeedPhase===phase||(phase==='CRUISE'&&g?.effectiveSpeedPhase==='LEVEL'&&f.flightPhase?.phase==='CRUISE');
+  const r=f.rta, rtaSpeed=matches&&f.routeMatches===true&&f.flightPhase?.onGround===false&&s.active?.RTA_WPT&&
+   r?.wpt===s.active.RTA_WPT&&r?.time===s.active.RTA_TIME&&!Object.keys(s.pending||{}).length?root?.CDU_CH11_PROGRESS_V2?.rtaSpeed(r):'';
+  if(rtaSpeed)return rtaSpeed;
   if(!Object.keys(s.pending||{}).length&&f.routeMatches===true&&matches&&finite(g?.effectiveTargetKt)&&g.effectiveTargetKt>=100&&g.effectiveTargetKt<=340)
    return finite(g.effectiveTargetMach)&&g.effectiveTargetMach>=.2&&g.effectiveTargetMach<=.82?
     g.effectiveTargetMach.toFixed(3).replace(/^0/,''):whole(g.effectiveTargetKt);
@@ -365,7 +368,7 @@
    if(has(s.pending,'DES_NOW')&&(!canDesNow(s)||s.pending.DES_NOW!==desToken(s))){core.addMessage(s,'DES NOW UNAVAILABLE');return true;}
    if(has(s.pending,'RTA_WPT')||has(s.pending,'RTA_TIME')){
     const w=entered(s,'RTA_WPT'),t=entered(s,'RTA_TIME');
-    if(w&&!t||!w&&t){core.addMessage(s,'ENTER RTA WPT/TIME');return true;}
+    if(w&&!t||!w&&t){core.addMessage(s,'INVALID ENTRY');return true;}
    }
    if(keys.some(k=>has(s.pending,k)))return !normalize(s,core);
   }
@@ -394,7 +397,7 @@
    }
    if(key==='LSK_L5'){const econ=!entered(s,'CRZ_SPEED')&&entered(s,'CRZ_MODE')!=='LRC';put(s,'CRZ_SPEED','');put(s,'CRZ_MODE',econ?'LRC':'');return clear();}
    if(key==='LSK_R5'){delete s.engineOutSide;delete s.engineOutSchedule;s.engineOutReturn='CRZ';core.choose(s,pages,'ENG_OUT');return true;}
-   if(key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=3;return true;}
+   if(key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
    if(key==='LSK_L6'){for(const k of cruiseKeys)delete s.pending[k];return clear();}
    core.addMessage(s,'KEY INACTIVE');return true;
   }
@@ -415,7 +418,7 @@
    if(key==='LSK_R6'){
     const fields=desFields;if(fields.some(k=>has(s.pending,k))){for(const k of fields)delete s.pending[k];s.scratch='';s.message='';return true;}
     if(canDesNow(s)){put(s,'DES_NOW',desToken(s));s.scratch='';s.message='';return true;}
-    if(s.routeActivated===true){core.choose(s,pages,'PROG2');s.subpage=3;return true;}
+    if(s.routeActivated===true){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
    }
    core.addMessage(s,'KEY INACTIVE');return true;
   }

@@ -97,3 +97,39 @@ test('sequenced RTA clears both seats, never removes route or consumes a stale e
  assert.equal(m.completeRta(event),true);assert.equal(m.completeRta(event),false);
  for(const st of Object.values(states)){assert.equal(st.active.RTA_WPT,undefined);assert.equal(st.active.RTA_PRIOR_WPT,'AA');assert.equal(st.active.TO1,'AA');assert.equal(st.routeRevision,3);}
 });
+test('SHI RTA ground/air rows, live UTC, stale ACT exclusion and full width labels',()=>{
+ const s=fixture(),f=s.fmcPageInputs;
+ s.page='PROG2';s.subpage=2;s.active.RTA_WPT='AA';s.active.RTA_TIME='235130';
+ const t=(n)=>time+n*1000;
+ f.rta={wpt:'AA',time:'235130',recommendedTakeoffMs:t(20),etaMs:t(200),windowFirstMs:t(-15),windowLastMs:t(60),distanceNm:65,status:'ON TIME',errorSec:0};
+ f.flightPhase.onGround=true;
+ let v=pages.view(s,h);
+ assert.equal(v.rows[1].labelL,'');assert.equal(v.rows[1].valueR,'ON TIME');
+ assert.equal(v.rows[2].labelL,'RECMD T/O');assert.equal(v.rows[2].valueL,'2348:50Z');assert.equal(v.rows[2].valueR,'2348:30Z');
+ assert.match(v.rows[3].progressColumns.labels[0].text,/^DIST----TO AA +----ETA$/);
+ assert.equal(v.rows[4].progressColumns.labels[0].text,'FIRST--T/O WINDOW---LAST');
+ assert.equal(v.rows[5].progressColumns.labels[0].text,'------------------------');
+ f.flightPhase.onGround=false;Object.assign(f.rta,{status:'EARLY',errorSec:-90,targetKt:250,targetMach:.633,speedRestriction:'250/10000',distanceNm:25});
+ v=pages.view(s,h);
+ assert.equal(v.rows[1].valueL,'250/.633');assert.equal(v.rows[1].valueR,'EARLY 01:30');
+ assert.equal(v.rows[2].valueL,'250/10000');assert.equal(v.rows[4].progressColumns.labels[0].text,'FIRST--RTA WINDOW---LAST');
+ f.rta.holdKt=210;f.rta.speedRestriction='210/HOLD';
+ v=pages.view(s,h);assert.equal(v.rows[1].valueL,'210/HOLD');assert.equal(v.rows[2].valueL,'210/HOLD');
+ f.rta.errorSec=7200;f.rta.status='LATE';assert.equal(pages.view(s,h).rows[1].valueR,'LATE 59:59');
+ f.rta.time='235131';assert.equal(pages.view(s,h).rows[1].valueL,'');
+ f.routeMatches=false;assert.equal(pages.view(s,h).rows[3].valueR,'');
+});
+test('sampled RTA command respects active limits and works in each modeled phase',()=>{
+ const now=Date.UTC(2026,11,19,10,0,0), frame={airborne:true,altitudeFt:9000};
+ const plan={performance:{RTA_WPT:'EPH',RTA_TIME:'101425',RTA_TOL:'15',CLB_MAX:'260/.700',CRZ_MAX:'260/.700',DES_MAX:'260/.700'}};
+ const conditions={utcMs:now,engines:2},sel={targetKt:220,targetMach:.633,bounds:{min:210,max:260},source:'ECON'};
+ for(const phase of ['CLIMB','CRUISE','DESCENT']){
+  const forecast={quality:'TRAINING_ESTIMATE',ready:true,waypoints:[{ident:'EPH',index:0,distanceNm:65,etaMs:now+17*60000}],
+   profile:[{phase,casKt:220,mach:.56,legIndex:0,rta:{nm:65,ft:9000,headKt:5,crossKt:15,isa:0,casLimit:245}}]};
+  const r=trainer.rtaCommand(plan,0,frame,conditions,forecast,sel,{speed:245},phase);
+  assert.ok(r.targetKt>220&&r.targetKt<=245);assert.ok(r.etaMs<forecast.waypoints[0].etaMs);
+  assert.equal(r.time,'101425');assert.equal(r.toleranceSec,15);
+  assert.equal(trainer.rtaCommand(plan,0,frame,{...conditions,engines:1},forecast,sel,{speed:245},phase),null);
+  assert.equal(trainer.rtaCommand(plan,0,frame,conditions,{...forecast,profile:[]},sel,{speed:245},phase),null);
+ }
+});

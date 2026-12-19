@@ -96,20 +96,31 @@
  }
  function candidates(s,helpers){const q=helpers.sequence(s);return (q?.remainingLegs??helpers.visibleLegs({...s,pending:{},stagedRoute:{}})).filter(l=>!l.gap&&!l.conditional&&(!l.type||l.type==='FIX'));}
  function eligible(s,h,id){return s.routeActivated===true&&!!id&&(candidates(s,h).filter(l=>l.ident===id).length===1||s.active?.DEST===id&&!candidates(s,h).some(l=>l.ident===id));}
- function record(f,id){const p=normal(f);if(!p||p.modelQuality==='QRH_OEI_ADVISORY')return null;const xs=(p.waypoints??[]).filter(l=>l.ident===id);return xs.length===1?xs[0]:xs.length===0&&p.destination?.ident===id?p.destination:null;}
+ function record(f,s,id){
+  const p=normal(f);
+  if(!p||f.routeMatches===false||(own(p,'origin')&&p.origin!==(s.active?.ORIGIN??''))||
+   (own(p,'dest')&&p.dest!==s.active?.DEST)||(own(p,'routeRevision')&&p.routeRevision!==(s.routeRevision??0)))return null;
+  const xs=(p.waypoints??[]).filter(l=>l.ident===id);
+  return xs.length===1?xs[0]:xs.length===0&&p.destination?.ident===id?p.destination:null;
+ }
+ const wholeLabel=(row,label)=>({...row,progressColumns:{labels:[cell(label,0,24)],values:[
+  cell(row.valueL,0,12),cell(row.valueR,12,24,'right')]}});
+ const rtaSpeed=r=>finite(r?.holdKt)?rnd(r.holdKt)+'/HOLD':finite(r?.targetKt)?rnd(r.targetKt)+(finite(r.targetMach)?'/'+r.targetMach.toFixed(3).replace(/^0/,''):''):'';
  function rta(s,h,rows){
-  const f=arrival(s),draft=draftRta(s),chosen=read(s,'RTA_WPT'),w=eligible(s,h,chosen)?chosen:'',t=w?read(s,'RTA_TIME'):'',prior=s.active?.RTA_PRIOR_WPT,showPrior=!w&&!draft&&eligible(s,h,prior)&&!!digits(s.active?.RTA_PRIOR_TIME);
-  const rec=w?record(f,w):null,r=!draft&&f.rta?.wpt===w?f.rta:null,ground=f.flightPhase?.onGround===true;
+  const f=arrival(s),draft=draftRta(s),chosen=read(s,'RTA_WPT'),w=eligible(s,h,chosen)?chosen:'',t=w?read(s,'RTA_TIME'):'';
+  const prior=s.active?.RTA_PRIOR_WPT,showPrior=!w&&!draft&&eligible(s,h,prior)&&!!digits(s.active?.RTA_PRIOR_TIME);
+  const rec=w?record(f,s,w):null,r=!draft&&f.routeMatches!==false&&f.rta?.wpt===w&&digits(f.rta?.time)===digits(t)?f.rta:null;
+  const ground=f.flightPhase?.onGround;
   rows[0]=pair('RTA WPT',w||(!draft&&s.routeActivated?'------':''),w?'RTA':'',rtaTime(t));
-  rows[5]=pair('','<LIMITS','',showPrior?'PRIOR RTA>':'',{separator:true});
+  rows[5]=wholeLabel(pair('','<LIMITS','',showPrior?'PRIOR RTA>':''),'-'.repeat(24));
   if(w){
    const err=r?.errorSec,message=r?.status==='ON TIME'?'ON TIME':finite(err)?(err<0?'EARLY':'LATE')+' '+pad(Math.floor(Math.min(3599,Math.abs(Math.round(err)))/60))+':'+pad(Math.min(3599,Math.abs(Math.round(err)))%60):'';
-   const sp=finite(r?.targetKt)?rnd(r.targetKt)+(finite(r.targetMach)?'/'+r.targetMach.toFixed(3).replace(/^0/,''):''):'';
-   rows[1]=pair(ground?'':'RTA SPD',ground?'':sp,'TIME ERROR',message);
-   rows[2]=pair(ground?'RECMD T/O':'SPD REST',ground?utc(r?.recommendedTakeoffMs,true):text(r?.speedRestriction),'GMT',utc(f.clockUtcMs,true));
+   const sp=rtaSpeed(r);
+   rows[1]=pair(ground===false?'RTA SPD':'',ground===false?sp:'','TIME ERROR',message);
+   rows[2]=pair(ground===true?'RECMD T/O':ground===false?'SPD REST':'',ground===true?utc(r?.recommendedTakeoffMs,true):ground===false?text(r?.speedRestriction):'','GMT',utc(f.clockUtcMs,true));
    const dtg=r?.distanceNm??rec?.distanceNm;
-   rows[3]=pair('DIST',finite(dtg)?rnd(dtg)+'NM':'','ETA',utc(r?.etaMs??rec?.etaMs,true)||eta(rec),{fullLabel:'DIST----TO '+w+' ----ETA'});
-   rows[4]=pair('FIRST',utc(r?.windowFirstMs,true),'LAST',utc(r?.windowLastMs,true),{fullLabel:ground?'FIRST--T/O WINDOW---LAST':'FIRST--RTA WINDOW---LAST'});
+   rows[3]=wholeLabel(pair('DIST',finite(dtg)&&dtg>=0?rnd(dtg)+'NM':'','ETA',utc(r?.etaMs??rec?.etaMs,true)||eta(rec)),('DIST----TO '+w).padEnd(17,' ')+'----ETA');
+   if(typeof ground==='boolean')rows[4]=wholeLabel(pair('FIRST',utc(r?.windowFirstMs,true),'LAST',utc(r?.windowLastMs,true)),ground?'FIRST--T/O WINDOW---LAST':'FIRST--RTA WINDOW---LAST');
   }
   return (draft?'MOD ':w?'ACT ':'')+'RTA PROGRESS';
  }
@@ -121,7 +132,7 @@
  function invoke(s,pages,key,core,h){
   if(key==='EXEC'&&draftRta(s)){
    const w=read(s,'RTA_WPT'),t=read(s,'RTA_TIME');if(w&&!eligible(s,h,w)){core.addMessage(s,'NOT IN FLIGHT PLAN');return true;}
-   if(w&&!digits(t)||!w&&t){core.addMessage(s,'ENTER RTA WPT/TIME');return true;}return false;
+   if(w&&!digits(t)||!w&&t){core.addMessage(s,'INVALID ENTRY');return true;}return false;
   }
   if(s.page==='PERF_LIMITS'&&key==='LSK_R6'){core.choose(s,pages,'PROG2');s.subpage=2;return true;}
   if(s.page!=='PROG'&&s.page!=='PROG2'||!/^LSK_[LR][1-6]$/.test(key))return false;
@@ -139,13 +150,14 @@
     p.RTA_WPT='';p.RTA_TIME='';return clear();
    }
    if(!eligible(s,h,input)){core.addMessage(s,input==='DELETE'?'INVALID DELETE':'NOT IN FLIGHT PLAN');return true;}
-   const rec=record(arrival(s),input);p.RTA_WPT=input;p.RTA_TIME=finite(rec?.etaMs)?utc(rec.etaMs,true).replace(/[:Z]/g,''):digits(eta(rec).replace('Z',''))||'';return clear();
+   const rec=record(arrival(s),s,input);if(!p.RTA_WPT&&s.active.RTA_WPT&&digits(s.active.RTA_TIME)){p.RTA_PRIOR_WPT=s.active.RTA_WPT;p.RTA_PRIOR_TIME=s.active.RTA_TIME;}p.RTA_WPT=input;p.RTA_TIME=finite(rec?.etaMs)?utc(rec.etaMs,true).replace(/[:Z]/g,''):digits(eta(rec).replace('Z',''))||'';return clear();
   }
   if(key==='LSK_R1'&&w){
+   if(!eligible(s,h,w)){core.addMessage(s,'NOT IN FLIGHT PLAN');return true;}
    if(!input)return get(read(s,'RTA_TIME'));
    const t=digits(input);if(!t){core.addMessage(s,'INVALID ENTRY');return true;}p.RTA_TIME=t;return clear();
   }
   core.addMessage(s,'KEY INACTIVE');return true;
  }
- return Object.freeze({view,invoke,digits});
+ return Object.freeze({view,invoke,digits,rtaSpeed});
 });

@@ -651,8 +651,9 @@
    speedAt:(phase,ft,course,weight,restriction)=>{
     const choice=phaseSpeed(a,{...d,gw:weight},phase,ft,course,{speed:restriction?.speed,mach:restriction?.mach},economy);
     if(rtaBound&&choice?.bounds){
-     const bound=Math.min(choice.limitKt??Infinity,choice.bounds[rtaBound==='FAST'?'max':'min']);
-     if(finite(bound))return {...choice,source:'RTA_LIMIT_TRAINING',targetKt:bound,bounds:{...choice.bounds,min:bound,max:bound}};
+     const machLimit=finite(restriction?.mach)?casAtMach(restriction.mach,ft):Infinity;
+     const bound=Math.min(machLimit,choice.limitKt??Infinity,choice.bounds[rtaBound==='FAST'?'max':'min']);
+     if(finite(bound))return {...choice,source:'RTA_LIMIT_TRAINING',lockedSchedule:true,targetKt:bound,bounds:{...choice.bounds,min:bound,max:bound}};
     }
     // Keep the selected CLB reference and CRZ estimate independent in the
     // predictor. Preserve true RTA bounds in phaseSpeed and the RTA branch.
@@ -693,48 +694,82 @@
   if(p?.quality!=='TRAINING_ESTIMATE'||!p.complete||!p.destination)return null;
   return {key:modificationKey(session,source),origin:a.ORIGIN,dest:a.DEST,routeRevision:session.routeRevision??0,destination:p.destination};
  }
- function rtaCommand(plan,index,frame,conditions,forecast,selected){
-  const a=plan.performance,wpt=a.RTA_WPT;if(!wpt||!a.RTA_TIME||!finite(conditions.utcMs)||!selected||!forecast.ready)return null;
-  const matches=forecast.waypoints.filter(x=>x.ident===wpt);if(matches.length!==1||!forecast.complete)return null;
-  const x=matches[0],legs=forecast.waypoints.filter(y=>y.index<=x.index);
-  // Constant-altitude cruise RTA approximation only; no climb/descent/hold solve.
-  if(!frame.airborne||legs.some(y=>y.phase!=='CRUISE')||Math.abs(frame.altitudeFt-forecast.crz)>500)return null;
-  const match=/^(\d{2})(\d{2})(?:(\d{2}))?([AB])?$/.exec(a.RTA_TIME);if(!match)return null;
-  const day=new Date(conditions.utcMs);day.setUTCHours(+match[1],+match[2],+(match[3]||0),0);
-  let t=day.getTime();if(t<conditions.utcMs-12*3600000)t+=86400000;
-  const seconds=(t-conditions.utcMs)/1000,tol=num(a.RTA_TOL)??30,b=selected.bounds;
-  if(seconds<=0||!b)return {wpt,targetMs:t,errorSec:(x.etaMs-t)/1000,toleranceSec:tol,status:'UNABLE RTA',targetKt:selected.targetKt};
-  const travel=cas=>legs.reduce((sum,l)=>{
-   const restricted=finite(l.speedRestrictionKt)?Math.min(cas,l.speedRestrictionKt):cas;
-   const wind=(l.forecastWindKt??forecast.windKt)*Math.cos(delta(l.courseTrueDeg,l.forecastWindFromDeg??forecast.windFromDeg)*Math.PI/180);
-   const gs=tasAtCas(restricted,frame.altitudeFt,forecast.isa)-wind;
-   return gs>30?sum+l.segmentNm/gs*3600:Infinity;
-  },0);
-  const error=travel(selected.targetKt)-seconds;
-  const within=err=>Math.abs(err)<=tol||match[4]==='A'&&err>=-tol||match[4]==='B'&&err<=tol;
-  let lo=b.min,hi=b.max;
-  for(let i=0;i<22;i++){const mid=(lo+hi)/2;if(travel(mid)>seconds)lo=mid;else hi=mid;}
-  const target=within(error)?selected.targetKt:Math.round((lo+hi)/2);
-  const predicted=travel(target),after=predicted-seconds;
-  const unable=!within(travel(b.min)-seconds)&&!within(travel(b.max)-seconds)&&(seconds>travel(b.min)+tol||seconds<travel(b.max)-tol);
-  const status=within(after)?'ON TIME':unable?'UNABLE RTA':after>0?'LATE':'EARLY';
-  return {wpt,targetMs:t,errorSec:after,toleranceSec:tol,status,targetKt:target,distanceNm:x.distanceNm,etaMs:finite(predicted)?conditions.utcMs+predicted*1000:null,eta:finite(predicted)?new Date(conditions.utcMs+predicted*1000).toISOString().slice(11,16).replace(':','')+'Z':null,quality:'TRAINING_ESTIMATE'};
-
+ // RTA targets are UTC, anchored to the nearest day consistently in the page
+ // and in guidance. The performance predictor supplies the actual modeled path.
+ function rtaMoment(raw,now){
+  const m=/^(\d{2})(\d{2})(?:(\d{2}))?$/.exec(raw??'');
+  if(!m||+m[1]>23||+m[2]>59||+(m[3]??0)>59||!finite(now))return null;
+  const utc=new Date(now);const t=utc.setUTCHours(+m[1],+m[2],+(m[3]??0),0);
+  return t<now-43200000?t+86400000:t>now+43200000?t-86400000:t;
  }
-
+ const rtaRecord=(f,wpt)=>{
+  if(f?.quality!=='TRAINING_ESTIMATE')return null;
+  const xs=(f.waypoints??[]).filter(x=>x.ident===wpt);
+  return xs.length===1&&finite(xs[0].etaMs)?xs[0]:xs.length===0&&f.destination?.ident===wpt&&finite(f.destination.etaMs)?f.destination:null;
+ };
+ const rtaCommands=new WeakMap();
+ function rtaCommand(plan,index,frame,conditions,forecast,selected,leg=null,phase='CRUISE',limit=Infinity){
+  const a=plan.performance,wpt=a.RTA_WPT,now=conditions.utcMs,t=rtaMoment(a.RTA_TIME,now);
+  if(!wpt||!finite(t)||!selected?.bounds||forecast?.ready!==true||
+     frame.airborne!==true||conditions.engines!==undefined&&conditions.engines!==2||
+     !['CLIMB','CRUISE','DESCENT'].includes(phase)||selected.source==='MANUAL')return null;
+  const x=rtaRecord(forecast,wpt);
+  if(!x||!finite(x.index)||x.index<index)return null;
+  const key=[wpt,a.RTA_TIME,phase,Math.round(frame.altitudeFt/20),selected.targetKt,limit,leg?.speed,leg?.mach].join('/');
+  const cached=rtaCommands.get(forecast);if(cached?.key===key)return cached.value;
+  const sections=(forecast.profile??[]).filter(y=>y.legIndex<=x.index&&y.rta);
+  if(!sections.length||sections.length>3000||sections.at(-1).legIndex!==x.index)return null;
+  // A bounded adjustment of the predictor's own IAS/Mach schedule. It does
+  // not redesign the vertical path or infer an unknown holding delay.
+  const band=(phase,ft,cas,mach,extraCas,extraMach)=>{
+   phase=phase==='LEVEL'?'CRUISE':phase;
+   const b=speedBounds(a,phase,ft);if(!b)return null;
+   const top=Math.min(b.max,speedCap(a,phase,ft,null),finite(extraCas)?extraCas:Infinity,finite(extraMach)?casAtMach(extraMach,ft):Infinity);
+   if(!finite(top)||top<100||!finite(cas))return null;
+   const low=Math.min(b.min,top),mid=clamp(cas,low,top);
+   return {low,mid,top,mach:finite(mach)?mach:null,maxMach:b.maxMach};
+  };
+  const slices=[];
+  for(const z of sections){
+   const {nm,ft,headKt,crossKt,isa,casLimit,machLimit}=z.rta,bandAt=band(z.phase,ft,z.casKt,z.mach,casLimit,machLimit);
+   if(!bandAt||![nm,ft,headKt,crossKt,isa].every(finite))return null;
+   slices.push({...bandAt,ft,nm,headKt,crossKt,isa});
+  }
+  const cap=Math.min(speedCap(a,phase,frame.altitudeFt,leg),limit,selected.limitKt??Infinity);
+  const local=band(phase,frame.altitudeFt,selected.targetKt,selected.targetMach,cap,leg?.mach);
+  if(!local)return null;
+  const mix=(b,f)=>b.mid+f*(f>=0?b.top-b.mid:b.mid-b.low);
+  const travel=f=>slices.reduce((sum,z)=>{
+   const tas=tasAtCas(mix(z,f),z.ft,z.isa),gs=Math.sqrt(Math.max(0,tas*tas-z.crossKt*z.crossKt))-z.headKt;
+   return gs>30?sum+z.nm/gs*3600:Infinity;
+  },0);
+  // Align the zero-adjustment time to the same nominal ETA (which retains
+  // unrounded speeds); offsets use precisely the same winds and track.
+  const modeledBase=travel(0),required=(t-x.etaMs)/1000,tol=num(a.RTA_TOL)??30;
+  if(!finite(modeledBase))return null;
+  const difference=f=>travel(f)-modeledBase,fast=difference(1),slow=difference(-1);
+  let adjustment=0;
+  if(Math.abs(required)>tol){
+   if(required<=fast)adjustment=1;
+   else if(required>=slow)adjustment=-1;
+   else {let lo=-1,hi=1;for(let i=0;i<14;i++){const m=(lo+hi)/2;if(difference(m)>required)lo=m;else hi=m;}adjustment=(lo+hi)/2;}
+  }
+  const nominalMach=local.mach??(phase==='CLIMB'?selected.climbSchedule?.mach:phase==='DESCENT'?selected.descentSchedule?.mach:selected.economy?.mach);
+  const mach=finite(nominalMach)?Math.min(local.maxMach,nominalMach+Math.max(0,adjustment)*(local.maxMach-nominalMach)):null;
+  const etaMs=x.etaMs+difference(adjustment)*1000,errorSec=(etaMs-t)/1000;
+  const value=finite(etaMs)?{wpt,time:a.RTA_TIME,targetMs:t,errorSec,toleranceSec:tol,status:Math.abs(errorSec)<=tol?'ON TIME':errorSec<0?'EARLY':'LATE',
+   targetKt:Math.min(Math.floor(local.top),Math.round(mix(local,adjustment))),targetMach:mach,distanceNm:x.distanceNm,etaMs,quality:'TRAINING_ESTIMATE'}:null;
+  rtaCommands.set(forecast,{key,value});return value;
+ }
 
  // CDU advisory window uses the same path/forecast winds with both PERF LIMITS
  // schedules. The ground solve begins at the executed departure, not GPS PPOS.
- function progressRta(plan,index,frame,conditions,forecast,command=null,leg=null,phase=null){
+ function progressRta(plan,index,frame,conditions,forecast,command=null,leg=null,phase=null,holdKt=null){
   const a=plan.performance,wpt=a.RTA_WPT,now=conditions.utcMs;
-  const m=/^(\d{2})(\d{2})(?:(\d{2}))?$/.exec(a.RTA_TIME??'');
-  if(!wpt||!m||+m[1]>23||+m[2]>59||+(m[3]??0)>59||!finite(now)||forecast?.quality!=='TRAINING_ESTIMATE')return null;
-  const find=f=>{if(f?.quality!=='TRAINING_ESTIMATE')return null;const xs=(f.waypoints??[]).filter(x=>x.ident===wpt);
-   return xs.length===1&&finite(xs[0].etaMs)?xs[0]:xs.length===0&&f.destination?.ident===wpt&&finite(f.destination.etaMs)?f.destination:null;};
-  const nominal=find(forecast);if(!nominal)return null;
-  const target=new Date(now);target.setUTCHours(+m[1],+m[2],+(m[3]??0),0);let targetMs=target.valueOf();
-  if(targetMs<now-43200000)targetMs+=86400000;else if(targetMs>now+43200000)targetMs-=86400000;
-  const ground=frame.airborne===false,fast=find(routeForecast(plan,index,frame,conditions,'FAST')),slow=find(routeForecast(plan,index,frame,conditions,'SLOW'));
+  const targetMs=rtaMoment(a.RTA_TIME,now);
+  if(!wpt||!finite(targetMs)||forecast?.quality!=='TRAINING_ESTIMATE'||typeof frame.airborne!=='boolean')return null;
+  const nominal=rtaRecord(forecast,wpt);if(!nominal)return null;
+  const ground=frame.airborne===false,fast=rtaRecord(routeForecast(plan,index,frame,conditions,'FAST'),wpt),slow=rtaRecord(routeForecast(plan,index,frame,conditions,'SLOW'),wpt);
   // A contradictory or nonqualified envelope is not a usable RTA window.
   const window=fast&&slow&&fast.etaMs<=slow.etaMs?[fast.etaMs,slow.etaMs]:null;
   const first=window?(ground?targetMs-(window[1]-now):window[0]):null,last=window?(ground?targetMs-(window[0]-now):window[1]):null;
@@ -749,8 +784,9 @@
    const posted=finite(leg?.speed)&&leg.speed>0?leg.speed:Infinity,bound=Math.min(standard,entered,posted);
    if(finite(bound))speedRestriction=bound===posted?String(bound)+'/'+leg.ident:bound===entered?rest[0]:'250/10000';
   }
-  return {wpt,quality:'TRAINING_ESTIMATE',targetMs,etaMs,distanceNm:nominal.distanceNm,toleranceSec,
-   ...(command?.quality==='TRAINING_ESTIMATE'&&finite(command.targetKt)?{targetKt:command.targetKt,targetMach:machAtCas(command.targetKt,frame.altitudeFt)}:{}),speedRestriction,
+  if(!ground&&finite(holdKt))speedRestriction=String(Math.round(holdKt))+'/HOLD';
+  return {wpt,time:a.RTA_TIME,phase,quality:'TRAINING_ESTIMATE',targetMs,etaMs,distanceNm:nominal.distanceNm,toleranceSec,holdKt,
+   ...(command?.quality==='TRAINING_ESTIMATE'&&finite(command.targetKt)?{targetKt:command.targetKt,targetMach:command.targetMach??null}:{}),speedRestriction,
    recommendedTakeoffMs:ground?targetMs-(nominal.etaMs-now):null,windowFirstMs:first,windowLastMs:last,errorSec,
    status:finite(errorSec)?Math.abs(errorSec)<=(ground?0:toleranceSec)?'ON TIME':errorSec<0?'EARLY':'LATE':null};
  }
@@ -830,7 +866,7 @@
   let phase=g.phase,commanded=now,reason=null,speedDescent=false,captureAltitudeFt=null;const gs=Math.max(0,frame.gsKt||0);
   const selected=phaseSpeed(a,d,phase==='LEVEL'?'CRUISE':phase,now,track,leg,forecast.economyCruise);
   if(!selected||!finite(g.targetKt))return {valid:false,engage:false,reason:'PERFORMANCE_SPEED_UNAVAILABLE'};
-  const rta=phase==='CRUISE'&&selected.source!=='MANUAL'?rtaCommand(plan,index,frame,conditions,forecast,selected):null;
+  const rta=rtaCommand(plan,index,frame,conditions,forecast,selected,leg,phase,liveMaximumSpeed(mcp,frame));
   const cap=speedCap(a,phase==='LEVEL'?'CRUISE':phase,now,leg);
   // Current CLB schedule is authoritative; keep tighter forecast deceleration.
   const scheduled=Math.min(selected.targetKt,g.targetKt);
@@ -881,7 +917,7 @@
    else if((commanded-now)*(m-now)<0||Math.abs(m-now)<50)commanded=now;
    else if(commanded>now)commanded=Math.min(commanded,m);else commanded=Math.max(commanded,m);
    vs=clamp((commanded-now)*(captureAltitudeFt===null?2:6),-800,800);}
-  return {valid:finite(vs),engage:finite(vs),phase,targetKt,targetMach:!rta&&targetKt===selected.targetKt?selected.targetMach:null,targetMachIasKt:selected.targetKt,speedSource:rta?'RTA_TRAINING':selected.source??g.source,rta,targetAltitudeFt:commanded,captureAltitudeFt,vsFpm:vs,
+  return {valid:finite(vs),engage:finite(vs),phase,targetKt,targetMach:rta&&finite(rta.targetMach)&&Math.abs(casAtMach(rta.targetMach,now)-targetKt)<.6?rta.targetMach:!rta&&targetKt===selected.targetKt?selected.targetMach:null,targetMachIasKt:selected.targetKt,speedSource:rta?'RTA_TRAINING':selected.source??g.source,rta,targetAltitudeFt:commanded,captureAltitudeFt,vsFpm:vs,
    mode:(phase==='CLIMB'&&Math.abs(commanded-now)>100||speedDescent&&Math.abs(commanded-now)>80)?'VNAV SPD':'VNAV PTH',thrust:phase==='CRUISE'||phase==='LEVEL'||Math.abs(commanded-now)<=100?'FMC SPD':phase==='CLIMB'?(conditions.n1Ready===true?'N1':'ARM'):(conditions.idle===true?'ARM':'RETARD'),
    todNm:g.topOfDescentNm??forecast.topOfDescentNm??null,pathAltitudeFt:g.descentPathFt,verticalDeviationFt:g.verticalDeviationFt,guidanceSource:g.source,reason:reason??(activeClimbValid?(turnMinimum?'TURN_ALTITUDE_FORECAST_LIMITED':'FUTURE_ALTITUDE_CONSTRAINT_UNREACHABLE'):null)};
  }
@@ -1341,7 +1377,8 @@ function followHold(points,step,frame,gs){
    const forecast=conditions.softwareDegraded?null:groundStart?groundForecast():routeForecast(plan,index,frame,forecastConditions);
    const v=conditions.softwareDegraded?{valid:false,engage:false,reason:'VNAV INVALID - PERF'}:!plan.origin?{valid:false,engage:false,reason:'ORIGINLESS_ROUTE_ADVISORY_ONLY'}:conditions.adcValid===false?{valid:false,engage:false,reason:'ADC_SIGNAL_UNAVAILABLE'}:vertical(plan,leg,frame,mcp,index,remaining??0,conditions.fuelKg,{...conditions,wasDescending,forecast,directedTurn:directed?.index===index&&directed.turning===true});
    const metrics=conditions.softwareDegraded?{}:holdStats(plan,index,frame,conditions,holding),nextHold=plan.legs.slice(index).find(l=>l.hold);
-   if(v.valid&&nextHold?.hold){const h=nextHold.hold,best=metrics[h.key]?.bestKt,target=h.speed??best,eta=metrics[h.key]?.eta;const close=holdStatus||leg===nextHold&&finite(remaining)&&finite(frame.gsKt)&&remaining/frame.gsKt*60<=3;if(close&&finite(target)){v.targetKt=Math.min(target,speedCap(plan.performance,v.phase==='LEVEL'?'CRUISE':v.phase,frame.altitudeFt,leg));}}
+   let rtaHoldKt=null;
+   if(v.valid&&nextHold?.hold){const h=nextHold.hold,best=metrics[h.key]?.bestKt,target=h.speed??best,eta=metrics[h.key]?.eta;const close=holdStatus||leg===nextHold&&finite(remaining)&&finite(frame.gsKt)&&remaining/frame.gsKt*60<=3;if(close&&finite(target)){v.targetKt=Math.min(target,speedCap(plan.performance,v.phase==='LEVEL'?'CRUISE':v.phase,frame.altitudeFt,leg));if(v.phase==='CRUISE'&&!holdStatus)rtaHoldKt=v.targetKt;}}
    if(v.valid)v.targetKt=Math.floor(Math.min(v.targetKt,liveMaximumSpeed(mcp,frame)));
    if(holdStatus&&v.valid){const holdAltitude=frame.altitudeFt;v.targetAltitudeFt=holdAltitude;v.vsFpm=0;v.mode='VNAV PTH';v.thrust='FMC SPD';}
    // Chapter 11.31.44: evidence for the selected approach entry, not an altitude guess.
@@ -1383,7 +1420,7 @@ function followHold(points,step,frame,gs){
      norm(frame.trueHeadingDeg+delta(motion,track)):interceptHeading):null,lnavEngage:!!plan.origin&&engage&&finite(track),
     fmcVerticalValid:v.valid===true,vnavEngage:v.engage===true,
     vsFpm:v.vsFpm,vnavMode:v.mode,targetKt:v.targetKt,thrust:v.thrust,targetAltitudeFt:v.targetAltitudeFt,
-    sequence:{...sequence,liveAltitudePoints,retainedLegPlan:conditions.softwareDegraded?[]:retainedLegPlan(plan,forecast,index)},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:conditions.softwareDegraded?null:groundStart?progressRta(plan,0,groundStart,groundConditions,forecast):progressRta(plan,index,frame,forecastConditions,forecast,v.rta,leg,v.phase)};
+    sequence:{...sequence,liveAltitudePoints,retainedLegPlan:conditions.softwareDegraded?[]:retainedLegPlan(plan,forecast,index)},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:conditions.softwareDegraded?null:groundStart?progressRta(plan,0,groundStart,groundConditions,forecast):progressRta(plan,index,frame,forecastConditions,forecast,rtaHoldKt===null?v.rta:null,leg,v.phase,finite(rtaHoldKt)?v.targetKt:null)};
   }
   return {evaluate,reset};
  }

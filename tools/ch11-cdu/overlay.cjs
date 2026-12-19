@@ -49,7 +49,7 @@ function install({bytes,root}){
  new Function(renderer);bytes.set(app,Buffer.from(renderer));
  let html=bytes.get(stage).toString('utf8'),re=/<script src="engine\/ch11-route-pages-v1\.js[^"]*"[^>]*><\/script>/;
  if(!re.test(html))throw Error('Pinned CDU route script not found');
- html=html.replace(re,m=>'<script src="engine/ch11-progress-v2.js?v=CH11-PROGRESS-DEST"></script><script src="engine/ch11-performance-pages-v1.js?v=CH11-FORECAST-20261218-TARGETS-TURB-FCOM1132"></script>'+m);
+ html=html.replace(re,m=>'<script src="engine/ch11-progress-v2.js?v=CH11-PROGRESS-RTA-SHI"></script><script src="engine/ch11-performance-pages-v1.js?v=CH11-FORECAST-20261218-TARGETS-TURB-FCOM1132"></script>'+m);
  bytes.set(stage,Buffer.from(html));
  const tele='panel-mosaic-lab/cockpit/cdu-fmc-telemetry-v1.js';
  const projection=fs.readFileSync(path.join(root,tele),'utf8');
