@@ -48,6 +48,7 @@ function stamp(sha,root=ROOT){
  assets.push(...coldAssets(read(COLD)).filter(p=>!assets.includes(p)));
  const proof={schema:'UNIFIED_RELEASE_PROOF_V1',mainCommit:sha,assets:assets.map(p=>({path:p,sha256:digest(read(p))}))};
  fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify(proof,null,2)+'\n');
+ require('./android-offline/manifest.cjs').make(root,sha);
  console.log('Stamped '+sha+' and '+assets.length+' final deployed files');return proof;
 }
 async function verify(url,sha,expectedManifestHash,fetcher=globalThis.fetch){

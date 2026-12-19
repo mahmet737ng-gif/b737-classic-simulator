@@ -2,9 +2,9 @@
 // Preserve the late deployed ARP, seat routing, and scenario transaction.
 const fs=require('node:fs'),path=require('node:path');
 const adapter='panel-mosaic-lab/cockpit/cdu-irs-adapter-v1.js',policy='engine/ch11/irs-pos-init-policy-v1.js';
-const renderer='cdu-standalone-v6/app.js',stage='panel-mosaic-lab/cockpit/cdu-stage.html',clock='panel-mosaic-lab/cockpit/cdu-pos-init-minute-clock-v1.js';
+const renderer='cdu-standalone-v6/app.js',stage='panel-mosaic-lab/cockpit/cdu-stage.html';
 const bridge='panel-mosaic-lab/cockpit/flight-phase-position-bridge-v1.js',bundle='engine/afds/desktop-bundle-041e2850eaa0172a.js';
-const mount='<script src="../engine/ch11/irs-pos-init-policy-v1.js?v=IRS-POS-ENTRY-01"></script><script src="../panel-mosaic-lab/cockpit/cdu-pos-init-minute-clock-v1.js?v=POS-INIT-UTC-01"></script>';
+const mount='<script src="../engine/ch11/irs-pos-init-policy-v1.js?v=IRS-POS-ENTRY-01"></script>';
 function once(s,a,b){if(s.split(a).length!==2)throw Error('IRS CDU marker '+a);return s.replace(a,()=>b);}
 function posRefOverlay(s){
  const old=`  const L=snapshot.units.L,R=snapshot.units.R;
@@ -97,8 +97,9 @@ function referenceOverlay(s,source){
 function install({bytes,root}){
  const canonical=fs.readFileSync(path.join(root,adapter),'utf8'),code=fs.readFileSync(path.join(root,policy),'utf8');
  new Function(code);bytes.set(policy,Buffer.from(code));
- const minute=fs.readFileSync(path.join(root,clock));new Function(minute.toString());bytes.set(clock,minute);
- const pin=adapterOverlay(String(bytes.get(adapter)),canonical),app=renderOverlay(String(bytes.get(renderer)));
+ const boundary=canonical.indexOf('/* Unified CDU 4R');
+ if(boundary<1||!canonical.slice(0,boundary).includes('B737CduPosInitUtcMinuteOwnerV1'))throw Error('Missing canonical minute clock preamble');
+ const pin=canonical.slice(0,boundary)+adapterOverlay(String(bytes.get(adapter)),canonical),app=renderOverlay(String(bytes.get(renderer)));
  new Function(pin);new Function(app);
  bytes.set(adapter,Buffer.from(pin));bytes.set(renderer,Buffer.from(app));
  bytes.set(stage,Buffer.from(mountOverlay(String(bytes.get(stage)))));

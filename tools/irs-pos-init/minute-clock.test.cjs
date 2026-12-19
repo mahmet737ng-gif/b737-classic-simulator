@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test');
-const c=require('../../panel-mosaic-lab/cockpit/cdu-pos-init-minute-clock-v1.js');
+const c=require('../../panel-mosaic-lab/cockpit/cdu-irs-adapter-v1.js');
 test('UTC minute/day, midnight, and year rollover are independent of browser timezone',()=>{
  assert.equal(c.format(Date.parse('2026-12-19T13:56:59.999+03:30')),'1026Z 12/19');
  assert.equal(c.format(Date.parse('2027-01-01T00:00:00Z')),'0000Z 01/01');
