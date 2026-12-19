@@ -22,5 +22,13 @@ function install({bytes,root}){
   const name='engine/fmc/'+file;
   if(!bytes.has(name))bytes.set(name,fs.readFileSync(path.join(root,name)));
  }
+ // Mount training-only scripts exclusively on the emitted standalone entry.
+ // The embedded CDU guard continues to compare the original shared mounts.
+ const entry=prefix+'index.html',html=fs.readFileSync(path.join(root,entry),'utf8');
+ if(html.split('</body>').length!==2||!html.includes('id="standalone-flight-controls"')||
+    html.includes('src="standalone-flight-controls-v1.js"'))throw Error('Standalone training shell mount drift');
+ const tags=['standalone-sg-route-state-v1.js', '../engine/fmc/sg-procedure-trajectory-v1.js', '../engine/fmc/sg-source-geometry-v1.js', '../engine/afds/fmc-training-guidance-v1.js', '../engine/fmc/iran-navdata-client-v2.js', 'standalone-nav-v1.js', 'standalone-flight-controls-v1.js', 'standalone-layout-v1.js'].map(src=>'<script src="'+src+'" defer></script>').join('');
+ bytes.set(entry,Buffer.from(html.replace('</body>',tags+'</body>')));
+
 }
 module.exports={install};
