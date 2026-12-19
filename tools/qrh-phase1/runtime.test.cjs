@@ -1,14 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const T=require('./runtime.js');
-const P=require('../../engine/systems/pneumatics-v6.js'),Flight=require('../../engine/flight/flight-scenario-core-v1.js');
+const P=require('../../gateway/runtime/fast-unified/engine/systems/pneumatics-v6.js'),Flight=require('../../engine/flight/flight-scenario-core-v1.js');
 const bleed={id:'qrh06-bleed-trip-off',phase:'CRUISE',title:'BLEED TRIP OFF',section:'2.10',chapter:'Air Systems',
  briefingFa:'پرواز داستانی',cueFa:'چراغ سمت چپ',state:{origin:'OIMM',airborne:true,lat:34.8,lon:54.1,altitudeFt:30000,iasKt:278,headingDeg:231,vsFpm:0,gear:'UP',flaps:0,engines:'BOTH_RUNNING',apu:'OFF',autopilot:'CMD',autothrottle:'ARMED'}};
 function harness(){
- let pneum=P.initial(),flight,st,before={};
+ let pneum=P.replay([{type:'SENSOR',key:'onGround',value:false},{type:'SENSOR',key:'flapsUp',value:true}]),flight,st,before={};
  const events=[];
  const w={document:{documentElement:{dataset:{unifiedWelcome:'entered'}}},setTimeout,location:{search:''},
- B737ISNCockpitV1:{getPneumaticOutput:()=>P.derive(pneum),sendPneumatic:a=>{events.push(a);pneum=P.apply(pneum,a);return P.derive(pneum);}},
+ B737ISNCockpitV1:{getPneumaticState:()=>pneum,getPressurizationAir:()=>P.derive(pneum).toPressurization,getPneumaticOutput:()=>P.derive(pneum),sendPneumatic:a=>{events.push(a);pneum=P.apply(pneum,a);return P.derive(pneum);}},
  B737UnifiedFlightScenarioV1:{loadScenario:c=>flight=Flight.newScenario(c),pause:p=>events.push(p),getState:()=>flight,getDiagnostics:()=>({active:!!flight})},
  B737PoweredGeneralPresetsV1:{applyCruise:(x,o)=>{assert.equal(o.qrhPhase1,true);st={state:x.preset,settled:true,coreReady:true};},getStatus:()=>st||before}};
  return {w,events};
@@ -67,4 +67,27 @@ test('clean climb and descent require rate plus a genuine MCP target in that dir
 test('cruise baseline cannot silently substitute the preset for single-engine or manual flight',()=>{
  for(const notMatching of [{engines:'ENG1_OFF'},{apu:'RUNNING'},{autopilot:'OFF'},{autothrottle:'OFF'}])
   assert.equal(T.plan({...bleed,state:{...bleed.state,...notMatching}}).kind,'INSTRUCTOR_ONLY');
+});
+
+test('all 140 designs match exact QRH case IDs and clearly classify non-fault scenarios',()=>{
+ const fs=require('node:fs');const {attachFaultDesign}=require('./overlay.cjs');
+ const data=attachFaultDesign(require('./catalog.json'),fs.readFileSync(require('node:path').join(__dirname,'fault-design.txt'),'utf8'));
+ assert.equal(T.validate(data).cases.length,140);
+ const find=id=>data.cases.find(x=>x.id==='qrh06-'+id).failure;
+ assert.equal(find('emergency-descent').kind,'PROCEDURE');assert.equal(find('dual-bleed').kind,'CONFIGURATION');
+ assert.match(find('bleed-trip-off').downstream,/opposite pack/);
+ assert.equal(T.activateCue(harness().w,'qrh06-wheel-well-fire').kind,'INSTRUCTOR_ONLY');
+});
+test('a time-driven component failure resumes simulation and only succeeds after physical readback',async()=>{
+ const id='qrh06-cabin-altitude-warning-or-rapid-depressurization',events=[];
+ let active=null,stepped=false;
+ const w={location:{search:''},setTimeout:f=>setTimeout(f,1),B737PressurizationIntegration:{
+  getSelected:()=>'DCPCS',rapidLeakExercise:()=>active,read:()=>({operatingMode:'AUTO',lamps:{autoFail:false},
+   physical:{trainingLeakAreaM2:active?.areaM2||0,cabinPressurePa:stepped?74000:75000,cabinAltitudeFt:stepped?7800:7600,
+    cabinRateFtMin:stepped?1500:0,differentialPsid:stepped?7.3:7.5}}),
+  startRapidLeakExercise:()=>{events.push('inject');active={id:'CABIN_PRESSURE_BOUNDARY_LEAK',areaM2:.006,baselinePressurePa:75000,baselineAltitudeFt:7600,baselineDifferentialPsid:7.5};return active;}
+ }};
+ const result=T.activateCue(w,id,{onCommitted:()=>events.push('committed'),resume:()=>{events.push('resume');stepped=true;}});
+ assert.equal(typeof result.then,'function');assert.equal((await result).kind,'NATIVE_CONFIRMED');
+ assert.deepEqual(events,['inject','committed','resume']);
 });

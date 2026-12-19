@@ -3,53 +3,40 @@
  'use strict';
  const ABOUT='QRH_PHASE_1';
  const airports=Object.freeze({OIMM:'31R',OIII:'29L',OISS:'29L',OIFM:'25R'});
- const pneu=(key,output,family)=>({owner:'pneumatic',command:{type:'SENSOR',key,value:true},read:output,family});
- const fire=(command,read)=>({owner:'fire',command,read});
- const fuel=(command,read)=>({owner:'fuel',command,read});
- const specs=Object.freeze({
-  'qrh06-bleed-trip-off':pneu('bleed1Overlimit',s=>s?.lamps?.bleedTrip1),
-  'qrh06-pack-trip-off-300-500':pneu('packLOverheat',s=>s?.lamps?.packTripL,'300/500'),
-  'qrh06-pack-737-400':pneu('packLOverheat',s=>s?.lamps?.packTripL,'400'),
-  'qrh06-duct-overheat':pneu('ductLOverheat',s=>s?.lamps?.ductOverheatL,'300/500'),
-  'qrh06-wing-body-overheat-300-500':pneu('wingBodyLLeakDetected',s=>s?.lamps?.wingBodyOverheatL,'300/500'),
-  'qrh06-wing-body-overheat-737-400':pneu('wingBodyLLeakDetected',s=>s?.lamps?.wingBodyOverheatL,'400'),
-  'qrh06-zone-temp-737-400':pneu('zoneFwdOverheat',s=>s?.zoneTemp400?.FWD?.immediate,'400'),
-  'qrh06-apu-fire':fire({type:'SET_FIRE',unit:'APU',active:true},s=>s?.apuFire),
-  'qrh06-engine-fire-or-engine-severe-damage-or-separation':fire({type:'SET_FIRE',unit:'ENG1',active:true},s=>s?.engineFire?.ENG1),
-  'qrh06-engine-fire-on-the-ground':fire({type:'SET_FIRE',unit:'ENG1',active:true},s=>s?.engineFire?.ENG1),
-  'qrh06-engine-overheat':fire({type:'SET_OVERHEAT',unit:'ENG1',active:true},s=>s?.engineOverheat?.ENG1),
-  'qrh06-apu-detection-inoperative':fire({type:'SET_APU_DETECTOR',healthy:false},s=>typeof s?.apuDetector==='boolean'?!s.apuDetector:undefined),
-  'qrh06-wheel-well-fire':fire({type:'SET_WHEEL_FIRE',active:true},s=>s?.wheelWellFire),
-  'qrh06-crossfeed-selector-inoperative':fuel({type:'CROSSFEED_FAILURE',active:true},s=>s?.valves?.crossfeed?.failed),
-  'qrh06-fuel-pump-low-pressure':fuel({type:'PUMP_FAILURE',id:'fuel.main1FwdPump',active:true},s=>s?.pumps?.['fuel.main1FwdPump']?.failed)
- });
+ const modules=typeof module==='object'&&module.exports?
+   ['./fault-pneumatic.js','./fault-fuel.js','./fault-electrical.js','./fault-pressure.js'].map(x=>require(x)):null;
  const number=(x,lo,hi)=>typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi;
- const familyOf=w=>w.B737AircraftProfileStore?.get?.()?.aircraftFamily==='B737-400'?'400':'300/500';
  function nativeCapability(w,subject){
   const id=typeof subject==='string'?subject:subject?.id;
-  if(id==='qrh06-engine-fire-or-engine-severe-damage-or-separation'&&subject?.state?.nativeVariant!=='ENG1_FIRE')
-   return {kind:'INSTRUCTOR_ONLY',reason:'اتصال فقط در نسخهٔ مشخصِ آتش‌سوزی موتور ۱ موجود است؛ جدایش یا صدمهٔ شدید خودکار نیست.'};
-  if(subject?.state?.nativeCue===false)return {kind:'INSTRUCTOR_ONLY',reason:'مربی نشانهٔ این نسخه را تحویل می‌دهد.'};
-  const s=specs[id];if(!s)return {kind:'INSTRUCTOR_ONLY',reason:'اتصال خودکار به سیستم شبیه‌ساز ندارد.'};
-  if(s.family&&s.family!==familyOf(w))return {kind:'WRONG_FAMILY',reason:'این رخداد به مدل دیگری از ۷۳۷ کلاسیک تعلق دارد.'};
-  const isn=w.B737ISNCockpitV1,fr=w.B737UnifiedFireLights;
-  const pair=s.owner==='pneumatic'?[isn,isn?.getPneumaticOutput,isn?.sendPneumatic]:
-    s.owner==='fuel'?[isn,isn?.getFuelSystem,isn?.fuelTrainerAction]:[fr,fr?.getState,fr?.dispatch];
-  if(typeof pair[1]!=='function'||typeof pair[2]!=='function')return {kind:'OWNER_NOT_READY',reason:'هنوز اتصال به سیستم شبیه‌ساز تأیید نشده است.'};
-  const get=()=>s.read(pair[1].call(pair[0]));
-  const set=()=>pair[2].call(pair[0],{...s.command,...(s.owner==='fuel'?{instructor:true}:{})});
-  return {kind:'NATIVE',get,set};
+  if(subject?.state?.nativeCue===false)return {kind:'INSTRUCTOR_ONLY',reason:'No component injection is qualified for this version.'};
+  const providers=modules||[w.B737QRHPneumaticFaults,w.B737QRHFuelFaults,w.B737QRHElectricalFaults,w.B737QRHPressureFaultsV1];
+  for(const provider of providers){
+   if(provider?.supports(id))return provider.capability(w,subject);
+  }
+  return {kind:'INSTRUCTOR_ONLY',reason:'No qualified live component model is attached to this exercise.'};
  }
- function activateCue(w,subject){
+ function activateCue(w,subject,launch={}){
   if(isRoom(w))throw Error('این تمرین فقط در کابین محلی قابل اجراست.');
   const cap=nativeCapability(w,subject);
-  if(cap.kind!=='NATIVE')return {kind:cap.kind};
+  if(cap.kind!=='NATIVE')return {kind:cap.kind,reason:cap.reason};
   const before=cap.get();
-  if(before!==false)throw Error(before===true?'این خطا از قبل فعال است. تمرین را با سیستم سالم شروع کن.':'وضعیت سالم سیستم قبل از رخداد تأیید نشد.');
+  if(before!==false)throw Error(before===true?'این خطا از قبل فعال است. تمرین را با سیستم سالم شروع کن.':'شرایط سالم قطعه و سیستم‌های وابسته قبل از شروع تأیید نشد.');
   const res=cap.set();
-  // Never synthesize a cue if the shared owner rejects it.
-  if(res?.accepted===false||cap.get()!==true)throw Error('فعال شدن رخداد در سیستم شبیه‌ساز تأیید نشد.');
-  return {kind:'NATIVE_CONFIRMED'};
+  if(res?.accepted===false)throw Error('سیستم شبیه‌ساز فرمان خرابی را نپذیرفت.');
+  launch.onCommitted?.();
+  const kind=cap.latent?'NATIVE_ARMED':'NATIVE_CONFIRMED';
+  if(cap.get()===true)return {kind};
+  if(!cap.waitMs)throw Error('فرمان ارسال شد ولی اثر خرابی تأیید نشد. برای تلاش دوباره کابین تازه باز کن.');
+  launch.resume?.();
+  return (async()=>{
+   const started=Date.now();
+   do{
+    await new Promise(resolve=>w.setTimeout(resolve,150));
+    if(isRoom(w)||launch.stillValid&&!launch.stillValid())throw Error('وضعیت تمرین هنگام بازخوانی عوض شد.');
+    if(cap.get()===true)return {kind};
+   }while(Date.now()-started<cap.waitMs);
+   throw Error('فرمان ارسال شد ولی اثر فیزیکی در زمان انتظار تأیید نشد. برای تلاش دوباره کابین تازه باز کن.');
+  })();
  }
  function isRoom(w){return new URLSearchParams(w.location?.search||'').has('crewRoom')||/^#room=/.test(w.location?.hash||'');}
  function plan(item){
@@ -83,7 +70,7 @@
   const ids=new Set();
   for(const x of data.cases){
    if(!x||!/^qrh06-[a-z0-9-]+$/.test(x.id)||ids.has(x.id)||!x.title||!x.section||!x.chapter||
-      typeof x.briefingFa!=='string'||!/[\u0600-\u06ff]/.test(x.briefingFa)||typeof x.cueFa!=='string'||!x.state)throw Error('ردیف ناقص در کاتالوگ QRH.');
+      typeof x.briefingFa!=='string'||!/[\u0600-\u06ff]/.test(x.briefingFa)||typeof x.cueFa!=='string'||!x.state||data.faultDesignVersion===1&&(!x.failure?.source||!x.failure?.upstream||!x.failure?.downstream||!x.failure?.kind))throw Error('ردیف ناقص در کاتالوگ QRH.');
    ids.add(x.id);
   }
   return data;
@@ -132,8 +119,7 @@
      Math.abs(current.iasKt-p.config.speedKt)>15||Math.abs(current.vsFpm-p.config.vsFpm)>150))throw Error('بازخوانی موقعیت، ارتفاع یا سرعت با سناریو مطابق نیست.');
     ready={id:item.id,item,airport:p.config.airport,preset:p.config.preset};
     if(onLoad(item)){
-     const result=cue(item);
-     if(result.kind==='NATIVE_CONFIRMED')flight.pause(false);
+     const result=await cue(item);
      return {id:ready.id,...result};
     }
     return {id:ready.id,kind:'BASELINE_READY'};
@@ -147,9 +133,18 @@
     throw Error('کابین محلی و وضعیت تمرین هنوز آماده نیستند.');
    if(ready?.id===item.id&&(flight.getState()?.icao!==ready.airport||flight.getState()?.preset!==ready.preset))ready=null;
    if(ready?.item!==item&&!manualConfirmed)throw Error('ابتدا وضعیت اولیه را بارگذاری یا دستی تأیید کن.');
-   // Phrase-only cases expose the instructor cue and leave all systems unchanged.
-   const result=activateCue(w,item);
-   used=true;return result;
+   const expected=flight.getState();
+   let resumed=false;
+   const resume=()=>{if(!resumed){resumed=true;flight.pause(false);}};
+   const out=activateCue(w,item,{onCommitted:()=>{used=true;},resume,stillValid:()=>{
+    const now=flight.getState();return flight.getDiagnostics?.()?.active===true&&now?.icao===expected?.icao&&now?.preset===expected?.preset;
+   }});
+   const finish=result=>{
+    if(result.kind==='NATIVE_CONFIRMED'||result.kind==='NATIVE_ARMED'){used=true;resume();}
+    else if(result.kind==='INSTRUCTOR_ONLY')used=true;
+    return result;
+   };
+   return typeof out?.then==='function'?out.then(finish):finish(out);
   }
   return {load,cue,prepared:id=>!!id&&ready?.id===id,hasPrepared:()=>!!ready,busy:()=>loading,used:()=>used};
  }
@@ -259,6 +254,10 @@
    const select=node('select',q);select.setAttribute('aria-label','تمرین QRH');
    const title=node('h3',q),story=node('p',q),state=node('dl',q),route=node('p',q),cap=node('p',q);
    route.dir='auto';
+   const failure=node('details',q);failure.dir='ltr';failure.lang='en';
+   node('summary',failure,'Failure model · component and effects');
+   const faultState=node('p',failure),faultDesign=node('dl',failure),faultMechanism=node('p',failure),faultLimits=node('p',failure);
+
    const rplTools=node('details',q);rplTools.dir='ltr';rplTools.lang='en';
    node('summary',rplTools,'RPL · local flight bank');
    node('p',rplTools,'Historical training reference. Import your bank once per browser. The file stays in this browser.');
@@ -310,6 +309,18 @@
      (x.state.groundReferenceOnly?' جایگاه دقیق زمینی از روی مرجع باند تأیید نمی‌شود.':'')+
      ' '+(n.kind==='NATIVE'?'مسیر تزریق در دسترس است؛ فعال شدن فقط پس از بازخوانی تأیید می‌شود.':n.reason):'';
     if(mismatch)cap.textContent+=' '+mismatch;
+    failure.hidden=!x?.failure;
+    faultDesign.replaceChildren();
+    faultState.textContent=n.kind==='NATIVE'?(n.latent?'Component modeled · visible after crew actuation':'Component modeled · downstream state verified at activation'):
+      n.kind==='INSTRUCTOR_ONLY'?'Design only · no live injection':n.kind==='OWNER_NOT_READY'?'Modeled owner not ready':n.reason;
+    for(const [label,value] of [['Scenario type',x?.failure?.kind],['Where it starts',x?.failure?.source],
+      ['Inputs and controlling systems',x?.failure?.upstream],['Affected systems and expected effects',x?.failure?.downstream]]){
+     if(value){node('dt',faultDesign,label);node('dd',faultDesign,value);}
+    }
+    faultMechanism.textContent=typeof n.describe==='string'?n.describe:
+     [n.describe?.mechanism,n.describe?.effects].flat().filter(Boolean).join(' ');
+    faultLimits.textContent=[n.describe?.limits,n.kind==='INSTRUCTOR_ONLY'?n.reason:null].flat().filter(Boolean).join(' ');
+
     load.textContent=onLoad(x)?'بارگذاری کابین و شروع سناریو':'بارگذاری وضعیت کابین';
     manual.textContent=onLoad(x)?'تأیید تنظیم دستی و شروع سناریو':'وضعیت را دستی تنظیم کردم';
     load.disabled=pending||!x||!!mismatch||p.kind==='INSTRUCTOR_ONLY'||api.used()||isRoom(w);
@@ -323,17 +334,25 @@
     const next=found.find(x=>x.id===baseItem?.id)||found[0];if(next!==baseItem)choose(next);if(selected)select.value=selected.id;refresh(true);
    }
    search.oninput=filter;select.onchange=()=>{choose(cases.find(x=>x.id===select.value));refresh(true);};
-   function showCue(result,x){status.textContent=(result.kind==='NATIVE_CONFIRMED'?'رخداد در سیستم شبیه‌سازی فعال و بازخوانی شد. ':'نشانهٔ مربی؛ بدون تغییر سیستم کابین. ')+x.cueFa;refresh();if(result.kind==='NATIVE_CONFIRMED'&&onLoad(x)){q.close();if(owner.open)owner.close();}}
+   function showCue(result,x){
+    const live=result.kind==='NATIVE_CONFIRMED'||result.kind==='NATIVE_ARMED';
+    status.textContent=result.kind==='NATIVE_ARMED'?'Component fault armed; response appears when the crew operates the affected component.':
+      result.kind==='NATIVE_CONFIRMED'?'Component fault and downstream effects verified.':
+      result.kind==='INSTRUCTOR_ONLY'?'Instructor cue only; no system fault was injected. '+x.cueFa:result.reason;
+    refresh();if(live&&onLoad(x)){q.close();if(owner.open)owner.close();}
+   }
    load.onclick=async()=>{if(!selected)return;const x=selected;manualConfirmed=false;pending=true;refresh();status.textContent='در انتظار بازخوانی وضعیت اولیهٔ کابین…';
     try{const result=await api.load(x);if(result.kind==='BASELINE_READY')status.textContent='وضعیت اولیه تأیید شد. کابین مکث دارد؛ رخداد هنوز فعال نشده است.';else showCue(result,x);}
     catch(e){status.textContent=e.message;}finally{pending=false;refresh();}};
+   async function runCue(x){
+    pending=true;refresh();try{showCue(await api.cue(x,{manualConfirmed}),x);}catch(e){status.textContent=e.message;}
+    finally{pending=false;refresh();}
+   }
    manual.onclick=()=>{manualConfirmed=true;refresh();
-    if(onLoad(selected)){try{showCue(api.cue(selected,{manualConfirmed}),selected);}catch(e){status.textContent=e.message;}}
+    if(onLoad(selected))runCue(selected);
     else status.textContent='وضعیت اولیه با تأیید دستی مربی ثبت شد.';
    };
-   cue.onclick=()=>{if(!selected)return;
-    try{showCue(api.cue(selected,{manualConfirmed}),selected);}
-    catch(e){status.textContent=e.message;}};
+   cue.onclick=()=>{if(selected)runCue(selected);};
    open.onclick=async()=>{if(!q.open)q.showModal();if(cases.length||pending)return;
     pending=true;refresh();status.textContent='در حال دریافت فهرست تمرین‌ها…';
     try{const url=new URL('./qrh-phase1-catalog.json',d.baseURI);const catalogRev=d.querySelector('script[data-qrh-phase1]')?.dataset.qrhPhase1;if(catalogRev)url.searchParams.set('ghRelease',catalogRev);
@@ -345,5 +364,5 @@
   };
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',begin,{once:true});else begin();
  }
- return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,specs,onLoad,profileMismatch,validateRpl,assignRpl,rplCandidates,casForTas});
+ return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,onLoad,profileMismatch,validateRpl,assignRpl,rplCandidates,casForTas});
 });

@@ -18,12 +18,27 @@
   const altitudeFt=finite(options.aircraftAltitudeFt)?options.aircraftAltitudeFt:0;
   return {schema:'b737-cabin-plant/1',timeMs:0,aircraftAltitudeFt:altitudeFt,pressurePa:pressureAtFt(altitudeFt),valveOpenFraction:1,cabinAltitudeFt:altitudeFt,cabinRateFtMin:0,cabinPressureRateSlFtMin:0,targetCabinAltitudeFt:altitudeFt,packFlowKgS:0,lastMode:'GROUND_OPEN',source:'PROVISIONAL_IDEAL_GAS_TRAINER'};
  }
+ // A late airborne start needs a plausible equilibrium, not the pressure
+ // altitude of whatever airport was selected before this exercise.
+ function initializeLevelCruise({aircraftAltitudeFt,cabinAltitudeFt,packMassFlowKgS=PARAMETERS.packMassFlowKgS}){
+  if(!finite(aircraftAltitudeFt)||!finite(cabinAltitudeFt)||!finite(packMassFlowKgS)||
+     aircraftAltitudeFt<25000||aircraftAltitudeFt>37000||cabinAltitudeFt<5000||cabinAltitudeFt>8500||
+     packMassFlowKgS<0||packMassFlowKgS>2)throw Error('Invalid educational cruise pressure baseline');
+  const pressurePa=pressureAtFt(cabinAltitudeFt),ambient=pressureAtFt(aircraftAltitudeFt);
+  const differential=(pressurePa-ambient)/PSI;
+  if(differential<=0||differential>=PARAMETERS.positiveReliefPsid)throw Error('Unsafe cruise pressure seed');
+  const v=Math.sqrt(2*pressurePa/(RGAS*TEMP_K)*(pressurePa-ambient));
+  return {...initial({aircraftAltitudeFt}),pressurePa,cabinAltitudeFt,cabinRateFtMin:0,
+   targetCabinAltitudeFt:cabinAltitudeFt,packFlowKgS:packMassFlowKgS,lastMode:'AUTO',
+   valveOpenFraction:clamp((packMassFlowKgS/v-PARAMETERS.leakAreaM2)/PARAMETERS.maxValveAreaM2,0,1)};
+ }
  function observe(state){
   if(!state||state.schema!=='b737-cabin-plant/1')throw Error('Invalid pressure plant state');
   const ambientPa=pressureAtFt(state.aircraftAltitudeFt);
   return {cabinAltitudeFt:state.cabinAltitudeFt,cabinRateFtMin:state.cabinRateFtMin,cabinPressureRateSlFtMin:state.cabinPressureRateSlFtMin,differentialPsid:(state.pressurePa-ambientPa)/PSI,
    cabinPressurePa:state.pressurePa,ambientPressurePa:ambientPa,valveOpenFraction:state.valveOpenFraction,
    targetCabinAltitudeFt:state.targetCabinAltitudeFt,packFlowKgS:state.packFlowKgS,
+   trainingLeakAreaM2:state.trainingLeakAreaM2??0,timeMs:state.timeMs,
    status:'PROVISIONAL_TRAINING_PHYSICS_NOT_AIRCRAFT_VALIDATED'};
  }
  function targetFt(env,state){
@@ -39,7 +54,10 @@
   if(!Number.isInteger(ms)||ms<0||ms>60000)throw Error('Invalid pressure integration period');
   const altitudeFt=finite(env.aircraftAltitudeFt)?env.aircraftAltitudeFt:old.aircraftAltitudeFt;
   if(!finite(altitudeFt)||altitudeFt< -2000||altitudeFt>60000)throw Error('Aircraft altitude outside trainer envelope');
-  const s={...old,aircraftAltitudeFt:altitudeFt};
+  const extraLeak=env.trainingLeakAreaM2??0;
+  if(!finite(extraLeak)||extraLeak<0||extraLeak>0.02)throw Error('Invalid educational leakage input');
+  const shellLeakArea=PARAMETERS.leakAreaM2+extraLeak;
+  const s={...old,aircraftAltitudeFt:altitudeFt,trainingLeakAreaM2:extraLeak};
   if(ms===0)return s;
   const command=String(env.outflowCommand||'HOLD');
   const failed=/NO_AUTO_COMMAND|NO_ACTUATION|NO_DRIVE_AVAILABLE|UNDETERMINED|HOLD_OR_UNDETERMINED/.test(command);
@@ -59,7 +77,7 @@
   // pressurization/depressurization, a valve not fully open and FLT retain
   // the full integrator. An unpowered motor does not close an open valve;
   // the electrical fault/latch is evaluated independently.
-  if(env.cpcsGroundVent===true&&env.onGround&&(opening||failed)&&
+  if(extraLeak===0&&env.cpcsGroundVent===true&&env.onGround&&(opening||failed)&&
      old.valveOpenFraction>=.999&&Math.abs(old.pressurePa-pressureAtFt(old.aircraftAltitudeFt))<=.05*PSI){
    s.pressurePa=pressureAtFt(altitudeFt);s.cabinAltitudeFt=altitudeFt;
    s.cabinRateFtMin=(altitudeFt-old.cabinAltitudeFt)*60000/ms;
@@ -92,17 +110,21 @@
     const desiredRate=clamp((target-currentAlt)*0.22,-PARAMETERS.nominalCabinDescentFtMin,PARAMETERS.nominalCabinClimbFtMin);
     const pressurePerFt=-s.pressurePa*5.25588*FT/(44330.77*(Math.max(0.04,1-currentAlt*FT/44330.77)));
     const desiredDpdt=pressurePerFt*desiredRate/60;
-    const desiredOutflow=packs-desiredDpdt*PARAMETERS.cabinVolumeM3/(RGAS*TEMP_K);
+    // The educational leak exercise uses measured cabin pressure error
+    // for recovery authority; it does not tell the controller how large
+    // the opening is. Closing the outflow valve cannot seal the opening.
+    const pressureErrorCorrection=extraLeak===0?0:clamp((currentAlt-target)*0.004,0,1);
+    const desiredOutflow=packs-pressureErrorCorrection-desiredDpdt*PARAMETERS.cabinVolumeM3/(RGAS*TEMP_K);
     demanded=flowAtFull>0.015?clamp(desiredOutflow/flowAtFull,0,1):0;
     if(env.onGround&&!prepress)demanded=1;
    }
    const motorRate=dt/(manual?PARAMETERS.manualFullStrokeSeconds:PARAMETERS.autoFullStrokeSeconds);
    s.valveOpenFraction=clamp(s.valveOpenFraction+clamp(demanded-s.valveOpenFraction,-motorRate,motorRate),0,1);
-   const area=PARAMETERS.leakAreaM2+PARAMETERS.maxValveAreaM2*s.valveOpenFraction;
+   const area=shellLeakArea+PARAMETERS.maxValveAreaM2*s.valveOpenFraction;
    const v=Math.sqrt(2*rho*Math.abs(delta));
    const signedOrifice=area*v*(delta>=0?1:-1);
    const massRate=!cpcs?signedOrifice:delta>=0?
-    PARAMETERS.leakAreaM2*v+s.valveOpenFraction*flowAtFull:
+    shellLeakArea*v+s.valveOpenFraction*flowAtFull:
     signedOrifice+s.valveOpenFraction*packVent;
    const dpdt=(packs-massRate)*(RGAS*TEMP_K)/PARAMETERS.cabinVolumeM3;
    s.pressurePa=Math.max(5000,s.pressurePa+dpdt*dt);
@@ -115,5 +137,5 @@
   s.cabinPressureRateSlFtMin=(old.pressurePa-s.pressurePa)*60000/(ms*SEA_LEVEL_PA_PER_FT);
   return s;
  }
- return Object.freeze({PARAMETERS,initial,step,observe,pressureAtFt,altitudeFromPressureFt});
+ return Object.freeze({PARAMETERS,initial,initializeLevelCruise,step,observe,pressureAtFt,altitudeFromPressureFt});
 });

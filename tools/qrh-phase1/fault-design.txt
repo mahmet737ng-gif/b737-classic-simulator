@@ -1,0 +1,141 @@
+# key|kind|fault source or scenario trigger|input / enabling conditions|affected consumers or evidence
+emergency-descent|PROCEDURE|Rapid loss of usable cabin pressure|Cabin sensed altitude and aircraft altitude|Cabin pressure, warning, declared descent; not a separate failure injection
+airstair|FAULT|Forward airstair stow circuit or mechanism, exact part unconfirmed|Stow latch or position feedback|Stowed indication and safe ground departure
+automatic-unlock|FAULT|Flight-deck door automatic unlock controller or input|Door access and lock-state feedback|Automatic unlocking logic and door indication
+cargo-door|FAULT|Cargo door closure or lock feedback, selected door|Physical lock/latch and proximity indication|Door status and cabin pressure integrity if physically unsealed
+emergency-exit-lights-not-armed|CONFIGURATION|Emergency lighting not armed|Arm selector and self-contained battery availability|Automatic emergency lighting on power interruption
+entry-door|FAULT|Entry door closure or lock feedback, selected door|Physical latch and position feedback|Door status and pressure integrity if physically unsealed
+equipment-door|FAULT|Equipment access door closure or lock feedback|Actual latch and position feedback|Access-door indication and seal if physically open
+lock-fail|FAULT|Flight-deck access door locking function|Lock command and achieved position|Crew access and lock-state annunciation
+passenger-oxygen-on|CONDITION|Passenger oxygen deployment, automatic or manual cause not determined by the indication|Cabin altitude trigger or cabin oxygen command|Passenger masks and deployed-state indication
+service-door|FAULT|Cabin service door closure or lock feedback|Physical door latch and position feedback|Door status and pressure integrity if physically unsealed
+window-damage-forward-l1-l2-r1-r2|FAULT|Specified forward flight deck window pane|Pane location, layer damage and retained seal|Visibility and pressure integrity only if seal lost
+window-damage-heated-side-l3-r3|FAULT|Specified heated side window pane|Pane layer, heat-circuit integrity and retained seal|Visibility, temperature control and pressure seal as applicable
+window-damage-upper-l4-l5-r4-r5|FAULT|Specified upper window pane|Layer penetration and retained seal|Visibility and pressure integrity only if seal lost
+window-open|FAULT|Movable flight deck window not sealed or secured|Latch/actual opening and flight phase|Air leak, ventilation/noise and pressure performance
+cabin-altitude-warning-or-rapid-depressurization|BRANCH|Exercise branch: physical cabin-to-ambient leakage, not the warning circuit|Pressurized airborne baseline, pack inflow and outflow control|Cabin pressure, differential pressure, rate, altitude warning and altitude-dependent oxygen indications
+auto-fail-or-unscheduled-pressurization-change-analog|BRANCH|Analog automatic pressure control path, or distinct scheduling deviation|Controller power/inputs, outflow valve feedback, standby availability|Control authority, cabin altitude/rate and analog AUTO FAIL logic
+auto-fail-or-unscheduled-pressurization-change-digital|BRANCH|Digital automatic controller or distinct uncontrolled scheduling deviation|Selected controller power, pressure/valve feedback and alternate control|Control transfer when applicable, cabin altitude/rate and AUTO FAIL
+bleed-trip-off|FAULT|Engine 1 bleed overlimit triggers protective trip|Left bleed available before trip, valve feedback and manifold configuration|Left bleed valve and local pack feed; opposite pack may sustain cabin air with healthy configuration
+cabin-temperature-hot-300-500|CONDITION|Cabin temperature not controlled, component cause not isolated|Temperature feedback, pack airflow and mix command|Cabin thermal trend and achievable temperature
+dual-bleed|CONFIGURATION|APU bleed and engine bleed supply paths coexist|APU bleed, engine bleed selection and isolation-valve configuration|Shared pneumatic manifold and derived dual-bleed indication
+duct-overheat|FAULT|Left air-conditioning distribution duct overtemperature|Duct sensor and mixing valve control|Protective full-cold mix; engine bleed and pack not inherently tripped
+equipment-cooling-off|FAULT|Selected equipment cooling supply or exhaust fan loses airflow|Fan power, fan selection and duct flow feedback|Avionics cooling and low-flow detection; thermal effects time-dependent
+off-schedule-descent|CONDITION|Pressurization schedule incompatible with actual descent|Previously programmed destination/flight level and aircraft descent|Cabin control schedule and OFF SCHEDULE DEScent annunciation; not a failed component by itself
+pack-trip-off-300-500|FAULT|Left air-conditioning pack overtemperature protection|Healthy left pack and bleed pressure before trip|Left pack valve/flow, right-pack compensation and cabin inflow
+wing-body-overheat-300-500|FAULT|Left wing/body hot bleed duct leak or localized heating|Pressurized duct and independent detector loop|Duct delivery and local temperature; current detector alone does not model leak
+pack-737-400|FAULT|Left -400 pack thermal protection branch|Pack supply, pack valve and zone controller demand|Left pack flow, remaining pack and zone cooling
+wing-body-overheat-737-400|FAULT|Left wing/body bleed duct leak or localized heating|-400 pneumatic configuration and leak-loop evidence|Affected duct delivery and local temperature
+zone-temp-737-400|FAULT|Forward zone duct overheat branch|-400 zone controller and forward trim-air availability|Forward trim-air valve and temperature control, not a bilateral pack failure
+cabin-temperature-hot-737-400|CONDITION|-400 cabin temperature not controlled, cause not isolated|Pack flow, trim air, zone demand and sensors|Affected zone temperatures and ability to cool
+engine-cowl-anti-ice|FAULT|Selected cowl anti-ice system inadequate heat or protection|Engine bleed, cowl valve position and icing environment|Cowl heat and icing exposure; annunciation depends on hardware branch
+engine-cowl-valve-open|FAULT|Selected cowl anti-ice valve fails to match commanded position|Air supply, valve command and valid position feedback|Cowl anti-ice flow, bleed load and valve indication
+ice-crystal-icing|CONDITION|Ice-crystal exposure in engine environment|Ambient ice crystals and engine operating condition|Thrust availability and engine indications, not inferred from visible ice
+pitot-static-heat|FAULT|Selected probe heating element or supply path inoperative|Electrical buses, probe heat command and current feedback|Probe heating; air-data degradation needs icing/exposure
+window-overheat|FAULT|Selected electrically heated pane overtemperature or regulator discrepancy|Heating circuit supply, sensor and cutout|Window heating command/heat, overheat annunciation
+wing-anti-ice-valve-open|FAULT|Wing anti-ice valve position disagrees with command|Bleed supply, air/ground logic, valve position|Wing anti-ice flow, pneumatic demand and valve indication
+autopilot-disengage|CONDITION|Loss of engaged autopilot mode, source not assumed|Engaged AFDS channel and valid power/evidence|Autopilot servo authority and FMA/aural disconnect
+autothrottle-disengage|CONDITION|Loss of active autothrottle control, source not assumed|Active A/T and valid servo/controller path|Thrust lever servo authority and annunciation; not loss of engines
+radio-transmit-continuous-stuck-microphone-switch|FAULT|Selected microphone push-to-talk contact stuck on|Audio control panel route and transmitter power|Continuous transmission and blocked normal radio use
+bus-off|FAULT|Left engine-driven generator output unavailable, exercise cause|Both engines/generators online and transfer AUTO before fault|Left generator and main buses lose supply; right side can backfeed transfer bus
+generator-drive-high-oil-temperature|FAULT|Selected generator drive oil temperature elevated|Drive operating, thermal input, valid sensor|Drive temperature warning; output loss only after disconnection/trip
+generator-drive-low-oil-pressure|FAULT|Selected generator drive oil pressure inadequate|Drive operating and sensor input|Drive pressure indication; generation not assumed lost before disconnection/trip
+loss-of-both-engine-driven-generators|FAULT|Both engine-driven AC generator outputs unavailable|Both generators on, airborne, eligible battery and standby AUTO|Both generator/transfer buses and normal DC feeds lost; standby battery/inverter feed; engines remain running
+standby-power-off|CONDITION|Standby power bus lacks qualified supply|Normal source, battery/standby selector and inverter|Standby supply and consumers; fault cause must be assigned, not inferred from lamp
+transfer-bus-off|CONDITION|Selected transfer bus de-energized|Both feed paths and transfer relay/selection|Connected electrical consumers and transfer-bus indication
+aborted-engine-start|PROCEDURE|Root trigger must be a named abnormal start branch|Starter, ignition, fuel, N2 and EGT|Start abort; different start failure causes are not interchangeable
+engine-limit-or-surge-or-stall|BRANCH|Defined engine limit or compressor instability branch|Engine core/load and applicable sensor evidence|Thrust or stability and engine instruments, not just master caution
+loss-of-thrust-on-both-engines|FAULT|Both engine plants lose useful thrust|Separate or qualified common cause and healthy baseline|Both thrust channels, engine-speed decay, secondary pneumatic/electrical/hydraulic feed consequences
+apu-fault|FAULT|APU protective controller triggering fault shutdown|Running APU and exact sensed fault branch|APU engine state and attached bleed/generator supply as actually selected
+apu-low-oil-pressure|FAULT|APU oil pressure drops under operating condition|APU core speed and pressure observation|Oil warning and protective shutdown, as applicable
+apu-overspeed|FAULT|APU rotor overspeed protection input|Actual APU speed and independent trip logic|APU shaft, shutoff and available pneumatic/electrical supply
+engine-failure-or-shutdown|BRANCH|Selected engine actual thrust loss or commanded shutdown|Exact cause, engine speed/airborne state and existing thrust|Engine thrust and dependent pneumatic, generator, hydraulic supply
+engine-high-oil-temperature|FAULT|Selected engine oil thermal problem|Oil temperature feedback and engine load|Temperature trend/indication; no forced engine loss without a second qualified condition
+engine-high-vibration|FAULT|Selected engine vibration rises in plant|Rotor operating speed and vibration feedback|Vibration indication and optional thrust/engine effects only if causally modeled
+engine-in-flight-start|PROCEDURE|Selected engine stopped or windmilling as initial condition|Ignition, fuel, start envelope and rotational speed|Relight and engine recovery, not a standalone failure
+engine-low-oil-pressure|FAULT|Selected engine lubrication pressure drops|Engine speed, oil pressure and sensor|Oil pressure gauge and warning; damaging progression not assumed
+engine-oil-filter-bypass|FAULT|Selected oil filter restriction opens bypass path|Differential across filter/oil circuit|Oil circuit path and bypass switch, not equivalent to oil-pressure loss
+low-idle|CONDITION|Engine changes to an idle target incompatible with expected phase|PMC/idle demand and phase inputs|Core speed, thrust response and idle indication
+one-engine-inoperative-landing|PROCEDURE|Specified engine is genuinely inoperative before landing|Failed-engine identity, approach state and asymmetric thrust|Lateral control/aircraft performance and dependent source availability
+pmc-inoperative|FAULT|Selected power management control channel lost|PMC command, N1 reference and controller availability|Automatic thrust schedule, not loss of manual engine thrust
+reverser|BRANCH|Selected reverser movement or lock disagreement on landing|Air/ground, hydraulic drive, command and position|Reverse thrust and lock/deploy indication based on actual position
+reverser-unlocked-in-flight|FAULT|Selected reverser lock or position incompatible with forward mode|In-flight lock sensors and selected-side actuator state|Actual geometry and thrust only if deployment occurs; annunciation is not deployment
+start-valve-open|FAULT|Selected starter valve remains open after close command|Bleed pressure, starter valve feedback and engine speed|Starter air flow and starter engagement/valve indication
+volcanic-ash|CONDITION|Ash exposure of aircraft and engines|Environment, inlet exposure and elapsed simulated time|Visibility and potential engine/air-data degradation; not one lamp
+apu-fire|FAULT|APU fire in compartment, detection and extinguishing path distinct|Fire source, power, live detection and bottle delivery|Fire warning/detection response, plant or supply isolation only by qualified protection/action
+engine-fire-or-engine-severe-damage-or-separation|BRANCH|Selected branch is actual engine fire; damage and separation are different plants|Selected engine, live fire loops and extinguishing system|Engine fire evidence and detection; no invented immediate thrust loss or wing damage
+engine-overheat|FAULT|Localized selected-engine nacelle overtemperature|Nacelle temperature and powered detection loops|Overheat indication; distinguish from confirmed fire and core EGT
+engine-tailpipe-fire|FAULT|Fire at selected engine exhaust during abnormal start|Start fuel/ignition, tailpipe combustion and independent report|Tailpipe condition and start state; not automatically fire-loop warning
+smoke-fire-or-fumes|BRANCH|Defined source and location of smoke/fire/fumes|Source energy and air path|Cabin/flight deck exposure and persistence after isolating source
+apu-detection-inoperative|FAULT|APU fire detector or its circuit unavailable|Detector power/continuity and installed detection architecture|Loss of detection/test capability, not actual APU fire
+cargo-fire|FAULT|Fire/smoke in specified cargo compartment|Compartment sensors, power and suppression topology|Cargo detection, suppressant discharge and smoke persistence
+cargo-fire-detector-fault|FAULT|Selected cargo detection channel inoperative|Detector power/self-test and remaining sensor channels|Cargo detection coverage and fault indication; not a fire
+engine-fire-overheat-detector-fault|FAULT|Selected engine detector loop loses function|Loop mode/selection and remaining working channel|Engine fire/overheat coverage and test response
+smoke-or-fumes-removal|PROCEDURE|Residual smoke/fumes after named source isolation|Cabin airflow/outflow and air-conditioning states|Actual smoke concentration recovery, not a discrete failed component
+wheel-well-fire|FAULT|Main wheel well fire/heat source|Wheel-well detector and actual compartment condition|Fire detection; heat source and gear interactions must be modeled separately
+smoke-fire-from-lithium-battery|CONDITION|Identified battery thermal runaway in occupied compartment|Location, heat source and airflow|Smoke/heat persistence, not assumed annunciated by cargo system
+runaway-stabilizer|FAULT|Stabilizer continues moving without valid trim command|Drive/trim relay, cutout authority and position rate|Pitch trim motion, control forces and isolation response
+uncommanded-rudder-yaw-or-roll|BRANCH|Uncommanded control-surface deflection or asymmetric force|Rudder PCU/feedback or defined asymmetric disturbance|Yaw/roll dynamics, not a yaw-damper warning alone
+all-flaps-up-landing|PROCEDURE|Trailing- and leading-edge high-lift surfaces unavailable|Actual achieved positions and actuator availability|Approach configuration, lift/drag and performance
+auto-slat-fail|FAULT|Auto-slat command/drive does not respond|AOA evidence, hydraulic supply and installed controller|Auto-extension unavailable; normal commanded positions evaluated separately
+elevator-tab-vibration|FAULT|Selected elevator tab oscillation/backlash|Dynamic pressure and modeled mechanical defect|Vibration and elevator response rather than a panel lamp
+feel-differential-pressure|FAULT|Elevator feel supply pressure disagreement|System inputs and verified feel-unit pressure feedback|Elevator feel feedback and caution; flight surface authority evaluated separately
+flap-load-relief|CONDITION|Trailing-edge flap load relief active|Actual flap position and speed eligibility|Automatic retract/restore of flaps, resulting lift/drag changes
+flight-control-low-pressure|FAULT|Selected flight-control pressure feed unavailable|Hydraulic pressure, isolation valve and command|Powered control branch and local low-pressure sense
+jammed-or-restricted-flight-controls|BRANCH|Named control axis jam or reduced authority|Cockpit command vs actual surface travel/load|Affected axis response and alternate paths if installed
+leading-edge-flaps-transit|FAULT|Defined leading-edge device does not reach demanded state|Hydraulic source, sequencing and independent position feedback|Actual high-lift geometry and transit indication
+mach-trim-fail|FAULT|Mach-trim compensation channel lost|Valid Mach evidence and actuator command/feedback|Automatic pitch compensation unavailable, not loss of all trim
+speed-brake|BRANCH|Specified spoiler/speedbrake actuator, command or position fault|Lever command, pump pressure and actual panels|Drag/lift and achieved deployment
+speed-brake-do-not-arm|CONDITION|Automatic speedbrake arming logic rejected|Arm command and interlock/position evidence|Automatic deployment unavailable, manual command independent
+speed-trim-fail|FAULT|Speed-trim automatic command unavailable|FCC, speed and enable criteria|Only automatic speed trim authority lost
+stabilizer-out-of-trim|CONDITION|Stabilizer position not balanced with commanded flight control|Autopilot trim command/position and sustained correction|Out-of-trim evidence, servo demand and control effort
+stabilizer-trim-inoperative|FAULT|Specified stabilizer trim drive path unavailable|Trim mode, electrical supply/cutout and physical response|Electric/manual trim paths qualified separately
+standby-rudder-on|CONDITION|Standby rudder supply actually active|Valve/supply and demand|Rudder backup authority and active-state indication, not necessarily a failure by itself
+trailing-edge-flap-asymmetry|FAULT|Left and right trailing-edge flap positions diverge|Independent position feedback and asymmetry protection|Drive stop, asymmetric lift/drag and indication
+trailing-edge-flap-disagree|FAULT|Trailing-edge achieved position disagrees with demanded position|Command, feedback and schedule|Available lift/drag and position discrepancy
+trailing-edge-flaps-up-landing|PROCEDURE|Trailing-edge flaps physically up while leading-edge configuration separately known|Actual high-lift positions and hydraulic capability|Approach handling and performance, not the all-flaps-up case
+yaw-damper|FAULT|Yaw-damper drive or controller unavailable|Electrical/hydraulic availability and actuator feedback|Yaw damping authority and engagement indication
+airspeed-unreliable|BRANCH|Specified pitot/static or measurement source corruption|Source identity, environment and separate healthy references|Airspeed indication and dependent AFDS/FMC validity based on selected source
+flight-recorder-off|CONDITION|Recorder not recording|Recorder power, start gating and data availability|Recording capability, not simulated loss of primary instrument data
+sg-fail|FAULT|Selected EFIS symbol generator loses valid output|EIS effectivity, bus power and source selection|Affected display-side symbology and reversion
+fmc-fail-single-fmc-airplanes|FAULT|Sole FMC computation unavailable|Installed single-FMC architecture and qualified shutdown|FMC/CDU navigation and performance outputs and AFDS dependency
+fmc-fail-dual-fmc-airplanes|FAULT|Specified FMC fails in dual installation|Dual system identity, cross-side and remaining source validity|CDU/FMC source reversion and lost services
+fmc-cdu-alerting-message|CONDITION|A specific FMC/CDU monitored state triggers an alert|Exact computation validity and consequence|Scratchpad message and affected FMC service, not arbitrary text
+instrument-switch|CONDITION|Instrument source selection or transfer discrepancy|Installed display type, source positions and data validity|Affected instrument source and associated AFDS capability
+irs-dc-fail|FAULT|Selected IRS backup DC supply unavailable|Side-specific electrical source and live IRS mode|Backup availability; navigation loss depends on remaining feed
+irs-fault|FAULT|Selected IRS inertial computation invalid|Selected IRS alignment/nav state and qualification|Attitude/position outputs and dependent consumers/reversion
+irs-on-dc|CONDITION|Selected IRS running from backup DC instead of AC|Actual AC supply loss and qualified DC feed|Source annunciation and battery/DC burden; IRS solution may remain valid
+unable-reqd-nav-perf-rnp|CONDITION|Qualified actual navigation performance no longer meets required performance|Defined active RNP and actual independent ANP|FMC alert and approach suitability, no fabricated ANP
+crossfeed-selector-inoperative|FAULT|Crossfeed valve fails to follow selector, branch chosen explicitly|Actual valve position, pressure, pump and selected demand|Available feed paths and position-disagree indication; downstream starvation only if alternate path is needed
+fuel-filter-bypass|FAULT|Selected engine fuel filter restricted and bypass active|Filter differential and actual bypass valve|Fuel supply path and bypass indication; remaining flow must be read back
+fuel-leak-engine|FAULT|Selected engine fuel system leaks|Named location, pressure/flow and tank balance|Fuel mass loss, quantity imbalance and dependent feed as qualified
+fuel-pump-low-pressure|FAULT|Left main forward boost pump mechanical pressure loss|Selected pump, qualified electrical supply and fuel above pickup|Loss of forward pump pressure; left aft pump can maintain engine feed
+fuel-quantity-indication-inoperative|FAULT|Specified tank quantity measurement unavailable|Probe/computer and valid tank identity|Indication validity, not loss of physical fuel mass
+fuel-temperature-low|CONDITION|Actual tank fuel temperature below defined limit|Ambient exposure, flow and modeled tank thermal state|Fuel temperature, no fabricated pump failure
+inadvertent-transfer-of-fuel-into-center-tank|FAULT|Reverse flow into center tank along specifically identified path|Pressure gradient, isolation/check valve status and tank contents|Tank mass redistribution and imbalance
+minimum-fuel-operation|PROCEDURE|Fuel quantity/reserve condition from actual mass and burn|Starting fuel, demand, flight duration|Fuel endurance margin, not artificially lowering indicated tank quantity
+hydraulic-pump-low-pressure|FAULT|Named hydraulic pump output pressure lost|Pump drive, reservoir quantity, CB and switch position|Selected pump feed; alternate pump may sustain system pressure
+hydraulic-pump-overheat|FAULT|Selected electrically driven hydraulic pump overheats|Motor operation, cooling and thermal state|Pump protection and associated pressure capability; system loss depends on alternate feed
+loss-of-system-a|FAULT|System A hydraulic pressure source or fluid lost|A reservoir, both pump paths and circuit integrity|A-powered controls and mechanisms depending on independent B/standby availability
+loss-of-system-b|FAULT|System B hydraulic pressure source or fluid lost|B reservoir, both pump paths and circuit integrity|B-powered consumers and backup capability such as alternate brakes
+manual-reversion-or-loss-of-system-a-and-system-b|FAULT|A and B hydraulic pressure simultaneously unavailable|Both independent system states and standby path|Actual powered flight controls lost, manual control path and aircraft response must be verified
+standby-hydraulic-low-pressure|FAULT|Standby hydraulic output pressure inadequate when demanded|Standby pump, reservoir, valve and call for supply|Standby-powered consumer capability
+standby-hydraulic-low-quantity|FAULT|Standby reservoir quantity depleted|Fluid mass and qualified quantity sense|Standby supply margin and low-quantity evidence
+antiskid-inoperative|FAULT|Anti-skid controller or qualified wheel-speed input unavailable|Braking, power and wheel sensors|Anti-skid pressure modulation unavailable; brake pressure may remain
+auto-brake-disarm|CONDITION|Autobrake automatically disarms under defined input|Armed mode, pressure/antiskid and actual disarm condition|Automatic brake demand removed; manual braking independent
+brake-pressure-indicator-zero-psi|BRANCH|Actual accumulator pressure depleted or independently failed indication|Accumulator/charge path or gauge validity|Available reserve braking vs readout distinguished
+gear-disagree|FAULT|Named gear mechanism does not reach command|Lever, actuator pressure and up/downlock feedback|Physical leg position, indications and drag
+landing-gear-lever-jammed-in-the-up-position|FAULT|Gear selector mechanically unavailable in UP|Handle/interlock and actual gear position|Normal extension command blocked; alternate extension separate
+landing-gear-lever-will-not-move-up-after-takeoff|FAULT|Gear selector stays down due to interlock/mechanical condition|Air-ground evidence, lever lock and actual gear|Normal retraction blocked, gear drag maintained
+manual-gear-extension|PROCEDURE|Normal extension unavailable and alternate extension attempted|Manual release, locks and gear air loads|Actual individual gear extension, not a forced panel indication
+partial-or-all-gear-up-landing|PROCEDURE|Specified legs physically fail to lock down before landing|Actual lock/position, alternate extension history|Landing and geometry consequences; not just red lamps
+one-or-both-main-landing-gear-position-indicators-show-unsafe|BRANCH|Main gear actually unsafe or indication discrepancy, selected branch|Separate gear lock and indicator channels|Physical availability and independent verification; no common assumed cause
+landing-configuration|CONFIGURATION|Actual approach configuration violates warning logic|Gear/flap, thrust and phase inputs|Configuration warning from actual state, no failed sensor assumed
+takeoff-configuration|CONFIGURATION|Takeoff has incompatible actual configuration|Thrust advance, ground and actual configuration inputs|Takeoff warning; loading warning alone is not exercise completion
+warning-horn-intermittent-or-warning-light-cabin-altitude-or-takeoff-configuration|BRANCH|Shared warning triggered by qualified airborne cabin or ground takeoff branch|Air/ground plus independent cabin/configuration data|Correct warning source and its actual underlying state
+altitude-alert|CONDITION|Measured altitude deviates relative to selected target|Reference altitude, target and capture status|Alert logic, not invalid altitude data by default
+ground-proximity-inoperative|FAULT|GPWS path loses power or an essential input|GPWS power, radio altitude and configuration data|Dependent warning modes and INOP indication
+overspeed|CONDITION|Aircraft exceeds modeled applicable speed limit|Actual IAS/Mach, flap/gear and current speed-limit evidence|Overspeed warning and flight condition, not a component failure
+tail-strike|CONDITION|Tail contacts runway during rotation or landing|Geometry, on-ground dynamics and pitch/height|Actual contact event and structural effects if modeled; no fake contact lamp
+engine-fire-on-the-ground|FAULT|Named engine fire at ground condition|Engine, powered fire detection and ground-ready configuration|Fire handling/suppression and dependent actual isolation, not instant shutdown solely from a lamp
+evacuation|PROCEDURE|Aircraft stopped with a selected initiating hazard|Ground stop, power, engines and exit availability|Evacuation workflow, not an independent hardware failure

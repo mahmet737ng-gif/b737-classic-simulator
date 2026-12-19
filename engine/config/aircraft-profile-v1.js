@@ -163,7 +163,7 @@
     function makeInitialPlant() {
       return hasPlant ? plant.initial({aircraftAltitudeFt:groundFieldElevationFt??0}) : null;
     }
-    let state=makeInitialState(),plantState=makeInitialPlant();
+    let state=makeInitialState(),plantState=makeInitialPlant(),trainingCabinLeak=null;
     function read() {
       const logical = engine.derive(state);
       return hasPlant ? {...logical,physical:plant.observe(plantState)} : logical;
@@ -171,7 +171,7 @@
     function dispatch(command) {
       state = engine.apply(state, command);
       if (command.type === 'RESET') {
-        state=makeInitialState();
+        state=makeInitialState();trainingCabinLeak=null;
         if (hasPlant) plantState=makeInitialPlant();
       }
       return read();
@@ -196,6 +196,7 @@
         packsAvailable: environment.packsAvailable,
         bleedAirAvailable: environment.bleedAirAvailable ?? sensor.bleedAirAvailable,
         packMassFlowKgS: environment.packMassFlowKgS,
+        trainingLeakAreaM2: trainingCabinLeak?.areaM2||0,
         outflowCommand: logical.outflowCommand || logical.outflow?.command || 'HOLD',
         mode: logical.operatingMode,
         landingAltitudeFt: state.settings?.landingAltitudeFt ?? sensor.landingAltitudeFt,
@@ -229,6 +230,32 @@
       read, snapshot: () => JSON.parse(JSON.stringify(state)),
       physical: () => hasPlant ? plant.observe(plantState) : null,
       dispatch, stepPhysics,
+      startRapidLeakExercise(altitudeFt) {
+        if(selected.id!=='DCPCS'||!hasPlant||typeof plant.initializeLevelCruise!=='function'||
+           trainingCabinLeak||!Number.isFinite(altitudeFt)||Math.abs(altitudeFt-30000)>200)
+          throw Error('Qualified DCPCS FL300 pressure plant required');
+        const logical=engine.derive(state);
+        if(logical.operatingMode!=='AUTO'||logical.lamps?.autoFail===true)
+          throw Error('A healthy automatic controller is required for this exercise');
+        // Establish the pre-event pressure boundary once, at the already
+        // loaded aircraft position. No aircraft state or switch is overridden.
+        const initial=plant.initializeLevelCruise({aircraftAltitudeFt:altitudeFt,cabinAltitudeFt:7600});
+        const pre=plant.observe(initial);
+        const info={id:'CABIN_PRESSURE_BOUNDARY_LEAK',areaM2:0.006,
+          baselineAltitudeFt:pre.cabinAltitudeFt,baselineDifferentialPsid:pre.differentialPsid,
+          baselinePressurePa:pre.cabinPressurePa};
+        const seeded={...initial,timeMs:plantState.timeMs};
+        let updated=state;
+        for(const [key,value] of [['onGround',false],['airplaneAltitudeFt',altitudeFt],
+            ['cabinAltitudeFt',pre.cabinAltitudeFt],['cabinRateFtMin',0],['cabinDifferentialPsid',pre.differentialPsid]])
+          updated=engine.apply(updated,{type:'INPUT',key,value});
+        if(engine.derive(updated).operatingMode!=='AUTO')
+          throw Error('Automatic cabin control is not available at the start of this exercise');
+        state=updated;plantState=seeded;trainingCabinLeak=info;
+        return {...info};
+      },
+      rapidLeakExercise:()=>trainingCabinLeak?{...trainingCabinLeak}:null,
+      clearRapidLeakExercise(){ const active=trainingCabinLeak!==null;trainingCabinLeak=null;return active; },
       initializeDcpcsGround(fieldElevationFt){
         if(selected.id!=='DCPCS'||state.clockMs!==0||state.input.onGround!==true||
            !Number.isFinite(fieldElevationFt)||fieldElevationFt< -2000||fieldElevationFt>14000)return read();
@@ -253,7 +280,7 @@
         if(hasPlant)plantState=makeInitialPlant();
         return read();
       },
-      reset() { state=makeInitialState();if (hasPlant) plantState=makeInitialPlant();return read(); },
+      reset() { trainingCabinLeak=null;state=makeInitialState();if (hasPlant) plantState=makeInitialPlant();return read(); },
       rebaseGround(fieldElevationFt) {
         // Explicit trainer location change is a cold/dark INITIALIZATION,
         // not an in-flight teleport of a sealed or pressurized cabin.
@@ -264,7 +291,7 @@
         if (hasPlant&&Math.abs(plant.observe(plantState).differentialPsid)>0.05)
           throw Error('Cannot reset a pressurized cabin to the outside field elevation');
         groundFieldElevationFt=fieldElevationFt;
-        state=makeInitialState();
+        state=makeInitialState();trainingCabinLeak=null;
         if (hasPlant) plantState=makeInitialPlant();
         return read();
       },

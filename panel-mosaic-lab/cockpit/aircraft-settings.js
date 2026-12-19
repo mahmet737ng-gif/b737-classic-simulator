@@ -170,7 +170,9 @@
     }
   }
   window.addEventListener('b737:flight-scenario-state',event=>acceptFlight(event.detail));
-  window.addEventListener('b737:flight-scenario-stopped',()=>{flightClock=null;pressureElapsed=null;});
+  function clearRapidLeakExercise(){ for(const session of pressureSessions.values())session.clearRapidLeakExercise(); }
+  window.addEventListener('b737:flight-scenario-loaded',clearRapidLeakExercise);
+  window.addEventListener('b737:flight-scenario-stopped',()=>{clearRapidLeakExercise();flightClock=null;pressureElapsed=null;});
   let pressureRunning=true,packInstructorOverride=false,packSource='COLD_DARK_NO_BLEED';
   const pressureMount=byId('pressurePhysicsDiagnostics');
   const details=document.createElement('details');
@@ -356,6 +358,19 @@
     read:system=>getPressureSession(system).read(),
     snapshot:system=>getPressureSession(system).snapshot(),
     dispatch:applyPressureCommand,
+    rapidLeakExercise:()=>getPressureSession(selectedPressure()).rapidLeakExercise(),
+    startRapidLeakExercise(){
+      const system=selectedPressure(),flight=window.B737UnifiedFlightScenarioV1?.getState?.();
+      if(system!=='DCPCS'||!flight?.airborne||!Number.isFinite(flight.altitudeFt)||
+         !Number.isFinite(flight.vsFpm)||Math.abs(flight.vsFpm)>150||Math.abs(flight.altitudeFt-30000)>200||
+         !pressureRunning||document.hidden||packInstructorOverride||
+         window.B737ISNCockpitV1?.getPressurizationAir?.()?.packConditionedAirAvailable!==true||
+         window.B737UnifiedInstructorNonNormalV1?.pressureState?.())
+        throw Error('Active level FL300, conditioned air and a free DCPCS plant are required');
+      const info=getPressureSession(system).startRapidLeakExercise(flight.altitudeFt);
+      publishPressureState(system);
+      return info;
+    },
     setGroundAirport:(icao,fieldElevationFt)=>setGroundAirport(icao,fieldElevationFt,'EXTERNAL_API'),
     getGroundAirport:()=>({...groundSelection}),
     feed(system,key,value){

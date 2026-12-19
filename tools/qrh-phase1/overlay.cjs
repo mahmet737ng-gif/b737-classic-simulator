@@ -22,7 +22,9 @@ function install({bytes,root}){
  if(!html?.includes('id="flightScenarioDialog"')||!html.includes('</head>')||html.includes('qrh-phase1-runtime.js'))throw Error('Missing unique Unified trainer mount');
  const dir=path.join(root,'tools','qrh-phase1');
  const source=process.env.QRH_PHASE1_CATALOG||path.join(dir,'catalog.json');
- const data=api.validate(JSON.parse(fs.readFileSync(source,'utf8')));
+ const data=attachFaultDesign(api.validate(JSON.parse(fs.readFileSync(source,'utf8'))),
+   fs.readFileSync(path.join(dir,'fault-design.txt'),'utf8'));
+ api.validate(data);
  let n=0;
  for(const [name,b] of bytes){
   if(!name.startsWith(prefix)||!name.endsWith('.js'))continue;
@@ -32,7 +34,9 @@ function install({bytes,root}){
  if(!n)throw Error('Pinned powered preset runtime missing');
  const briefBytes=Buffer.from(JSON.stringify(data));
  const rev=crypto.createHash('sha256').update(briefBytes).digest('hex').slice(0,16);
- const moduleBytes=fs.readFileSync(path.join(dir,'runtime.js'));
+ const moduleBytes=Buffer.from(['fault-pneumatic.js','fault-fuel.js','fault-electrical.js','fault-pressure.js','runtime.js']
+  .map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n;\n'));
+ new Function(moduleBytes.toString());
  const runtimeRev=crypto.createHash('sha256').update(moduleBytes).digest('hex').slice(0,16);
  const css=fs.readFileSync(path.join(dir,'styles.css'),'utf8');
  if(/<\/style/i.test(css))throw Error('Unsafe QRH style mount');
@@ -41,4 +45,19 @@ function install({bytes,root}){
  bytes.set(catalog,briefBytes);
  return {caseCount:data.cases.length,n};
 }
-module.exports={install,setCruiseContext,entry,runtime,catalog};
+function attachFaultDesign(data,table){
+ const rows=new Map();
+ for(const line of table.split(/\r?\n/)){
+  if(!line||line.startsWith('#'))continue;
+  const [key,kind,source,upstream,downstream,...extra]=line.split('|'),id='qrh06-'+key;
+  if(rows.has(id)||!['FAULT','BRANCH','CONDITION','CONFIGURATION','PROCEDURE'].includes(kind)||
+    !source||!upstream||!downstream||extra.length)throw Error('Invalid QRH fault design '+id);
+  rows.set(id,{kind,source,upstream,downstream});
+ }
+ if(rows.size!==data.cases.length)throw Error('QRH fault designs and case count differ');
+ return {...data,faultDesignVersion:1,cases:data.cases.map(c=>{
+  const failure=rows.get(c.id);if(!failure)throw Error('Missing component design: '+c.id);
+  return {...c,failure};
+ })};
+}
+module.exports={install,setCruiseContext,attachFaultDesign,entry,runtime,catalog};
