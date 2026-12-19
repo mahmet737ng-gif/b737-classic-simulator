@@ -32,10 +32,12 @@ function install({bytes,root}){
  if(!n)throw Error('Pinned powered preset runtime missing');
  const briefBytes=Buffer.from(JSON.stringify(data));
  const rev=crypto.createHash('sha256').update(briefBytes).digest('hex').slice(0,16);
+ const moduleBytes=fs.readFileSync(path.join(dir,'runtime.js'));
+ const runtimeRev=crypto.createHash('sha256').update(moduleBytes).digest('hex').slice(0,16);
  const css=fs.readFileSync(path.join(dir,'styles.css'),'utf8');
  if(/<\/style/i.test(css))throw Error('Unsafe QRH style mount');
- bytes.set(entry,Buffer.from(html.replace('</head>',`<style id="qrhPhase1Style">${css}</style><script defer data-qrh-phase1="${rev}" src="./qrh-phase1-runtime.js"></script></head>`)));
- bytes.set(runtime,fs.readFileSync(path.join(dir,'runtime.js')));
+ bytes.set(entry,Buffer.from(html.replace('</head>',`<style id="qrhPhase1Style">${css}</style><script defer data-qrh-phase1="${rev}" src="./qrh-phase1-runtime.js?rev=${runtimeRev}"></script></head>`)));
+ bytes.set(runtime,moduleBytes);
  bytes.set(catalog,briefBytes);
  return {caseCount:data.cases.length,n};
 }

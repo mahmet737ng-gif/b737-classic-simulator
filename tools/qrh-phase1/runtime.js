@@ -130,7 +130,7 @@
     if(p.kind==='AIRBORNE'&&(!number(current?.lat,-90,90)||Math.abs(current.lat-p.config.lat)>.04||
      Math.abs(current.lon-p.config.lon)>.04||Math.abs(current.altitudeFt-p.config.altitudeFt)>300||
      Math.abs(current.iasKt-p.config.speedKt)>15||Math.abs(current.vsFpm-p.config.vsFpm)>150))throw Error('بازخوانی موقعیت، ارتفاع یا سرعت با سناریو مطابق نیست.');
-    ready={id:item.id,airport:p.config.airport,preset:p.config.preset};
+    ready={id:item.id,item,airport:p.config.airport,preset:p.config.preset};
     if(onLoad(item)){
      const result=cue(item);
      if(result.kind==='NATIVE_CONFIRMED')flight.pause(false);
@@ -146,12 +146,104 @@
    if(w.document.documentElement.dataset.unifiedWelcome!=='entered'||flight?.getDiagnostics?.()?.active!==true)
     throw Error('کابین محلی و وضعیت تمرین هنوز آماده نیستند.');
    if(ready?.id===item.id&&(flight.getState()?.icao!==ready.airport||flight.getState()?.preset!==ready.preset))ready=null;
-   if(ready?.id!==item.id&&!manualConfirmed)throw Error('ابتدا وضعیت اولیه را بارگذاری یا دستی تأیید کن.');
+   if(ready?.item!==item&&!manualConfirmed)throw Error('ابتدا وضعیت اولیه را بارگذاری یا دستی تأیید کن.');
    // Phrase-only cases expose the instructor cue and leave all systems unchanged.
    const result=activateCue(w,item);
    used=true;return result;
   }
-  return {load,cue,prepared:id=>ready?.id===id,busy:()=>loading,used:()=>used};
+  return {load,cue,prepared:id=>!!id&&ready?.id===id,hasPrepared:()=>!!ready,busy:()=>loading,used:()=>used};
+ }
+ const RPL_KEY='unified.qrh.rpl.v1';
+ const rplTypes=Object.freeze({B733:'737-300',B734:'737-400',B735:'737-500'});
+ const lockedCruise=new Set(['qrh06-emergency-descent','qrh06-passenger-oxygen-on','qrh06-cabin-altitude-warning-or-rapid-depressurization']);
+ function validateRpl(bank){
+  const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+  const airport=x=>typeof x==='string'&&/^O[A-Z]{3}$/.test(x);
+  const nav=x=>typeof x==='string'&&/^[A-Z0-9]{2,5}$/.test(x);
+  const airway=x=>typeof x==='string'&&/^(?:[A-Z]\d{1,3}|DCT)$/.test(x);
+  const speed=x=>typeof x==='string'&&/^N\d{4}$/.test(x)&&number(+x.slice(1),200,550);
+  const level=x=>typeof x==='string'&&/^F\d{3}$/.test(x)&&number(+x.slice(1),50,370);
+  const proc=x=>typeof x==='string'&&/^[A-Z0-9]{3,8}$/.test(x);
+  const validPoint=x=>Array.isArray(x)&&x.length===2&&number(x[0],20,45)&&number(x[1],40,70);
+  const samePoint=(a,b)=>Math.abs(a[0]-b[0])<.015&&Math.abs(a[1]-b[1])<.015;
+  if(bank?.schema!=='unified-qrh-rpl-v1'||!Array.isArray(bank.rows)||!bank.rows.length||bank.rows.length>500||
+   !/^[A-Za-z0-9 .-]{1,24}$/.test(bank.source?.serial||'')||!validDate(bank.source?.validFrom)||!validDate(bank.source?.validUntil))
+   throw Error('Invalid RPL bank.');
+  const ids=new Set();
+  for(const r of bank.rows){
+   const toks=typeof r?.route==='string'?r.route.split(' '):[];
+   if(!r||!/^RPL[A-Z0-9-]{1,34}$/.test(r.id)||ids.has(r.id)||!Number.isInteger(r.pdfPage)||r.pdfPage<2||
+    !Number.isInteger(r.tableRow)||r.tableRow<1||!/^SHI\d{4}$/.test(r.callsign)||!Object.hasOwn(rplTypes,r.aircraft)||
+    !airport(r.origin)||!airport(r.destination)||r.origin===r.destination||!speed(r.speed)||!level(r.level)||!proc(r.sid)||!proc(r.star)||
+    !Array.isArray(r.segments)||!r.segments.length||r.segments.length>20||toks.length!==r.segments.length*2+1||
+    !Array.isArray(r.legs)||r.legs.length>120)throw Error('Invalid flight row.');
+   ids.add(r.id);
+   let v=r.speed,f=r.level,offset=0;
+   for(let j=0;j<r.segments.length;j++){
+    const s=r.segments[j],parts=toks[2*j].split('/'),exit=toks[2*j+2].split('/')[0];
+    if(parts.length>2||parts[1]&&!/^(N\d{4})(F\d{3})$/.test(parts[1]))throw Error('Invalid RPL step.');
+    if(parts[1]){v=parts[1].slice(0,5);f=parts[1].slice(5);}
+    if(!s||!nav(s.entry)||!nav(s.exit)||!airway(s.airway)||s.entry!==parts[0]||s.exit!==exit||s.airway!==toks[2*j+1]||
+      !speed(s.speed)||!level(s.level)||s.speed!==v||s.level!==f)throw Error('Invalid RPL segment.');
+    if(!r.legs.length)continue;
+    let curr=s.entry;
+    do{
+     const l=r.legs[offset],prev=r.legs[offset-1];
+     if(!l||l.from!==curr||!nav(l.to)||l.to===l.from||l.airway!==s.airway||l.speed!==v||l.level!==f||
+      !validPoint(l.a)||!validPoint(l.b)||samePoint(l.a,l.b)||prev&&!samePoint(prev.b,l.a))throw Error('Invalid route geometry.');
+     curr=l.to;offset++;
+    }while(curr!==s.exit);
+   }
+   if(offset!==r.legs.length)throw Error('Unused RPL geometry.');
+  }
+  return bank;
+ }
+ function casForTas(tas,feet){
+  const theta=1-0.00000687535*feet,delta=theta**5.2561;
+  const mach=tas/(661.479*Math.sqrt(theta));
+  const qc=delta*((1+.2*mach*mach)**3.5-1);
+  return Math.round(661.479*Math.sqrt(5*((1+qc)**(2/7)-1)));
+ }
+ const rad=Math.PI/180;
+ function midpoint(a,b){
+  const p1=a[0]*rad,p2=b[0]*rad,d=(b[1]-a[1])*rad;
+  const x=Math.cos(p2)*Math.cos(d),y=Math.cos(p2)*Math.sin(d);
+  return [Math.atan2(Math.sin(p1)+Math.sin(p2),Math.hypot(Math.cos(p1)+x,y))/rad,a[1]+Math.atan2(y,Math.cos(p1)+x)/rad];
+ }
+ function track(a,b){
+  const p1=a[0]*rad,p2=b[0]*rad,d=(b[1]-a[1])*rad;
+  return (Math.atan2(Math.sin(d)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(d))/rad+360)%360;
+ }
+ function rplCandidates(item,bank){
+  if(!item||!bank)return [];
+  const s=item.state,base=plan(item);
+  const relocate=item.phase==='CRUISE'&&base.kind==='AIRBORNE'&&s.positionKind==='ENROUTE'&&s.windKt===0&&
+   s.weather==='CLEAR_BASELINE'&&!lockedCruise.has(item.id);
+  const sameGround=s.airborne===false;
+  const unique=new Set(),out=[];
+  for(const r of bank.rows){
+   if(rplTypes[r.aircraft]!==s.aircraft?.replace(/W$/,'')||!relocate&&(r.origin!==s.origin||!sameGround&&r.destination!==s.destination))continue;
+   if(relocate&&(!r.legs.length||!Object.hasOwn(airports,r.origin)))continue;
+   const legs=r.legs.filter((l,i)=>i>0&&i<r.legs.length-1&&+l.level.slice(1)>=280&&+l.level.slice(1)<=350&&
+    number(casForTas(+l.speed.slice(1),+l.level.slice(1)*100),220,320));
+   if(relocate&&!legs.length)continue;
+   const dedup=[r.callsign,r.aircraft,r.origin,r.destination,r.sid,r.route,r.star,r.speed,r.level].join('|');
+   if(unique.has(dedup))continue;unique.add(dedup);out.push({r,legs,relocate});
+  }
+  return out;
+ }
+ function assignRpl(item,pool,rng=Math.random,previous){
+  const other=pool.filter(x=>x.r.id!==previous);
+  const draw=a=>a[Math.min(a.length-1,Math.floor(rng()*a.length))];
+  const choice=draw(other.length?other:pool);if(!choice)return item;
+  const {r,legs,relocate}=choice,s={...item.state};
+  if(relocate){
+   const l=draw(legs),a=midpoint(l.a,l.b),altitudeFt=+l.level.slice(1)*100;
+   Object.assign(s,{lat:a[0],lon:a[1],headingDeg:track(a,l.b),altitudeFt,mcpAltitudeFt:altitudeFt,iasKt:casForTas(+l.speed.slice(1),altitudeFt),
+    fromFix:l.from,toFix:l.to,airway:l.airway,origin:r.origin,airport:r.origin,runway:airports[r.origin]});
+  }
+  Object.assign(s,{callsign:r.callsign, destination:r.destination, routePlan:r.segments});
+  return {...item,state:s,rpl:{row:r,relocate,activeLeg:relocate?legs.find(l=>l.from===s.fromFix&&l.to===s.toFix&&l.airway===s.airway):null},briefingFa:`پرواز تمرینی ${r.callsign} از ${r.origin} به ${r.destination}. ${relocate?`در کروز، روی ${s.airway} بین ${s.fromFix} و ${s.toFix} هستید. `:''}شما PF هستید و مربی نقش PM یا منبع گزارش را دارد. ${item.cueFa} اولین واکنش شما چیست؟`};
  }
  function mount(w){
   const d=w.document,begin=()=>{
@@ -167,16 +259,46 @@
    const select=node('select',q);select.setAttribute('aria-label','تمرین QRH');
    const title=node('h3',q),story=node('p',q),state=node('dl',q),route=node('p',q),cap=node('p',q);
    route.dir='auto';
+   const rplTools=node('details',q);rplTools.dir='ltr';rplTools.lang='en';
+   node('summary',rplTools,'RPL · local flight bank');
+   node('p',rplTools,'Historical training reference. Import your bank once per browser. The file stays in this browser.');
+   const input=node('input',rplTools);input.type='file';input.accept='.json,application/json';input.setAttribute('aria-label','Import local RPL bank');
+   const reroll=node('button',rplTools,'Randomize flight');reroll.type='button';
+   const clear=node('button',rplTools,'Remove local bank');clear.type='button';
+   const source=node('p',rplTools);source.setAttribute('aria-live','polite');
+   const planDetail=node('p',rplTools);const rplError=node('p',rplTools);rplError.setAttribute('role','status');
    const action=node('div',q);action.className='qrh1-actions';
    const load=node('button',action,'بارگذاری وضعیت کابین');load.type='button';
    const manual=node('button',action,'وضعیت را دستی تنظیم کردم');manual.type='button';
    const cue=node('button',action,'شروع رخداد / مشاهدهٔ نشانه');cue.type='button';
    const status=node('p',q);status.setAttribute('role','status');
-   const api=create(w);let cases=[],selected=null,manualConfirmed=false,pending=false;
+   const api=create(w);let cases=[],baseItem=null,selected=null,manualConfirmed=false,pending=false,bank=null;const choices=new Map();
+   try{const saved=w.localStorage.getItem(RPL_KEY);if(saved)bank=validateRpl(JSON.parse(saved));}catch(_){}
+   function choose(base,again=false){
+    const previous=again?selected?.rpl?.row.id:null;
+    baseItem=base;selected=!again&&choices.has(base?.id)?choices.get(base.id):assignRpl(base,rplCandidates(base,bank),Math.random,previous);if(base)choices.set(base.id,selected);
+   }
+   input.onchange=async()=>{
+    const f=input.files?.[0];if(!f)return;
+    try{
+     if(f.size>1500000)throw Error('RPL file too large.');
+     const parsed=validateRpl(JSON.parse(await f.text()));
+     if(pending||api.used()||api.hasPrepared())throw Error('Start a fresh cockpit to change a loaded flight.');
+     bank=parsed;choices.clear();let note='';
+     try{w.localStorage.setItem(RPL_KEY,JSON.stringify(bank));}catch(_){note='Imported for this session only.';}
+     choose(baseItem);refresh(true);rplError.textContent=note;
+    }catch(e){rplError.textContent=e.message;}finally{input.value='';}
+   };
+   reroll.onclick=()=>{if(reroll.disabled)return;choose(baseItem,true);refresh(true);};
+   clear.onclick=()=>{if(clear.disabled)return;bank=null;choices.clear();try{w.localStorage.removeItem(RPL_KEY);}catch(_){}choose(baseItem);refresh(true);};
    const fields={callsign:'شمارهٔ پرواز (تمرینی)',origin:'مبدأ',destination:'مقصد',fromFix:'نقطهٔ پشت سر',toFix:'نقطهٔ بعدی',altitudeFt:'ارتفاع (ft)',iasKt:'سرعت (KIAS)',headingDeg:'هدینگ',vsFpm:'سرعت عمودی (ft/min)',gear:'ارابهٔ فرود',flaps:'فلپ',apu:'APU',engines:'موتورها',autopilot:'اتوپایلوت',aircraft:'مدل هواپیما',pressureController:'سامانهٔ فشار کابین',mcpAltitudeFt:'ارتفاع انتخابی MCP (ft)',trainingRole:'نقش خدمه',otherRole:'نقش مربی'};
    function refresh(reset=false){
     if(reset){manualConfirmed=false;status.textContent='';}
     const x=selected,p=plan(x),n=nativeCapability(w,x),mismatch=profileMismatch(w,x);
+    const pool=rplCandidates(baseItem,bank),r=x?.rpl?.row,locked=pending||api.used()||api.hasPrepared();
+    input.disabled=locked;clear.disabled=locked||!bank;reroll.disabled=locked||pool.length<2;
+    source.textContent=bank?`RPL ${bank.source.serial} · ${bank.source.validFrom} to ${bank.source.validUntil} · ${bank.rows.length} rows`:'No local RPL bank imported.';
+    planDetail.textContent=r?`${r.callsign} · ${r.origin} → ${r.destination} · ${r.sid} / ${r.route} / ${r.star} · Initial filed ${r.speed} TAS / ${r.level} · PDF p.${r.pdfPage}, row ${r.tableRow}. ${x.rpl.relocate?`Active leg ${x.rpl.activeLeg.from} → ${x.rpl.activeLeg.to}: ${x.rpl.activeLeg.speed} TAS / ${x.rpl.activeLeg.level}. KIAS uses ISA conversion.`:'Filed context only; the exercise keeps its own cockpit start.'}`:bank&&x?'No matching RPL flight for this exercise. Original scenario retained.':'';
     title.textContent=x?x.section+' · '+x.title:'تمرین مطابق جستجو نیست';title.dir='ltr';
     story.textContent=x?.briefingFa||'';
     state.replaceChildren();
@@ -198,9 +320,9 @@
     const term=search.value.trim().toLocaleLowerCase(),found=cases.filter(x=>(x.title+' '+x.section+' '+x.chapter).toLocaleLowerCase().includes(term));
     select.replaceChildren();
     for(const x of found)node('option',select,x.section+' · '+x.title).value=x.id;
-    selected=found.find(x=>x.id===selected?.id)||found[0];if(selected)select.value=selected.id;refresh(true);
+    const next=found.find(x=>x.id===baseItem?.id)||found[0];if(next!==baseItem)choose(next);if(selected)select.value=selected.id;refresh(true);
    }
-   search.oninput=filter;select.onchange=()=>{selected=cases.find(x=>x.id===select.value);refresh(true);};
+   search.oninput=filter;select.onchange=()=>{choose(cases.find(x=>x.id===select.value));refresh(true);};
    function showCue(result,x){status.textContent=(result.kind==='NATIVE_CONFIRMED'?'رخداد در سیستم شبیه‌سازی فعال و بازخوانی شد. ':'نشانهٔ مربی؛ بدون تغییر سیستم کابین. ')+x.cueFa;refresh();if(result.kind==='NATIVE_CONFIRMED'&&onLoad(x)){q.close();if(owner.open)owner.close();}}
    load.onclick=async()=>{if(!selected)return;const x=selected;manualConfirmed=false;pending=true;refresh();status.textContent='در انتظار بازخوانی وضعیت اولیهٔ کابین…';
     try{const result=await api.load(x);if(result.kind==='BASELINE_READY')status.textContent='وضعیت اولیه تأیید شد. کابین مکث دارد؛ رخداد هنوز فعال نشده است.';else showCue(result,x);}
@@ -223,5 +345,5 @@
   };
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',begin,{once:true});else begin();
  }
- return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,specs,onLoad,profileMismatch});
+ return Object.freeze({ABOUT,plan,validate,create,activateCue,nativeCapability,mount,specs,onLoad,profileMismatch,validateRpl,assignRpl,rplCandidates,casForTas});
 });
