@@ -18,11 +18,36 @@ test('1/3 preserves each column for measured or forecast data; only active name 
  assert.deepEqual(cells(v,1),['AA','9','2353Z','5.2']);assert.deepEqual(cells(v,2),['BB','44','','']);
  assert.deepEqual(cells(v,3),['OIII','','','']);assert.equal(v.rows[1].progressColumns.values[0].reverse,true);
  assert.equal(v.rows[4].labelL,'TO T/C');assert.equal(v.rows[4].valueL,'2355Z/ 25NM');assert.equal(v.rows[4].valueR,'5.9');
- assert.equal(v.rows[5].centerLabel,'IRS(L)');assert.equal(v.rows[5].labelL,'');assert.equal(v.rows[5].valueL,'MSD M113.30');
+ assert.equal(v.rows[5].labelL,'WIND');assert.equal(v.rows[5].valueL,'210°/ 40KT');
+ delete s.fmcPageInputs.motion.windKt;
+ assert.equal(pages.view(s,h).rows[5].valueL,'MSD M113.30');
  s.mod=true;s.pending.DEST='OIFM';assert.deepEqual(cells(pages.view(s,h),3),['OIFM','','','']);
  s.fmcPageInputs.progressMod={key:'same-draft',origin:'OIMM',dest:'OIFM',routeRevision:3,destination:{ident:'OIFM',distanceNm:125,etaMs:time+5*60000,fuelKg:3300}};
  assert.deepEqual(cells(pages.view(s,{...h,modKey:()=>null}),3),['OIFM','','','']);
  assert.deepEqual(cells(pages.view(s,{...h,modKey:()=>'same-draft'}),3),['OIFM','125','2353Z','3.3']);
+});
+test('PROG 1 destination is always the RTE airport, with only matching ACT or MOD values',()=>{
+ const s=fixture(),f=s.fmcPageInputs;
+ s.active.DEST='KATL';
+ f.trainingPerformance={quality:'TRAINING_ESTIMATE',complete:true,origin:'OIMM',dest:'KATL',routeRevision:3,
+  active:{ident:'ENO'},next:{ident:'GVE'},destination:{ident:'KATL',distanceNm:606,eta:'1510Z',fuelKg:17600}};
+ f.guidance.routeProgress={quality:'SIMULATED_ROUTE_GEOMETRY',dest:'KATL',routeRevision:3,complete:true,
+  destination:{ident:'KATL',distanceNm:600,eta:'0110Z',fuelKg:9999}};
+ const get=()=>pages.view(s,h);
+ assert.deepEqual(cells(get(),3),['KATL','606','1510Z','17.6']);
+ s.mod=true;s.pending.CI='30';assert.deepEqual(cells(get(),3),['KATL','606','1510Z','17.6']);
+ f.trainingPerformance.destination={ident:'KOMA',distanceNm:99,eta:'1500Z',fuelKg:3900};
+ assert.deepEqual(cells(get(),3),['KATL','600','','']);
+ f.guidance.routeProgress.routeRevision=2;assert.deepEqual(cells(get(),3),['KATL','','','']);
+ s.pending.DEST='KJFK';assert.deepEqual(cells(get(),3),['KJFK','','','']);
+ f.progressMod={key:'draft',origin:'OIMM',dest:'KJFK',routeRevision:3,
+  destination:{ident:'KJFK',distanceNm:505,eta:'0010Z',fuelKg:0}};
+ const mod=pages.view(s,{...h,modKey:()=>'draft'});
+ assert.deepEqual(cells(mod,3),['KJFK','505','0010Z','0.0']);
+ assert.equal(mod.rows[3].progressColumns.labels[0].text,'MOD');
+ assert.equal(cells(mod,1)[0],'ENO');assert.equal(cells(mod,2)[0],'GVE');
+ assert.equal(mod.rows[1].progressColumns.values[0].reverse,true);
+ s.routeActivated=false;assert.deepEqual(cells(pages.view(s,{...h,modKey:()=>'draft'}),3),['KJFK','','','']);
 });
 test('3/3 true wind components, SAT/ISA, XTK side and verified vertical path',()=>{
  const s=fixture();s.page='PROG2';s.subpage=3;let v=pages.view(s,h);

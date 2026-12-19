@@ -11,7 +11,7 @@ function route(source,{pinned=false}={}){
   if(!block.test(s))throw Error('Pinned RTA owner drift');s=s.replace(block,'');
  }
  const get=pinned?"()=>root.CDU_CH11_PROGRESS_V2":"()=>root.CDU_CH11_PROGRESS_V2??(typeof require==='function'?require('./ch11-progress-v2.js'):null)";
- const context=pinned?'({sequence,modified,visibleLegs,modKey:s=>{try{return root.parent.B737FmcTrainingGuidanceV1?.modificationKey(s,sourceSnapshot(s));}catch(_){return null;}}})':"({sequence:s=>s.fmcPageInputs?.sequence??null,modified,visibleLegs})";
+ const context=pinned?'({sequence,modified,visibleLegs,routeDraft:s=>{try{return !!sourceSnapshot(s)?.modified;}catch(_){return false;}},modKey:s=>{try{return root.parent.B737FmcTrainingGuidanceV1?.modificationKey(s,sourceSnapshot(s));}catch(_){return null;}}})':"({sequence:s=>s.fmcPageInputs?.sequence??null,modified,visibleLegs})";
  s=s.replace(section,'\n const progressOwner='+get+',progressContext=()=>'+context+';\n function progress(s){return progressOwner().view(s,progressContext());}');
  return once(s,' function invoke(s,pages,key,core){',' function invoke(s,pages,key,core){\n  if(progressOwner()?.invoke(s,pages,key,core,progressContext()))return true;');
 }

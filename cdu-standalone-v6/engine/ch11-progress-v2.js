@@ -16,6 +16,9 @@
  const rtaTime=x=>{const y=digits(x);return y?y.slice(0,4)+':'+y.slice(4)+'Z':'';};
  const read=(s,k)=>own(s.pending,k)?s.pending[k]:s.active?.[k]??'';
  const draftRta=s=>own(s.pending,'RTA_WPT')||own(s.pending,'RTA_TIME');
+ const routeEdit=/^(?:ORIGIN|DEST|CO_ROUTE|FLIGHT|RUNWAY|SID|STAR|APP|WPT\d+(?:_CONSTRAINT)?|(?:VIA|TO)\d+|LEG_CONSTRAINT_[A-Z0-9_]+|HOLD_(?:[1-5]|PUB_[A-F0-9]{8})|DIRECT(?:_TO)?(?:_|$))/;
+ const routeModified=(s,h)=>h.routeDraft?.(s)===true||h.modified(s)&&
+  Object.entries({...s.stagedRoute,...s.pending}).some(([k,v])=>routeEdit.test(k)&&v!==s.active?.[k]);
  function combine(forecast,geometry){
   if(!forecast||!geometry)return forecast??geometry??{};
   if(forecast.ident!==geometry.ident||finite(forecast.index)&&finite(geometry.index)&&forecast.index!==geometry.index)return forecast;
@@ -26,23 +29,43 @@
   const grid=(a,v)=>[cell(a[0],0,7,'left',v),cell(a[1],7,13,'right'),cell(a[2],13,19,'right'),cell(a[3],19,24,'right')];
   return pair(labels[0],values[0],'','',{progressColumns:{labels:grid(labels,false),values:grid(values,rev)}});
  }
+ // FCOM PROGRESS 1: the fourth row is the RTE airport, not a waypoint
+ // returned by the trajectory solver. Each estimate must belong to it.
+ function destinationRow(s,f,helpers,mod,p,g){
+  const raw=mod?read(s,'DEST'):s.active?.DEST;
+  const dest=/^[A-Z0-9]{3,4}$/.test(raw??'')?raw:'';
+  const accepts=entry=>dest&&entry?.ident===dest?entry:null;
+  const belongs=entry=>entry&&(!own(entry,'origin')||entry.origin===(s.active?.ORIGIN??''))&&
+   (!own(entry,'dest')||entry.dest===dest)&&(!own(entry,'routeRevision')||entry.routeRevision===(s.routeRevision??0));
+  let forecast=null,geometry=null;
+  if(dest&&s.routeActivated===true&&f.routeMatches!==false){
+   if(mod){
+    const d=f.progressMod;
+    if(d?.key&&d.key===helpers.modKey?.(s)&&d.origin===read(s,'ORIGIN')&&d.dest===dest&&
+      d.routeRevision===(s.routeRevision??0))forecast=accepts(d.destination);
+   }else{
+    if(belongs(p)&&p.complete!==false&&p.progressTerminalVerified!==false)forecast=accepts(p.destination);
+    if(belongs(g)&&g.complete!==false)geometry=accepts(g.destination);
+   }
+  }
+  // The geometry supplies distance only, never timestamps or fuel. Keep
+  // independent valid columns when only one estimator is qualified.
+  const dtg=finite(forecast?.distanceNm)&&forecast.distanceNm>=0?forecast.distanceNm:
+   finite(geometry?.distanceNm)&&geometry.distanceNm>=0?geometry.distanceNm:null;
+  return columns([mod?'MOD':'','','',''],[dest,rnd(dtg),eta(forecast),fuel(forecast?.fuelKg)]);
+ }
  function one(s,helpers,rows){
-  const f=arrival(s),q=helpers.sequence(s),mod=helpers.modified(s),p=mod?null:normal(f),g=mod?null:f.guidance?.routeProgress;
-  const live=!mod&&f.guidance?.simulatorCoupled===true?f.guidance.activeLeg:null;
-  const advisory=mod?null:f.progressEstimate;
+  const f=arrival(s),q=helpers.sequence(s),mod=routeModified(s,helpers),p=normal(f),g=f.guidance?.routeProgress;
+  // Only the destination row reflects a pending route modification.
+  const live=f.guidance?.simulatorCoupled===true?f.guidance.activeLeg:null;
+  const advisory=f.progressEstimate;
   const from=q?.lastPassed??f.sequence?.lastPassed??{},a=combine(p?.active??advisory?.active,g?.active??live),n=combine(p?.next??advisory?.next,g?.next);
-  const draft=f.progressMod;
-  const preview=mod&&draft?.key&&draft.key===helpers.modKey?.(s)&&draft.origin===read(s,'ORIGIN')&&draft.dest===read(s,'DEST')&&draft.routeRevision===(s.routeRevision??0)?draft.destination:null;
-  // An airport identity is not a flown leg. A verified terminal must exist
-  // before the route forecast can supply destination ETA/FOB.
-  const nominalDestination=p?.complete===false||p?.progressTerminalVerified===false?null:p?.destination;
-  const d=combine(preview??nominalDestination,g?.destination);
   const alt=from.altitudeFt,altText=finite(alt)?alt>=(p?.transitionAltitudeFt??18000)?'FL'+pad(Math.round(alt/100),3):rnd(Math.round(alt/10)*10):'';
   const values=(x,fallback='')=>[x.ident??fallback,rnd(x.distanceNm),eta(x),fuel(x.fuelKg)];
   rows[0]=columns(['FROM','ALT','ATA','FUEL'],[from.ident,altText,eta(from,'ata'),fuel(from.fuelKg)]);
-  rows[1]=columns([track(a.courseTrueDeg)+(finite(a.courseTrueDeg)?'T':''),'DTG','ETA','FUEL'],values(a),!!a.ident&&!mod);
+  rows[1]=columns([track(a.courseTrueDeg)+(finite(a.courseTrueDeg)?'T':''),'DTG','ETA','FUEL'],values(a),!!a.ident);
   rows[2]=columns([track(n.courseTrueDeg)+(finite(n.courseTrueDeg)?'T':''),'','',''],values(n));
-  rows[3]=columns([mod?'MOD':'','','',''],values(d,read(s,'DEST')));
+  rows[3]=destinationRow(s,f,helpers,mod,p,g);
   const phase=f.flightPhase?.verticalPhase??p?.guidance?.phase,star=p?.stepForecast;
   let m=null,label='';
   if(f.flightPhase?.onGround!==true&&phase==='CLIMB'){m=p?.topOfClimb;label='TO T/C';}
@@ -52,7 +75,9 @@
   const radio=f.radioUpdate, irs=f.irsReference==='L'||f.irsReference==='R'?'IRS('+f.irsReference+')':'';
   const radioLabel=(r)=>r?.usedForPosition===true&&['DME','VOR/DME','VOR/VOR','LOC'].includes(r.mode)?r.mode:'';
   const radioValue=(r)=>r?.quality==='VALID'&&/^[A-Z0-9]{1,5}$/.test(r.ident)&&['A','M','P'].includes(r.tuning)&&finite(r.frequencyMHz)?r.ident+' '+r.tuning+r.frequencyMHz.toFixed(2):'';
-  rows[5]=pair(radioLabel(radio?.left),radioValue(radio?.left),radioLabel(radio?.right),radioValue(radio?.right),{centerLabel:irs});
+  const wind=f.motion,hasWind=finite(wind?.windFromDeg)&&wind.windFromDeg>=0&&wind.windFromDeg<=360&&finite(wind.windKt)&&wind.windKt>=0;
+  rows[5]=hasWind?pair('WIND',track(wind.windFromDeg)+'/ '+rnd(wind.windKt)+'KT'):
+   pair(radioLabel(radio?.left),radioValue(radio?.left),radioLabel(radio?.right),radioValue(radio?.right),{centerLabel:irs});
  }
  function diagnostics(f,rows){
   const a=f.airData,valid=a?.quality==='VALID',m=f.motion,g=f.guidance;
