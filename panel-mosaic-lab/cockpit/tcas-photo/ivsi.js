@@ -169,8 +169,10 @@
   const adc=window.B737UnifiedAvionicsNetworkV1?.getSnapshot?.()?.['airdata.adc'+side];
   const motion=window.B737UnifiedFlightDisplayMotionV1?.sample?.();
   const own=window.B737UnifiedFlightScenarioV1?.getState?.()||{};
-  const valid=adc?.quality==='VALID'&&!controls.failures?.['adc'+side];
-  const vs=adc?.value?.verticalSpeedFpm??motion?.vsFpm??own.vsFpm??0;
+  const irsRoute=window.B737UnifiedEfisSources?.getIrsRouting();
+  const vertical=irsRoute?.[station]?.verticalSpeedFpm;
+  const valid=adc?.quality==='VALID'&&!controls.failures?.['adc'+side]&&(!irsRoute||Number.isFinite(vertical));
+  const vs=irsRoute?vertical??0:adc?.value?.verticalSpeedFpm??motion?.vsFpm??own.vsFpm??0;
   if(!paintFace(g,state,controls,own,vs,valid,pref.full))return;
   d.canvas.style.opacity=String(pref.brightness);
   d.knob.style.transform='rotate('+((pref.brightness-.1)*255)+'deg)';
@@ -272,5 +274,6 @@
  for(const name of ['b737:ivsi-equipment','b737:cockpit-mounted','b737:engine-indication-view','b737:aircraft-profile-change'])
   window.addEventListener(name,()=>requestAnimationFrame(()=>requestAnimationFrame(mount)));
  window.addEventListener('b737:flight-presentation-frame',queue);
+ window.addEventListener('b737:efis-source-change',queue);
  mount();
 })();

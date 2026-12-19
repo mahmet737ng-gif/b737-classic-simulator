@@ -96,7 +96,7 @@
     positionValid:nav,lat:lat??null,lon:lon??null,
     gsKt:nav&&!!(frame||bench)?number(sample?.gsKt??u.gsKt,0,750):null,
     trackDeg:nav&&!!(frame||bench)?number(sample?.trueTrackDeg??u.trueTrackDeg,0,360):null,
-    headingDeg:heading,pitchDeg,rollDeg,attitudeValid:pitchDeg!==null&&rollDeg!==null,
+    headingDeg:heading,pitchDeg,rollDeg,verticalSpeedFpm:nav?number(sample?.verticalSpeedFpm??sample?.vsFpm,-12000,12000):null,attitudeValid:pitchDeg!==null&&rollDeg!==null,
     magneticVariationDeg:att?variation:null,
     magneticVariationSource:variationSource,
     magneticVariationMode:'MAGNETIC_REFERENCE_ALWAYS',
@@ -150,6 +150,7 @@
    const a=session.active,matching=r?.origin===a.ORIGIN&&r?.dest===a.DEST;
    send('CDU','crew.flightplan',{origin:a.ORIGIN||'',dest:a.DEST||'',active:session.routeActivated===true,
     routeRevision:session.routeRevision??0,planKey:Computer.planKey(session),rnpManualNm:a.RNP_MANUAL_NM??null,
+    softwareExceptionSerial:session.softwareException?.serial??null,
     displayRoute:matching?r.displayRoute??null:null,legsVerified:matching&&r.legsVerified===true,
     discontinuitiesUnknown:!matching||r.discontinuitiesUnknown!==false,routeSource:'DUAL_CDU_SHARED_SESSION',transactional:true},'CREW_ENTRY');
   }else if(r)send('CDU','crew.flightplan',{origin:r.origin||'',dest:r.dest||'',active:r.active===true,

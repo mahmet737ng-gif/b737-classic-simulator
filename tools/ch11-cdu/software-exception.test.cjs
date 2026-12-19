@@ -1,0 +1,71 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const S=require('../../engine/fmc/software-exception-v1.js');
+const Session=require('../../panel-mosaic-lab/cockpit/cdu-session.js');
+const CDU=require('../../cdu-standalone-v6/engine/cdu-engine.js');
+const trainer=require('../../engine/afds/fmc-training-guidance-v1.js');
+const computer=require('../../engine/integration/avionics-fmc-computer-v1.js');
+const e=(kind,ms=0,firmware=S.MODERN)=>({source:'TRAINING_INSTRUCTOR',confirmed:true,kind,firmware,ms});
+const active={routeActivated:true,routeRevision:3,active:{ORIGIN:'OIMM',DEST:'OIII',CI:'40'},pending:{},stagedRoute:{}};
+const clone=structuredClone;
+test('software effectivity explicit; no inactive fault can replace ACT',()=>{
+ const s=clone(active);
+ assert.equal(S.apply(s,{...e('ACTIVE'),firmware:'UNVERIFIED'}),false);
+ assert.equal(S.apply(s,e('INACTIVE')),false);
+ assert.deepEqual(s,active);
+ assert.equal(S.apply(s,e('ACTIVE')),true);
+ assert.equal(s.softwareException.status,'DEGRADED');
+ assert.equal(s.softwareException.alert,'VNAV INVALID - PERF');
+ assert.deepEqual(s.active,active.active);
+});
+test('native PERF INIT same CI requires deliberate entry and EXEC shared by both CDUs',t=>{
+ globalThis.B737FmcSoftwareExceptionV1=S;t.after(()=>delete globalThis.B737FmcSoftwareExceptionV1);
+ const shm=Session.create(),make=()=>({...CDU.makeState('PERF_INIT'),...clone(active)});
+ const a=make(),b=make(),peer=s=>({read:()=>s,write:state=>Session.apply(s,state),refresh(){}});
+ const cap=shm.attach('CAPT',peer(a));shm.attach('FO',peer(b));
+ assert.equal(shm.reportSoftwareException(e('ACTIVE')),true);
+ const pages={PERF_INIT:{rows:[[],[],[],[],[{side:'L',field:'CI',format:'CI_CL'}]]}};
+ CDU.press(a,pages,'EXEC');cap.publish();
+ assert.equal(b.softwareException.status,'DEGRADED');
+ a.scratch='201';CDU.press(a,pages,'LSK_L5');cap.publish();
+ assert.equal(b.softwareException.status,'DEGRADED');
+ a.scratch='40';CDU.press(a,pages,'LSK_L5');cap.publish();
+ assert.equal(b.softwareException.status,'DEGRADED');assert.equal(b.pending.CI,'40');
+ assert.equal(CDU.lights(a).EXEC,true);
+ CDU.press(a,pages,'EXEC');cap.publish();
+ assert.equal(b.softwareException.status,'READY');assert.equal(b.active.CI,'40');assert.equal(b.softwareException.alert,null);
+});
+test('MOD discards drafts; inactive draft is separate from all active-plan authority',()=>{
+ const s={...clone(active),pending:{TO1:'NEW',CI:'50'},stagedRoute:{RUNWAY:'31R'},stage6PendingPlan:{id:'draft'},stage6AwaitingExec:true};
+ assert.equal(S.apply(s,e('MOD')),true);assert.deepEqual(s.active,active.active);assert.deepEqual(s.pending,{CI:'50'});
+ assert.equal(s.stage6PendingPlan,undefined);assert.equal(s.softwareException.alert,'INVALID MOD PLAN');
+ const inactive={...clone(active),routeActivated:false};
+ assert.equal(S.apply(inactive,e('INACTIVE')),true);assert.equal(inactive.active.DEST,undefined);
+ assert.equal(inactive.active.CI,'40');assert.equal(inactive.softwareException.alert,'INVALID INACTIVE PLAN');
+});
+test('legacy uses rolling 60s in a single firmware and severe state requires explicit simulator recovery',()=>{
+ const s=clone(active),reset=ms=>S.apply(s,e('LEGACY_RESET',ms,S.LEGACY));
+ assert.equal(reset(0),true);assert.equal(s.softwareException.status,'RESTARTING');
+ assert.equal(S.apply(s,e('RESTART_COMPLETE',100,S.LEGACY)),true);
+ assert.equal(reset(40000),true);assert.equal(reset(70000),true);assert.equal(s.softwareException.status,'RESTARTING');
+ assert.equal(reset(100000),true);assert.equal(s.softwareException.status,'SHUTDOWN');
+ assert.equal(S.apply(s,e('RESTART_COMPLETE',100001,S.LEGACY)),false);
+ const m=clone(active);assert.equal(S.apply(m,e('INCONSISTENT')),true);assert.equal(m.softwareException.status,'RESTARTING');
+ assert.equal(S.apply(m,e('RESTART_COMPLETE')),true);assert.equal(m.softwareException.status,'READY');
+});
+test('real FMC and central projection retain lateral route immediately and suppress VNAV and prediction on active exception',t=>{
+ const s={...clone(active),activeNavFixEvidence:{ORIGIN:{lat:36.22,lon:59.65},DEST:{lat:35.688,lon:51.31,ident:'OIII'}}};
+ const source={connected:true,activeContext:{origin:'OIMM',destination:'OIII'},activeRevision:1,
+  active:{selections:{'SID@OIMM':{ident:'ORDO'}},geometries:{'SID@OIMM':{program:{version:'IRAN-ROUTE-PREVIEW-V2',input:{legs:[{Type:'ConstHdgtoAlt',Hdg_Crs_value:310,Altitude:5500}]}}}}}};
+ const frame={lat:36.229,lon:59.651,altitudeFt:3450,elapsedSec:11,airborne:true,trueHeadingDeg:315,trueTrackDeg:315,vsFpm:660,iasKt:180,gsKt:180,tasKt:180};
+ const a=trainer.create(),conds={power:true,positionValid:true,variation:5,utcMs:Date.now(),fuelKg:5900,engines:2};
+ const before=a.evaluate(s,source,frame,null,conds);assert.equal(before.fmcTrackValid,true);
+ assert.equal(S.apply(s,e('ACTIVE')),true);
+ const d=a.evaluate(s,source,frame,null,{...conds,softwareDegraded:true});assert.equal(d.fmcTrackValid,true);assert.equal(d.trackDeg,before.trackDeg);
+ assert.equal(d.fmcVerticalValid,false);assert.equal(d.vnavEngage,false);assert.equal(d.performance,null);assert.equal(d.rta,null);
+ const live={...d,observedAtMs:Date.now()};
+ const map={'fmc.guidance':live,'navigation.gps1':{lat:frame.lat,lon:frame.lon,fixValid:true},'electrical.fmcFeeds':{FMC1:{feed:'PRESENT'}},'crew.flightplan':{active:true,origin:'OIMM',dest:'OIII',routeRevision:3,planKey:computer.planKey(s)}};
+ globalThis.B737UnifiedFmc={snapshot:()=>s};t.after(()=>delete globalThis.B737UnifiedFmc);
+ const n={read:topic=>({topic,quality:map[topic]?'VALID':'UNKNOWN',value:map[topic],origin:'TRAINING_SCENARIO'})};
+ const p=computer.project(n);assert.equal(p.operational,true);assert.equal(p.trainingPerformance,null);assert.equal(p.guidance.sequence.activeIdent,d.sequence.activeIdent);assert.deepEqual(p.alerts,['VNAV INVALID - PERF']);
+});

@@ -66,7 +66,10 @@ function patchSelector(s){
    if(!attached||ticket!==airwayTicket||state.page!=='LEGS'||state.subpage!==1||
       String(state.scratch||'').trim().toUpperCase()!==input||shared.snapshot().revision!==revision)return;
    if(!eligible(p)||!isPilot&&p.ident!==input)throw Error('INVALID ENTRY');
+   const local=isPilot&&globalThis.B737FmcUserNavV1?globalThis.B737FmcUserNavV1.trackPilot(state,p):undefined;
+   if(local===null){issue('DATA BASE FULL');return;}
    shared.stageDirectTo(p,{existing:!!row,resume:row?null:markRow(route.find(x=>eligible(x)&&!x.directTo))});
+   if(local)state.userNav=local;
    state.scratch='';state.message='';update();
   }catch(e){if(attached&&ticket===airwayTicket)issue(/NOT IN DATA ?BASE/.test(e?.message)?'NOT IN DATA BASE':'INVALID ENTRY');}
   finally{if(ticket===airwayTicket)airwayBusy=false;}
@@ -78,6 +81,15 @@ function patchSelector(s){
     void enterDirectTo();return true;
    }`);
  s=once(s,"     if(gap.arrivalBoundary){","     if(gap.directToGap){shared.linkDirectTo();}\n     else if(gap.arrivalBoundary){");
+ s=once(s,'   shared.insertPilotBefore(next.geoKey,next.rawIndex,p,prev.ident,next.ident,{downpathIndex:downpath?.rawIndex??null,previous:prev});',`   const local=isPilot&&globalThis.B737FmcUserNavV1?globalThis.B737FmcUserNavV1.trackPilot(state,p):undefined;
+   if(local===null){issue('DATA BASE FULL');return;}
+   shared.insertPilotBefore(next.geoKey,next.rawIndex,p,prev.ident,next.ident,{downpathIndex:downpath?.rawIndex??null,previous:prev});
+   if(local)state.userNav=local;`);
+ s=once(s,"   state.message='';state.scratch=p.ident;",`   const local=isPilot&&globalThis.B737FmcUserNavV1?globalThis.B737FmcUserNavV1.trackPilot(state,p):undefined;
+   if(local===null){issue('DATA BASE FULL');return;}
+   state.message='';state.scratch=p.ident;`);
+ s=once(s,'   if(core.readValue(state,cell.field,\'FLIGHT_PLAN\')===p.ident){',`   if(core.readValue(state,cell.field,'FLIGHT_PLAN')===p.ident){
+    if(local)state.userNav=local;`);
  const start=s.indexOf(' async function insertLegPilot(k){'),stop=s.indexOf(' async function selectInfoFix(){',start);
  if(start<0||stop<0)throw Error('DIRECT TO entry message scope mismatch');
  const normalized=s.slice(start,stop).replaceAll("'INVALID LEG'","'INVALID ENTRY'")

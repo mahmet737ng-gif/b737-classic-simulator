@@ -46,7 +46,7 @@ function getRouteScreens(st){return st.chapter11RoutePages?globalThis.CDU_CH11_R
 function isRouteField(field){return ROUTE_FIELDS.has(field);}
 function routeField(st,field){return isRouteField(field)||getRouteScreens(st)?.isRouteField(field);}
 function hasStagedRoute(st){return Object.keys(st.stagedRoute).length>0;}
-function pendingCount(st){return Object.keys(st.pending).filter(k=>st.pending[k]!==st.active[k]).length;}
+function pendingCount(st){return Object.keys(st.pending).filter(k=>st.pending[k]!==st.active[k]||k==='CI'&&st.softwareException?.status==='DEGRADED'&&st.softwareException.ciEntered===true).length;}
 function readValue(st,key,pageName=''){if(Object.prototype.hasOwnProperty.call(st.pending,key))return st.pending[key]??''; if(ROUTE_PAGES.has(pageName||st.page)&&Object.prototype.hasOwnProperty.call(st.stagedRoute,key))return st.stagedRoute[key]??''; return st.active[key]??'';}
 function addMessage(st,msg){st.message=msg;st.history.unshift(msg);st.history=st.history.slice(0,30);}
 function clearPending(st){st.pending={};}
@@ -89,6 +89,7 @@ function enterPosInitField(st,cell){
 function field(st,cell){const f=cell.field; if(!f)return;
  if(st.page==='POS_INIT'&&enterPosInitField(st,cell))return;
  if(st.depArrSelection?.referenceOnly&&['DEPARTURES','ARRIVALS'].includes(st.page)){addMessage(st,'NOT ON ROUTE');return;} if(st.page==='RTE'&&isRouteField(f)){stageRouteField(st,cell);return;}
+ if(f==='CI'&&st.softwareException?.status==='DEGRADED'&&st.scratch!=='DELETE'&&st.scratch&&validate('CI_CL',st.scratch)){st.pending.CI=clean(st.scratch);st.softwareException.ciEntered=true;st.scratch='';st.message='';return;}
  if(st.scratch==='DELETE'){ if(Object.prototype.hasOwnProperty.call(st.pending,f)||st.active[f]){st.pending[f]='';} st.scratch='';st.message='';return; }
  if(!st.scratch){const existing=readValue(st,f);if(existing){st.scratch=String(existing)}else addMessage(st,'INVALID ENTRY');return;}
  const value=clean(st.scratch); if(!validate(cell.format,value)){addMessage(st,'INVALID ENTRY');return;} if(st.active[f]===value)delete st.pending[f];else st.pending[f]=value; st.scratch='';st.message=''; }
@@ -144,6 +145,7 @@ function press(st,pages,key,options={}){const k=key.replace(/^CDU_(?:CAPT|FO)_/,
  if(k.startsWith('LSK_')){pressLSK(st,pages,k.slice(4));return st;}
  if(k==='EXEC'){
   if(pendingCount(st)){
+   if(st.softwareException?.status==='DEGRADED'&&st.softwareException.ciEntered===true&&validate('CI_CL',st.pending.CI))st.softwareException={...st.softwareException,status:'READY',alert:null,ciEntered:false,serial:st.softwareException.serial+1};
    const routeChanged=routeScreens&&(st.routeActivationArmed===true||st.routeActivated===true&&
     Object.keys(st.pending).some(routeScreens.isRouteField));
    for(const [f,v] of Object.entries(st.pending)){if(v==='')delete st.active[f];else st.active[f]=v;}
@@ -187,7 +189,7 @@ function render(st,pages){const p=pages[st.page];if(!p)return Array(14).fill('')
  }
  lines[13]=st.message||st.scratch||'';
  return lines.map(l=>String(l).slice(0,24)); }
-function lights(st){return {CALL:!!st.call,FAIL:!!st.fail,MSG:!!st.message,OFST:!!st.offsetGuidance,EXEC:pendingCount(st)>0};}
+function lights(st){return {CALL:!!st.call,FAIL:!!st.fail,MSG:!!st.message,OFST:!!st.offsetGuidance,EXEC:pendingCount(st)>0||(st.fmcOnGroundVerified===false&&!!st.posShiftDraft)};}
 function inspect(st,pages,key){if(!/^([LR][1-6])$/.test(key))return null;const c=pages[st.page]?.rows[Number(key[1])-1]?.[key[0]==='L'?0:1];return c?{page:st.page,lsk:key,...c,reference:pages[st.page].source_ref}:null;}
 return {makeState,press,pressLSK,pendingCount,readValue,render,lights,inspect,validate,clearPending,choose,hasStagedRoute};
 });

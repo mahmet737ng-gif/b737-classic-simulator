@@ -36,12 +36,18 @@ function simulate({s=session,src=source,flight,count=2000,variation=0,observe}){
 }
 function load(f){return Core.newScenario({airport:'OIMM',preset:'MANUAL',airborne:true,lat:35,lon:50.18,
  headingDeg:90,altitudeFt:10000,speedKt:250,vsFpm:0,...f});}
+function alongside(f){
+ const a=session.activeNavFixEvidence.ORIGIN,b=session.activeNavFixEvidence.TO1;
+ return FMC.greatCircleSegment(a,b,f,90).course;
+}
 function routeEngine(){const root={};vm.runInNewContext(patchNav(pinned('engine/fmc/iran-navdata-client-v2.js')),root);
  globalThis.B737RouteEngine=root.B737RouteEngine;}
 test('routine active LNAV intercepts both sides within 20 degrees and rolls out on centerline',()=>{
  for(const sign of [-1,1])for(const speedKt of [180,250,300]){
   let maxIntercept=0,overshoot=0,endXtk;
-  const {bank}=simulate({flight:load({lat:35+sign*.0125,speedKt}),observe(nav){
+  const start=load({lat:35+sign*.0125,speedKt});
+  const heading=alongside(start);
+  const {bank}=simulate({flight:{...start,trueHeadingDeg:heading,trueTrackDeg:heading},observe(nav){
    maxIntercept=Math.max(maxIntercept,Math.abs(delta(nav.courseTrueDeg,nav.trackDeg)));
    overshoot=Math.max(overshoot,-nav.crossTrackNm*sign);endXtk=nav.crossTrackNm;
   }});
@@ -134,7 +140,7 @@ test('adjacent committed and upcoming turns draw only the tangent-to-tangent sha
 test('25-knot signed winds preserve the bank ceiling, tangent and controlling centerline',()=>{
  routeEngine();
  function windFlight(wind,spec={}){
-  const windKt=25,f=load(spec),heading=90+Math.asin(windKt/f.tasKt*Math.sin((wind-90)*Math.PI/180))*180/Math.PI;
+  const windKt=25,f=load(spec),course=alongside(f),heading=course+Math.asin(windKt/f.tasKt*Math.sin((wind-course)*Math.PI/180))*180/Math.PI;
   return Core.step(Core.command({...f,trueHeadingDeg:heading},{type:'WIND',direction:wind,speed:windKt}),.1);
  }
  try{for(const wind of [0,90,180,270]){

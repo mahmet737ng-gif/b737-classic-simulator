@@ -35,7 +35,7 @@ function installLocalNavdata(bytes){
  change('  if(!shared||!oldConverter){if(++attempts<120)root.setTimeout(connect,100);return;}','  if(!shared||!oldConverter){if(++attempts<120)root.setTimeout(connect,100);else status(\'FMC NOT READY - reopen NAV DATA to retry\');return;}\n  connectionPending=true;');
  change("   const res=await root.fetch('/api/iran-navdata/local-reference',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}});\n   if(!res.ok){status('AIRAC 2611 not installed; existing bank preserved.');return;}\n   const catalog=createCatalog(await res.json());", "   const catalog=createCatalog({...localBank,runway_metadata:Object.fromEntries(Object.keys(localBank.procedures.airports).map(icao=>[icao,localBank.enroute.airports.filter(a=>a.icao===icao)]))});\n   localLookup=createEnrouteLookup(localBank);");
  change("source:'PRIVATE_RAILWAY_AIRAC_2611'","source:'PRIVATE_BROWSER_AIRAC_2611'");
- change("     if(/^\\/api\\/cdu\\/airway-check\\?/.test(path))return root.fetch(path.replace('/api/cdu/','/api/iran-navdata/'),{credentials:'same-origin',cache:'no-store',redirect:'error'});\n     if(/^\\/api\\/iran-navdata\\/fix\\?/.test(path))return root.fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error'});","     if(/^\\/api\\/(?:cdu\\/airway-check|iran-navdata\\/fix)\\?/.test(path)){const r=localLookup(path);return {ok:r.status===200,status:r.status,json:async()=>r.body};}");
+ change("     if(/^\\/api\\/cdu\\/airway-check\\?/.test(path))return root.fetch(path.replace('/api/cdu/','/api/iran-navdata/'),{credentials:'same-origin',cache:'no-store',redirect:'error'});\n     if(/^\\/api\\/iran-navdata\\/fix\\?/.test(path))return root.fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error'});","     if(/^\\/api\\/(?:cdu\\/airway-check|iran-navdata\\/fix)\\?/.test(path)){const r=crewNavFix(path);return {ok:r.status===200,status:r.status,json:async()=>r.body};}");
  change("   let enrouteLookup=null,enroutePromise=null;\n   function preloadEnroute(){\n    if(enrouteLookup)return Promise.resolve(true);\n    if(!enroutePromise)enroutePromise=root.fetch('/api/iran-navdata/enroute-reference',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}}).then(async response=>{if(!response.ok)throw Error('ENROUTE UNAVAILABLE');enrouteLookup=createEnrouteLookup(await response.json());return true;}).catch(()=>{enroutePromise=null;return false;});\n    return enroutePromise;\n   }","   const enrouteLookup=localLookup;\n   function preloadEnroute(){return Promise.resolve(true);}");
  change("   status('AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING');","   status('CONNECTED · AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING ONLY');");
  change("  }catch(e){status('AIRAC 2611 connection failed: '+e.message);}","  }catch(e){installed=false;shared.setConnected(false);status('AIRAC 2611 connection failed: '+e.message);}finally{connectionPending=false;}");
@@ -47,11 +47,23 @@ function installLocalNavdata(bytes){
   {input:archive,maxBuffer:4*1024*1024,stdio:['pipe','pipe','inherit']});
  bytes.set(catalogPath,bank);
  const identity=crypto.createHash('sha256').update(bank).digest('hex').slice(0,20);
- change("source:'PRIVATE_BROWSER_AIRAC_2611'","source:'PUBLIC_NAVRTE_AIRAC_2611',lookupReference:(kind,id,airport)=>root.B737NavReferenceViewV1.lookup(localBank,kind,id,airport),approachReference:(route,session)=>root.B737NavReferenceViewV1.approach(localBank,route,session)");
+ change("source:'PRIVATE_BROWSER_AIRAC_2611'","source:'PUBLIC_NAVRTE_AIRAC_2611',lookupPermanentReference:(kind,id,airport)=>root.B737NavReferenceViewV1.lookup(localBank,kind,id,airport),lookupReference:(kind,id,airport)=>crewNavReference(kind,id,airport),approachReference:(route,session)=>root.B737NavReferenceViewV1.approach(localBank,route,session)");
  // Projection of existing bank only; the compiler, archive and data bytes remain untouched.
- js=fs.readFileSync(path.join(ROOT,'engine/fmc/nav-reference-view-v1.js'),'utf8')+'\n'+js;
+ js=fs.readFileSync(path.join(ROOT,'cdu-standalone-v6/engine/fmc-usernav-v1.js'),'utf8')+'\n'+fs.readFileSync(path.join(ROOT,'engine/fmc/nav-reference-view-v1.js'),'utf8')+'\n'+js;
  change("FMC NOT READY - reopen NAV DATA to retry","FMC NOT READY · RELOAD UNIFIED");
  const setup=`
+ const crewClock=()=>{const r=root.B737UnifiedAvionicsNetworkV1?.getSignal?.('clock.utc');return r?.quality==='VALID'?r.value?.epochMs:null;};
+ function crewNavReference(kind,id,airport){
+  const found=root.B737NavReferenceViewV1.lookup(localBank,kind,id,airport);
+  return found?.status==='NOT_FOUND'?root.B737FmcUserNavV1.lookup(root.B737UnifiedFmc?.snapshot?.(),kind,String(id).toUpperCase(),crewClock())??found:found;
+ }
+ function crewNavFix(path){
+  const found=localLookup(path);
+  if(found.status!==404||!path.startsWith('/api/iran-navdata/fix?'))return found;
+  const id=new URL(path,'https://unified.invalid').searchParams.get('ident');
+  const matches=['WAYPOINT','NAVAID','AIRPORT'].map(k=>crewNavReference(k,id)).filter(r=>r?.status==='FOUND'&&/^CREW_/.test(r.source??''));
+  return matches.length?{status:200,body:{matches}}:found;
+ }
  const catalogueURL=new URL('./navrte-2611-v1.json?v=${identity}',doc.currentScript.src);
  async function loadPublishedNavdata(){
   status('LOADING AIRAC 2611');
@@ -220,6 +232,7 @@ function publish(){
   require('./instrument-motion/overlay.cjs').install({bytes,root:ROOT});
   require('./steady-perf/install.cjs').install({bytes,root:ROOT});
   require('./ch11-cdu/overlay.cjs').install({bytes,root:ROOT});
+  require('./ch11-cdu/software-exception-overlay.cjs').install({bytes,root:ROOT});
   require('./irs-pos-init/overlay.cjs').install({bytes,root:ROOT});
   require('./test-labs/overlay.cjs').install({bytes,root:ROOT});
   require('./cdu-whole-temperature/overlay.cjs').install(bytes);
@@ -254,6 +267,7 @@ function publish(){
   require('./flight-simulation-rate/overlay.cjs').install(bytes);
   require('./cpcs-panel/overlay.cjs').install({bytes,root:ROOT});
   require('./steady-perf/thrust-context.cjs').install(bytes);
+  require('./fcom-11-32-thrust/overlay.cjs').install(bytes);
   require('./steady-perf/structural-paint.cjs').install(bytes);
   require('./panel-instruments/tat-overlay.cjs').install(bytes,ROOT);
   require('./panel-instruments/thrust-overlay.cjs').install(bytes,ROOT);
@@ -266,6 +280,7 @@ function publish(){
   require('./fix-info/overlay.cjs').install(bytes,ROOT);
   require('./flt-phase-zfw/overlay.cjs').install(bytes);
   require('./qrh-phase1/overlay.cjs').install({bytes,root:ROOT});
+  require('./fmc-power-recovery/overlay.cjs').install(bytes);
   bytes.set(COCKPIT+'unified-workspace-v1.js',fs.readFileSync(path.join(ROOT,COCKPIT+'unified-workspace-v1.js')));
   console.log('Verified current AFDS owners: '+JSON.stringify(afdsSourceProof));
   bytes.set(entry,Buffer.from(exact(bytes.get(entry).toString('utf8'),'</head>',"<script id=\"unified-startup-recovery-watchdog\">(function(){const boot=Date.now();let link;const timer=setInterval(()=>{const root=document.documentElement;const w=document.getElementById('unifiedWelcome');if(!w)return;if(root.dataset.unifiedWelcome==='entered'||window.B737UnifiedWelcomeGateV2?.snapshot()?.canEnter===true){if(link)link.remove();clearInterval(timer);return;}if(Date.now()-boot<25000||link)return;link=document.createElement('a');link.id='unifiedBootRecovery';link.href='../unified/recovery.html';link.textContent='Startup stuck? Reset Unified cache';link.style.cssText='display:block;position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 12px;border-radius:8px;background:#203743;color:#e4f4fa;font:14px system-ui;border:1px solid #6b9db0';document.body.append(link);},1000);})();</script></head>")));

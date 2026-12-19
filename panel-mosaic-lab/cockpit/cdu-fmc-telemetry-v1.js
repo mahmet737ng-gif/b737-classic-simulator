@@ -9,9 +9,9 @@
  let avionicsFrame=0,lastInputs='',lastSequenceKey='',lastRouteKey='',lastRenderAt=0,renderTimer=0;
  // The one FMC projection owns all predictions, position, system-derived
  // values, route sequence, fuel and alerts. No second CDU-local solver.
- const performancePages=new Set(['IDENT','POS_INIT','POS_REF','RTE','FLIGHT_PLAN','ACTIVATE','LEGS','DEP_ARR','DEPARR','PROG','PROG2','PERF_INIT','PERF_LIMITS','N1_LIMIT','TAKEOFF','CLB','CRZ','CRZ_LRC','ENG_OUT','DES','DES_FORECAST','APP_REF','RTE_DATA','FIX','HOLD','MENU','MAINT','ACARS']);
+ const performancePages=new Set(['IDENT','POS_INIT','POS_REF','POS_SHIFT','RTE','FLIGHT_PLAN','ACTIVATE','LEGS','DEP_ARR','DEPARR','PROG','PROG2','PERF_INIT','PERF_LIMITS','N1_LIMIT','TAKEOFF','CLB','CRZ','CRZ_LRC','ENG_OUT','DES','DES_FORECAST','APP_REF','RTE_DATA','FIX','HOLD','MENU','MAINT','ACARS']);
  let warningSignature='',announced=new Set();
- const managedWarnings=new Set(['INSUFFICIENT FUEL','USING RSV FUEL','UNABLE RTA','UNABLE REQD NAV PERF-RNP']);
+ const managedWarnings=new Set(['CHECK FMC FUEL QUANTITY','INSUFFICIENT FUEL','USING RSV FUEL','UNABLE RTA','UNABLE REQD NAV PERF-RNP','VNAV INVALID - PERF','INVALID MOD PLAN','INVALID INACTIVE PLAN']);
  function displayWarnings(warnings){
   warnings=warnings.filter(x=>managedWarnings.has(x));
   const signature=warnings.join('|');let changed=false;
@@ -31,6 +31,10 @@
   const refCleared=core.onAirGround?.(state,state.fmcOnGroundVerified)===true;
   const data=network?.getSignalView?.('fmc.computed')??network?.getSignal('fmc.computed');
   const next=feed==='ABSENT'?{}:parent.B737AvionicsFmcComputerV1?.pageInputs?.(data,state)??{};
+  const crewNavCleared=window.B737FmcUserNavV1?.finish(state,next.flightPhase,state.fmcOnGroundVerified)===true;
+  const shiftCleared=state.fmcOnGroundVerified===true&&!!(state.posShiftDraft||state.posShiftApplied);
+  if(shiftCleared){delete state.posShiftDraft;delete state.posShiftApplied;}
+  if(crewNavCleared||shiftCleared)update();
   const seq=next.sequence,seqKey=JSON.stringify([seq?.planKey,seq?.activeIndex,seq?.lastPassed?.ataMs]);
   const sequenced=seqKey!==lastSequenceKey;lastSequenceKey=seqKey;
   // Only advancement of ACT LEGS scrolls that CDU; never change the other
@@ -100,7 +104,7 @@
    hasNavDb:Boolean(state.navdbActive),hasVerifiedLegs:false,
    displayRoute:importedRoute??window.CDU_CH11_ROUTE_PAGES?.activeReferenceRoute(state)??null,
    scratchpadMessage:state.message||null,failLight:core.lights(state).FAIL===true&&feed!=="ABSENT",
-   alertingMessage:feed!=="ABSENT"&&["INSUFFICIENT FUEL","USING RSV FUEL","UNABLE RTA","UNABLE REQD NAV PERF-RNP","VERIFY POSITION","FMC DISAGREE"].includes(state.message)?state.message:null};
+   alertingMessage:feed!=="ABSENT"&&["CHECK FMC FUEL QUANTITY","INSUFFICIENT FUEL","USING RSV FUEL","UNABLE RTA","UNABLE REQD NAV PERF-RNP","VERIFY POSITION","FMC DISAGREE","VNAV INVALID - PERF","INVALID MOD PLAN","INVALID INACTIVE PLAN"].includes(state.message)?state.message:null};
  }
  function send(){
   if(queued)return;queued=true;

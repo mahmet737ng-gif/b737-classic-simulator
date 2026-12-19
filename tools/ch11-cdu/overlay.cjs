@@ -16,7 +16,7 @@ function install({bytes,root}){
  let appBundle=bytes.get(appOwner).toString('utf8');
  appBundle=once(appBundle,'subscribe:fn=>fmcSession.subscribe(fn),completeHold:event=>fmcSession.completeHold(event),attach','subscribe:fn=>fmcSession.subscribe(fn),revision:()=>fmcSession.revision(),completeHold:event=>fmcSession.completeHold(event),completeRta:event=>fmcSession.completeRta(event),attach');
  bytes.set(appOwner,Buffer.from(appBundle));
- const source=fs.readFileSync(path.join(root,file),'utf8');new Function(source);
+ const source=fs.readFileSync(path.join(root,'cdu-standalone-v6/engine/fmc-usernav-v1.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,file),'utf8');new Function(source);
  bytes.set(file,Buffer.from(source));
  const rteOrigin=require('./rte-origin-policy.cjs');
  const promptOwner='cdu-standalone-v6/engine/prompt-policy-v1.js',staticOwner='cdu-standalone-v6/data/page-definitions.js';
@@ -25,8 +25,9 @@ function install({bytes,root}){
  const staticJson='cdu-standalone-v6/data/page-definitions.json';
  if(bytes.has(staticJson))bytes.set(staticJson,Buffer.from(rteOrigin.metadata(String(bytes.get(staticJson)))));
  const coreFile='cdu-standalone-v6/engine/cdu-engine.js';let coreSource=rteOrigin.core(String(bytes.get(coreFile)));
- coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;if(from==='NAV_DATA'&&page!==from)delete st.refNavSelection;st.page=page;st.message='';st.subpage=1;");
+ coreSource=once(coreSource,"const from=st.page;st.page=page;st.message='';st.subpage=1;","const from=st.page;if(from==='APP_REF'&&page!==from)delete st.approachTrialWeight;if(from==='NAV_DATA'&&page!==from)delete st.refNavSelection;if((from==='NAV_DATA'||from==='SUPP_NAV')&&page!==from){delete st.userNavEdit;delete st.userNavSummary;}st.page=page;st.message='';st.subpage=1;");
  coreSource=require('./init-ref-routing.cjs').core(coreSource);
+ coreSource=once(coreSource,'EXEC:st.routeActivationArmed===true||executableKeys(st).length>0','EXEC:st.routeActivationArmed===true||executableKeys(st).length>0||st.userNavEdit?.dirty===true||(st.fmcOnGroundVerified===false&&!!st.posShiftDraft)');
  new Function(coreSource);bytes.set(coreFile,Buffer.from(coreSource));
  let route=rteOrigin.route(bytes.get(owner).toString('utf8'));
  route=once(route,' function invoke(s,pages,key,core){',' function invoke(s,pages,key,core){\n  if(root?.CDU_CH11_PERFORMANCE_PAGES?.invoke(s,pages,key,core))return true;');
@@ -43,11 +44,12 @@ function install({bytes,root}){
  renderer=once(renderer,"     if(activeWaypoint){","     for(const [side,reverse] of [['left',reverseL],['right',reverseR]])if(reverse){const field=valueRow.querySelector('.fmc-'+side);if(field){const token=document.createElement('span');token.textContent=field.textContent;token.style.cssText='background:#29ff31!important;color:#071208!important;display:inline!important;white-space:pre!important;padding:0!important;border-radius:0!important';field.replaceChildren(token);}}\n     if(activeWaypoint){");
  renderer=once(renderer,"  if(['TRAINING_TABLE','TRAINING_ESTIMATE'].includes(r.status)&&Number.isFinite(r.n1Pct)){result.limits[mode]=r.n1Pct;result.limitQuality[mode]=r.status;}","  const qr=(mode==='GA'||mode==='CLB'&&selected==='CLB')?state.fmcPageInputs?.normalLimits?.[mode]:null;\n  if(qr?.source==='QRH_REV06_CALCULATOR'&&Number.isFinite(qr.n1Pct)){result.limits[mode]=qr.n1Pct;result.limitQuality[mode]='TRAINING_TABLE';}\n  else if(['TRAINING_TABLE','TRAINING_ESTIMATE'].includes(r.status)&&Number.isFinite(r.n1Pct)){result.limits[mode]=r.n1Pct;result.limitQuality[mode]=r.status;}");
  renderer=once(renderer,"     if(perf){valueRow.classList.add('fmc-perf-value');","     if(state.page==='APP_REF'&&smallR)valueRow.querySelector('.fmc-right')?.classList.add('cdu-perf-default');\n     if(perf){valueRow.classList.add('fmc-perf-value');");
+ renderer=once(renderer,"   if(state.page==='IDENT'){","   if(state.page==='IDENT'){\n     const crewDate=window.B737FmcUserNavV1?.bank(state)?.effective;if(row===5&&crewDate){labelR='SUP DATA';valueR=window.B737FmcUserNavV1.stamp(crewDate);}");
  renderer=progress.renderer(renderer,{pinned:true});
  new Function(renderer);bytes.set(app,Buffer.from(renderer));
  let html=bytes.get(stage).toString('utf8'),re=/<script src="engine\/ch11-route-pages-v1\.js[^"]*"[^>]*><\/script>/;
  if(!re.test(html))throw Error('Pinned CDU route script not found');
- html=html.replace(re,m=>'<script src="engine/ch11-progress-v2.js?v=CH11-PROGRESS-3"></script><script src="engine/ch11-performance-pages-v1.js?v=CH11-FORECAST-20261218-TARGETS-TURB"></script>'+m);
+ html=html.replace(re,m=>'<script src="engine/ch11-progress-v2.js?v=CH11-PROGRESS-3"></script><script src="engine/ch11-performance-pages-v1.js?v=CH11-FORECAST-20261218-TARGETS-TURB-FCOM1132"></script>'+m);
  bytes.set(stage,Buffer.from(html));
  const tele='panel-mosaic-lab/cockpit/cdu-fmc-telemetry-v1.js';
  const projection=fs.readFileSync(path.join(root,tele),'utf8');

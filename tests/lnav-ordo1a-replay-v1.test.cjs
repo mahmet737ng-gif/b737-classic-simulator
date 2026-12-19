@@ -155,7 +155,7 @@ test('ORDOB published right-turn intercept keeps MSD-to-ORDOB centerline instead
  assert.equal(n.activeIdent,'ORDOB');
  assert.deepEqual(n.sequence.legStart,msd);
  assert.ok(Math.abs(n.crossTrackNm)>2.9);
- const expected=Fmc.segment(msd,ordo,f,f.trueTrackDeg,4).course;
+ const expected=Fmc.greatCircleSegment(msd,ordo,f,f.trueTrackDeg,4).course;
  assert.ok(Math.abs(Flight.angle(expected,n.courseTrueDeg))<.001);
  const cmd=Fcc.evaluate(Fcc.createState(),mode,f,n).actions.find(a=>a.type==='HEADING');
  assert.ok(Math.abs(Flight.angle(bearing,cmd.value))>30,'do not replace cross-track with bearing-to');

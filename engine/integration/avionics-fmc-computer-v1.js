@@ -11,6 +11,30 @@
   'mcp.state','afds.state','autothrottle.state','fmc.guidance','navigation.database','performance.database','datalink.acars','cb.observations']);
  const copy=x=>JSON.parse(JSON.stringify(x));
  const valid=x=>x?.quality==='VALID';
+ const FUEL_CHECK='CHECK FMC FUEL QUANTITY',FUEL_CHECK_DROP_KG=675,FUEL_CHECK_DELAY_MS=120000;
+ // SHI Classic FCOM 11.32.4–5: the trainer uses the documented kg effectivity.
+ // Ignore the ECU fallback explicitly identified as not a summation source.
+ const verifiedFuelKg=record=>valid(record)&&record.value?.source!=='ISN09_12_SIMULATED_TANKS_NOT_A_VERIFIED_FUEL_SUMMATION_UNIT'&&
+  Number.isFinite(record.value?.totalKg)&&record.value.totalKg>=0?record.value.totalKg:null;
+ function monitorFuel(previous,{fuelKg,onGround,powered,nowMs,flightElapsedSec}){
+  if(powered!==true||onGround!==false||!Number.isFinite(nowMs))return null;
+  const simulationClock=Number.isFinite(flightElapsedSec),time=simulationClock?flightElapsedSec*1000:nowMs;
+  // Do not carry comparisons across an instructor scenario restart or a
+  // switched clock. A confirmed discrepancy stays latched for the flight.
+  const baseline=previous?.simulationClock===simulationClock&&time>=previous.time?previous:null;
+  if(baseline?.alert)return {...baseline,time};
+  if(!Number.isFinite(fuelKg))return null;
+  let next={fuelKg,simulationClock,time,baselineKg:null,detectedAtMs:null,alert:false};
+  if(!baseline)return next;
+  if(Number.isFinite(baseline.detectedAtMs)&&baseline.baselineKg-fuelKg>FUEL_CHECK_DROP_KG){
+   return {...next,baselineKg:baseline.baselineKg,detectedAtMs:baseline.detectedAtMs,
+    alert:time-baseline.detectedAtMs>=FUEL_CHECK_DELAY_MS};
+  }
+  // Compare established consecutive samples; do not turn accumulated normal
+  // fuel consumption over the whole flight into a single discrepancy.
+  if(baseline.fuelKg-fuelKg>FUEL_CHECK_DROP_KG)next={...next,baselineKg:baseline.fuelKg,detectedAtMs:time};
+  return next;
+ }
  // Canonical identity is for the executed plan AND PERF entries; pending edits
  // intentionally do not invalidate ACT guidance. Deterministic across seats.
  function planKey(s){
@@ -35,14 +59,69 @@
    route.origin===(state.active?.ORIGIN||'')&&route.dest===state.active?.DEST&&
    route.routeRevision===(state.routeRevision??0)&&route.planKey===planKey(state);
   return {position:value.position?.quality==='VALID'?value.position:null,airData:value.airData,
-   motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,clockUtcMs:value.clockUtcMs??null,irsReference:value.irsReference??null,radioUpdate:value.radioUpdate??null,navigationAccuracy:value.navigationAccuracy,anpSampleEligible:value.anpSampleEligible===true,
-   fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,approachNavigation:matching?value.approachNavigation??null:null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,turbulenceReference:value.turbulenceReference??null,climbReference:value.climbReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:[],
+   positionShift:value.positionShift??null,motion:value.motion,fuel:value.fuel,flightPhase:value.flightPhase,clockUtcMs:value.clockUtcMs??null,irsReference:value.irsReference??null,radioUpdate:value.radioUpdate??null,navigationAccuracy:value.navigationAccuracy,anpSampleEligible:value.anpSampleEligible===true,
+   fmcFeeds:value.fmcFeeds,approachReference:value.approachReference??null,approachNavigation:matching?value.approachNavigation??null:null,takeoffReference:value.takeoffReference??null,normalLimits:value.normalLimits??null,turbulenceReference:value.turbulenceReference??null,climbReference:value.climbReference??null,sourceQuality:value.sourceQuality,alerts:matching?value.alerts??[]:(value.alerts??[]).filter(x=>x===FUEL_CHECK||x===value.softwareException?.alert),
    route,routeMatches:matching,predictions:matching?value.predictions:null,progressMod:matching?value.progressMod??null:null,
    trainingPerformance:matching?value.trainingPerformance:null,engineOut:value.engineOut??null,
    guidance:matching?value.guidance:null,sequence:matching?value.guidance?.sequence??null:null,progressEstimate:matching?value.progressEstimate??null:null,
    rta:matching?value.rta:null};
  }
  const coord=v=>v&&Number.isFinite(v.lat)&&v.lat>=-90&&v.lat<=90&&Number.isFinite(v.lon)&&v.lon>=-180&&v.lon<=180;
+ // Classic FCOM §11.42 POS SHIFT: relative measurements from qualified
+ // sources. A crew correction changes the FMC estimate, never the sensor.
+ const posShiftRadians=Math.PI/180, nmRadius=3440.065;
+ const norm360=x=>((x%360)+360)%360;
+ function posShiftVector(from,to){
+  if(!coord(from)||!coord(to))return null;
+  const a=from.lat*posShiftRadians,b=to.lat*posShiftRadians,d=(to.lon-from.lon)*posShiftRadians;
+  const rad=2*Math.asin(Math.min(1,Math.sqrt(Math.sin((b-a)/2)**2+Math.cos(a)*Math.cos(b)*Math.sin(d/2)**2)));
+  const bearing=norm360(Math.atan2(Math.sin(d)*Math.cos(b),Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(d))/posShiftRadians);
+  return {trueDeg:bearing,distanceNm:nmRadius*rad};
+ }
+ function posShiftDestination(from,vector){
+  const a=from.lat*posShiftRadians,b=from.lon*posShiftRadians,dir=vector.trueDeg*posShiftRadians,d=vector.distanceNm/nmRadius;
+  const lat=Math.asin(Math.min(1,Math.max(-1,Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(dir))));
+  const lon=b+Math.atan2(Math.sin(dir)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(lat));
+  return {lat:lat/posShiftRadians,lon:norm360(lon/posShiftRadians+180)-180};
+ }
+ function projectPositionShift({position,irs,radioUpdate,inputs,session,operational,onGround,elapsedSec,altitudeFt}){
+  if(!operational||onGround!==false||position?.quality!=='VALID')return {position,status:null};
+  const original={lat:position.latitudeDeg,lon:position.longitudeDeg};
+  if(!coord(original))return {position,status:null};
+  const selectedIrs=irs?.topic==='irs.left'?'L':irs?.topic==='irs.right'?'R':null;
+  const active=session?.posShiftApplied;
+  const hasElapsed=Number.isFinite(elapsedSec),frameTime=hasElapsed?elapsedSec:null;
+  const sameFlight=x=>x?.elapsedSec===null||hasElapsed&&Number.isFinite(x?.elapsedSec)&&x.elapsedSec<=elapsedSec;
+  const sameOrigin=x=>(x?.originResetRevision??0)===(session?.originResetRevision??0);
+  const correction=active?.referenceSource===position.source&&sameOrigin(active)&&sameFlight(active)&&
+   Number.isFinite(active.trueDeg)&&active.trueDeg>=0&&active.trueDeg<360&&Number.isFinite(active.distanceNm)&&
+   active.distanceNm>=0&&active.distanceNm<=Math.PI*nmRadius&&typeof active.id==='string';
+  const base=correction?posShiftDestination(original,active):original;
+  const shifted=correction?{...position,latitudeDeg:base.lat,longitudeDeg:base.lon,method:'CREW_POS_SHIFT',posShiftSource:active.key}:position;
+  const sensor=key=>{
+   const rec=inputs['irs.'+key],v=rec?.value;
+   return valid(rec)&&v?.mode==='NAV'&&v.phase==='NAV_READY'&&v.powered===true&&v.positionValid===true&&coord(v)?v:null;
+  };
+  const L=sensor('left'),R=sensor('right');
+  const currentIrs=(selectedIrs==='R'?R:L)??L??R;
+  // Current Classic trainer mode is MAG. TRUE is only used when the
+  // selected reference explicitly reports a TRUE mode.
+  const refMode=currentIrs?.magneticVariationMode==='TRUE'||currentIrs?.headingReference==='TRUE'?'TRUE':'MAG';
+  const wmm=refMode==='MAG'&&!Number.isFinite(currentIrs?.magneticVariationDeg)?
+   globalThis.B737WMM2025V1?.evaluate?.({lat:base.lat,lon:base.lon,altitudeFt:Number.isFinite(altitudeFt)?altitudeFt:0}):null;
+  const variation=refMode==='TRUE'?0:Number.isFinite(currentIrs?.magneticVariationDeg)?currentIrs.magneticVariationDeg:wmm?.valid===true?wmm.declinationDeg:null;
+  const radio=radioUpdate?.fixComputed===true&&coord(radioUpdate.fix)?radioUpdate.fix:null;
+  const shifts={};
+  for(const [key,source] of Object.entries({IRS_L:L,IRS_R:R,RADIO:radio})){
+   const shown=posShiftVector(base,source),offset=posShiftVector(original,source);
+   if(shown&&offset&&Number.isFinite(variation)){
+    shifts[key]={bearingDeg:norm360(shown.trueDeg-variation),distanceNm:shown.distanceNm,
+     offset,source:{lat:source.lat,lon:source.lon}};
+   }
+  }
+  return {position:shifted,status:{selectedIrs,referenceMode:refMode,referenceSource:position.source,shifts,
+   elapsedSec:frameTime,originResetRevision:session?.originResetRevision??0,appliedId:correction?active.id:null}};
+ }
  // FCOM 11.31.1–2 (PDF 1490–91), approach/go-around 1533–35.
  // This state machine observes the trainer's actual owners; does not drive the FCC.
  const initialPhase=()=>({phase:null,revision:0,reason:'NO_CONFIRMED_PHASE_HISTORY'});
@@ -65,7 +144,7 @@
   if(['CLIMB','CRUISE','DESCENT','APPROACH','TAKEOFF'].includes(s.phase)&&e.landed===true&&e.onGround===true)return set('FLIGHT_COMPLETE','LANDING_CONFIRMED');
   return s;
  }
- function project(network,phaseState=null){
+ function project(network,phaseState=null,observations=null){
   const read=t=>typeof network.readView==='function'?network.readView(t):network.read(t),inputs=Object.fromEntries(INPUTS.map(t=>[t,read(t)]));
   const issues=[],data={};
   const pick=(arr)=>{
@@ -105,16 +184,21 @@
    origin:inputs['flightcontext.state'].origin,
    note:'TRAINING_REFERENCE_NOT_AN_ADC_INPUT'}:{quality:'UNKNOWN'};
 
-  data.fuel=valid(fuel)?{totalKg:fuel.value.totalKg??null,totalLb:fuel.value.totalLb??null,
+  const fuelKg=verifiedFuelKg(fuel);
+  data.fuel=fuelKg!==null?{totalKg:fuelKg,totalLb:fuel.value.totalLb??null,
     source:fuel.topic,origin:fuel.origin,quality:'VALID'}: {totalKg:null,totalLb:null,source:null,quality:'UNKNOWN'};
-  if(!valid(fuel))issues.push('FUEL_SUMMATION_MISSING');
+  if(fuelKg===null)issues.push('FUEL_SUMMATION_MISSING');
   const fmcFeed=valid(feeds)?feeds.value:null;
   const primary=fmcFeed?.FMC1?.feed??'UNKNOWN',secondary=fmcFeed?.FMC2?.feed??'UNKNOWN';
   data.fmcFeeds={FMC1:primary,FMC2:secondary,provenance:feeds?.origin||'UNVERIFIED'};
   const provenPower=[primary,secondary].includes('PRESENT');
-  const operational=fmcFeed?.failed!==true&&(provenPower||fmcFeed?.trainingEfisSupply===true||
+  const session=globalThis.B737UnifiedFmc?.snapshot?.();
+  const softwareException=session?.softwareException??null;
+  const softwareOffline=['RESTARTING','SHUTDOWN'].includes(softwareException?.status);
+  const softwareDegraded=softwareException?.status==='DEGRADED';
+  const operational=!softwareOffline&&fmcFeed?.failed!==true&&(provenPower||fmcFeed?.trainingEfisSupply===true||
    (fmcFeed?.modeledSupply===true&&[primary,secondary].includes('UNKNOWN')));
-  const powerReady=provenPower&&fmcFeed?.failed!==true;
+  const powerReady=!softwareOffline&&provenPower&&fmcFeed?.failed!==true;
   if(!powerReady)issues.push('FMC_EQUIPMENT_FEED_NOT_PROVEN_PRESENT');
   const radioSolver=globalThis.B737TrainingRadioPositionV1,stations=globalThis.B737IranRadioNavaidsV1?.STATIONS;
   if(operational&&radioSolver?.canUseFmcRadioPower(fmcFeed)&&stations){
@@ -167,7 +251,6 @@
   // a fresh result for the currently EXECuted route. Never reuse a previous route.
   const host=typeof globalThis==='object'?globalThis:null;
   const live=valid(inputs['fmc.guidance'])?inputs['fmc.guidance'].value:null;
-  const session=host?.B737UnifiedFmc?.snapshot?.();
   const seq=live?.sequence, age=Date.now()-live?.observedAtMs;
   const current=!!(operational&&active&&data.route.planKey&&
    seq?.origin===data.route.origin&&seq?.dest===data.route.dest&&
@@ -178,9 +261,9 @@
   if(sequence){const rows=[...(sequence.flownLegs??[]),...(sequence.remainingLegs??[])];data.route.hasDiscontinuity=rows.some(x=>x.type==='GAP');data.route.legsVerified=rows.length>0&&rows.every(x=>['FIX','ALTITUDE','DME','RADIAL'].includes(x.type));data.route.discontinuitiesUnknown=false;data.route.verification='SIMULATOR_TYPED_EXECUTED_LEGS';}
   const navActive=training?{ident:live.activeIdent,index:live.activeIndex,distanceNm:live.distanceNm,
    courseTrueDeg:live.courseTrueDeg,bearingTrueDeg:live.bearingTrueDeg,crossTrackNm:live.crossTrackNm,position:live.position}:null;
-  const vertical=current&&!!fix&&live.fmcVerticalValid===true&&mcp?.value?.verticalMode==='VNAV';
+  const vertical=!softwareDegraded&&current&&!!fix&&live.fmcVerticalValid===true&&mcp?.value?.verticalMode==='VNAV';
   const forecast=live?.performance;
-  const performance=current&&forecast&&forecast.origin===data.route.origin&&forecast.dest===data.route.dest&&
+  const performance=!softwareDegraded&&current&&forecast&&forecast.origin===data.route.origin&&forecast.dest===data.route.dest&&
    forecast.routeRevision===data.route.routeRevision?forecast:null;
   const ground=inputs['aircraft.airground'];
   const systems=Object.fromEntries(['antiice.state','environment.tat','pneumatics.state','cb.observations','navigation.database','performance.database','propulsion.engine1','propulsion.engine2','apu.state','hydraulics.state','fuel.pumps','autothrottle.state','afds.state'].map(t=>[t,inputs[t]]));
@@ -189,7 +272,10 @@
   const scenarioPhase=frame?.phase??null;
   const anpSampleEligible=operational&&!!frame&&fix?.quality==='VALID'&&fix.value.anpNm===undefined&&fix.value.anpQuality===undefined;
   const onGround=valid(ground)&&typeof ground.value?.onGround==='boolean'?ground.value.onGround:null;
-  const verticalPhase=current&&live.fmcVerticalValid===true?live.vertical?.phase??null:null;
+  const positionShift=projectPositionShift({position:data.position,irs,radioUpdate:data.radioUpdate,inputs,session,operational,
+   onGround,elapsedSec:frame?.elapsedSec,altitudeFt:data.airData.pressureAltitudeFt});
+  data.position=positionShift.position;
+  const verticalPhase=!softwareDegraded&&current&&live.fmcVerticalValid===true?live.vertical?.phase??null:null;
   // Do not infer an FMC approach/go-around phase from altitude or a generic
   // AIRBORNE label. The source state and planned vertical phase stay distinct.
   const toga=host?.B737UnifiedTOGACh4V1?.getState?.();
@@ -242,11 +328,16 @@
   const turbAltitude=Number.isFinite(eoInput?.altitudeFt)?Math.round(eoInput.altitudeFt/100)*100:null;
   const turbulenceReference=operational&&onGround===false&&engines===2&&Number.isFinite(frame?.flapActual)&&frame.flapActual<=.05&&approachVariant?
    qr?.turbulence?.(approachVariant,{massKg:eoInput?.massKg,altFt:turbAltitude})??null:null;
-  const alerts=[];
+  const alerts=operational&&softwareException?.alert?[softwareException.alert]:[];
+  if(observations){
+   observations.fuel=monitorFuel(observations.fuel,{fuelKg,onGround,powered:operational,
+    nowMs:observations.nowMs,flightElapsedSec:frame?.elapsedSec});
+   if(observations.fuel?.alert)alerts.push(FUEL_CHECK);
+  }
   if(navigationAccuracy.status==='EXCEEDED')alerts.push('UNABLE REQD NAV PERF-RNP');
   const reserve=['TRAINING_ESTIMATE','QRH_OEI_ADVISORY'].includes(performance?.quality)?performance.reserveWarnings??[]:[];
   for(const warning of reserve)if(typeof warning==='string'&&!alerts.includes(warning))alerts.push(warning);
-  if(current&&live.rta?.status==='UNABLE RTA')alerts.push('UNABLE RTA');
+  if(!softwareDegraded&&current&&live.rta?.status==='UNABLE RTA')alerts.push('UNABLE RTA');
   // Forecast comes from the same FCC trajectory, even on partial routes;
   // never display a destination/fuel estimate beyond a discontinuity.
   if(performance?.quality==='TRAINING_ESTIMATE'){
@@ -265,27 +356,27 @@
    vnavDeviationFt:vertical&&Number.isFinite(live.vertical?.verticalDeviationFt)?live.vertical.verticalDeviationFt:null,
    targetAltitudeFt:vertical?live.targetAltitudeFt??null:null,verticalSpeedFpm:vertical?live.vsFpm??null:null,
    lateralReason:current?live.lateralReason??live.reason??null:null,
-   vnavMode:vertical?live.vnavMode:null,effectiveTargetKt:training&&live.fmcVerticalValid===true?live.targetKt:null,
-   effectiveTargetMach:training&&live.fmcVerticalValid===true&&live.targetKt===live.vertical?.targetMachIasKt?live.vertical?.targetMach??null:null,
+   vnavMode:vertical?live.vnavMode:null,effectiveTargetKt:!softwareDegraded&&training&&live.fmcVerticalValid===true?live.targetKt:null,
+   effectiveTargetMach:!softwareDegraded&&training&&live.fmcVerticalValid===true&&live.targetKt===live.vertical?.targetMachIasKt?live.vertical?.targetMach??null:null,
    effectiveSpeedPhase:verticalPhase,verticalReason:training?live.verticalReason??null:null,
    reason:training?'EXECUTED_TRAINING_GUIDANCE':ready?'INPUT_EVIDENCE_READY_NO_ACTUATOR_AUTHORITY':'SOURCE_OR_ROUTE_NOT_VERIFIED'};
-  return {schema:'B737_FMC_COMPUTED_V1',inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
-   radioUpdate:data.radioUpdate,irsReference:irsFix?(irs.topic==='irs.left'?'L':'R'):null,clockUtcMs:valid(inputs['clock.utc'])&&Number.isFinite(inputs['clock.utc'].value?.epochMs)?inputs['clock.utc'].value.epochMs:null,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
-   route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,progressEstimate:projection?live.progressEstimate??null:null,progressMod:current?live.progressMod??null:null,
-   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,turbulenceReference,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:current&&(training||onGround===true)?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
+  return {schema:'B737_FMC_COMPUTED_V1',softwareException,inputs:INPUTS.length,position:data.position,motion,operational,failed:fmcFeed?.failed===true,
+   positionShift:positionShift.status,radioUpdate:data.radioUpdate,irsReference:irsFix?(irs.topic==='irs.left'?'L':'R'):null,clockUtcMs:valid(inputs['clock.utc'])&&Number.isFinite(inputs['clock.utc'].value?.epochMs)?inputs['clock.utc'].value.epochMs:null,airData:data.airData,trainingFlightContext:data.trainingFlightContext,fuel:data.fuel,fmcFeeds:data.fmcFeeds,
+   route:data.route,mcp:data.mcp,autoflight:data.autoflight,predictions:data.predictions,systems,progressEstimate:!softwareDegraded&&projection?live.progressEstimate??null:null,progressMod:!softwareDegraded&&current?live.progressMod??null:null,
+   guidance:data.guidance,trainingPerformance:performance,engineOut,approachReference,approachNavigation,takeoffReference,normalLimits,turbulenceReference,climbReference,flightPhase,navigationAccuracy,anpSampleEligible,alerts,rta:!softwareDegraded&&current&&(training||onGround===true)?live.rta??null:null,issues,sourceQuality:Object.fromEntries(INPUTS.map(t=>[t,inputs[t].quality]))};
  }
  function connect(network,{minimumProjectionMs=0,monotonicNow=()=>Date.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}={}){
   if(!network?.producer||!network?.read||!network?.subscribe)throw Error('AVIONICS_NETWORK_REQUIRED');
   const out=network.producer('FMC');let previous='',updating=false,batchDepth=0,dirty=false,urgent=false,phaseState=initialPhase(),lastValue=null,at=-Infinity,timer=null;
   const priority=new Set(['electrical.fmcFeeds','crew.flightplan','aircraft.profile']);
   const interval=Number.isFinite(minimumProjectionMs)?Math.max(0,minimumProjectionMs):0;
-  let stopped=false;
+  let stopped=false;const observations={fuel:null,nowMs:null};
   function refresh(){
    if(stopped)return lastValue;
    if(batchDepth||updating){dirty=true;return lastValue;}
    if(timer!==null){cancel(timer);timer=null;}
    updating=true;dirty=false;urgent=false;at=monotonicNow();
-   try{const value=project(network,phaseState),fingerprint=JSON.stringify(value);phaseState={phase:value.flightPhase.phase,revision:value.flightPhase.revision,reason:value.flightPhase.reason};lastValue=value;
+   try{observations.nowMs=at;const value=project(network,phaseState,observations),fingerprint=JSON.stringify(value);phaseState={phase:value.flightPhase.phase,revision:value.flightPhase.revision,reason:value.flightPhase.reason};lastValue=value;
     if(previous!==fingerprint||(network.readView?.('fmc.computed')??network.read('fmc.computed')).quality!=='VALID'){previous=fingerprint;out.publish('fmc.computed',value,{origin:'TRAINING_SCENARIO'});}
     return value;
    }finally{updating=false;if(dirty)queue();}

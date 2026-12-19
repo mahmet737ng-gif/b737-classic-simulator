@@ -169,7 +169,9 @@
       for(const station of stations){
         const angles=needles?.[station];
         const speedsForStation=speeds?.[station];
-        const nav=window.B737UnifiedEfisSources?.project(station==='captain'?'CAPT':'FO',snapshot);
+        const nav=window.B737UnifiedEfisSources?.projectDirect(station==='captain'?'CAPT':'FO',snapshot);
+        const irsRoute=window.B737UnifiedEfisSources?.getIrsRouting(snapshot);
+        const vertical=irsRoute?.[station]?.verticalSpeedFpm;
         const hdg=nav?.heading??scene?.headingMagDeg??0;
         // RMI VOR 1/2 needles follow valid NAV receivers, not the
         // ADF-only EHSI compass pointer array.
@@ -198,12 +200,12 @@
         const altPowered=devicePowered(isCapt?'Altimeter Captain':'Altimeter FO',electronic);
         const asiPowered=devicePowered(isCapt?'Mach ASI Captain':'MachASI FO',electronic);
         const vsiPowered=devicePowered(isCapt?'VSI Captain':'VSI FO',electronic);
-        const peer=window.B737UnifiedEfisSources?.project(isCapt?'FO':'CAPT',snapshot);
+        const peer=window.B737UnifiedEfisSources?.projectDirect(isCapt?'FO':'CAPT',snapshot);
         const captainRdmiPower=devicePowered('RDMI Captain','electronic2')||(nav?.irs===1&&peer?.irs===1&&busPowered('standby'));
         const rdmiNoPower=isCapt?!captainRdmiPower:!devicePowered('RDMI FO','electronic2');
         const chosen1=settings[station].adf1?adf(1):bearing(1),chosen2=settings[station].adf2?adf(2):bearing(2);
         const state={...base,...settings[station],
-          altFlag:!altPowered||adcInvalid,airDataOff:!asiPowered||adcInvalid,ivsiOff:!vsiPowered||adcInvalid,
+          altFlag:!altPowered||adcInvalid,airDataOff:!asiPowered||adcInvalid,ivsiOff:!vsiPowered||adcInvalid||!!irsRoute&&!Number.isFinite(vertical),
           rdmiNoPower,headingFlag:rdmiNoPower||!Number.isFinite(nav?.heading),
           bearingFlag:rdmiNoPower||(!Number.isFinite(chosen1)&&!Number.isFinite(chosen2)),
           adfInop:rdmiNoPower,
@@ -211,7 +213,7 @@
           ias:adc?.casKt??live?.indicatedSpeedKt??speedsForStation?.airspeedKts??0,
           limit:speedsForStation?.vmoMmoKts??base.limit,
           altitude,
-          vs:live?.verticalSpeedFpm??0,
+          vs:irsRoute?vertical??0:live?.verticalSpeedFpm??0,
           autoCursor:Number.isFinite(selectedCas)?selectedCas:fmc?.targets?.speedKt,
           oat:adc?.satC??scene?.oatC??null,hdg,
           bearing1:bearing(1),bearing2:bearing(2),
@@ -230,7 +232,7 @@
     });
   }
   for(const name of ['b737:flight-presentation-frame',
-    'b737:photo-needle-update','b737:photo-airspeed-update',
+    'b737:photo-needle-update','b737:photo-airspeed-update','b737:efis-source-change',
     'b737:standby-altimeter-sample','b737:flight-scenario-stopped','b737:flight-scenario-loaded','b737:mcp-afds-state','b737:avionics-data','b737:bus-consumer-snapshot','b737:electrical-distribution-changed','b737:cb-state-change']){
     window.addEventListener(name,repaint);
   }

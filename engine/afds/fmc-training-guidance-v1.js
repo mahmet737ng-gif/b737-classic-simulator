@@ -176,15 +176,18 @@
  function flyByPath(from,at,next,frame,inbound){
   if(!coord(from)||!coord(at)||!coord(next)||!inbound||at.directTo||at.flyOver||
    at.turnDir||at.hold||next.type!=='FIX'||next.turnDir||next.hold||next.directTo)return null;
-  const outbound=bearing(vec(at,next)),deflection=delta(inbound.course,outbound);
-  const sweep=Math.abs(deflection),sign=Math.sign(deflection),course=inbound.course;
+  const incoming=routeArc(at,from),outgoing=routeArc(at,next);
+  if(!finite(incoming.trueCourse)||!finite(outgoing.trueCourse))return null;
+  const course=norm(incoming.trueCourse+180),outbound=outgoing.trueCourse,deflection=delta(course,outbound);
+  const sweep=Math.abs(deflection),sign=Math.sign(deflection);
   const gs=liveTurnSpeed(frame,course,at.speed??frame.gsKt);
   if(!finite(gs)||gs<70||gs>400||sweep<=2||sweep>=150)return null;
   const radiusNm=windFeasibleRadius(frame,course,deflection,gs);
   const leadNm=radiusNm*Math.tan(sweep*RAD/2);
-  if(leadNm>inbound.len*.45||leadNm>length(vec(at,next))*.45)return null;
-  const entry=project(at,course+180,leadNm),exit=project(at,outbound,leadNm);
-  const center=project(entry,course+sign*90,radiusNm),start=routeArc(center,entry).trueCourse;
+  if(leadNm>inbound.len*.45||leadNm>outgoing.distance*.45)return null;
+  const entry=project(at,incoming.trueCourse,leadNm),exit=project(at,outbound,leadNm);
+  const entryCourse=routeArc(entry,at).trueCourse??course;
+  const center=project(entry,entryCourse+sign*90,radiusNm),start=routeArc(center,entry).trueCourse;
   const count=Math.max(2,Math.ceil(sweep/3)),points=[entry];
   for(let i=1;i<count;i++)points.push(project(center,start+sign*sweep*i/count,radiusNm));
   points.push(exit);
@@ -362,6 +365,44 @@
   return {len,along,xtk,course,engage,track:norm(course+clamp(Math.atan2(xtk,lookahead===null?Math.max(1,Math.min(4,len-along)):captureLookahead(Math.max(1,Math.min(4,len-along)),lookahead,xtk))*180/Math.PI,-45,45))};
  }
 
+ // SHI §11.31.16–17 — ordinary tracks are great-circle legs. Keep the
+ // local segment helper for already-committed arcs and HOLD polylines.
+ const sphereDot=(x,y)=>x[0]*y[0]+x[1]*y[1]+x[2]*y[2];
+ const sphereCross=(x,y)=>[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];
+ const sphereScale=(x,f)=>x.map(v=>v*f);
+ const sphereUnit=x=>{const n=Math.hypot(...x);return n>1e-10?sphereScale(x,1/n):null;};
+ const spherePoint=p=>[Math.cos(p.lat*RAD)*Math.cos(p.lon*RAD),Math.cos(p.lat*RAD)*Math.sin(p.lon*RAD),Math.sin(p.lat*RAD)];
+ const sphereAngle=(a,b,n)=>Math.atan2(sphereDot(n,sphereCross(a,b)),sphereDot(a,b));
+ const sphereDistance=(a,b)=>Math.atan2(Math.hypot(...sphereCross(a,b)),sphereDot(a,b));
+ function greatCircleSegment(from,to,p,heading,lookahead=null){
+  if(!coord(from)||!coord(to)||!coord(p)||!finite(heading))return null;
+  const radius=3440.065,a=spherePoint(from),b=spherePoint(to),x=spherePoint(p);
+  const normal=sphereUnit(sphereCross(a,b));if(!normal)return null;
+  const alpha=sphereAngle(a,b,normal),signed=clamp(sphereDot(x,normal),-1,1);
+  const crossTrack=Math.asin(signed),xtk=crossTrack*radius;
+  const foot=sphereUnit(x.map((v,i)=>v-signed*normal[i]));if(!foot)return null;
+  const offset=sphereAngle(a,foot,normal),along=offset*radius,len=alpha*radius;
+  const lat=p.lat*RAD,lon=p.lon*RAD;
+  const east=[-Math.sin(lon),Math.cos(lon),0],north=[-Math.sin(lat)*Math.cos(lon),-Math.sin(lat)*Math.sin(lon),Math.cos(lat)];
+  const tangent=sphereCross(normal,x),course=norm(Math.atan2(sphereDot(tangent,east),sphereDot(tangent,north))/RAD);
+  const distanceToLeg=offset>=0&&offset<=alpha?Math.abs(xtk):radius*Math.min(sphereDistance(x,a),sphereDistance(x,b));
+  let engage=distanceToLeg<=3;
+  // Intersect the actual present-heading great circle with the finite
+  // active leg, not the extension after the waypoint or behind the aircraft.
+  if(!engage&&Math.abs(delta(heading,course))<=90){
+   const h=east.map((e,i)=>e*Math.sin(heading*RAD)+north[i]*Math.cos(heading*RAD));
+   const hNormal=sphereUnit(sphereCross(x,h));
+   const q=hNormal&&sphereUnit(sphereCross(normal,hNormal));
+   if(q)for(const candidate of [q,sphereScale(q,-1)]){
+    const future=sphereAngle(x,candidate,hNormal),position=sphereAngle(a,candidate,normal);
+    if(future>=0&&position>=0&&position<alpha-1e-10){engage=true;break;}
+   }
+  }
+  const ld=Math.max(1,Math.min(4,len-along));
+  return {len,along,xtk,course,engage,geometry:'GREAT_CIRCLE',
+   track:norm(course+clamp(Math.atan2(xtk,lookahead===null?ld:captureLookahead(ld,lookahead,xtk))/RAD,-45,45))};
+ }
+
  // TRAINING ESTIMATES ONLY. No Boeing drag/thrust/fuel/ECON tables supplied.
  // ISA pressure and compressible CAS/Mach conversion, not an actual-aircraft performance database.
  function atmosphere(ft,isa=0){
@@ -535,7 +576,7 @@
   const a=plan.performance,d=perfInputs(a,conditions.fuelKg,{forecast:true,actual:conditions.forecastAir}),api=globalThis.B737TrajectoryPredictorV1;
   const empty={origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,quality:'UNAVAILABLE',ready:false,reason:!api?'TRAJECTORY_ENGINE_NOT_LOADED':!d.ready?'PERF_INIT_REQUIRED':!coord(frame)||!finite(frame.altitudeFt)?'POSITION_OR_ALTITUDE_REQUIRED':'ROUTE_GEOMETRY_REQUIRED',requiredInput:!d.ready?d.fuelKg===null?'FUEL_QUANTITY':d.gw===null?'GROSS_WEIGHT':d.crz===null?'CRUISE_ALTITUDE':d.ci===null?'COST_INDEX':'PERF_INIT':null,waypoints:[],destination:null};
   if(!d.ready||!coord(frame)||!finite(frame.altitudeFt)||!api)return empty;
-  const selected=globalThis.B737AircraftProfileStore?.get?.(),oei=conditions.engines===1?globalThis.B737QrhOeiV1:null,oeiConfig=oei?.config?.(conditions.failedSide),oeiInputs=oei?.flightInputs?.({active:a},frame,globalThis.B737UnifiedAvionicsNetworkV1),key=JSON.stringify([conditions.directedTurnState?.turning,Math.round(conditions.directedTurnState?.progress??0),oeiConfig,oeiInputs?.isa,oeiInputs?.tatC,oeiInputs?.mach,index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),speedCap(a,'CLIMB',frame.altitudeFt,null),speedCap(a,'DESCENT',frame.altitudeFt,null),speedCap(a,'CRUISE',frame.altitudeFt,null),d.ci,d.crz,a.CLB_MODE,a.CLB_SPEED,a.CLB_REST,a.CLB_MIN,a.CLB_MAX,a.CRZ_MODE,a.CRZ_SPEED,a.CRZ_MIN,a.CRZ_MAX,a.DES_MODE,a.DES_SPEED,a.DES_REST,a.DES_MIN,a.DES_MAX,Math.round(d.fuelKg/10),Math.round(d.gw/25),Math.round(d.isa*4),Math.round(d.windFromDeg),Math.round(d.windKt),finite(conditions.fuelFlowKgHr)?Math.round(conditions.fuelFlowKgHr/50):null,conditions.forecastPhase,Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,conditions.engineAI,conditions.wingAI,selected?.aircraftModel,selected?.engineVariant,globalThis.B737PerformanceEngineV07?.selectedRating?.(selected?.aircraftModel),conditions.variation,frame.airborne]);
+  const selected=globalThis.B737AircraftProfileStore?.get?.(),oei=conditions.engines===1?globalThis.B737QrhOeiV1:null,oeiConfig=oei?.config?.(conditions.failedSide),oeiInputs=oei?.flightInputs?.({active:a},frame,globalThis.B737UnifiedAvionicsNetworkV1),key=JSON.stringify([conditions.directedTurnState?.turning,Math.round(conditions.directedTurnState?.progress??0),oeiConfig,oeiInputs?.isa,oeiInputs?.tatC,oeiInputs?.mach,index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),speedCap(a,'CLIMB',frame.altitudeFt,null),speedCap(a,'DESCENT',frame.altitudeFt,null),speedCap(a,'CRUISE',frame.altitudeFt,null),d.ci,d.crz,a.CLB_MODE,a.CLB_SPEED,a.CLB_REST,a.CLB_MIN,a.CLB_MAX,a.CRZ_MODE,a.CRZ_SPEED,a.CRZ_MIN,a.CRZ_MAX,a.DES_MODE,a.DES_SPEED,a.DES_REST,a.DES_MIN,a.DES_MAX,Math.round(d.fuelKg/10),Math.round(d.gw/25),Math.round(d.isa*4),Math.round(d.windFromDeg),Math.round(d.windKt),finite(conditions.fuelFlowKgHr)?Math.round(conditions.fuelFlowKgHr/50):null,conditions.forecastPhase,Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,conditions.engineAI,conditions.wingAI,selected?.aircraftModel,selected?.engineVariant,globalThis.B737PerformanceEngineV07?.selectedRating?.(selected?.aircraftModel),conditions.variation,frame.airborne,globalThis.B737TrajectoryPerformanceV2?.maintenance?.revision()??0]);
   const cached=cache.get(plan);if(cached?.key===key)return cached.value;
   const provider=performanceProvider(d,conditions);
   const economy=(conditions.engines===2||conditions.engines===undefined)&&!a.CRZ_SPEED&&a.CRZ_MODE!=='LRC'?
@@ -1103,8 +1144,8 @@ function followHold(points,step,frame,gs){
    const groundConditions=groundStart?{...conditions,engines:2,directedTurnState:null,variation:conditions.variationAt?.(groundStart)??conditions.variation}:null;
    const groundForecast=()=>routeForecast(plan,0,groundStart,groundConditions);
    if(groundStart&&(!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt))){
-    const forecast=groundForecast();
-    return {...off,reason:'GROUND_ADVISORY_ONLY',sequence:{...sequenceState(),retainedLegPlan:retainedLegPlan(plan,forecast,0)},performance:forecast,rta:progressRta(plan,0,groundStart,groundConditions,forecast)};
+    const forecast=conditions.softwareDegraded?null:groundForecast();
+    return {...off,reason:'GROUND_ADVISORY_ONLY',sequence:{...sequenceState(),retainedLegPlan:conditions.softwareDegraded?[]:retainedLegPlan(plan,forecast,0)},performance:forecast,rta:conditions.softwareDegraded?null:progressRta(plan,0,groundStart,groundConditions,forecast)};
    }
    if(!conditions.power||!conditions.positionValid||!coord(frame)||!finite(frame.trueHeadingDeg)||!finite(frame.altitudeFt)){previousCondition=null;previousAltitude=null;holdApproach=null;priorAirborne=false;return {...off,reason:'FMC_OR_IRS_UNAVAILABLE',sequence:sequenceState()};}
    if(finite(lastElapsed)&&finite(frame.elapsedSec)&&frame.elapsedSec<lastElapsed){explicitDirect=null;directed=null;turnHistory.clear();routePathHistory.clear();index=0;from=null;previousAltitude=null;previousCondition=null;wasDescending=false;holding=null;completed.clear();history=[];priorAirborne=false;}
@@ -1228,7 +1269,7 @@ function followHold(points,step,frame,gs){
      }
     }
     const captureLook=lnavLookahead(frame.gsKt);
-    let s=segment(from,leg,frame,motion,captureLook);remaining=length(vec(frame,leg));
+    let s=greatCircleSegment(from,leg,frame,motion,captureLook);remaining=routeArc(frame,leg).distance;
     const next=plan.legs[index+1],flyby=flyByPath(from,leg,next,frame,s);
     // Roll-in lead covers the reaction of the simulated servo, before the
     // tangent; never start an anticipatory turn when already off the leg.
@@ -1243,10 +1284,10 @@ function followHold(points,step,frame,gs){
       directed={index,path:flyby,turning:true,progress:0};
       turnHistory.set(index,{...flyby,index,ident:leg.ident,status:'CAPTURED'});
      }
-     if(['ALTITUDE','DME','RADIAL'].includes(leg.type))conditional(leg);else{s=segment(from,leg,frame,motion,captureLook);remaining=length(vec(frame,leg));}
+     if(['ALTITUDE','DME','RADIAL'].includes(leg.type))conditional(leg);else{s=greatCircleSegment(from,leg,frame,motion,captureLook);remaining=routeArc(frame,leg).distance;}
     }else if(flyby&&directed?.turning!==true&&mcp?.modes?.lateral==='LNAV')pendingFlyby={...flyby,index:index+1,ident:next.ident,status:'PREDICTED'};
     if(leg.type==='FIX'){
-     bearingTo=bearing(vec(frame,leg));
+     bearingTo=routeArc(frame,leg).trueCourse??s?.course??null;
      const desiredTurn=leg.turnDir==='Left'?-1:leg.turnDir==='Right'?1:0;
      if(!directed||directed.index!==index){
       const intercept=s?.track??(leg.directTo?bearingTo:null);
@@ -1267,7 +1308,7 @@ function followHold(points,step,frame,gs){
       if(exitAhead<=lead){
        directed.turning=false;
        from=p.exit;
-       s=segment(from,leg,frame,motion,captureLook);
+       s=greatCircleSegment(from,leg,frame,motion,captureLook);
       }else{
        course=p.flyBy&&directed.progress===0?norm(p.start+p.sign*90):
         p.directTo?norm((routeArc(frame,p.center).trueCourse??norm(radial+180))-p.sign*90):norm(radial+p.sign*90);
@@ -1293,13 +1334,13 @@ function followHold(points,step,frame,gs){
        track=norm(motion+desiredTurn*Math.min(55,Math.max(14,norm(desiredTurn*error))));
       }
      }
-     if(!directed.turning&&s){course=s.course;xtk=s.xtk;track=lineIntercept(course,xtk,frame.gsKt);engage=segment(from,leg,frame,frame.trueHeadingDeg)?.engage===true;}
+     if(!directed.turning&&s){course=s.course;xtk=s.xtk;track=lineIntercept(course,xtk,frame.gsKt);engage=greatCircleSegment(from,leg,frame,frame.trueHeadingDeg)?.engage===true;}
     }
    }
    const forecastConditions={...conditions,directedTurnState:directed?.index===index?directed:null};
-   const forecast=groundStart?groundForecast():routeForecast(plan,index,frame,forecastConditions);
-   const v=!plan.origin?{valid:false,engage:false,reason:'ORIGINLESS_ROUTE_ADVISORY_ONLY'}:conditions.adcValid===false?{valid:false,engage:false,reason:'ADC_SIGNAL_UNAVAILABLE'}:vertical(plan,leg,frame,mcp,index,remaining??0,conditions.fuelKg,{...conditions,wasDescending,forecast,directedTurn:directed?.index===index&&directed.turning===true});
-   const metrics=holdStats(plan,index,frame,conditions,holding),nextHold=plan.legs.slice(index).find(l=>l.hold);
+   const forecast=conditions.softwareDegraded?null:groundStart?groundForecast():routeForecast(plan,index,frame,forecastConditions);
+   const v=conditions.softwareDegraded?{valid:false,engage:false,reason:'VNAV INVALID - PERF'}:!plan.origin?{valid:false,engage:false,reason:'ORIGINLESS_ROUTE_ADVISORY_ONLY'}:conditions.adcValid===false?{valid:false,engage:false,reason:'ADC_SIGNAL_UNAVAILABLE'}:vertical(plan,leg,frame,mcp,index,remaining??0,conditions.fuelKg,{...conditions,wasDescending,forecast,directedTurn:directed?.index===index&&directed.turning===true});
+   const metrics=conditions.softwareDegraded?{}:holdStats(plan,index,frame,conditions,holding),nextHold=plan.legs.slice(index).find(l=>l.hold);
    if(v.valid&&nextHold?.hold){const h=nextHold.hold,best=metrics[h.key]?.bestKt,target=h.speed??best,eta=metrics[h.key]?.eta;const close=holdStatus||leg===nextHold&&finite(remaining)&&finite(frame.gsKt)&&remaining/frame.gsKt*60<=3;if(close&&finite(target)){v.targetKt=Math.min(target,speedCap(plan.performance,v.phase==='LEVEL'?'CRUISE':v.phase,frame.altitudeFt,leg));}}
    if(v.valid)v.targetKt=Math.floor(Math.min(v.targetKt,liveMaximumSpeed(mcp,frame)));
    if(holdStatus&&v.valid){const holdAltitude=frame.altitudeFt;v.targetAltitudeFt=holdAltitude;v.vsFpm=0;v.mode='VNAV PTH';v.thrust='FMC SPD';}
@@ -1311,7 +1352,7 @@ function followHold(points,step,frame,gs){
    const elevation=plan.destinationPoint?.elevationFt;
    wasDescending=frame.airborne===true&&(v.phase==='DESCENT'||wasDescending&&v.phase==='LEVEL');
    const sequence=sequenceState(),liveAltitudePoints=projectedAltitudes(plan,index,frame,conditions.variationAt,conditions.variation);
-   const progressEstimate=forecast?.progressPrefix??(forecast?.quality!=='TRAINING_ESTIMATE'?
+   const progressEstimate=conditions.softwareDegraded?null:forecast?.progressPrefix??(forecast?.quality!=='TRAINING_ESTIMATE'?
     progressFromMeasuredClimb(plan,index,frame,conditions,liveAltitudePoints):null);
    const term=liveAltitudePoints.at(-1),next=plan.legs[term?.index+1],before=plan.legs[term?.index];
    const plannedTurn=before&&finite(term.trackTrueDeg)?conditionalTurnSpeed(plan,term.index+1,before.altitude.ft):null;
@@ -1342,9 +1383,9 @@ function followHold(points,step,frame,gs){
      norm(frame.trueHeadingDeg+delta(motion,track)):interceptHeading):null,lnavEngage:!!plan.origin&&engage&&finite(track),
     fmcVerticalValid:v.valid===true,vnavEngage:v.engage===true,
     vsFpm:v.vsFpm,vnavMode:v.mode,targetKt:v.targetKt,thrust:v.thrust,targetAltitudeFt:v.targetAltitudeFt,
-    sequence:{...sequence,liveAltitudePoints,retainedLegPlan:retainedLegPlan(plan,forecast,index)},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:groundStart?progressRta(plan,0,groundStart,groundConditions,forecast):progressRta(plan,index,frame,forecastConditions,forecast,v.rta,leg,v.phase)};
+    sequence:{...sequence,liveAltitudePoints,retainedLegPlan:conditions.softwareDegraded?[]:retainedLegPlan(plan,forecast,index)},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:conditions.softwareDegraded?null:groundStart?progressRta(plan,0,groundStart,groundConditions,forecast):progressRta(plan,index,frame,forecastConditions,forecast,v.rta,leg,v.phase)};
   }
   return {evaluate,reset};
  }
- return Object.freeze({compile,segment,directToPath,progressGeometry,vertical,perfInputs,phaseSpeed,sharedEconomy,climbReference,crossoverAltitudeFt,speedCap,routeForecast,retainedLegPlan,rtaCommand,progressRta,modifiedProgress,modificationKey,casAtMach,tasAtCas,holdGeometry,holdEntry,holdTurnBank,holdStats,holdBestSpeed,create});
+ return Object.freeze({compile,segment,greatCircleSegment,directToPath,progressGeometry,vertical,perfInputs,phaseSpeed,sharedEconomy,climbReference,crossoverAltitudeFt,speedCap,routeForecast,retainedLegPlan,rtaCommand,progressRta,modifiedProgress,modificationKey,casAtMach,tasAtCas,holdGeometry,holdEntry,holdTurnBank,holdStats,holdBestSpeed,create});
 });

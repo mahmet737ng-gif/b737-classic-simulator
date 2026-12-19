@@ -3,6 +3,55 @@
  "use strict";
  const f=Number.isFinite,clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),rad=Math.PI/180;
  const models={"737-300":{rating:20000,ref:"737-300/22000"},"737-300W":{rating:20000,ref:"737-300/22000"},"737-400":{rating:22000,ref:"737-400/23500"},"737-500":{rating:20000,ref:"737-500/20000"},"737-500W":{rating:18500,ref:"737-500/20000"}};
+ // SHI FCOM 11.32.1 / DB-005. These are configuration of this trainer's
+ // prediction model, not OEM maintenance limits or corrections to source cells.
+ const maintenanceKey="unified-fmc-performance-maintenance-v1",zero=Object.freeze({dragPct:0,flowPct:0});
+ const validKey=k=>/^(?:737-(?:300W?|400|500W?))\/(?:18500|20000|22000|23500)$/.test(k);
+ const validFactors=x=>x&&["dragPct","flowPct"].every(n=>f(x[n])&&Math.abs(x[n])<=10);
+ function createMaintenance(storage){
+  const saved=new Map();let revision=0;
+  try{const items=JSON.parse(storage?.getItem(maintenanceKey)||"{}");
+   for(const [k,v] of Object.entries(items))if(validKey(k)&&validFactors(v))saved.set(k,Object.freeze({dragPct:v.dragPct,flowPct:v.flowPct}));}catch(_){}
+  return Object.freeze({get(k){return saved.get(k)||zero;},revision(){return revision;},
+   set(k,value){
+    if(!validKey(k)||!validFactors(value))throw RangeError("TRAINER_PERFORMANCE_FACTOR_OUT_OF_RANGE");
+    const next=Object.freeze({dragPct:value.dragPct,flowPct:value.flowPct}),prev=saved.get(k)||zero;
+    if(next.dragPct!==prev.dragPct||next.flowPct!==prev.flowPct){
+     const updated=new Map(saved);updated.set(k,next);storage?.setItem(maintenanceKey,JSON.stringify(Object.fromEntries(updated)));
+     saved.set(k,next);revision++;
+    }
+    return next;
+   }});
+ }
+ let browserStorage=null;try{browserStorage=root.localStorage;}catch(_){}
+ const maintenance=createMaintenance(browserStorage);
+ function mountMaintenance(){
+  const doc=root.document,form=doc?.getElementById("aircraftSettingsForm");
+  if(!form||doc.getElementById("fmcMaintenanceFactors"))return;
+  const el=tag=>doc.createElement(tag),part=el("details"),title=el("summary"),note=el("p"),msg=el("output"),save=el("button");
+  part.id="fmcMaintenanceFactors";title.textContent="FMC maintenance factors (training)";
+  note.textContent="Correct flight predictions for the selected aircraft and engine only. 0% leaves the source model unchanged. Does not edit the QRH or a thrust limit.";
+  msg.setAttribute("aria-live","polite");save.type="button";save.textContent="Apply factors";
+  part.append(title,note);const fields={};
+  for(const [key,text] of [["dragPct","Drag correction (%)"],["flowPct","Fuel flow correction (%)"]]){
+   const label=el("label"),num=el("input");label.textContent=text+" ";num.type="number";num.min="-10";num.max="10";num.step=".1";
+   fields[key]=num;label.append(num);part.append(label);
+   num.addEventListener("keydown",event=>{if(event.key==="Enter")event.preventDefault();});
+  }
+  const selectedKey=()=>{const p=root.B737AircraftProfileStore?.get?.(),m=p?.aircraftModel,r=root.B737PerformanceEngineV07?.selectedRating?.(m)??models[m]?.rating;return m+"/"+r;};
+  let edited=null;
+  function show(){edited=selectedKey();const x=maintenance.get(edited);for(const k of Object.keys(fields))fields[k].value=x[k];msg.textContent=validKey(edited)?edited:"No aircraft selected";save.disabled=!validKey(edited);}
+  save.addEventListener("click",()=>{
+   if(edited!==selectedKey()){show();return;}
+   if(Object.values(fields).some(x=>x.value.trim()==="")){msg.textContent="Enter both factors or use 0.";return;}
+   try{maintenance.set(edited,Object.fromEntries(Object.entries(fields).map(([k,x])=>[k,x.valueAsNumber])));msg.textContent="Saved for "+edited;}
+   catch(_){msg.textContent="Not saved. This trainer accepts −10 to +10%.";}
+  });
+  part.addEventListener("toggle",()=>{if(part.open)show();});
+  root.addEventListener("b737:aircraft-profile-change",()=>{if(part.open)show();});
+  part.append(save,msg);form.append(part);
+ }
+ if(root.document){if(root.document.readyState==="loading")root.document.addEventListener("DOMContentLoaded",mountMaintenance,{once:true});else mountMaintenance();}
  const bracket=(arr,x)=>{const a=[...new Set(arr)].sort((a,b)=>a-b);if(!f(x)||!a.length||x<a[0]||x>a.at(-1))return null;if(a.includes(x))return [x,x];const i=a.findIndex(v=>v>x);return [a[i-1],a[i]]};
  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
  function line(rows,x,axis=0,out=[1]){const b=bracket(rows.map(v=>v[axis]),x);if(!b)return null;const p=rows.find(v=>v[axis]===b[0]),q=rows.find(v=>v[axis]===b[1]);const aa=out.map(i=>p[i]),bb=out.map(i=>q[i]);if(!aa.every(f)||!bb.every(f))return null;return b[0]===b[1]?aa:mix(aa,bb,(x-b[0])/(b[1]-b[0]));}
@@ -16,6 +65,7 @@
   const perf= nativeFppm?raw:ref;
   const isa=f(input.isa)?input.isa:0,ci=f(input.ci)?clamp(input.ci,0,200):0,weight=f(input.weightKg)?input.weightKg:55000;
   const engines=input.engines===1?1:2,wind=f(input.windKt)?input.windKt:0,windFrom=f(input.windFromDeg)?input.windFromDeg:0;
+  const factors=engines===2?maintenance.get(key):zero,dragCorrection=1+factors.dragPct/100,flowCorrection=1+factors.flowPct/100;
   const source= nativeFppm?"FPPM_737_400_22K_V05":exact?"FCOM_"+key:ref?"TRAINING_PROXY_"+spec.ref:"GENERIC_TRAINING_MODEL";
   const lrcCache=new Map();
   function lrc(alt,mass){if(!perf?.lrc||!f(alt)||!f(mass))return null;const h=alt,w=mass,k=h+"/"+w;if(lrcCache.has(k))return lrcCache.get(k);const a=grid(perf.lrc,h,w,[2,3,4,5]);const v=a?{n1:a[0],mach:a[1],iasKt:a[2],fuelFlowPerEngineKgHr:a[3],source,native:!!exact||nativeFppm}:null;if(lrcCache.size>512)lrcCache.clear();lrcCache.set(k,v);return v;}
@@ -37,7 +87,7 @@
    return grid(rows,temp,ft,[out])?.[0]??null;
   }
   const climbScale=clamp((weight/60000)*(22000/(rating||22000))*(engines===1?2:1),.6,3);
-  function climbAirNm(ft){const h=clamp(ft,0,37000),v=climbRef(h,2);return (f(v)?v:h/340)*climbScale;}
+  function climbAirNm(ft){const h=clamp(ft,0,37000),v=climbRef(h,2);return (f(v)?v:h/340)*climbScale*dragCorrection;}
   function descentAirNm(ft){const h=clamp(ft,0,37000),rows=ref?.descent;if(!rows?.length)return h/350;const first=rows[0],last=rows.at(-1),prev=rows.at(-2);if(h<first[0])return h*first[1]/first[0];if(h>last[0]&&prev)return last[1]+(h-last[0])*(last[1]-prev[1])/(last[0]-prev[0]);return line(rows,h,0,[1])?.[0]??h/350;}
   function windFactor(course,phase){const tas=phase==="CLIMB"?330:370,head=wind*Math.cos((windFrom-course)*rad),cross=wind*Math.sin((windFrom-course)*rad);return clamp((Math.sqrt(Math.max(0,tas*tas-cross*cross))-head)/tas,.5,1.7);}
   function cruiseFuel(l,cas){
@@ -58,7 +108,7 @@
     if(f(a)&&f(b)&&b>a&&distance>0){const referenceGs=distance/(b-a)*60;v=1250*clamp(mass/55000,.65,1.5)*clamp(cas/250,.7,1.4)*clamp(referenceGs/330,.7,1.4);kind="FCOM_DESCENT_TIME_ANCHORED_FUEL_TRAINING";}
    }
    if(!f(v)||v<=0){const wf=clamp(mass/55000,.65,1.5);v=(phase==="CLIMB"?3800:phase==="DESCENT"?1250:2450+2*ci)*wf*(engines/2);kind=phase==="DESCENT"?"IDLE_DESCENT_TRAINING_MODEL":"PHASE_FUEL_TRAINING_MODEL";}
-   return {kgHr:v,source:kind};
+   return {kgHr:v*flowCorrection,source:kind+(flowCorrection!==1?":TRAINER_MAINTENANCE_FLOW":"")};
   }
   function speed(phase,ft,course,mass,base){
    if(base?.lockedSchedule===true||base?.source==="MANUAL")return base.targetKt;
@@ -76,7 +126,7 @@
       const impact=(1+.2*(cas/661.4788)**2)**3.5-1;
       const tas=Math.sqrt(5*((1+impact*qL/q0L)**(2/7)-1))*speedOfSound;
       const gs=Math.sqrt(Math.max(0,tas*tas-cross*cross))-head;
-      return gs>30?(cruiseFuel(l,cas)+ci*12)/gs:Infinity;
+      return gs>30?(cruiseFuel(l,cas)*flowCorrection+ci*12)/gs:Infinity;
      };
      // Smooth minimization over the usable CAS interval, with the exact source
      // LRC candidate and both endpoints included. Unit scaling (12) is trainer
@@ -92,7 +142,7 @@
   function tripAltitude(total,startFt,endFt){if(!f(total)||total<=0)return null;const lim=altitudeLimits(),cap=Math.min(37000,lim.maximumOperatingAltitudeFt??37000);let best=null;
    for(let h=10000;h<=cap;h+=1000){const climb=Math.max(0,climbAirNm(h)-climbAirNm(startFt)),des=Math.max(0,descentAirNm(h)-descentAirNm(endFt));if(climb+des>total)continue;const l=lrc(h,weight),gs=l?Math.max(120,450*l.mach/.745-wind*.2):370,cruise=total-climb-des,time=climb/310+cruise/gs+des/310,kg=climb/310*fuelFlow("CLIMB",h/2,250,.6,weight).kgHr+cruise/gs*fuelFlow("CRUISE",h,l?.iasKt??280,l?.mach??.74,weight).kgHr+des/310*fuelFlow("DESCENT",h/2,250,.6,weight).kgHr,cost=kg+ci*12*time;if(!best||cost<best.cost)best={altitudeFt:h,cost};}
    return best?.altitudeFt??null;}
-  return Object.freeze({model,rating,source,native:!!exact||nativeFppm,engines,climbAirNm,descentAirNm,windFactor,lrc,altitudeLimits,fuelFlow,speed,tripAltitude,provenance:{model,rating,source,lrcPages:nativeFppm?[129]:ref?.pages?.lrc?[ref.pages.lrc]:[],optimumPages:nativeFppm?[121]:ref?.pages?.optimum?[ref.pages.optimum]:[],descentSource:exact?ref.source:ref?"TRAINING_PROXY_"+spec.ref:"TRAINING_MODEL",descentPage:ref?.pages?.descent??null,climbSource:raw?(nativeFppm?"FPPM_737_400_22K_60T_SCALED_TRAINING":"FPPM_737_400_22K_PROXY_SCALED_TRAINING"):"TRAINING_MODEL",certification:"SIMULATION_ONLY",assumptions:["CLEAN_AIRCRAFT","ECON_FUEL_TIME_OBJECTIVE_TRAINING","DESCENT_FUEL_TRAINING",...(!exact&&!nativeFppm?["NON_NATIVE_VARIANT_PROXY"]:[])]}});
+  return Object.freeze({model,rating,source,native:!!exact||nativeFppm,engines,climbAirNm,descentAirNm,windFactor,lrc,altitudeLimits,fuelFlow,speed,tripAltitude,provenance:{model,rating,source,maintenanceFactors:factors,lrcPages:nativeFppm?[129]:ref?.pages?.lrc?[ref.pages.lrc]:[],optimumPages:nativeFppm?[121]:ref?.pages?.optimum?[ref.pages.optimum]:[],descentSource:exact?ref.source:ref?"TRAINING_PROXY_"+spec.ref:"TRAINING_MODEL",descentPage:ref?.pages?.descent??null,climbSource:raw?(nativeFppm?"FPPM_737_400_22K_60T_SCALED_TRAINING":"FPPM_737_400_22K_PROXY_SCALED_TRAINING"):"TRAINING_MODEL",certification:"SIMULATION_ONLY",assumptions:["CLEAN_AIRCRAFT","ECON_FUEL_TIME_OBJECTIVE_TRAINING","DESCENT_FUEL_TRAINING",...(dragCorrection!==1||flowCorrection!==1?["TRAINER_MAINTENANCE_FACTORS"]:[]),...(!exact&&!nativeFppm?["NON_NATIVE_VARIANT_PROXY"]:[])]}});
  }
- return Object.freeze({make,grid,line,data:db});
+ return Object.freeze({make,grid,line,data:db,maintenance,createMaintenance});
 })(root,data);if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.B737TrajectoryPerformanceV2=api;})(typeof globalThis==='object'?globalThis:null);

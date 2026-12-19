@@ -42,7 +42,8 @@
    adc?.quality==='VALID'?(adc.value?.iasKt??adc.value?.casKt):null;
   const airborne=flight?flight.airborne:
    airGround?.quality==='VALID'&&airGround.value?.onGround===true?false:null;
-  return {mcp,flight:{iasKt:ias,vsFpm:flight?.vsFpm??0,airborne,pressureAltitudeFt:flight?.altitudeFt??adc?.value?.pressureAltitudeFt,
+  const inertial=needEngines?win.B737UnifiedEfisSources?.getIrsRouting?.()?.autothrottle:null;
+  return {mcp,flight:{iasKt:ias,vsFpm:inertial?.verticalSpeedFpm??flight?.vsFpm??0,airborne,pressureAltitudeFt:flight?.altitudeFt??adc?.value?.pressureAltitudeFt,
     tasKt:flight?.tasKt,propulsion:flight?.propulsion,verticalAuthority:flight?.target?.verticalAuthority},
    engines,scenarioActive:status?.active===true,paused:status?.paused===true,
    ecu,owner};
@@ -61,7 +62,7 @@
   if(m?.power!==true||m.controls?.atArm!==true||!running)return {available:false,degraded:false,engines:{}};
   const toga=win.B737UnifiedTOGACh4V1?.getState?.();
   const phase=m.togaActive?(toga?.phase==='GA'?'GA':toga?.n1SelectedAfterArm?'CLB':'TO'):
-   activeMode(m)||m.modes?.thrust==='N1'?'CLB':undefined;
+   m.modes?.thrust==='N1'?'CLB':undefined;
   const packet=win.B737PerformanceEngineV07?.coupledLimits?.(phase);
   const fallbackPhase=phase??(src.flight.airborne===false||['TO','R-TO'].includes(packet?.mode)?'TO':packet?.mode==='G/A'?'GA':'CLB');
   const engines={};

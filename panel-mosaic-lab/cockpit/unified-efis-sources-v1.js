@@ -17,6 +17,27 @@
   Number.isFinite(lon)&&Math.abs(lon)<=180?{lat,lon,source}:null;
  const delta=v=>norm(v+180)-180;
  const irsTopic=n=>n===1?'irs.left':'irs.right';
+ // FCOM 11.20.5: IRS relays are upstream of the SGs and direct
+ // instruments. FCC roll and pitch are cross-connected between the buses.
+ const irsSide=(detent,nominal)=>detent==='BOTH ON L'?1:detent==='BOTH ON R'?2:nominal;
+ const abnormal=(toggles,key)=>SWITCHES[key].includes(toggles?.[key])&&toggles[key]!=='NORMAL';
+ function irsRouting(snapshot,toggles={}){
+  const one=irsSide(toggles['irs-transfer'],1),two=irsSide(toggles['irs-transfer'],2);
+  const channel=n=>{
+   const u=signal(snapshot,irsTopic(n)),powered=u?.powered===true&&u.phase!=='FAULT';
+   return {side:n===1?'L':'R',headingDeg:powered?value(u.headingDeg):null,
+    attitudeValid:powered&&u.attitudeValid===true&&Number.isFinite(u.pitchDeg)&&Number.isFinite(u.rollDeg),
+    pitchDeg:powered&&u.attitudeValid===true?value(u.pitchDeg):null,
+    rollDeg:powered&&u.attitudeValid===true?value(u.rollDeg):null,
+    verticalSpeedFpm:powered&&u.positionValid===true?value(u.verticalSpeedFpm):null};
+  };
+  const L=channel(one),R=two===one?L:channel(two);
+  const auto=L.verticalSpeedFpm!==null?L:R.verticalSpeedFpm!==null?R:null;
+  return {detent:toggles['irs-transfer']??'NORMAL',efiDetent:toggles['efi-transfer']??'NORMAL',
+   instrumentSwitch:abnormal(toggles,'irs-transfer')||abnormal(toggles,'efi-transfer'),
+   sg1:L,sg2:R,captain:L,firstOfficer:R,
+   fccA:{pitch:L,roll:R},fccB:{pitch:R,roll:L},weatherRadar:L,autothrottle:auto};
+ }
  function resolve(snapshot,seat,toggles={},feeds={},faults={},scenarioPosition=null){
   const display=seat==='CAPT'?1:2;
   const selected=(key,fallback)=>{
@@ -24,7 +45,7 @@
    return i===0?1:i===2?2:fallback;
   };
   const sg=selected('efi-transfer',display);
-  const irs=selected('irs-transfer',sg),vhf=selected('vhf-nav',sg);
+  const irs=irsSide(toggles['irs-transfer'],sg),vhf=selected('vhf-nav',sg);
   const irsRecord=snapshot?.[irsTopic(irs)]??null;
   const adcRecord=snapshot?.['airdata.adc'+sg]??null;
   const raRecord=snapshot?.['airdata.radioAltitude'+sg]??null;
@@ -76,7 +97,7 @@
   const radioCourse=coursePowered?value(sg===1?mcp.courseL:mcp.courseR):null;
   const selectedSpeedKt=mcpPowered&&mcp?.speedDisplayMode==='IAS'&&
     mcp?.speedBlank!==true?value(mcp.selectedSpeedKt):null;
-  const common=selected('efi-transfer',0)!==0||selected('irs-transfer',0)!==0;
+  const common=abnormal(toggles,'efi-transfer')||abnormal(toggles,'irs-transfer');
   const comparison=common||!attitude||!peerAttitude?['COMP']:
    [Math.abs(iru.pitchDeg-peer.pitchDeg)>3?'PITCH':null,Math.abs(delta(iru.rollDeg-peer.rollDeg))>3?'ROLL':null].filter(Boolean);
   const bearings=[];
@@ -96,7 +117,7 @@
    }
    if(angle!==null)bearings.push({channel,angle});
   }
-  return {display,sg,irs,vhf,bearings,sourceSeat:SEATS[sg-1],displayPowered:feeds[display]===true,
+  return {display,sg,irs,vhf,bearings,instrumentSwitch:common,sourceSeat:SEATS[sg-1],displayPowered:feeds[display]===true,
    video:feeds[sg]===true&&faults[sg]!==true,
    attitude,pitch:attitude?iru.pitchDeg:null,bank:attitude?iru.rollDeg:null,comparison,
    heading:direction(heading),track:direction(trueTrack),trueTrack,mapPosition,
@@ -271,9 +292,15 @@
    const supply=win.B737UnifiedBusConsumerLiveV1;
    const bus=signal(snapshot,'electrical.buses')?.bus;
    if((supply?.getBus?.('battery','28VDC')?.powered??bus?.battery)!==true&&!trainingSupply('battery','28VDC'))return;
-   const changed=['efi-transfer','irs-transfer'].some(key=>(applied[key]??'NORMAL')!==(requested[key]??'NORMAL'));
+   const changed=Object.keys(SWITCHES).filter(key=>(applied[key]??'NORMAL')!==(requested[key]??'NORMAL'));
    applied={...requested};
-   if(changed)win.dispatchEvent(new CustomEvent('b737:efis-transfer-ap-disconnect'));
+   // §4.20: moving EFI, unlike moving IRS, disengages the A/P.
+   if(changed.includes('efi-transfer'))win.dispatchEvent(new CustomEvent('b737:efis-transfer-ap-disconnect'));
+   if(changed.includes('irs-transfer')||changed.includes('efi-transfer')){
+    win.dispatchEvent(new CustomEvent('b737:irs-transfer-routing',{
+     detail:irsRouting(snapshot,applied)}));
+   }
+   return changed.length>0;
   }
   function updateToggles(values){
    let changed=false;
@@ -286,7 +313,7 @@
   win.addEventListener('b737:efis-overhead-selectors',event=>updateToggles(event.detail));
   for(const event of ['b737:bus-consumer-snapshot','b737:avionics-data'])win.addEventListener(event,e=>{
    if(event==='b737:avionics-data'&&e.detail?.topic!=='electrical.buses')return;
-   applySelection(win.B737UnifiedAvionicsNetworkV1?.getSnapshot?.());
+   if(applySelection(win.B737UnifiedAvionicsNetworkV1?.getSnapshot?.()))notify();
   });
   function project(seat,snapshot=win.B737UnifiedAvionicsNetworkV1?.getSnapshot?.()){
    const bus=signal(snapshot,'electrical.buses')?.bus;
@@ -298,9 +325,15 @@
     scenario.getState?.():null;
    const scenarioPosition=state?{
     lat:state.lat,lon:state.lon,altitudeFt:state.altitudeFt,icao:state.icao}:null;
-   return resolve(snapshot,seat,applied,{1:powered('electronic1','115VAC'),2:powered('electronic2','115VAC')},faults,scenarioPosition);
+   const selections=arguments[2]?.directInstruments===true?{...applied,'efi-transfer':'NORMAL'}:applied;
+   return resolve(snapshot,seat,selections,{1:powered('electronic1','115VAC'),2:powered('electronic2','115VAC')},faults,scenarioPosition);
   }
-  return Object.freeze({project,route,offsets,getPreset:()=>preset,trainingSupply,
+  return Object.freeze({project,projectDirect:(seat,snapshot)=>project(seat,snapshot,{directInstruments:true}),
+   getIrsRouting(snapshot){
+    const net=win.B737UnifiedAvionicsNetworkV1;
+    const packet=key=>net?.getSignalView?.(key)??net?.getSignal?.(key);
+    return irsRouting(snapshot??{'irs.left':packet('irs.left'),'irs.right':packet('irs.right')},applied);
+   },route,offsets,getPreset:()=>preset,trainingSupply,
    setPreset(value){
     if(!['FULL_ALIGN','COLD_DARK','LIVE'].includes(value))throw Error('Invalid EFIS preset');
     preset=value;
@@ -311,5 +344,5 @@
    setSgFailure(n,on){if(![1,2].includes(n))throw Error('Invalid SG');faults[n]=on===true;notify();}
   });
  }
- return Object.freeze({resolve,route,fullNavFromRoute,positionDifference,offsets,bind});
+ return Object.freeze({resolve,irsRouting,route,fullNavFromRoute,positionDifference,offsets,bind});
 });

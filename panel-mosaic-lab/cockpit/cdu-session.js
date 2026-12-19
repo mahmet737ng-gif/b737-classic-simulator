@@ -1,7 +1,7 @@
 /* One shared FMC dataset, with separate CDU display/input state. Unified only. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.B737CduSession=api;})(typeof window==='undefined'?globalThis:window,function(){
  'use strict';
- const keys=Object.freeze(['active','pending','stagedRoute','routeActivated','routeActivationArmed','routeRevision','navFixEvidence','activeNavFixEvidence','verifiedAirwayEntries','verifiedToEntries','activeVerifiedAirwayEntries','activeVerifiedToEntries','navdbActive','navdbPending','navdbStage','stage5Pending','stage5Committed','stage5AwaitingExec','stage6BasePlanId','stage6Selections','stage6PendingPlan','stage6AwaitingExec','fmcNavDataBanks','fixInfo','lastHoldExit','originResetRevision']);
+ const keys=Object.freeze(['active','pending','stagedRoute','routeActivated','routeActivationArmed','routeRevision','navFixEvidence','activeNavFixEvidence','verifiedAirwayEntries','verifiedToEntries','activeVerifiedAirwayEntries','activeVerifiedToEntries','navdbActive','navdbPending','navdbStage','stage5Pending','stage5Committed','stage5AwaitingExec','stage6BasePlanId','stage6Selections','stage6PendingPlan','stage6AwaitingExec','fmcNavDataBanks','fixInfo','lastHoldExit','originResetRevision','softwareException','userNav','posShiftDraft','posShiftApplied']);
  const copy=value=>JSON.parse(JSON.stringify(value));
  function extract(state){const shared={};for(const key of keys)if(Object.hasOwn(state,key))shared[key]=copy(state[key]);return shared;}
  function apply(state,shared){for(const key of keys){if(Object.hasOwn(shared,key))state[key]=copy(shared[key]);else delete state[key];}}
@@ -55,7 +55,20 @@
    delivering=true;try{for(const peer of peers.values())deliver(peer);}finally{delivering=false;}
    notify();return true;
   }
-  return Object.freeze({attach,completeHold,completeRta,snapshot:()=>copy(shared||{}),revision:()=>revision,subscribe(fn){
+  function reportSoftwareException(event){
+   if(delivering||!shared)return false;
+   const next=copy(shared);
+   const sg=globalThis.B737CduSgRouteV1,ref=event?.kind==='MOD'?sg?.snapshot?.():null;
+   const navModification=typeof sg?.erase==='function'&&!!ref?.modified&&ref.connected===true&&
+    (ref.activeContext?.origin??ref.origin??'')===(next.active?.ORIGIN??'')&&
+    (ref.activeContext?.destination??ref.destination)===next.active?.DEST;
+   if(globalThis.B737FmcSoftwareExceptionV1?.apply(next,{...event,navModification})!==true)return false;
+   shared=next;revision++;
+   if(navModification)sg.erase();
+   delivering=true;try{for(const peer of peers.values())deliver(peer);}finally{delivering=false;}
+   notify();return true;
+  }
+  return Object.freeze({attach,completeHold,completeRta,reportSoftwareException,snapshot:()=>copy(shared||{}),revision:()=>revision,subscribe(fn){
     if(typeof fn!=='function')throw Error('SUBSCRIBER_REQUIRED');
     subscribers.add(fn);fn(copy(shared||{}));return ()=>subscribers.delete(fn);
    }});

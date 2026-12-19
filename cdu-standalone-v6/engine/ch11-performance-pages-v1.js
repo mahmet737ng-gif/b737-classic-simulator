@@ -7,6 +7,59 @@
  const finite=Number.isFinite, has=(x,k)=>Object.hasOwn(x||{},k);
  const entered=(s,k)=>s.pending?.[k]??s.active?.[k]??'';
  const pair=(labelL='',valueL='',labelR='',valueR='')=>({labelL,valueL,labelR,valueR});
+ // Training arrangement based on the FCOM conventional two-IRS/RADIO
+ // example. GPS and dual FMC layouts are not inferred from that figure.
+ const shiftKeys={LSK_L2:'IRS_L',LSK_R2:'IRS_R',LSK_R3:'RADIO'};
+ const fmcShift=s=>s.fmcOnGroundVerified===false?s.fmcPageInputs?.positionShift??null:null;
+ const displayShift=data=>data?String(Math.round(data.bearingDeg)%360).padStart(3,'0')+'°/'+
+  (data.distanceNm<10?data.distanceNm.toFixed(1):String(Math.round(data.distanceNm)))+'NM':'';
+ function positionShiftView(s){
+  const live=fmcShift(s),draft=s.posShiftDraft,show=live?.shifts;
+  const frozen=key=>draft&&live?draft.display?.[key]:show?.[key];
+  const left=displayShift(frozen('IRS_L')),right=displayShift(frozen('IRS_R')),radio=displayShift(frozen('RADIO'));
+  const rnp=s.fmcPageInputs?.navigationAccuracy;
+  const anp=live&&finite(rnp?.rnpNm)&&finite(rnp?.anpNm)?rnp.rnpNm.toFixed(2)+'/'+rnp.anpNm.toFixed(2)+'NM':'';
+  return {title:'POS SHIFT',number:3,count:3,rows:[
+   pair(),
+   {...pair('IRS-L',left?(draft?.key==='IRS_L'?'':'<')+left:'','IRS-R',right?right+(draft?.key==='IRS_R'?'':'>'):''),
+     centerLabel:live?.selectedIrs?'IRS ('+live.selectedIrs+')':'',reverseL:!!left&&draft?.key==='IRS_L',reverseR:!!right&&draft?.key==='IRS_R'},
+   {...pair('RNP/ACTUAL',anp,'RADIO',radio?radio+(draft?.key==='RADIO'?'':'>'):''),
+     reverseR:!!radio&&draft?.key==='RADIO'},
+   {...pair(),fullLabel:!draft&&live?.appliedId&&live.appliedId===s.posShiftApplied?.id?
+     '-----UPDATE COMPLETE----':'------------------------'},
+   pair('','','',live?'NAV STATUS>':''),
+   pair('','<INDEX','',draft&&live?'CANCEL>':'')
+  ]};
+ }
+ function positionShiftInvoke(s,pages,key,core){
+  const live=fmcShift(s),draft=s.posShiftDraft;
+  if(key==='EXEC'&&draft){
+   // The new route transaction may coexist in another CDU. Do not silently
+   // execute its changes, or a stale position update, with this EXEC.
+   if(Object.keys(s.pending??{}).length||Object.keys(s.stagedRoute??{}).length){core.addMessage(s,'KEY INACTIVE');return true;}
+   delete s.posShiftDraft;
+   const source=live?.shifts?.[draft.key];
+   if(!source||live.referenceSource!==draft.referenceSource||live.originResetRevision!==draft.originResetRevision||
+      draft.elapsedSec!==null&&(!finite(live.elapsedSec)||live.elapsedSec<draft.elapsedSec)){
+    core.addMessage(s,'KEY INACTIVE');return true;
+   }
+   s.posShiftApplied={...draft.offset,id:draft.id,key:draft.key,referenceSource:draft.referenceSource,
+    elapsedSec:draft.elapsedSec,originResetRevision:draft.originResetRevision};
+   s.message='';return true;
+  }
+  if(s.page!=='POS_SHIFT'||!/^LSK_[LR][1-6]$/.test(key))return false;
+  if(key==='LSK_L6'){core.choose(s,pages,'INDEX');return true;}
+  if(key==='LSK_R5'&&live){core.choose(s,pages,'NAV_STATUS');return true;}
+  if(key==='LSK_R6'&&draft){delete s.posShiftDraft;s.message='';return true;}
+  const which=shiftKeys[key],target=live?.shifts?.[which];
+  if(draft||!target||s.scratch||Object.keys(s.pending??{}).length||Object.keys(s.stagedRoute??{}).length){
+   core.addMessage(s,'KEY INACTIVE');return true;
+  }
+  s.posShiftDraft={id:which+':'+Date.now(),key:which,offset:{...target.offset},
+   referenceSource:live.referenceSource,elapsedSec:live.elapsedSec,originResetRevision:live.originResetRevision,
+   display:Object.fromEntries(Object.entries(live.shifts).map(([system,data])=>[system,{bearingDeg:data.bearingDeg,distanceNm:data.distanceNm}]))};
+  s.message='';return true;
+ }
  function altitude(v){const m=/^(FL)?(\d{2,5})$/.exec(String(v));if(!m)return null;const n=Number(m[2])*(m[1]||m[2].length<=3?100:1);return n>=0&&n<=37000?n:null;}
  function wind(v){const m=/^(\d{1,3})\/(\d{1,3})$/.exec(String(v));return m&&+m[1]<=360&&+m[2]<=250?{from:+m[1]%360,kt:+m[2]}:null;}
  const fl=n=>n===null?'':n%100===0?'FL'+String(n/100).padStart(3,'0'):String(n);
@@ -190,7 +243,7 @@
  function coordText(value,lat){if(!finite(value))return '';const x=Math.abs(value),deg=Math.floor(x),minutes=(x-deg)*60;return (lat?(value<0?'S':'N'):(value<0?'W':'E'))+String(deg).padStart(lat?2:3,'0')+'°'+minutes.toFixed(1).padStart(4,'0');}
  function navView(s){
   const r=s.refNavSelection,rows=Array.from({length:6},()=>pair());
-  if(!r){rows[0]=pair('WPT IDENT','-----','NAVAID IDENT','-----');rows[1]=pair('AIRPORT IDENT','----','','');rows[5]=pair('','<INDEX','','NAV OPTIONS>');}
+  if(!r){rows[0]=pair('WPT IDENT','-----','NAVAID IDENT','-----');const b=root?.B737FmcUserNavV1?.bank(s);rows[1]=pair('AIRPORT IDENT','----','',b&&(b.TEMP.length||b.SUPP.length)?'SUMMARY>':'');rows[5]=pair('','<INDEX','','NAV OPTIONS>');}
   else if(r.kind==='RUNWAY'){
    rows[0]=pair('RUNWAY IDENT',r.ident,'','');rows[1]=pair('AIRPORT IDENT',r.airport||'□□□□','', '');
    rows[2]=pair('LATITUDE',coordText(r.lat,true),'LONGITUDE',coordText(r.lon,false));
@@ -232,7 +285,9 @@
   s.refNavSelection=result;return clear();
  }
  function view(s){
+  const userNav=root?.B737FmcUserNavV1?.view(s);if(userNav)return userNav;
   if(s.page==='NAV_DATA')return navView(s);
+  if(s.page==='POS_SHIFT')return positionShiftView(s);
   if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page))return climbView(s);
   if(s.page==='APP_REF')return approachView(s);
   if(s.page==='ENG_OUT')return engineOutView(s);
@@ -277,7 +332,18 @@
   put(s,k,m[1]+'/'+h);s.scratch='';s.message='';return true;
  }
  function invoke(s,pages,key,core){
+  const api=navBridge();
+  if(root?.B737FmcUserNavV1?.invoke(s,pages,key,core,{
+    lookup:(kind,id)=>api?.lookupPermanentReference?.(kind,id)??api?.lookupReference?.(kind,id),
+    variation:p=>api?.magneticVariation?.(p),
+    reference:id=>{
+     const x=api?.lookupReference?.('WAYPOINT',id);
+     const y=x?.status==='FOUND'?x:api?.lookupReference?.('NAVAID',id);
+     return y?.status==='FOUND'?{...y,magvar:api?.magneticVariation?.(y)??y.magvar}:null;
+    }
+  }))return true;
   if(s.page==='NAV_DATA'&&/^LSK_[LR][1-6]$/.test(key))return navInvoke(s,pages,key,core);
+  if(positionShiftInvoke(s,pages,key,core))return true;
   if(['CLB','CLB_MAX_RATE','CLB_MAX_ANGLE'].includes(s.page)&&/^LSK_[LR][1-6]$/.test(key)){
    const input=String(s.scratch||'').trim().toUpperCase();
    const clear=()=>{s.scratch='';s.message='';return true;};

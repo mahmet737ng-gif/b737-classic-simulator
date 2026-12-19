@@ -160,7 +160,7 @@
   if(!state||!active)return;
   const sample={valid:true,sourceTimestampMs:Date.now(),gsKt:state.gsKt,
    trueTrackDeg:state.trueTrackDeg,trueHeadingDeg:state.trueHeadingDeg,
-   pitchDeg:state.pitchDeg,rollDeg:state.bankDeg,altitudeFt:state.altitudeFt,
+   pitchDeg:state.pitchDeg,rollDeg:state.bankDeg,altitudeFt:state.altitudeFt,verticalSpeedFpm:state.vsFpm,
    windFromDeg:state.windFromDeg,windKt:state.windKt,
    lat:state.lat,lon:state.lon,source:'UNIFIED_SCENARIO_ENGINE'};
   const emit=()=>{

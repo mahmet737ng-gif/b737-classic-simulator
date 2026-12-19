@@ -181,5 +181,6 @@ function install(bytes){
   }
   if(!count)throw Error('Unable to install mobile motion module '+name);
  }
+ require('../irs-transfer-v1/overlay.cjs').install(bytes);
 }
 module.exports={install,patchNetwork,patchScenario};
