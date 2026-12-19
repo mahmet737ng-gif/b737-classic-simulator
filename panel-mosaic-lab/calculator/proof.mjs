@@ -1,5 +1,5 @@
 import {aircraftLabel} from './aircraft-labels.mjs?v=118';
-import {createOriginalChart} from './original-chart.mjs?v=128';
+import {createOriginalChart} from './original-chart.mjs?v=129';
 import {signedSum} from './walkthrough.mjs?v=101';
 import {qrhTitle,landingPlate} from './qrh-titles.mjs?v=126';
 /* Renders the calculation's own operands, source cells and partial results. Never computes a new performance result. */
@@ -169,9 +169,6 @@ export function renderProof(root,data,ctx,onReady){
  const details=el("details",null,"qrh-original");details.append(el("summary","Calculation details"),steps,foot);
  const walkthrough=createOriginalChart(data,ctx,{intro:input,outcome:end,pre,post,onReady});
  root.replaceChildren(header,walkthrough,details);
- return ()=>{
-  root.hidden=false;
-  walkthrough.openWalkthrough();
-  root.scrollIntoView({block:'start'});
- };
+ root.hidden=false;
+ walkthrough.openWalkthrough();
 }

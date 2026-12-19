@@ -6,7 +6,7 @@ const modules=[
  'engine/afds/mcp-fcom-ch4-numeric-v1.js','engine/afds/mcp-mode-core-v1.js',
  'engine/afds/fcc-flight-guidance-v1.js','engine/afds/classic-toga-ch4-v1.js',
  'engine/afds/fmc-training-guidance-v1.js',
- 'engine/flight/flight-control-laws-v1.js',
+ 'engine/flight/flight-control-laws-v1.js','engine/flight/altitude-capture-training-v1.js',
  'engine/fmc/trajectory-performance-v2.js','engine/fmc/trajectory-predictor-v1.js',
  'engine/integration/avionics-fmc-computer-v1.js',
  'engine/runtime/avionics-data-network-v1.js','engine/integration/avionics-sensor-ingress-v2.js',

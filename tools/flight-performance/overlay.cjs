@@ -47,6 +47,10 @@ function patchRotationPolicy(s){
  return s.replace('VR=145 kt in this classroom scenario. No pre-rotation at 128 kt.','140 KIAS is this simulator’s takeoff-roll trigger, not a computed VR.');
 }
 function patchCore(s){
+ s=once(s,"targetAltitudeFt:selected,vsFpm:state.vsFpm});",
+  "targetAltitudeFt:selected,vsFpm:state.vsFpm,predictive:action.predictive===true});");
+ s=once(s,"wantVS=Math.abs(diff)<30?0:clamp(diff*2,-2500,2500);",
+  "wantVS=Laws?.altitudeVs(s.altitudeFt,target.altitudeFt)??clamp(diff*2,-2500,2500);");
  s=patchLnavBankEnvelope(s);
  s=patchRotationPolicy(s);
  s=once(s,"next.target.lateralMode='HEADING';break;","next.target.lateralMode='HEADING';\n    if(action.source==='FCC_CMD'&&action.lateralAuthority==='FMC_LNAV')next.target.lateralAuthority='FMC_LNAV';\n    else delete next.target.lateralAuthority;break;");
@@ -117,6 +121,8 @@ function patchCore(s){
  // Don't bypass limited V/S using precomputed capture altitude.
  s=once(s,"s.altitudeFt=Math.max(s.elevationFt,captureStep?","s.altitudeFt=Math.max(s.elevationFt,captureStep&&(!live||captureStep.vsFpm<=maxClimbFpm)?");
  s=once(s,"if(captureStep?.phase==='HELD'){","if(captureStep?.phase==='HELD'&&(!live||Math.abs(captureStep.targetAltitudeFt-s.altitudeFt)<1)){");
+ s=once(s,"s.target.altitudeFt=captureStep.targetAltitudeFt;\n   }","s.target.altitudeFt=captureStep.targetAltitudeFt;\n   }else if(captureStep?.predictive===true&&captureStep.phase==='HELD'){s.altitudeCapture=null;}");
+ s=once(s,"s.altitudeCapture={...revised,durationSec,","s.altitudeCapture={...revised,durationSec,...(plan.predictive===true?{predictive:true}:{}),");
  // No negative runway ground speed from wind alone while stopped.
  s=once(s,"  if(s.gsKt>0&&s.phase!=='GROUND_READY'){","  if(!s.airborne&&s.iasKt===0){s.gsKt=0;s.trueTrackDeg=s.trueHeadingDeg;}\n  if(s.gsKt>0&&s.phase!=='GROUND_READY'){");
  s=once(s,"  const thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1);","  // QRH 100 fpm clean OEI reference anchors the existing thrust/drag plant.\n  // Never command flight controls, set MCP altitude or manufacture an engine failure.\n  let qrhScale=null,qrhReference=null;\n  const ref=propulsion?.oeiCalibration;\n  if(observed&&count===1&&s.airborne&&gear<.05&&s.flapActual<.1&&ref?.quality==='QRH_ANCHORED_TRAINING'&&\n   ref.failedSide===(effective[0].running?'RT':'LT')&&[ref.altitudeFt,ref.massKg,ref.kias,ref.n1Pct].every(Number.isFinite)&&\n   ref.massKg>0&&ref.n1Pct>22&&ref.n1Pct<=120&&ref.criterionFpm===100){\n   const dr=Math.max(.20,Math.pow(Math.max(.25,1-6.87535e-6*Math.max(0,ref.altitudeFt)),4.2561));\n   const rv=Math.max(ref.kias*KT_TO_MPS/Math.sqrt(dr),35),rq=.5*1.225*Math.pow(Math.max(ref.kias*KT_TO_MPS,30),2),rw=ref.massKg*9.80665;\n   const rcl=rw/(rq*91.04),rd=rq*91.04*(.024+.036*rcl*rcl)+6500;\n   const rt=Math.pow(clamp((ref.n1Pct-22)/78,0,1),1.25)*rating*4.44822*Math.pow(dr,.72)*clamp(1-rv/480,.50,1);\n   const scale=(rd+rw*(ref.criterionFpm*.3048/60)/rv)/rt;\n   if(Number.isFinite(scale)&&scale>.25&&scale<4){qrhScale=scale;qrhReference=ref;}\n  }\n  const thrust=normalized*rating*4.44822*Math.pow(densityRatio,.72)*clamp(1-v/480,.50,1)*(qrhScale??1);");

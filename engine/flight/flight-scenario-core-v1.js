@@ -26,6 +26,50 @@
  const wrap=h=>(h%360+360)%360;
  const angle=(a,b)=>((wrap(b)-wrap(a)+540)%360)-180;
  const finite=(v,lo,hi,name)=>{const n=Number(v);if(!Number.isFinite(n)||n<lo||n>hi)throw RangeError(name);return n;};
+ // BEGIN 737-500/18.5K QRH AEO ENERGY ANCHOR
+ // FlySepehran B737 Classic QRH Rev.06 PDF 368/371 (500), 758/761 (500W).
+ // Max-climb/clean UAS rates anchor the training thrust/drag balance, not a
+ // commanded rate, certified simulator envelope or civil flight data.
+ const climb185QRH={"737-500@18500":{"uas_climb_280":{"20000":[[32000,4000],[34000,3800],[44000,2700],[54000,2000],[64000,1500]],"25000":[[32000,3200],[34000,3000],[44000,2100],[54000,1500],[64000,1100]]},"uas_climb_M073":{"30000":[[32000,3400],[34000,3100],[44000,2100],[54000,1400],[64000,800]],"35000":[[32000,2700],[34000,2500],[44000,1500],[54000,800]]},"n1_CLB":{"20000":[[-50,84.1],[-40,86.0],[-30,87.8],[-20,89.6],[-10,91.3],[0,93.1],[10,93.5],[20,92.8],[30,91.9]],"25000":[[-50,85.7],[-40,87.6],[-30,89.5],[-20,91.3],[-10,93.1],[0,94.4],[10,93.8],[20,93.0],[30,92.1]],"30000":[[-50,87.1],[-40,89.0],[-30,90.9],[-20,92.8],[-10,94.6],[0,94.6],[10,94.0],[20,93.2]],"35000":[[-50,89.9],[-40,91.9],[-30,93.8],[-20,95.7],[-10,95.2],[0,94.6],[10,94.0]],"37000":[[-50,90.5],[-40,92.5],[-30,94.5],[-20,96.0],[-10,95.2],[0,94.6],[10,94.0]]}},"737-500W@18500":{"uas_climb_280":{"20000":[[32000,4100],[36000,3600],[44000,2800],[52000,2200],[60000,1800]],"25000":[[32000,3300],[36000,2900],[44000,2200],[52000,1700],[60000,1300]]},"uas_climb_M073":{"30000":[[32000,3400],[36000,3000],[44000,2200],[52000,1600],[60000,1200]],"35000":[[32000,2800],[36000,2400],[44000,1700],[52000,1100],[60000,400]]},"n1_CLB":{"20000":[[-50,84.1],[-40,86.0],[-30,87.8],[-20,89.6],[-10,91.3],[0,93.1],[10,93.5],[20,92.8],[30,91.9]],"25000":[[-50,85.7],[-40,87.6],[-30,89.5],[-20,91.3],[-10,93.1],[0,94.4],[10,93.8],[20,93.0],[30,92.1]],"30000":[[-50,87.1],[-40,89.0],[-30,90.9],[-20,92.8],[-10,94.6],[0,94.6],[10,94.0],[20,93.2]],"35000":[[-50,89.9],[-40,91.9],[-30,93.8],[-20,95.7],[-10,95.2],[0,94.6],[10,94.0]],"37000":[[-50,90.5],[-40,92.5],[-30,94.5],[-20,96.0],[-10,95.2],[0,94.6],[10,94.0]]}}};
+ function climb185Anchor(context,mass){
+  const ft=context?.pressureAltitudeFt,isa=context?.isaDeltaC;
+  const tables=climb185QRH[context?.variant];
+  if(!tables||![ft,isa,mass].every(Number.isFinite)||ft<=20000||ft>=37000||Math.abs(isa)>35)return null;
+  const n1=tables.n1_CLB;
+  const interp=(rows,x)=>{
+   if(!rows?.length||x<rows[0][0]||x>rows.at(-1)[0])return null;
+   for(let i=0;i<rows.length;i++){
+    const [hi,value]=rows[i];if(x===hi)return value;
+    if(x<hi&&i){const [lo,a]=rows[i-1];return a+(value-a)*(x-lo)/(hi-lo);}
+   }
+   return null;
+  };
+  const climbFt=Math.min(ft,35000),levels=[20000,25000,30000,35000];
+  const bracket=levels.findIndex(h=>h>=climbFt),hi=levels[bracket],lo=climbFt===hi?hi:levels[bracket-1];
+  const ref=h=>{
+   const high=h>=30000,rows=(high?tables.uas_climb_M073:tables.uas_climb_280)[h];
+   const rate=interp(rows,mass);if(rate===null)return null;
+   const tr=1-6.87535e-6*h,pressure=Math.pow(tr,5.2559),dr=Math.pow(tr,4.2561);
+   const mach=high?.73:Math.sqrt(5*(Math.pow(1+(Math.pow(1+.2*(280/661.4788)**2,3.5)-1)/pressure,2/7)-1));
+   const cas=high?661.4788*Math.sqrt(5*(Math.pow(1+pressure*(Math.pow(1+.2*mach*mach,3.5)-1),2/7)-1)):280;
+   const tat=(288.15*tr)*(1+.2*mach*mach)-273.15,limit=interp(n1[h],tat);
+   if(limit===null)return null;
+   const vel=cas*KT_TO_MPS/Math.sqrt(dr),rq=.5*1.225*(cas*KT_TO_MPS)**2;
+   const rw=mass*9.80665,rcl=rw/(rq*91.04),rd=rq*91.04*(.024+.036*rcl*rcl);
+   const rt=2*Math.pow((limit-22)/78,1.25)*18500*4.44822*Math.pow(dr,.72)*clamp(1-vel/480,.50,1);
+   return (rd+rw*(rate*.3048/60)/vel)/rt;
+  };
+  const a=ref(lo),b=hi===lo?a:ref(hi);
+  if(![a,b].every(Number.isFinite))return null;
+  const scale=hi===lo?a:a+(b-a)*((climbFt-lo)/(hi-lo));
+  // Continuous training transition; exact physical reference points at
+  // FL250, FL300 and FL350. No published climb data claimed between the
+  // two speeds or beyond the tabulated maximum reference altitude.
+  const blend=Math.min(1,(ft-20000)/5000,(37000-ft)/2000);
+  const tempIsa=288.15*(1-6.87535e-6*ft),densityFactor=Math.pow(tempIsa/(tempIsa+isa),.72);
+  return {scale:(1+(scale-1)*blend)*densityFactor,variant:context.variant,pressureAltitudeFt:ft,isaDeltaC:isa};
+ }
+ // END 737-500/18.5K QRH AEO ENERGY ANCHOR
  const AIRPORTS=Object.freeze({
   OIMM:Object.freeze({icao:'OIMM',name:'Mashhad / Shahid Hashemi Nejad',lat:36.2348333,lon:59.643,elevationFt:3263,defaultRunway:'31R',
    runways:Object.freeze({ '13L':134,'13R':134,'31L':314,'31R':314 })}),
@@ -140,7 +184,7 @@
     if(next.altitudeCapture?.phase!=='ACQUIRE'||
        next.altitudeCapture.targetAltitudeFt!==selected)
      next.altitudeCapture=AltCapture.begin({altitudeFt:state.altitudeFt,
-      targetAltitudeFt:selected,vsFpm:state.vsFpm});
+      targetAltitudeFt:selected,vsFpm:state.vsFpm,predictive:action.predictive===true});
     next.target.altitudeFt=selected;next.target.verticalMode='ALT_ACQ';delete next.target.verticalAuthority;
     break;
    }
@@ -284,6 +328,11 @@
   const context=propulsion?.oeiContext,side=effective?.[0]?.running?'RT':'LT';
   const oeiPoint=observed&&count===1&&s.airborne&&context?.side===side?globalThis.B737QrhOeiV1?.point({...context,massKg:mass,altitudeFt:s.altitudeFt,iasKt:s.iasKt,n1Pct:effective.find(e=>e.running)?.n1Percent,flapActual:s.flapActual,gearExtension:gear,bankDeg:s.bankDeg}):null;
   if(oeiPoint){thrust=oeiPoint.thrustN;drag=oeiPoint.dragN;v=oeiPoint.velocityMps;densityRatio=oeiPoint.densityRatio;}
+  // BEGIN 737-500/18.5K AEO PLANT HOOK
+  const climb185=observed&&count===2&&rating===18500&&s.airborne&&gear<.05&&s.flapActual<.1?
+   climb185Anchor(propulsion?.aeoClimbContext,mass):null;
+  if(climb185)thrust*=climb185.scale;
+  // END 737-500/18.5K AEO PLANT HOOK
   const excess=thrust-drag;
   const availableClimbFpm=clamp(excess*v/weight*60/.3048,0,5000);
   const singleEngine=observed?propulsion.engines.filter(e=>e.running).length===1:
@@ -326,7 +375,7 @@
    s.propulsion={source:observed?'ISN18_OBSERVED_N1_TRAINING_PLANT':effective?'ISN18_SHORT_TELEMETRY_HOLD':'TELEMETRY_LOST_NO_SYNTHETIC_THRUST',
     accelerationKtSec,n1Equivalent:count>0?effective.filter(e=>e.running).reduce((sum,e)=>sum+e.n1Percent,0)/count:0,
     engineCount:count,thrustN:thrust,dragN:drag,excessThrustN:excess,availableClimbFpm,
-    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:!!oeiPoint||qrhScale!==null,qrhCalibration:qrhReference,qrhThrustScale:qrhScale,oeiPerformance:oeiPoint??null,signedExcessFpm:excess*v/weight*60/.3048};
+    gearExtension:gear,massKg:mass,telemetryAgeSec:age,calibrated:!!oeiPoint||qrhScale!==null,qrhCalibration:qrhReference,qrhThrustScale:qrhScale,aeoClimbCalibration:climb185,oeiPerformance:oeiPoint??null,signedExcessFpm:excess*v/weight*60/.3048};
   }else{
    s.iasKt=Math.max(0,s.iasKt+clamp(commandedSpeed-s.iasKt,-rate*dt,rate*dt));
    s.propulsion={source:'KINEMATIC_TRAINING_FALLBACK'};
@@ -387,7 +436,7 @@
      const revised=AltCapture.begin({altitudeFt:s.altitudeFt,
       targetAltitudeFt:plan.targetAltitudeFt,vsFpm:maxClimbFpm});
      const durationSec=Math.max(revised.durationSec,120*gap/maxClimbFpm);
-     s.altitudeCapture={...revised,durationSec,
+     s.altitudeCapture={...revised,durationSec,...(plan.predictive===true?{predictive:true}:{}),
       decelerationFpmPerSec:120*gap/(durationSec*durationSec)};
     }
    }
@@ -398,7 +447,7 @@
    let wantVS=captureStep?captureStep.vsFpm:target.vsFpm;
    if(target.verticalMode==='ALTITUDE'){
     const diff=target.altitudeFt-s.altitudeFt;
-    wantVS=Math.abs(diff)<30?0:clamp(diff*2,-2500,2500);
+    wantVS=Laws?.altitudeVs(s.altitudeFt,target.altitudeFt)??clamp(diff*2,-2500,2500);
    }else if(target.verticalMode==='GLIDEPATH'){
     const distance=distanceNm(s,s.threshold);
     const height=s.elevationFt+50+Math.tan(3*RAD)*distance*FT_PER_NM;
@@ -501,6 +550,10 @@
     s.altitudeFt=captureStep.targetAltitudeFt;s.vsFpm=0;
     s.target.verticalMode='ALTITUDE';
     s.target.altitudeFt=captureStep.targetAltitudeFt;
+   }else if(captureStep?.predictive===true&&captureStep.phase==='HELD'){
+    // Reinitialize a missed physical capture instead of treating elapsed
+    // profile time as proof of reaching the selected altitude.
+    s.altitudeCapture=null;
    }
    if(target.verticalMode==='ALTITUDE'&&
       (target.altitudeFt-oldAlt)*(target.altitudeFt-s.altitudeFt)<=0){

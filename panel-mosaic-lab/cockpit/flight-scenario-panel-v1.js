@@ -119,11 +119,28 @@
    return producers[owner];
   }catch(error){producerErrors[owner]=String(error?.message||error);return null;}
  }
+ // BEGIN 737-500/18.5K SIMULATED ADC ATMOSPHERE
+ function climb185Sat(frame){
+  if(frame?.airborne!==true||!Number.isFinite(frame.altitudeFt))return null;
+  const model=win.B737AircraftProfileStore?.get?.()?.aircraftModel;
+  if(!['737-500','737-500W'].includes(model)||win.B737PerformanceEngineV07?.selectedRating?.(model)!==18500)return null;
+  // This is the scenario ADC's own simulated observation. Preserve an
+  // explicit scenario OAT; otherwise apply PERF INIT ISA deviation to the
+  // ambient lapse rate, not the ECU's separately retained ground OAT.
+  if(Number.isFinite(frame.oatC))return frame.oatC;
+  const a=win.B737UnifiedFmc?.snapshot?.()?.active??{};
+  const isa=win.B737FmcTrainingGuidanceV1?.perfInputs?.(a,null)?.isa??0;
+  if(!Number.isFinite(isa)||Math.abs(isa)>45)return null;
+  return 15-1.9812*Math.min(frame.altitudeFt,36089)/1000+isa;
+ }
+ // END 737-500/18.5K SIMULATED ADC ATMOSPHERE
  function sendAvionics(){
   if(!state)return;
   const adc=producer('ADC');
+  const satC=climb185Sat(state),std=15-1.9812*Math.min(state.altitudeFt,36089)/1000;
+  const air=Number.isFinite(satC)?win.B737TrajectoryPredictorV1?.air?.(state.iasKt,state.altitudeFt,satC-std):null;
   const sample={pressureAltitudeFt:state.altitudeFt,casKt:state.iasKt,iasKt:state.iasKt,
-   tasKt:state.tasKt,mach:Math.min(.95,state.tasKt/660),
+   tasKt:air?.tas??state.tasKt,mach:air?.mach??Math.min(.95,state.tasKt/660),...(Number.isFinite(satC)?{satC}:{}),
    source:'FLIGHT_SCENARIO_V1_TRAINING'};
   for(const topic of ['airdata.adc1','airdata.adc2'])
    try{adc?.publish(topic,sample);}catch(e){producerErrors.ADC=String(e);}
@@ -369,6 +386,20 @@
     n1Percent:fast?.engines?.[id]?.n1Percent??ecu?.engines?.[id]?.n1Percent??null};
   });
   lastPropulsion={valid:engines.every(e=>typeof e.running==='boolean'&&Number.isFinite(e.n1Percent)&&e.n1Percent>=0&&e.n1Percent<=120),engines,...config,fuelImbalanceKg:owner?.getFuelImbalanceKg?.()};
+  // BEGIN SELECTED TRAINING ENGINE INSTALLATION
+  const profile=win.B737AircraftProfileStore?.get?.();
+  const model=profile?.aircraftModel;
+  const selectedRating=win.B737PerformanceEngineV07?.selectedRating?.(model);
+  if(selectedRating===18500&&['737-500','737-500W'].includes(model))lastPropulsion.ratedThrustLbf=selectedRating;
+  // Pressure altitude and temperature use the qualified ADC/flight context.
+  // Never apply either dataset to the other airframe or to a 20K installation.
+  if(lastPropulsion.valid&&state?.airborne===true&&engines.every(e=>e.running)&&selectedRating===18500&&
+     ['737-500','737-500W'].includes(model)){
+   const input=win.B737QrhOeiV1?.flightInputs?.(win.B737UnifiedFmc?.snapshot?.(),state,win.B737UnifiedAvionicsNetworkV1);
+   if(Number.isFinite(input?.altitudeFt)&&Number.isFinite(input?.isa))
+    lastPropulsion.aeoClimbContext={variant:model+'@18500',pressureAltitudeFt:input.altitudeFt,isaDeltaC:input.isa};
+  }
+  // END SELECTED TRAINING ENGINE INSTALLATION
   const eo=win.B737QrhOeiV1,side=eo?.failedSide({engines:{engine1:engines[0],engine2:engines[1]}},state?.airborne===true);
   if(lastPropulsion.valid&&side&&Number.isFinite(state?.massKg)){
    const input=eo.flightInputs(win.B737UnifiedFmc?.snapshot?.(),state,win.B737UnifiedAvionicsNetworkV1);

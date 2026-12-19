@@ -68,25 +68,33 @@
    clamp(delta(flight.trueHeadingDeg,trueTarget)*.65,-limit,limit);
   const altitudeVs=alt=>Laws?.altitudeVs(flight.altitudeFt,alt)??
    clamp((alt-flight.altitudeFt)*2,-2500,2500);
-  function acquireAltitude(selected){
+  function acquireAltitude(selected,{predictive=false}={}){
    if(!valid(selected))return false;
    const plan=flight.altitudeCapture;
    const samePlan=plan?.targetAltitudeFt===selected;
-   const alreadyAcquiring=!altitudeChanged&&
-    (mcp.capture?.pitch==='ALT_ACQ'||out.state.altitudeCapture)&&
-    (!plan||samePlan);
+   // A predicted deadline is not a capture confirmation if real modeled
+   // V/S was saturated by available energy.
+   const settled=samePlan&&plan.phase==='HELD'&&(!predictive||
+    Math.abs(flight.altitudeFt-selected)<=.5&&Math.abs(flight.vsFpm)<=5);
+   const alreadyAcquiring=!altitudeChanged&&(predictive?
+    samePlan&&plan.predictive===true&&(plan.phase==='ACQUIRE'||settled):
+    (mcp.capture?.pitch==='ALT_ACQ'||out.state.altitudeCapture)&&(!plan||samePlan));
    const opportunity=AltCapture?.opportunity({
-    altitudeFt:flight.altitudeFt,targetAltitudeFt:selected,vsFpm:flight.vsFpm,
+    altitudeFt:flight.altitudeFt,targetAltitudeFt:selected,vsFpm:flight.vsFpm,predictive,
     elapsedSec:flight.elapsedSec,
     inhibitUntilSec:out.state.captureInhibitUntilSec});
    if(!alreadyAcquiring&&opportunity?.acquire!==true)return false;
-   out.state.altitudeCapture=true;out.altAcquireConfirmed=true;out.pitchValid=true;
-   if(samePlan&&plan.phase==='HELD'){
-    out.state.altitudeHeld=true;out.altitudeHoldConfirmed=true;
+   out.state.altitudeCapture=true;out.pitchValid=true;
+   // Boeing Classic FCOM 4.20.5: VNAV acquires altitude without ALT ACQ
+   // annunciation. Keep the same plant/FD profile but don't switch MCP mode.
+   if(!predictive)out.altAcquireConfirmed=true;
+   if(settled){
+    out.state.altitudeHeld=true;
+    if(!predictive)out.altitudeHoldConfirmed=true;
     out.actions.push({type:'ALTITUDE',value:selected});
     out.pitchCommandDeg=pitchForVs(0);
    }else{
-    out.actions.push({type:'ALT_ACQ',value:selected});
+    out.actions.push({type:'ALT_ACQ',value:selected,...(predictive?{predictive:true}:{})});
     out.pitchCommandDeg=pitchForVs(samePlan?plan.vsFpm:flight.vsFpm);
    }
    return true;
@@ -190,14 +198,20 @@
   }else if(pitchMode==='VNAV'){
    if(nav?.fmcVerticalValid===true&&nav.vnavEngage!==false&&valid(nav.vsFpm)&&valid(nav.targetKt)){
     if(valid(nav.targetKt))out.actions.push({type:'SPEED',value:nav.targetKt});
-    const now=flight.altitudeFt,selected=v.altitude;
-    const rate=valid(now)&&valid(selected)?nav.vsFpm>0?Math.min(nav.vsFpm,Math.max(0,(selected-now)*2)):nav.vsFpm<0?Math.max(nav.vsFpm,Math.min(0,(selected-now)*2)):0:0;
-    const target=valid(nav.targetAltitudeFt)&&valid(now)&&valid(selected)?nav.targetAltitudeFt>now?Math.max(now,Math.min(selected,nav.targetAltitudeFt)):Math.min(now,Math.max(selected,nav.targetAltitudeFt)):null;
-    if(valid(target)&&Math.abs(target-now)<=80)out.actions.push({type:'ALTITUDE',value:target});
-    else out.actions.push({type:'VS',value:clamp(rate,-5000,5000),
-     ...(nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='CLIMB'?{verticalAuthority:'FMC_VNAV_CLIMB_SPEED'}:nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='DESCENT'?{verticalAuthority:'FMC_VNAV_DESCENT_SPEED'}:{})});
-    out.pitchCommandDeg=pitchForVs(clamp(rate,-5000,5000));
-    out.pitchValid=true;
+    const now=flight.altitudeFt,selected=v.altitude,exactTarget=nav.vertical?.captureAltitudeFt;
+    const authoritative=valid(now)&&valid(selected)&&valid(exactTarget)&&
+     (exactTarget===selected||exactTarget<selected&&now<=selected);
+    if(!(authoritative&&acquireAltitude(exactTarget,{predictive:true}))){
+     const rate=authoritative?
+      (Math.sign(exactTarget-now)===Math.sign(nav.vsFpm)?nav.vsFpm:0):
+      valid(now)&&valid(selected)?nav.vsFpm>0?Math.min(nav.vsFpm,Math.max(0,(selected-now)*2)):nav.vsFpm<0?Math.max(nav.vsFpm,Math.min(0,(selected-now)*2)):0:0;
+     const target=valid(nav.targetAltitudeFt)&&valid(now)&&valid(selected)?nav.targetAltitudeFt>now?Math.max(now,Math.min(selected,nav.targetAltitudeFt)):Math.min(now,Math.max(selected,nav.targetAltitudeFt)):null;
+     if(!authoritative&&valid(target)&&Math.abs(target-now)<=80)out.actions.push({type:'ALTITUDE',value:target});
+     else out.actions.push({type:'VS',value:clamp(rate,-5000,5000),
+      ...(nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='CLIMB'?{verticalAuthority:'FMC_VNAV_CLIMB_SPEED'}:nav.vnavMode==='VNAV SPD'&&nav.vertical?.phase==='DESCENT'?{verticalAuthority:'FMC_VNAV_DESCENT_SPEED'}:{})});
+     out.pitchCommandDeg=pitchForVs(clamp(rate,-5000,5000));
+     out.pitchValid=true;
+    }
    }else out.reasons.push('VNAV_FMC_VERTICAL_PROFILE_UNVERIFIED');
   }else if(mcp.capture?.pitch==='ALT_ACQ'&&valid(v.altitude)){
    acquireAltitude(v.altitude);

@@ -26,7 +26,16 @@ const pretty=k=>titles[k]||k.replaceAll('_',' ');
 const element=(tag,txt,cls)=>{let e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
 function options(el,items){el.replaceChildren();for(const [v,t] of items){let o=element('option',t);o.value=v;el.append(o)}}
 const tabIds=['entry','result','path'];
-let activeTab='entry',currentPath=null,pathStarted=false;
+let activeTab='entry',currentPath=null;
+function preparePath(task){
+ if(currentPath!==task||task.started)return;
+ task.started=true;
+ $('path-loading').hidden=false;
+ const ready=()=>{if(currentPath===task)$('path-loading').hidden=true};
+ task.build(ready).catch(()=>{
+  if(currentPath===task)$('path-loading').textContent='The calculation path could not be displayed. Try calculating again.';
+ });
+}
 function selectTab(id,{focus=true}={}){
  const chosen=$('tab-'+id);
  if(!chosen||chosen.disabled)return;
@@ -41,14 +50,8 @@ function selectTab(id,{focus=true}={}){
   pane.focus({preventScroll:true});
   pane.scrollIntoView({block:'start'});
  }
- if(id==='path'&&currentPath&&!pathStarted){
-  pathStarted=true;
-  $('path-loading').hidden=false;
-  try{currentPath();}
-  catch(_){
-   $('path-loading').textContent='The calculation path could not be displayed. Try calculating again.';
-  }
- }
+ // Opening immediately upgrades the pending background preparation.
+ if(id==='path'&&currentPath)preparePath(currentPath);
 }
 for(const id of tabIds){
  const tab=$('tab-'+id);tab.addEventListener('click',()=>selectTab(id));
@@ -65,7 +68,7 @@ $('edit-calculation').onclick=()=>selectTab('entry');
 $('view-calculation-path').onclick=()=>selectTab('path');
 function clearResult(){
  const hadResult=!$('tab-result').disabled;
- currentPath=null;pathStarted=false;
+ currentPath=null;
  $('proof').hidden=true;$('proof').replaceChildren();$('path-loading').hidden=true;
  $('path-loading').textContent='Preparing original charts…';
  $('tab-result').disabled=true;$('tab-path').disabled=true;$('view-calculation-path').hidden=true;
@@ -106,20 +109,18 @@ function result(data,context,tables){
  if(data.status==='AMBIGUOUS_PRINTED_BTI_BOUNDARY')box.append(element('p','6.3 is printed in both adjacent zones. No times or zone selected.','error'));
  if(data.status==='NO_PUBLISHED_REVERSE_EVENT_ADJUSTMENT')box.append(element('p','No verified reverse/braking adjustment at this entry. No adjusted energy or cooling time calculated.','error'));
  const proof=$('proof');
- proof.hidden=true;proof.replaceChildren();pathStarted=false;$('path-loading').hidden=true;
- const showPath=()=>{
-  const ready=()=>{$('path-loading').hidden=true};
-  import('./proof.mjs?v=128').then(({renderProof})=>{
-   if(currentPath!==showPath)return;
-   const show=renderProof(proof,data,context,ready);
-   return show();
-  }).catch(()=>{
-   if(currentPath===showPath)$('path-loading').textContent='The calculation path could not be displayed. Try calculating again.';
-  });
- };
- currentPath=showPath;
+ proof.hidden=true;proof.replaceChildren();$('path-loading').hidden=true;
+ $('path-loading').textContent='Preparing original charts…';
+ const task={started:false,async build(ready){
+  const {renderProof}=await import('./proof.mjs?v=129');
+  if(currentPath===task)renderProof(proof,data,context,ready);
+ }};
+ currentPath=task;
  $('tab-result').disabled=false;$('tab-path').disabled=false;$('view-calculation-path').hidden=false;
  selectTab('result');
+ // Give Result a paint before compiling the walkthrough. If Path is tapped
+ // first, selectTab starts this same task; superseded results are ignored.
+ requestAnimationFrame(()=>setTimeout(()=>preparePath(task),0));
 }
 function error(e,{startup=false,context}={}){
  clearResult();

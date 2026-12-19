@@ -206,6 +206,7 @@ function publish(){
   require('./nonpropulsion-audio/horn-overlay.cjs').install({bytes,root:ROOT});
   require('./touch-camera/overlay.cjs').install({bytes,root:ROOT,release:RELEASE});
   require('./flight-performance/overlay.cjs').install({bytes});
+  require('./climb18-anchor/overlay.cjs').install({bytes,root:ROOT});
   require('./pages-startup/overlay.cjs').install({bytes});
   require('./throttle-reverse/overlay.cjs').install({bytes,root:ROOT});
   require('./standby-attitude/overlay.cjs').install({bytes,root:ROOT});
