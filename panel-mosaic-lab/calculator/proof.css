@@ -31,6 +31,7 @@ body{background:radial-gradient(ellipse at top,#f9fcff 8%,#edf2f7 65%);color:var
 .qrh-step .p-step-title{margin-bottom:8px;flex-wrap:wrap}
 .qrh-step .p-step-title h4{font-size:clamp(15px,2.35vw,22px);margin:0!important;flex:1}
 .qrh-source-page{margin-inline-start:auto;border-radius:4px;padding:3px 6px;background:#e5eff9;font-size:11px;font-weight:800;white-space:nowrap;color:#204e76}
+.qrh-printed-folio{color:#143a61}
 .qrh-progress{font-size:13px;color:#294a69;padding:2px 3px}
 .qrh-walkthrough[aria-busy=true] .qrh-progress::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;border:2px solid #c5d8e9;border-right-color:#174d7b;border-radius:50%;vertical-align:-2px;animation:qrh-spin .7s linear infinite}
 @keyframes qrh-spin{to{transform:rotate(360deg)}}

@@ -1,0 +1,27 @@
+:root{color-scheme:dark;--surface:#121e28;--line:#344a5c;--text:#eef6fa;--muted:#a9bfce;--accent:#94dcf4;background:#09121b;color:var(--text);font:16px/1.5 system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+main{width:min(1120px,100%);margin:0 auto;padding:clamp(16px,4vw,48px)}
+a{color:inherit}
+a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.brand{font-size:.77rem;letter-spacing:.16em;color:var(--accent);font-weight:750;margin:0}
+.top{display:flex;align-items:start;gap:12px;justify-content:space-between;margin-bottom:25px}
+.home{border:1px solid var(--line);border-radius:8px;padding:8px 11px;text-decoration:none;font-size:.86rem;white-space:nowrap;display:inline-flex;align-items:center;min-height:44px}
+h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1.04;letter-spacing:-.04em;margin:8px 0 12px}
+h2{font-size:1.2rem;margin:0 0 11px}
+.lead{margin:0;color:var(--muted);max-width:65ch}
+.filters{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,1fr);gap:12px;margin:22px 0 5px}
+.filters label{display:grid;gap:5px;font-size:.87rem;font-weight:650}
+input,select{min-width:0;width:100%;height:46px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;font:inherit;padding:0 12px}
+.count{font-size:.85rem;color:var(--muted);min-height:22px;margin:7px 0 18px}
+.group{margin:0 0 27px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px;list-style:none;padding:0;margin:0}
+.lab{display:flex;align-items:center;justify-content:space-between;gap:13px;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:12px 13px;min-height:77px;text-decoration:none}
+.lab:hover,.home:hover{background:#1b2b39;border-color:var(--accent)}
+.lab strong,.lab span.detail{display:block}
+.lab strong{font-size:.98rem}
+.detail{color:var(--muted);font-size:.84rem;margin-top:3px}
+.arrow{color:var(--accent);font-size:1.22rem}
+footer{color:var(--muted);font-size:.86rem;border-top:1px solid var(--line);margin-top:30px;padding:17px 0 0}
+[hidden]{display:none!important}
+@media(max-width:480px){.top{display:block;margin-bottom:16px}.home{margin-top:14px}.filters{grid-template-columns:1fr}}

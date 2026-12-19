@@ -114,7 +114,7 @@ function result(data,context,tables){
  proof.hidden=true;proof.replaceChildren();$('path-loading').hidden=true;
  $('path-loading').textContent='Preparing original charts…';
  const task={started:false,async build(ready){
-  const {renderProof}=await import('./proof.mjs?v=129');
+  const {renderProof}=await import('./proof.mjs?v=131');
   if(currentPath===task)renderProof(proof,data,context,ready);
  }};
  currentPath=task;

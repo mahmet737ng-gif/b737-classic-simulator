@@ -71,7 +71,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
 #output > .p-banner + :not(.calc-result-grid){margin-top:14px}
 #output .p-banner .calc-result-label{color:#e1effc;margin:0}
 #output .p-banner h2{color:#fff;line-height:1.16;overflow-wrap:anywhere;text-transform:none;letter-spacing:normal}
-</style><link rel="stylesheet" href="./proof.css?v=101"><link rel="modulepreload" href="./calculator.mjs?v=130">
+</style><link rel="stylesheet" href="./proof.css?v=131"><link rel="modulepreload" href="./calculator.mjs?v=131">
 <script>
 (() => {
  const retry=new URLSearchParams(location.search).get('retry');
@@ -136,7 +136,7 @@ body>.calc-shell-footer{margin:auto 0 0;padding:16px 12px 12px;text-align:center
  }
  function finish() { clearTimeout(timer); observer.disconnect(); }
  observer.observe(form, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['disabled']});
- import('./calculator.mjs?v=130').catch(() => {
+ import('./calculator.mjs?v=131').catch(() => {
    finish();
    showRetry('Could not start the Calculator.', true);
  });

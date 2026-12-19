@@ -1,6 +1,7 @@
 import {chartSpecs,landingChart,selectPlate,lookupTraces} from './chart-map.mjs?v=128';
 import {caption,formatValue,traceEquations,lookupLeadin,landingOperands,brakeEnergyStep,signedSum} from './walkthrough.mjs?v=102';
 import {qrhTitle} from './qrh-titles.mjs?v=115';
+import {printedFolio,printedFolioSource} from './printed-folios.mjs?v=131';
 import {sourceHash} from './brake-cooling.mjs?v=128';
 
 let atlasPromise,landingMapPromise,lookupMapPromise,serial=0;
@@ -82,14 +83,14 @@ function sheet(asset,spec,alt,onError){
  box.append(img);if(spec?.marks)box.append(markup(spec,view));
  return box;
 }
-function draw(slot,spec,{plate,header}) {
+function draw(slot,spec,{plate,header},folio) {
  const frame=el('div',null,'qrh-scroll');frame.tabIndex=0;
  frame.setAttribute('role','region');frame.setAttribute('aria-label','Scroll original QRH chart');
  const zoom=el('button','Zoom in','qrh-zoom');zoom.type='button';
  zoom.setAttribute('aria-pressed','false');
  zoom.onclick=()=>{const active=frame.classList.toggle('zoom');zoom.textContent=active?'Fit chart':'Zoom in';zoom.setAttribute('aria-pressed',String(active));if(!active)frame.scrollLeft=0};
  if(header)frame.append(sheet(header,null,'Original chart columns'));
- frame.append(sheet(plate,spec,'Original QRH chart on PDF page '+spec.page,()=>{zoom.hidden=true}));
+ frame.append(sheet(plate,spec,'Original QRH chart on PDF page '+spec.page+(folio?', printed folio '+folio:''),()=>{zoom.hidden=true}));
  const lead=lookupLeadin(spec.trace,spec.page);
  const legend=spec.marks&&!spec.terms?el('p',[...new Set(spec.marks.map(m=>m.label))].join('   •   '),'qrh-legend'):!spec.marks?el('p','Original chart only: the source cells have not been mapped for this step.','qrh-legend qrh-unmapped'):null;
  if(spec.text)slot.append(el('p',spec.text,'qrh-lead'));
@@ -149,11 +150,19 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
  const container=el('div',null,'qrh-pages');
  section.append(status,...(intro?[intro]:[]),container,...(outcome?[outcome]:[]));
  let requested=false,number=0;
- function addCard(title,page){
+ function addCard(title,page,folio){
   const card=el('article',null,'p-step qrh-step');
   const heading=el('div',null,'p-step-title');
   heading.append(el('span',String(++number),'p-index'),el('h4',title));
-  if(page)heading.append(el('span','PDF '+page,'qrh-source-page'));
+  if(page) {
+   const source=el('span','PDF '+page+(folio?' · ':''),'qrh-source-page');
+   if(folio){
+    const label=el('span',folio,'qrh-printed-folio');
+    source.title=printedFolioSource.title+' · printed folio '+folio;
+    source.append(label);
+   }
+   heading.append(source);
+  }
   card.append(heading);container.append(card);return card;
  }
  function addMath({title,lines}){
@@ -195,10 +204,11 @@ export function createOriginalChart(data,context,{intro,outcome,pre=[],post=[],o
     qrhTitle(op,context?.variant)?.heading??spec.title:
     /^drift_(fuel_only|time_only)$/.test(spec.name)?spec.title:
     qrh?.detail??qrh?.heading??spec.title).replace(/^\d+\. /,'');
-   const card=addCard(title,spec.page);
+   const folio=printedFolio(spec.page,atlas?.sourceHash);
+   const card=addCard(title,spec.page,folio);
    if(selection){
     if(spec.marks)marked++;if(!spec.marks||spec.missingCells)unmapped++;
-    const frame=draw(card,spec,selection);
+    const frame=draw(card,spec,selection,folio);
     if(spec.terms)attachLandingTerms(card,spec,frame,context);
    }else{
     unmapped++;

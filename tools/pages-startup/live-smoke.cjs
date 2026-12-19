@@ -7,6 +7,17 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  try{
  const caseFailures=[];
+ // Verify the independent launcher before START, separately from boot metrics.
+ for(const width of [1250,412]){
+   const launchContext=await browser.newContext({viewport:{width,height:900}});
+   try{
+    const welcome=await launchContext.newPage();
+    await welcome.goto(BASE,{waitUntil:'domcontentloaded',timeout:60000});
+    await require('./test-center-browser-qa.cjs').verifyWelcomeTestCenter(welcome);
+   }catch(e){caseFailures.push({mode:'test-center-'+width,error:String(e.stack||e)});}
+   finally{await launchContext.close();}
+ }
+
  for(const mode of ['fresh','warm','mobile']){
   const ctx=await browser.newContext(mode==='mobile'?{viewport:{width:412,height:915},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{viewport:{width:1600,height:900}});
   try{

@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict');
+async function verifyWelcomeTestCenter(page){
+ const launcher=page.getByRole('link',{name:'Open Test Lab Center',exact:true});
+ await launcher.waitFor({state:'visible',timeout:15000});
+ const state=()=>page.evaluate(()=>document.documentElement.dataset.unifiedWelcome);
+ assert.notEqual(await state(),'entered');
+ const [center]=await Promise.all([page.waitForEvent('popup'),launcher.click()]);
+ try{
+  await center.waitForURL(/\/test-lab-center\/$/);
+  assert.match(await center.title(),/Test Lab Center/);
+  const links=center.locator('.lab');
+  assert.ok(await links.count()>=26);
+  assert.equal(await center.locator('iframe,#unifiedWelcomeStart').count(),0);
+  assert.equal(await center.locator('a[href*="flightFuelService"],a[href*="vector-lab"]').count(),0);
+  const search=center.getByRole('searchbox',{name:'Search labs'});await search.fill('CDU');
+  const cdu=center.getByRole('link',{name:/CDU Standalone Trainer/});
+  await cdu.waitFor({state:'visible'});
+  assert.equal(await center.locator('.lab:visible').count(),1);
+  await search.fill('NO_SUITABLE_RESULTS');assert.equal(await center.locator('.lab:visible').count(),0);
+  assert.ok(await center.locator('#lab-empty').isVisible());
+  await search.fill('');
+  await center.getByRole('combobox',{name:'System'}).selectOption('nav');
+  assert.ok(await cdu.isVisible());
+  assert.equal(await center.getByRole('link',{name:/TCAS Scenario/}).isVisible(),false);
+  await cdu.click();await center.waitForURL(/\/cdu-standalone-v6\/$/);
+  await center.locator('#efis-control-panel [data-knob="range"]').waitFor({state:'visible'});
+  await center.locator('#clickmap').getByRole('button',{name:'RTE',exact:true}).click();
+  assert.match(await center.locator('#fmc-lines').textContent(),/RTE/);
+ }finally{await center.close();}
+ assert.notEqual(await state(),'entered');
+ console.log('LIVE_TEST_CENTER_WITHOUT_START '+JSON.stringify({width:page.viewportSize()?.width}));
+}
+module.exports={verifyWelcomeTestCenter};
