@@ -1,3 +1,4 @@
+import {uasAltitudeEvidence,uasAltitudeError,withUasAltitudePath} from './uas-altitude.mjs?v=130';
 import {aircraftLabel} from './aircraft-labels.mjs?v=118';
 import {createPerformance094} from './pi_v094.mjs?v=128';
 import {createPerformance} from './performance.mjs?v=102';
@@ -99,6 +100,7 @@ function result(data,context,tables){
   box.append(element('div',heading,'result'),element('p',data.cooling_explanation,'p-note'));
  }else if(metrics.length)renderResultCards(box,metrics);
  else if(data.status!=='OUTSIDE_PUBLISHED_QRH_RANGE')box.append(element('div','No published result for these inputs','result'));
+ if(data.uas_altitude_interpolation)box.append(element('p','Interpolated between published rows for the selected speed schedule. This is a simulator estimate, not a printed QRH value.','p-note'));
  if(data.status==='TRAINING_INTERPOLATION')box.append(element('p','Simulator training estimate only. The QRH does not print this result.','p-note'));
  if(data.withheld_fields?.length)box.append(element('p','Unconfirmed fields: '+data.withheld_fields.map(pretty).join(', ')+'; other values are exact printed cells.','error'));
  if(data.published_distance_basis==='actual_unfactored')box.append(element('p','Actual, unfactored landing distance.','p-note'));
@@ -122,7 +124,7 @@ function result(data,context,tables){
  // first, selectTab starts this same task; superseded results are ignored.
  requestAnimationFrame(()=>setTimeout(()=>preparePath(task),0));
 }
-function error(e,{startup=false,context}={}){
+function error(e,{startup=false,context,table,tables}={}){
  clearResult();
  if(startup)return;
  const box=$('output');
@@ -131,7 +133,8 @@ function error(e,{startup=false,context}={}){
  let text='This combination has no verified result in the selected QRH chart.';
  if(/^Enter /i.test(msg))text=msg+'.';
  else if(/^WITHHELD/.test(msg))text='A required printed value is incomplete or unverified.';
- else if(/^OUT_OF_RANGE/.test(msg))text='An input is outside the published range of the selected chart.';
+ else if(/^OUT_OF_RANGE/.test(msg))text=(msg==='OUT_OF_RANGE:alt_ft'&&table?uasAltitudeError(table,tables,context?.inputs?.alt_ft):null)
+   ||'An input is outside the published range of the selected chart.';
  else if(/^EXACT_AXIS_ONLY/.test(msg))text='A selected input must match a printed chart value.';
  else if(/^NO_TABLE/.test(msg))text='No matching chart is available for this aircraft and engine.';
  box.append(element('p',text,'error'));
@@ -325,7 +328,11 @@ function render(op,details=[]){
   sel.onchange=()=>{rebuild();invalidate()};rebuild();return;
  }
  for(const [i,k] of (op.axes||[]).entries()){if(k==='anti_ice')field(k,[['off','Off'],['engine','Engine'],['engine_wing','Engine and wing']],'off');else if(k==='apu_allowance')field(k,[[true,'Include the published allowance'],[false,'Engine fuel only']],true);else if(k==='reverse')field(k,['two','none']);else if(k==='event')field(k,['rto','manual','max_auto','ab3','ab2','ab1']);else if(k==='rsep')field(k,[[true,'Installed'],[false,'Not installed']],true);else if(k==='flaps'&&op.id==='maneuver')field(k,[[0,'UP'],...[1,5,10,15,25,30,40].map(n=>[n,'Flaps '+n])],0);else if(k==='flaps')field(k,v.startsWith('737-300')?[1,5,15]:[5,15],5);else if(op.table){const vals=[...new Set(op.table.records.map(r=>r[i]))].filter(Number.isFinite).sort((a,b)=>a-b);field(k,op.table.exact_axes?.includes(k)?vals:null,vals[0]);}else field(k,null);}
- if(op.table)$('note').textContent='Printed table lookup · unsupported ranges and withheld cells return no result.';
+ if(op.table){
+  const evidence=uasAltitudeEvidence(op.table,all);
+  $('note').textContent=evidence?'Printed pressure-altitude rows · '+evidence.choices+'. Interpolation stays within the selected speed schedule.':
+   'Printed table lookup · unsupported ranges and withheld cells return no result.';
+ }
  }
  function invalidate(){
    clearResult();
@@ -364,12 +371,12 @@ function render(op,details=[]){
      r=api.n1(v,active.mode,n1BleedInput(active.mode,rest));r={...r,oat_c:rest.oat_c??gaOat(r.tat_c)};
     }else r=api.n1(v,active.mode,n1BleedInput(active.mode,x));
    }else if(active.run)r=active.run(v,x);
-   else if(active.table)r=rawWithPartial(core,active.table,x);
+   else if(active.table)r=withUasAltitudePath(rawWithPartial(core,active.table,x));
    else throw Error('Source required');
    result(r,context,all);
   }catch(e){
    const gap=sourceGap20(v,active.id,x,e);
-   if(gap)result(gap,context,all);else error(e,{context});
+   if(gap)result(gap,context,all);else error(e,{context,table:active.table,tables:all});
   }
  };
 }
