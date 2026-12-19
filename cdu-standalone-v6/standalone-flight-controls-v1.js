@@ -1,160 +1,181 @@
-/* Local training-only route replay. No Unified or real aircraft control outputs. */
-(function(w,make){
- 'use strict';const api=make();
- if(typeof module==='object'&&module.exports)module.exports=api;
- if(w){
-  const mount=()=>api.mount(w,typeof state==='object'?state:null,typeof core==='object'?core:null);
-  if(w.document.readyState==='loading')w.document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
- }
-})(typeof window==='undefined'?null:window,function(){
- 'use strict';
- const R=3440.065,D=Math.PI/180,GS=250,RATES=[1,2,4,8,16,32];
- const norm=n=>(n%360+360)%360,valid=p=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180&&(p.lat!==0||p.lon!==0);
- const fix=p=>valid(p)&&/^[A-Z0-9._-]{1,24}$/.test(p.ident||'')?{ident:p.ident,lat:p.lat,lon:p.lon}:null;
- function arc(a,b){
-  const x=a.lat*D,y=b.lat*D,l=(b.lon-a.lon)*D,z=Math.min(1,Math.max(0,Math.sin((y-x)/2)**2+Math.cos(x)*Math.cos(y)*Math.sin(l/2)**2));
-  return {nm:2*R*Math.atan2(Math.sqrt(z),Math.sqrt(1-z)),track:norm(Math.atan2(Math.sin(l)*Math.cos(y),Math.cos(x)*Math.sin(y)-Math.sin(x)*Math.cos(y)*Math.cos(l))/D)};
- }
- function advance(a,track,nm){
-  const x=a.lat*D,l=a.lon*D,b=track*D,t=nm/R,y=Math.asin(Math.sin(x)*Math.cos(t)+Math.cos(x)*Math.sin(t)*Math.cos(b));
-  return {lat:y/D,lon:norm((l+Math.atan2(Math.sin(b)*Math.sin(t)*Math.cos(x),Math.cos(t)-Math.sin(x)*Math.sin(y)))/D+180)-180};
- }
- function route(s,compile,source){
-  if(s?.routeActivated!==true||!s.active?.DEST)return null;
-  const a=s.active,ev=s.activeNavFixEvidence||{},origin=a.ORIGIN||'',dest=a.DEST;
-  let plan=null;try{if(compile&&source?.connected===true)plan=compile(s,source);}catch{return null;}
-  let start=null,legs=[];
-  if(plan){start=plan.originPoint;legs=plan.legs;}
-  else if(!source?.active?.directTo&&!Object.keys(source?.active?.selections||{}).length){
-   // Without qualified model data, only existing CDU-verified ACT fix evidence qualifies, and only DCT.
-   const match=k=>ev[k]?.ident===a[k]?fix(ev[k]):null;start=match('ORIGIN');
-   for(const i of Object.keys(a).map(k=>/^TO(\d+)$/.exec(k)?.[1]).filter(Boolean).map(Number).sort((a,b)=>a-b)){
-    const f=match('TO'+i);legs.push(f&&(!a['VIA'+i]||['DIRECT','DCT'].includes(a['VIA'+i]))?{...f,type:'FIX'}:{type:'GAP'});
-   }
-   if(!legs.length)return null;
-   const end=match('DEST');if(end&&legs.at(-1)?.ident!==end.ident)legs.push({...end,type:'FIX'});
-  }else return null;
-  if(!Array.isArray(legs)||legs.length===0||legs.length>350)return null;
-  const rows=[];let previous=valid(start)?{...start,ident:start.ident||origin}:null;
-  for(const [index,l] of legs.entries()){
-   const target=l.type==='FIX'?fix(l):null;
-   if(!target){rows.push({index,gap:true});previous=null;continue;}
-   if(l.directTo===true)previous=valid(plan?.executedDirectFrom)?{...plan.executedDirectFrom}:null;
-   if(previous&&arc(previous,target).nm<.001&&!l.hold){previous=target;continue;}
-   const q=previous?arc(previous,target):null,usable=!!q&&q.nm>.001&&q.nm<Math.PI*R-1;
-   rows.push({index,target,from:usable?previous:null,nm:usable?q.nm:null,track:usable?q.track:null,hold:l.hold!=null,terminal:l.terminal===true});
-   previous=target;if(l.terminal===true)break;
-  }
-  if(!rows.some(x=>x.target))return null;
-  const revision=s.routeRevision??0;
-  return {origin,dest,revision,rows,key:JSON.stringify([origin,dest,revision,rows.map(r=>[r.target?.ident,r.target?.lat,r.target?.lon,r.from?.lat,r.from?.lon,r.hold,r.terminal])])};
- }
- function jump(r,i,n){
-  const leg=r?.rows[i];if(![2,5].includes(n)||!leg?.from||leg.nm+1e-8<n)return null;
-  return {i,nm:Math.max(0,leg.nm-n),elapsed:0,last:null,status:'PAUSED'};
- }
- function begin(r){
-  const first=r?.rows[0],second=r?.rows[1],idx=first?.from?0:!first?.gap&&!first?.hold&&first?.target&&second?.from&&arc(first.target,second.from).nm<.005?1:null;
-  return idx===null?null:{i:idx,nm:0,elapsed:0,last:null,status:'RUNNING'};
- }
- function tick(r,c,seconds){
-  if(c?.status!=='RUNNING'||!Number.isFinite(seconds)||seconds<=0)return c;
-  c={...c};let left=seconds;const rate=GS/3600;
-  while(left>0&&c.status==='RUNNING'){
-   const leg=r.rows[c.i];if(!leg?.from){c.status='BLOCKED';break;}
-   const travel=Math.min(left,Math.max(0,leg.nm-c.nm)/rate);c.nm+=travel*rate;c.elapsed+=travel;left-=travel;
-   if(leg.nm-c.nm>1e-8)break;
-   c.last=leg.target;c.nm=leg.nm;
-   if(leg.hold){c.status='HOLD';break;}
-   if(leg.terminal||c.i+1===r.rows.length){c.status='COMPLETE';break;}
-   if(!r.rows[c.i+1]?.from){c.status='BLOCKED';break;}
-   c.i++;c.nm=0;
-  }
-  return c;
- }
- function position(r,c){
-  const leg=r?.rows[c?.i];if(!leg?.from)return null;
-  if(leg.nm-c.nm<1e-8)return {point:leg.target,track:leg.track,left:0};
-  const point=advance(leg.from,leg.track,c.nm);return {point,track:arc(point,leg.target).track,left:Math.max(0,leg.nm-c.nm)};
- }
- function mount(w,s,core){
-  const d=w.document,host=d.getElementById('standalone-flight-controls'),display=w.B737StandaloneUnifiedDisplayV1;
-  if(!host||!s||!core||!display?.ready()||host.dataset.ready==='yes')return null;
+/* Standalone CDU flight scenario; all CDU input continues through native keys. */
+(function(w){
+ 'use strict';if(!w||w.parent!==w)return;
+ const d=w.document,RATES=[1,2,4,8,16,32];
+ const finite=Number.isFinite,coord=p=>finite(p?.lat)&&finite(p?.lon);
+ const mark=(x)=>String(Math.round(x));
+ function mount(){
+  const s=typeof state==='object'?state:null,host=d.getElementById('standalone-flight-controls'),display=w.B737StandaloneUnifiedDisplayV1;
+  const Sim=w.B737StandaloneSimV1,Core=w.B737FlightScenarioCoreV1,FMC=w.B737FmcTrainingGuidanceV1;
+  if(!host||!s||!display||!Sim||host.dataset.ready==='yes')return;
   host.dataset.ready='yes';host.setAttribute('aria-label','Standalone flight controls');
-  host.innerHTML='<div class="sfr-main"><strong>ROUTE REPLAY</strong><button type="button" data-action="start" disabled>Start Flight</button><button type="button" data-action="pause" disabled>Pause</button><label>Sim Rate <select data-rate aria-label="Simulation rate">'+RATES.map(n=>'<option value="'+n+'">'+n+'×</option>').join('')+'</select></label><button type="button" data-action="jump" aria-expanded="false" disabled>Jump</button></div><div data-picker hidden><label>Executed waypoint <select data-waypoint aria-label="Executed waypoint"></select></label><button type="button" data-offset="2">2 NM Before</button><button type="button" data-offset="5">5 NM Before</button></div><output data-replay-status aria-live="off">Execute a route with verified waypoints.</output>';
-  const find=q=>host.querySelector(q),btn=k=>find('[data-action="'+k+'"]'),output=find('[data-replay-status]'),picker=find('[data-picker]'),way=find('[data-waypoint]'),rate=find('[data-rate]');
-  let r=null,c=null,oldInputs=null,owned=null,raf=0,stamp=null,lastPaint=0,lastCDU=0,srcToken=null;
+  host.innerHTML='<div class="sfr-main sfr-setup"><label>Airport <select data-flight-airport aria-label="Airport"></select></label><label>Runway <select data-flight-runway aria-label="Runway" disabled></select></label><label>Position <select data-flight-position aria-label="Position"><option value="RUNWAY_READY">Runway threshold</option><option value="LINE_UP">Runway line-up (+200 ft)</option><option value="FINAL_5">5 NM final</option><option value="FINAL_10">10 NM final</option></select></label><button type="button" data-action="load" disabled>Load</button></div><div class="sfr-main"><strong>TRAINING FLIGHT</strong><button type="button" data-action="start" disabled>Start Flight</button><button type="button" data-action="pause" disabled>Pause</button><label>Sim Rate <select data-rate aria-label="Simulation rate">'+RATES.map(n=>'<option value="'+n+'">'+n+'×</option>').join('')+'</select></label><button type="button" data-action="jump" aria-expanded="false" disabled>Jump</button></div><div data-picker hidden><label>Executed waypoint <select data-waypoint aria-label="Executed waypoint"></select></label><button type="button" data-offset="2">2 NM Before</button><button type="button" data-offset="5">5 NM Before</button></div><output data-replay-status aria-live="off"></output><small class="sfr-training-note">Training only. Load sets both simulated IRS to NAV. PERF defaults when blank: ZFW 48 t, fuel 6 t, reserves 2 t, CI 15. Enter and EXEC CRZ ALT in the CDU for VNAV; no autoland.</small>';
+  const find=q=>host.querySelector(q),btn=k=>find('[data-action="'+k+'"]'),output=find('[data-replay-status]'),picker=find('[data-picker]'),way=find('[data-waypoint]'),rate=find('[data-rate]'),airport=find('[data-flight-airport]'),runway=find('[data-flight-runway]');
+  const rowOption=(value,label)=>Object.assign(d.createElement('option'),{value,textContent:label});
+  const source=()=>w.B737CduSgRouteV1?.snapshot?.();
+  function variationAt(p,loaded){
+   const value=w.B737CduSgBridgeV1?.magneticVariation?.(p);
+   if(finite(value))return value;
+   const wmm=w.B737WMM2025V1?.evaluate?.({lat:p.lat,lon:p.lon,altitudeFt:finite(p.altitudeFt)?p.altitudeFt:0,date:new Date()});
+   if(wmm?.valid===true&&finite(wmm.declinationDeg))return wmm.declinationDeg;
+   return finite(loaded?.courseMagDeg)&&Core.distanceNm(loaded,p)<20?Core.angle(loaded.courseMagDeg,loaded.courseTrueDeg):null;
+  }
+  let sim;
+  try{sim=Sim.create({Core,FMC,Mcp:w.B737McpModeCoreV1,FCC:w.B737FccFlightGuidanceV1,Dyn:w.B737ISNEngineStartDynamicsV1,Servo:w.B737AutothrottleSpeedServoV1},{variationAt,utcMs:()=>Date.now()});}
+  catch{output.textContent='Unified flight engines unavailable.';return;}
+  function telemetry(){
+   const x=sim.view();
+   return {status:x.status,notice:x.notice,flight:x.flight?{...x.flight,target:{...x.flight.target}}:null,loaded:x.loaded?{...x.loaded}:null,
+    engine:x.engine?{...x.engine}:null,afds:x.afds?{power:x.afds.power,modes:{...x.afds.modes}}:null,
+    guide:x.guide?{activeIndex:x.guide.activeIndex,activeIdent:x.guide.activeIdent,fmcTrackValid:x.guide.fmcTrackValid,
+      fmcVerticalValid:x.guide.fmcVerticalValid,vnavMode:x.guide.vnavMode,crossTrackNm:x.guide.crossTrackNm,
+      targetKt:x.guide.targetKt,reason:x.guide.reason,distanceNm:x.guide.distanceNm}:null};
+  }
+  w.B737StandaloneFlightV1=Object.freeze({snapshot:telemetry});
+  for(const a of Object.values(Core.AIRPORTS))airport.append(rowOption(a.icao,a.icao+' · '+a.name.split(' / ')[0]));
+  airport.value='OIII';
+  let catalog=null,request=0,raf=0,stamp=null,lastPaint=0,lastCDU=0,srcToken=null,pickerKey='',loading=false,setupError=null,reseedPending=false;
   const text=x=>{if(output.textContent!==x)output.textContent=x;};
-  const holdMessages={HOLD:'Stopped at published hold. Holding is not simulated.',BLOCKED:'Stopped before an unresolved or unsupported route leg.',COMPLETE:'Route replay complete.'};
-  function publish(){
-   if(!c||!r)return;
-   if(s.fmcPageInputs!==owned)oldInputs=s.fmcPageInputs;
-   const leg=r.rows[c.i],active=['RUNNING','PAUSED'].includes(c.status),p=position(r,c),next=r.rows[c.i+1];
-   const record=active&&p?{...leg.target,index:leg.index,distanceNm:p.left,courseTrueDeg:p.track}:null;
-   const following=record&&next?.from?{...next.target,index:next.index,distanceNm:p.left+next.nm,courseTrueDeg:next.track}:null;
-   const toEnd=r.rows.slice(c.i).every(x=>x.from&&!x.hold)&&r.rows.at(-1)?.target.ident===r.dest&&record;
-   const destination=toEnd?{ident:r.dest,distanceNm:p.left+r.rows.slice(c.i+1).reduce((a,x)=>a+x.nm,0)}:null;
-   const remainingLegs=r.rows.slice(c.i).map(x=>x.target?{...x.target,index:x.index,type:'FIX'}:{index:x.index,type:'GAP',gap:true});
-   const sequence={origin:r.origin,dest:r.dest,routeRevision:r.revision,activeIndex:leg.index,activeIdent:record?.ident??null,activePoint:record?leg.target:null,lastPassed:c.last,ended:c.status==='COMPLETE',blocked:['BLOCKED','HOLD'].includes(c.status),remainingLegs};
-   owned={...oldInputs,routeMatches:true,sequence,progressEstimate:{active:record,next:following},guidance:{...oldInputs?.guidance,routeProgress:{origin:r.origin,dest:r.dest,routeRevision:r.revision,active:record,next:following,destination,complete:!!toEnd}}};
-   s.fmcPageInputs=owned;
+  async function loadRunways(){
+   const trial=++request,id=airport.value,bridge=w.B737CduSgBridgeV1;
+   loading=true;setupError=null;catalog=null;runway.disabled=true;runway.replaceChildren(rowOption('','Loading AIRAC…'));controls();
+   if(bridge?.isConnected?.()!==true){loading=false;setupError='Waiting for AIRAC 2611.';controls();return;}
+   try{
+    const reply=await bridge.request('/api/cdu/airport?icao='+encodeURIComponent(id));
+    const data=reply?.ok?await reply.json():null;
+    if(trial!==request||airport.value!==id)return;
+    const valid=(data?.published_runways??[]).map(x=>Sim.threshold(Core,data,x)).filter(Boolean);
+    if(data?.icao!==id||!valid.length)throw Error('No verified runway thresholds for '+id+'.');
+    catalog=new Map(valid.map(a=>[a.runway,a]));runway.replaceChildren(...valid.map(x=>rowOption(x.runway,'RWY '+x.runway)));
+    runway.value=catalog.has(Core.AIRPORTS[id].defaultRunway)?Core.AIRPORTS[id].defaultRunway:valid[0].runway;
+    runway.disabled=false;
+   }catch(error){if(trial===request){runway.replaceChildren(rowOption('','Unavailable'));setupError=error.message==='Failed to fetch'?'AIRAC runway data unavailable.':error.message;}}
+   finally{if(trial===request){loading=false;controls();}}
   }
-  function invalidate(){
-   if(raf)w.cancelAnimationFrame(raf);raf=0;stamp=null;c=null;
-   if(s.fmcPageInputs===owned&&owned){if(oldInputs===undefined)delete s.fmcPageInputs;else s.fmcPageInputs=oldInputs;}
-   display.update(null);
-   owned=null;oldInputs=null;
-  }
-  function controls(){
-   const first=begin(r);
-   btn('start').disabled=!first||c?.status==='RUNNING';btn('pause').disabled=!['RUNNING','PAUSED'].includes(c?.status);
-   btn('pause').textContent=c?.status==='PAUSED'?'Resume':'Pause';btn('jump').disabled=!r?.rows.some(x=>x.target);
-   const leg=way.value===''?null:r?.rows[Number(way.value)];
-   for(const node of host.querySelectorAll('[data-offset]'))node.disabled=!leg?.from||leg.nm+1e-8<Number(node.dataset.offset);
-   if(!r)text('Execute a route with verified waypoints.');
-   else if(!c)text(!first?'Select and execute a departure runway, or Jump to a later verified leg.':first.i?'Ready · Start at first verified waypoint · 250 kt simulated.':'Ready · Training route replay at 250 kt simulated.');
-   else if(holdMessages[c.status])text(holdMessages[c.status]);
-   else {const q=position(r,c);text(c.status+' · '+r.rows[c.i].target.ident+' · '+q.left.toFixed(1)+' NM · '+rate.value+'×');}
+  function load(){
+   const a=catalog?.get(runway.value);
+   if(!a||sim.view().status==='RUNNING')return;
+   try{
+    Sim.seedPerfDefaults(s);const perf=FMC.perfInputs(s.active,null);
+    sim.load(a,find('[data-flight-position]').value,{massKg:perf.gw});srcToken=null;setupError=null;
+    reseedPending=s.routeActivated!==true||s.active.ORIGIN!==a.airport;
+    s.active.REF_AIRPORT=a.airport;
+    check(true);paint(true);
+   }catch(error){setupError=error.message;controls();}
   }
   function check(force=false){
-   const source=w.B737CduSgRouteV1?.snapshot?.(),token=JSON.stringify([s.routeActivated,s.routeRevision,s.active?.ORIGIN,s.active?.DEST,source?.connected,source?.activeRevision??source?.revision,Object.keys(s.activeNavFixEvidence||{}).length]);
-   if(!force&&token===srcToken)return;
-   srcToken=token;const q=route(s,w.B737FmcTrainingGuidanceV1?.compile,source);
-   if(q?.key!==r?.key){
-    invalidate();r=q;picker.hidden=true;btn('jump').setAttribute('aria-expanded','false');
-    way.replaceChildren();let ix=-1;r?.rows.forEach((v,i)=>{if(!v.target)return;
-     const opt=d.createElement('option');opt.value=String(i);opt.textContent=v.target.ident+' · Leg '+(v.index+1)+(!v.from?' (inbound unavailable)':'');way.appendChild(opt);
-     if(ix<0&&v.from&&v.nm>=2)ix=i;
-    });if(ix>=0)way.value=String(ix);
+   const src=source(),a=s.active??{};let seeded=false;
+   // The native standalone RTE owner clears PERF when accepting a new origin.
+   // Restore only the disclosed missing defaults on the first ACT for this load.
+   if(reseedPending&&s.routeActivated===true&&a.ORIGIN===sim.view().loaded?.airport){
+    Sim.seedPerfDefaults(s);reseedPending=false;seeded=true;
    }
-   controls();showDisplay();
+   const token=JSON.stringify([s.routeActivated,s.routeRevision,a,src?.connected,src?.activeRevision??src?.revision]);
+   if(force||token!==srcToken){srcToken=token;sim.prepare(s,src);}
+   const x=sim.view(),p=x.plan,key=JSON.stringify(p?.legs?.map(l=>[l.ident,l.type,l.lat,l.lon,l.from?.lat,l.from?.lon,!!l.hold,l.directTo]));
+   if(key!==pickerKey){
+    pickerKey=key;way.replaceChildren();let ix=-1;
+    p?.legs.forEach((v,i)=>{if(v.type!=='FIX'||!coord(v)||!coord(v.from)||v.hold||v.directTo||Core.distanceNm(v,v.from)<2.08)return;
+     way.append(rowOption(String(i),v.ident+' · Leg '+(i+1)));if(ix<0)ix=i;
+    });
+    if(ix>=0)way.value=String(ix);
+    picker.hidden=true;btn('jump').setAttribute('aria-expanded','false');
+   }
+   return seeded;
   }
-  function showDisplay(){
-   display.update(r?{rows:r.rows,index:c?.i??null,position:c?position(r,c):null}:null);
-   if(c&&(c.status==='RUNNING'||c.status==='PAUSED'))host.dataset.replay='active';
-   else delete host.dataset.replay;
+  function controls(){
+   const {flight:f,status,loaded,notice,guide,afds,plan}=sim.view();
+   const running=status==='RUNNING',notReady=!f||!!notice||!plan;
+   btn('load').disabled=loading||running||!catalog?.has(runway.value);
+   btn('start').disabled=notReady||status!=='READY';
+   btn('pause').disabled=!['RUNNING','PAUSED'].includes(status);
+   btn('pause').textContent=status==='PAUSED'?'Resume':'Pause';btn('jump').disabled=notReady||!way.options.length;
+   const candidate=way.value===''?null:plan?.legs?.[Number(way.value)];
+   const perfOk=!!f&&(f.airborne||Sim.safeAlt(s.active?.CRZ_ALT)>loaded.elevationFt+400);
+   for(const node of host.querySelectorAll('[data-offset]'))node.disabled=!perfOk||!coord(candidate?.from)||Core.distanceNm(candidate,candidate.from)<Number(node.dataset.offset)+.08;
+   if(!f){text(setupError||'Select a published runway and press Load.');return;}
+   const point=guide?.activeIdent,dist=finite(guide?.distanceNm)?' · '+guide.distanceNm.toFixed(1)+' NM':'';
+   const cruiseMissing=Sim.safeAlt(s.active?.CRZ_ALT)===null;
+   const perfHint=cruiseMissing?' · Enter and EXEC CRZ ALT for VNAV':!FMC.perfInputs(s.active,null).ready?' · PERF INIT incomplete; VNAV unavailable':'';
+   if(setupError){text(setupError);return;}
+   if(status==='READY'){text(loaded.airport+' RWY '+loaded.runway+' · IRS NAV · '+(notice||'READY TO START')+perfHint);return;}
+   if(status==='COMPLETE'){text('Route complete · simulation stopped. No automatic landing.');return;}
+   if(status==='BLOCKED'){text('Flight stopped · '+(notice||guide?.reason||'NO QUALIFIED FLIGHT PATH'));return;}
+   const lateral=afds?.modes?.lateral==='LNAV'?'LNAV':afds?.modes?.lateral==='HDG_SEL'?'HDG SEL (leg intercept)':f.airborne?'LNAV waiting for capture':'RWY HDG';
+   const vertical=afds?.modes?.vertical==='VNAV'?guide?.vnavMode??'VNAV':f.airborne&&f.radioAltitudeFt>=400?(cruiseMissing?'VNAV awaiting CRZ ALT':'VNAV unavailable'):'VNAV not captured';
+   text(status+' · '+(guide?.vertical?.valid&&afds?.modes?.vertical==='VNAV'?guide.vertical.phase:f.phase.replaceAll('_',' '))+' · '+mark(f.iasKt)+' KIAS · '+mark(f.altitudeFt)+' FT · '+lateral+' / '+vertical+
+     (point?' · '+point+dist:'')+' · '+rate.value+'×'+(notice?' · '+notice:''));
   }
-  function paint(full){publish();controls();showDisplay();if(full)w.updateStage5View?.();}
+  function displayRows(x){
+   const guide=x.guide,seq=guide?.sequence,forecast=guide?.performance;
+   const coords=new Map([...(forecast?.waypoints??[]),...(seq?.liveAltitudePoints??[]),...(seq?.routePathHistory??[])]
+     .filter(coord).map(l=>[l.index,l]));
+   let previous=x.plan?.originPoint??null;
+   return (x.plan?.legs??[]).map((leg,index)=>{
+    const point=coord(leg)?leg:coords.get(index),target=coord(point)?{...point,ident:leg.ident??point.ident}:null;
+    const from=leg.type==='GAP'?null:leg.directTo&&index===seq?.activeIndex?seq.routeStart:
+      coord(leg.from)?leg.from:coord(previous)?previous:index===seq?.activeIndex?seq.legStart:null;
+    previous=target;
+    return {index,target,from:coord(from)?from:null};
+   });
+  }
+  function paint(full){
+   const x=sim.view(),f=x.flight,g=x.guide;
+   if(f){
+    const pre=w.B737CDUPreflightEvidenceV1,format=(v,n)=>pre?.formatCoord(v,n);
+    const lat=format(f.lat,2),lon=format(f.lon,3),pos=lat&&lon?lat+' '+lon:'',irs={mode:'NAV',powered:true,positionEntered:true,positionValid:true,position:{lat:f.lat,lon:f.lon},gsKt:f.gsKt};
+    s.preflightEvidence={...s.preflightEvidence,irs:{L:{...irs},R:{...irs}},lastFmcPosition:{origin:'FMC_COMPUTED',quality:'VALID',positionValid:true,lat:f.lat,lon:f.lon}};
+    s.irsPositionRequired=false;s.irsPositionDisplay=pos;s.fmcOnGroundVerified=!f.airborne;
+    const p=s.fmcPageInputs??{};
+    s.fmcPageInputs={...p,flightPhase:{onGround:!f.airborne,phase:f.airborne?(g?.vertical?.phase??'CLIMB'):f.groundRoll?'TAKEOFF':'PREFLIGHT'},
+     motion:{groundSpeedKt:f.gsKt,verticalSpeedFpm:f.vsFpm,windFromDeg:f.windFromDeg,windKt:f.windKt},position:{quality:'VALID',latitudeDeg:f.lat,longitudeDeg:f.lon,groundSpeedKt:f.gsKt,source:'STANDALONE_ALIGNED_IRS'},
+     routeMatches:!!g?.sequence,sequence:g?.sequence??null,progressEstimate:g?.progressEstimate??null,trainingPerformance:g?.performance??null,performance:g?.performance??null,rta:g?.rta??null,holdMetrics:g?.holdMetrics??null,guidance:g?{...g,effectiveTargetKt:g.targetKt}:null};
+    const rows=w.CDU_PAGES?.POS_REF?.rows;
+    if(rows)for(let i=0;i<3;i++){rows[i][0].value=pos;rows[i][1].value=Math.round(f.gsKt)+'KT';}
+    d.body.dataset.standaloneCduPage=s.page;
+    display.update({rows:displayRows(x),index:g?.activeIndex??null,position:{point:f,track:f.trueTrackDeg,heading:f.trueHeadingDeg,gs:f.gsKt,bank:f.bankDeg,left:g?.distanceNm??null,etaMs:g?.routeProgress?.active?.etaMs??null},source:'STANDALONE_TRAINING_FLIGHT'});
+   }
+   host.dataset.flightStatus=x.status;controls();
+   if(full)w.updateStage5View?.();
+  }
+  function requestFrame(){if(!raf)raf=w.requestAnimationFrame(frame);}
   function frame(now){
-   raf=0;check();if(c?.status!=='RUNNING')return;
+   raf=0;if(sim.view().status!=='RUNNING')return;
    if(stamp===null)stamp=now;
-   const dt=Math.max(0,now-stamp);stamp=now;const prior=c.i;
-   c=tick(r,c,Math.min(dt,250)*Number(rate.value)/1000);
-   if(now-lastPaint>=90||c.status!=='RUNNING'||c.i!==prior){const full=c.i!==prior||c.status!=='RUNNING'||(s.page==='PROG'&&now-lastCDU>=900);if(full)lastCDU=now;paint(full);lastPaint=now;}
-   if(c.status==='RUNNING')raf=w.requestAnimationFrame(frame);
+   const dt=Math.min(.16,Math.max(0,(now-stamp)/1000))*Number(rate.value);stamp=now;
+   const before=sim.view().guide?.activeIndex;
+   sim.step(s,source(),dt);
+   const v=sim.view(),changed=before!==v.guide?.activeIndex||v.status!=='RUNNING';
+   if(changed||now-lastPaint>=90){const full=changed||(['PROG','PROG2','POS_INIT','POS_REF','LEGS','CLB','CRZ','DES'].includes(s.page)&&now-lastCDU>=900);
+    paint(full);lastPaint=now;if(full)lastCDU=now;}
+   if(v.status==='RUNNING')requestFrame();
   }
-  function run(){stamp=null;if(!raf)raf=w.requestAnimationFrame(frame);}
   host.addEventListener('keydown',e=>e.stopPropagation());
-  host.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;check(true);
-   if(b.dataset.action==='start'){c=begin(r);if(c){run();paint(true);}}
-   else if(b.dataset.action==='pause'&&c){if(c.status==='RUNNING'){c.status='PAUSED';if(raf)w.cancelAnimationFrame(raf);raf=0;}else if(c.status==='PAUSED'){c.status='RUNNING';run();}paint(true);}
-   else if(b.dataset.action==='jump'){picker.hidden=!picker.hidden;b.setAttribute('aria-expanded',String(!picker.hidden));if(!picker.hidden)way.focus();}
-   else if(b.dataset.offset){const q=jump(r,way.value===''?-1:Number(way.value),Number(b.dataset.offset));if(q){if(raf)w.cancelAnimationFrame(raf);raf=0;stamp=null;c=q;picker.hidden=true;btn('jump').setAttribute('aria-expanded','false');btn('jump').focus();paint(true);}}
+  host.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b||b.disabled)return;
+   if(b.dataset.action==='load'){load();return;}
+   check();
+   if(b.dataset.action==='start'&&sim.start(s,source())){stamp=null;requestFrame();paint(true);}
+   else if(b.dataset.action==='pause'&&sim.halt()){
+    stamp=null;if(sim.view().status==='RUNNING')requestFrame();else if(raf){w.cancelAnimationFrame(raf);raf=0;}paint(true);
+   }else if(b.dataset.action==='jump'){
+    picker.hidden=!picker.hidden;b.setAttribute('aria-expanded',String(!picker.hidden));if(!picker.hidden)way.focus();
+   }else if(b.dataset.offset&&sim.jump(s,source(),Number(way.value),Number(b.dataset.offset))){
+    if(raf)w.cancelAnimationFrame(raf);raf=0;stamp=null;picker.hidden=true;btn('jump').setAttribute('aria-expanded','false');btn('jump').focus();
+    sim.prepare(s,source());paint(true);
+   }
   });
-  way.addEventListener('change',controls);rate.addEventListener('change',()=>{stamp=null;controls();});
+  airport.addEventListener('change',loadRunways);runway.addEventListener('change',controls);way.addEventListener('change',controls);rate.addEventListener('change',()=>{stamp=null;controls();});
   d.addEventListener('visibilitychange',()=>{stamp=null;});
-  w.setInterval(()=>{const had=c;check();if(had&&!c)w.updateStage5View?.();},300);check(true);
-  return true;
+  d.addEventListener('click',e=>{if(e.target.closest?.('#clickmap'))d.body.dataset.standaloneCduPage=s.page;});
+  d.addEventListener('keydown',()=>{d.body.dataset.standaloneCduPage=s.page;});
+  let connected=false;
+  w.setInterval(()=>{
+   const connection=w.B737CduSgBridgeV1?.isConnected?.()===true;
+   if(connection!==connected){connected=connection;loadRunways();}
+   if(sim.view().status!=='RUNNING'){paint(check());}
+  },300);
+  text('Waiting for AIRAC 2611.');
  }
- return Object.freeze({route,arc,advance,jump,begin,tick,position,mount});
-});
+ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})(typeof window==='object'?window:null);

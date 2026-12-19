@@ -19,12 +19,14 @@
   const q=packet?.position,course=Number.isFinite(q?.track)?q.track:null,position=valid(q?.point)?q.point:null;
   const bridge=w.B737CduSgBridgeV1,variation=position?bridge?.magneticVariation?.(position):null;
   const mag=Number.isFinite(variation)?variation:null;
-  const heading=course===null?null:mag===null?course:norm(course-mag);
+  const headingTrue=Number.isFinite(q?.heading)?q.heading:course;
+  const heading=headingTrue===null?null:mag===null?headingTrue:norm(headingTrue-mag);
+  const track=course===null?null:mag===null?course:norm(course-mag);
   const known=!!position;
-  return {heading,track:heading,trueTrack:course,trueRef:mag===null,magneticVariationDeg:mag,
+  return {heading,track,trueTrack:course,trueRef:mag===null,magneticVariationDeg:mag,
    mapPosition:position,selectedHeading:null,course:null,sg:1,irs:1,displayPowered:true,video:true,
-   groundSpeed:known?250:null,bank:null,windDirection:null,windSpeed:null,bearings:[],adc:null,
-   trackSource:known?'STANDALONE_REPLAY':'UNAVAILABLE',fmc:{operational:true,position:{quality:known?'VALID':'UNAVAILABLE'},route:{displayRoute:{points:points()}}}};
+   groundSpeed:known&&Number.isFinite(q.gs)?q.gs:null,bank:known&&Number.isFinite(q.bank)?q.bank:null,windDirection:null,windSpeed:null,bearings:[],adc:null,
+   trackSource:known?'STANDALONE_TRAINING_FLIGHT':'UNAVAILABLE',fmc:{operational:true,position:{quality:known?'VALID':'UNAVAILABLE'},route:{displayRoute:{points:points()}}}};
  }
  function points(){
   if(!packet?.rows?.length)return [];
@@ -35,7 +37,7 @@
    if(!last||last.lat!==start.lat||last.lon!==start.lon){
     out.push({...start,name:start.ident||'',hidden:!start.ident,leg:'DISCONTINUITY'});
    }
-   out.push({...v.target,name:v.target.ident,leg:'ACTIVE',replayIndex:i});
+   out.push({...v.target,name:v.target.ident,leg:'ACTIVE',replayIndex:v.index??i});
   });
   return out;
  }
@@ -47,10 +49,10 @@
   return {points:pts.map(p=>({...p,...offsets(center,p)})),activeIndex,centerIndex,...(mode==='PLAN'?{centerAnchor:{x:0,y:0}}:{})};
  }
  function fullNavFromRoute(src){
-  const target=packet?.rows?.[packet?.index]?.target,q=packet?.position;
+  const target=packet?.rows?.find(p=>p.index===packet.index)?.target,q=packet?.position;
   if(!valid(target)||!valid(q?.point)||!Number.isFinite(q.track))return null;
   const heading=Number.isFinite(src.track)?src.track:q.track;
-  return {valid:true,source:'STANDALONE_REPLAY',course:heading,waypointBearing:heading,cdi:0,activeWaypoint:target.ident,distanceNm:q.left,eta:null};
+  return {valid:true,source:'STANDALONE_TRAINING_FLIGHT',course:heading,waypointBearing:heading,cdi:0,activeWaypoint:target.ident,distanceNm:q.left,eta:null};
  }
  // Set before the canonical EHSI bundle loads. This intentionally cannot write
  // to flight systems, IRS, radio receivers, or the main simulator's state.

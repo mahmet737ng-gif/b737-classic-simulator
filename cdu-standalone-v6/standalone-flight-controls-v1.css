@@ -9,3 +9,7 @@
 #standalone-flight-controls button:focus-visible,#standalone-flight-controls select:focus-visible{outline:2px solid #8cc8ff;outline-offset:2px}
 #standalone-flight-controls output{color:#f5d399;font-size:.81rem;min-height:1.15rem}
 @media (max-width:600px){#standalone-flight-controls{margin:.25rem;padding:.35rem .45rem;gap:.35rem}#standalone-flight-controls output{flex-basis:100%}#standalone-flight-controls button,#standalone-flight-controls select{min-height:2.55rem}}
+#standalone-flight-controls .sfr-setup { margin-bottom:5px }
+#standalone-flight-controls .sfr-training-note { color:#b8c5cd;display:block;font-size:.73rem;margin-top:3px }
+body.standalone-cockpit-view[data-standalone-cdu-page="POS_REF"] #fmc-lines .fmc-pairline>.fmc-left { width:76%; }
+body.standalone-cockpit-view[data-standalone-cdu-page="POS_REF"] #fmc-lines .fmc-pairline>.fmc-right { width:23%; }

@@ -64,20 +64,27 @@ function install({bytes,root}){
  new Function(actor);new Function(patch);
  bytes.set(selector,Buffer.from(patch));
  bytes.set(prefix+'standalone-sg-route-state-v1.js',Buffer.from(actor));
- for(const name of ['standalone-nav-v1.js','standalone-flight-controls-v1.js','standalone-flight-controls-v1.css','standalone-layout-v1.js','standalone-layout-v1.css','standalone-unified-efis-v1.js']){
+ for(const name of ['standalone-nav-v1.js','standalone-flight-controls-v1.js','standalone-flight-controls-v1.css','standalone-layout-v1.js','standalone-layout-v1.css','standalone-unified-efis-v1.js','standalone-sim-v1.js']){
   bytes.set(prefix+name,fs.readFileSync(path.join(root,prefix+name)));
  }
  for(const file of ['sg-source-geometry-v1.js','sg-procedure-trajectory-v1.js']){
   const name='engine/fmc/'+file;
   if(!bytes.has(name))bytes.set(name,fs.readFileSync(path.join(root,name)));
  }
+ const flightLibs=[
+  'engine/flight/flight-control-laws-v1.js','engine/flight/classic-low-speed-envelope-v1.js','engine/flight/altitude-capture-training-v1.js',
+  'engine/afds/mcp-fcom-ch4-numeric-v1.js','engine/afds/classic-speed-limit-ch4-v1.js','engine/afds/mcp-mode-core-v1.js',
+  'engine/flight/flight-scenario-core-v1.js','engine/efis/wmm2025-magnetic-model-v1.js','engine/afds/fcc-flight-guidance-v1.js','engine/afds/autothrottle-speed-servo-v1.js',
+  'engine/integration/isn-engine-start-dynamics-v1.js','engine/fmc/trajectory-performance-v2.js','engine/fmc/trajectory-predictor-v1.js'
+ ];
+ for(const file of flightLibs)if(!bytes.has(file))bytes.set(file,fs.readFileSync(path.join(root,file)));
  // Mount training-only scripts exclusively on the emitted standalone entry.
  // The embedded CDU guard continues to compare the original shared mounts.
  const entry=prefix+'index.html',raw=fs.readFileSync(path.join(root,entry),'utf8');
  const html=sharedPanels(bytes,root,raw);
  if(html.split('</body>').length!==2||!html.includes('id="standalone-flight-controls"')||
     html.includes('src="standalone-flight-controls-v1.js"'))throw Error('Standalone training shell mount drift');
- const tags=['standalone-sg-route-state-v1.js', '../engine/fmc/sg-procedure-trajectory-v1.js', '../engine/fmc/sg-source-geometry-v1.js', '../engine/afds/fmc-training-guidance-v1.js', '../engine/fmc/iran-navdata-client-v2.js', 'standalone-nav-v1.js', 'standalone-unified-efis-v1.js', '../'+displayBundle, '../'+ehsiBundle, '../'+cockpit+'detent-hit-geometry-v1.js', '../'+panel, 'standalone-flight-controls-v1.js', 'standalone-layout-v1.js'].map(src=>'<script src="'+src+'" defer></script>').join('');
+ const tags=['standalone-sg-route-state-v1.js', '../engine/fmc/sg-procedure-trajectory-v1.js', '../engine/fmc/sg-source-geometry-v1.js', '../engine/afds/fmc-training-guidance-v1.js', '../engine/fmc/iran-navdata-client-v2.js', 'standalone-nav-v1.js', 'standalone-unified-efis-v1.js', '../'+displayBundle, '../'+ehsiBundle, '../'+cockpit+'detent-hit-geometry-v1.js', '../'+panel, ...flightLibs.map(p=>'../'+p), 'standalone-sim-v1.js', 'standalone-flight-controls-v1.js', 'standalone-layout-v1.js'].map(src=>'<script src="'+src+'" defer></script>').join('');
  bytes.set(entry,Buffer.from(html.replace('</body>',tags+'</body>')));
 
 }
