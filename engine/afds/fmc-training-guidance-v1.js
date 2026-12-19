@@ -312,10 +312,10 @@
   const parse=(v,d)=>{const x=String(v||d).split('/');return [num(x[0]),/^\.\d{2,3}$/.test(x[1]||'')?Number(x[1]):null];};
   const lo=parse(a[prefix+'_MIN'],'210/.400'),hi=parse(a[prefix+'_MAX'],'340/.820');
   if([...lo,...hi].some(x=>x===null))return null;
-  const max=Math.min(340,hi[0],casAtMach(Math.min(.82,hi[1]),ft));
+  const maxMach=Math.min(.82,hi[1]),max=Math.min(340,hi[0],casAtMach(maxMach,ft));
   // The CAS/Mach crossover is the lesser speed of each schedule.
   const min=Math.min(lo[0],casAtMach(lo[1],ft));
-  return min<=max?{min,max,prefix}:null;
+  return min<=max?{min,max,maxMach,prefix}:null;
  }
  function speedCap(a,phase,ft,leg){
   const prefix=phase==='CLIMB'?'CLB':phase==='DESCENT'?'DES':'CRZ';
@@ -333,10 +333,6 @@
   return {quality:'TRAINING_ESTIMATE',source:'CLASSIC_FCTM_3_3_3_4_APPROX_WITH_UNIFIED_CLEAN_CUE',massKg,altitudeFt:ft,cleanKt:Math.round(clean),
    maxRateKt:Math.round(Math.min(limit,clamp(rate,b.min,b.max))),maxAngleKt:Math.round(Math.min(limit,clamp(angle,b.min,b.max)))};
  }
- // The present installation has no qualified Classic ECON CLB table. Boeing
- // FCTM FCT 737 (TM), pp. 4.3–4.4, explicitly separates the ECON schedule
- // from its generic Classic schedule for unavailable FMC climb data.
- // SHI FCOM/QRH PI-QRH.15.1 corroborates this Max Climb reference on 500/18.5K.
  function crossoverAltitudeFt(iasKt,mach){
   if(!finite(iasKt)||!finite(mach)||iasKt<=0||mach<=0||
      casAtMach(mach,0)<iasKt||casAtMach(mach,41000)>iasKt)return null;
@@ -344,33 +340,44 @@
   for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(casAtMach(mach,mid)>iasKt)lo=mid;else hi=mid;}
   return Math.round((lo+hi)/2);
  }
- const classicClimbFallback=Object.freeze({
-  iasKt:280,mach:.74,crossoverPressureAltitudeFt:crossoverAltitudeFt(280,.74),
-  source:'FCTM_CLASSIC_CLB_FALLBACK',displayLabel:'FCTM CLB REF',quality:'PUBLISHED_FMC_DATA_UNAVAILABLE',
-  citation:'Boeing FCTM FCT 737 (TM) 4.4, 737-300 through 737-500',certification:'SIMULATION_ONLY'
- });
- function defaultClassicClimb(a,d){
-  const model=globalThis.B737AircraftProfileStore?.get?.()?.aircraftModel;
-  return d.ready&&(model==null||/^737-(?:300|400|500)(?:W)?$/i.test(model))&&
-   !a.CLB_SPEED&&!['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE)?classicClimbFallback:null;
+ // The FCOM defines CI behavior and valid values, not the FMC database.
+ // CLB/DES use explicit training bands, centered on Classic speed references,
+ // with diminishing acceleration per additional unit of time/fuel cost ratio.
+ // These endpoints/sensitivities are model settings, NOT Boeing table data.
+ function trainingPair(d,phase,track){
+  if(!d.ready||!Number.isInteger(d.ci)||d.ci<0||d.ci>200)return null;
+  const [lowKt,highKt,lowMach,highMach]=phase==='CLIMB'?[255,320,.69,.79]:
+   phase==='DESCENT'?[245,315,.68,.79]:[248,320,.695,.80];
+  const ciFraction=(1-Math.exp(-d.ci/90))/(1-Math.exp(-200/90));
+  const massScale=Math.sqrt(clamp(d.gw,34000,70000)/55000);
+  const headwind=d.windKt*Math.cos(delta(track??0,d.windFromDeg)*Math.PI/180);
+  const windKt=phase==='CRUISE'?clamp(headwind*.05,-6,9):0;
+  // Verify crossover from the pressure curve, not a fixed flight level.
+  // Compute using the displayed target precision, so the two labels agree.
+  const iasKt=Math.round(clamp(lowKt*massScale+(highKt-lowKt*massScale)*ciFraction+windKt,205,340));
+  const mach=Number(clamp(lowMach+(massScale-1)*.08*(1-ciFraction)+(highMach-lowMach)*ciFraction+windKt*.00025,.62,.82).toFixed(3));
+  return {iasKt,mach,costIndex:d.ci,crossoverPressureAltitudeFt:crossoverAltitudeFt(iasKt,mach),
+   source:'ECON_'+phase+'_TRAINING',displayLabel:'TGT SPD EST',quality:'TRAINING_ESTIMATE',
+   certification:'SIMULATION_ONLY'};
  }
- // CRZ keeps its existing simulator-only CI/LRC-derived optimization.
- // Its IAS at cruise altitude is never treated as the normal climb schedule.
- function genericEconomy(d,ft,track,rangeBase){
-  const wind=d.windKt*Math.cos(delta(track??0,d.windFromDeg)*Math.PI/180);
-  const range=Math.max(190,Math.min(rangeBase*Math.sqrt(d.gw/50000),casAtMach(.70,ft)));
-  const fast=Math.max(range,Math.min(320,casAtMach(.80,ft)));
-  return clamp(range+(fast-range)*d.ci/200+Math.max(0,wind)*.07-Math.max(0,-wind)*.035,range,fast);
+ function phaseEconomy(a,d,phase,track){
+  const prefix=phase==='CLIMB'?'CLB':'DES';
+  if(a[prefix+'_SPEED']||phase==='CLIMB'&&['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE))return null;
+  return trainingPair(d,phase,track);
  }
  function sharedEconomy(a,d,track,provider){
   if(!d.ready||!finite(d.crz))return null;
   const ft=Math.min(d.crz,provider?.altitudeLimits?.()?.maximumOperatingAltitudeFt??37000,37000),bounds=speedBounds(a,'CRUISE',ft);
   if(!bounds)return null;
-  const fallback=clamp(genericEconomy(d,ft,track,255),bounds.min,bounds.max);
-  const fromProvider=provider?.speed?.('CRUISE',ft,track,d.gw,{targetKt:fallback,source:'ECON_TRAINING',bounds});
+  const pair=trainingPair(d,'CRUISE',track);
+  const fallback=clamp(Math.min(pair.iasKt,casAtMach(pair.mach,ft)),bounds.min,bounds.max);
+  const trainingMax=Math.min(bounds.max,320,casAtMach(.8,ft));
+  const fromProvider=provider?.speed?.('CRUISE',ft,track,d.gw,{targetKt:fallback,source:'ECON_TRAINING',bounds:{...bounds,max:Math.max(bounds.min,trainingMax)}});
   const iasKt=Math.min(Math.round(clamp(finite(fromProvider)?fromProvider:fallback,bounds.min,bounds.max)),Math.floor(bounds.max));
-  return {iasKt,mach:machAtCas(iasKt,ft),referenceAltitudeFt:ft,source:'SHARED_ECON_TRAINING',
-   displayLabel:'ECON CRZ SIM EST',quality:'TRAINING_ESTIMATE',referenceSource:provider?.source??'GENERIC_TRAINING_MODEL'};
+  const mach=machAtCas(iasKt,ft),iasLimitKt=Math.max(iasKt,pair.iasKt);
+  return {iasKt,iasLimitKt,mach,referenceAltitudeFt:ft,crossoverPressureAltitudeFt:crossoverAltitudeFt(iasLimitKt,mach),
+   costIndex:d.ci,source:'SHARED_ECON_TRAINING',displayLabel:'ECON CRZ SIM EST',quality:'TRAINING_ESTIMATE',
+   referenceSource:provider?.lrc?.(ft,d.gw)?.source??'GENERIC_TRAINING_MODEL'};
  }
  const performanceProvider=(d,c={})=>globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt,engines:c.engines,engineAI:c.engineAI,wingAI:c.wingAI});
  function routeEconomyTrack(plan,frame){
@@ -387,25 +394,34 @@
   const specialClimb=phase==='CLIMB'&&manual===null&&['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE);
   const economy=phase==='CRUISE'&&manual===null&&!lrc?
     shared===undefined?sharedEconomy(a,d,track,performanceProvider(d)):shared:null;
-  const climbSchedule=phase==='CLIMB'&&manual===null&&!specialClimb?defaultClassicClimb(a,d):null;
-  const pair=climbSchedule??economy;
+  const climbSchedule=phase==='CLIMB'&&manual===null&&!specialClimb?phaseEconomy(a,d,'CLIMB',track):null;
+  const descentSchedule=phase==='DESCENT'&&manual===null?phaseEconomy(a,d,'DESCENT',track):null;
+  const pair=climbSchedule??descentSchedule??economy;
   const pairMachCas=pair?casAtMach(pair.mach,ft):null;
-  const econ=pair?Math.min(pair.iasKt,pairMachCas):genericEconomy(d,ft,track,phase==='CRUISE'?255:250);
+  const pairIas=pair?.iasLimitKt??pair?.iasKt;
+  const econ=pair?Math.min(pairIas,pairMachCas):null;
   const machSet=manual!==null?
    (raw.startsWith('.')?Number(raw):/^\.\d{2,3}$/.test(cross||'')&&casAtMach(Number(cross),ft)<=enteredCas?Number(cross):null):
-   pair&&pairMachCas<pair.iasKt-.05?pair.mach:null;
-  const lrcData=lrc?globalThis.B737TrajectoryPerformanceV2?.make({weightKg:d.gw,isa:d.isa,ci:d.ci,windFromDeg:d.windFromDeg,windKt:d.windKt})?.lrc(ft,d.gw):null;
+   pair&&pairMachCas<pairIas?pair.mach:null;
+  const lrcData=lrc?performanceProvider(d)?.lrc(ft,d.gw):null;
   if(lrc&&!finite(lrcData?.iasKt))return null;
-  let target=manual!==null?Math.min(manual,b.max):lrc?clamp(lrcData.iasKt,b.min,b.max):clamp(econ,b.min,b.max);
-  const reference=phase==='CLIMB'&&manual===null&&['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE)?climbReference(a,d.gw,ft,leg):null;
-  if(phase==='CLIMB'&&manual===null&&['MAX_RATE','MAX_ANGLE'].includes(a.CLB_MODE)&&!reference)return null;
-  if(reference)target=a.CLB_MODE==='MAX_RATE'?reference.maxRateKt:reference.maxAngleKt;
+  const reference=specialClimb?climbReference(a,d.gw,ft,leg):null;
+  if(specialClimb&&!reference||!specialClimb&&manual===null&&!lrc&&!finite(econ))return null;
+  let target=reference?(a.CLB_MODE==='MAX_RATE'?reference.maxRateKt:reference.maxAngleKt):
+   manual!==null?Math.min(manual,b.max):lrc?clamp(lrcData.iasKt,b.min,b.max):clamp(econ,b.min,b.max);
   const cap=speedCap(a,phase,ft,leg);
-  target=Math.min(target,cap);
-  const targetMach=finite(machSet)&&Math.abs(target-casAtMach(machSet,ft))<.05?machSet:null;
-  return {targetKt:Math.min(Math.round(target),Math.floor(b.max),Math.floor(cap)),limitKt:finite(cap)?cap:null,
+  const machCap=finite(leg?.mach)?casAtMach(leg.mach,ft):Infinity;
+  // Normal ECON descent uses 240 KIAS below the configured restriction
+  // altitude. Explicit speeds and tighter restrictions still take precedence.
+  const descentRestriction=/^(\d{2,3})\/(\d{3,5})$/.exec(a.DES_REST||'250/10000');
+  const normalDescentCap=descentSchedule&&descentRestriction&&ft<Number(descentRestriction[2])?240:Infinity;
+  target=Math.min(target,cap,machCap,normalDescentCap);
+  const candidateMach=finite(machCap)&&target===machCap?leg.mach:
+   target===b.max&&Math.abs(target-casAtMach(b.maxMach,ft))<.05?b.maxMach:machSet;
+  const targetMach=finite(candidateMach)&&Math.abs(target-casAtMach(candidateMach,ft))<.05?candidateMach:null;
+  return {targetKt:Math.min(Math.round(target),Math.floor(b.max),Math.floor(cap),Math.floor(normalDescentCap)),limitKt:finite(Math.min(cap,normalDescentCap))?Math.min(cap,normalDescentCap):null,
    source:manual!==null?'MANUAL':reference?a.CLB_MODE+'_TRAINING':lrc?'LRC':pair?.source??'ECON_TRAINING',bounds:b,wind,
-   economy,climbSchedule,speedMode:targetMach===null?'IAS':'MACH',targetMach};
+   economy,climbSchedule,descentSchedule,speedMode:targetMach===null?'IAS':'MACH',targetMach};
  }
  const forecastCache=new WeakMap(),rtaFastCache=new WeakMap(),rtaSlowCache=new WeakMap();
  function conditionalFix(prev,l,prevFt,d,conditions,provider){
@@ -432,10 +448,11 @@
   const a=plan.performance,d=perfInputs(a,conditions.fuelKg,{forecast:true,actual:conditions.forecastAir}),api=globalThis.B737TrajectoryPredictorV1;
   const empty={origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,quality:'UNAVAILABLE',ready:false,reason:!api?'TRAJECTORY_ENGINE_NOT_LOADED':!d.ready?'PERF_INIT_REQUIRED':!coord(frame)||!finite(frame.altitudeFt)?'POSITION_OR_ALTITUDE_REQUIRED':'ROUTE_GEOMETRY_REQUIRED',requiredInput:!d.ready?d.fuelKg===null?'FUEL_QUANTITY':d.gw===null?'GROSS_WEIGHT':d.crz===null?'CRUISE_ALTITUDE':d.ci===null?'COST_INDEX':'PERF_INIT':null,waypoints:[],destination:null};
   if(!d.ready||!coord(frame)||!finite(frame.altitudeFt)||!api)return empty;
-  const selected=globalThis.B737AircraftProfileStore?.get?.(),oei=conditions.engines===1?globalThis.B737QrhOeiV1:null,oeiConfig=oei?.config?.(conditions.failedSide),oeiInputs=oei?.flightInputs?.({active:a},frame,globalThis.B737UnifiedAvionicsNetworkV1),key=JSON.stringify([conditions.directedTurnState?.turning,Math.round(conditions.directedTurnState?.progress??0),oeiConfig,oeiInputs?.isa,oeiInputs?.tatC,oeiInputs?.mach,index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),speedCap(a,'CLIMB',frame.altitudeFt,null),speedCap(a,'DESCENT',frame.altitudeFt,null),speedCap(a,'CRUISE',frame.altitudeFt,null),Math.round(d.fuelKg/10),Math.round(d.gw/25),Math.round(d.isa*4),Math.round(d.windFromDeg),Math.round(d.windKt),finite(conditions.fuelFlowKgHr)?Math.round(conditions.fuelFlowKgHr/50):null,conditions.forecastPhase,Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,conditions.engineAI,conditions.wingAI,selected?.aircraftModel,selected?.engineVariant,globalThis.B737PerformanceEngineV07?.selectedRating?.(selected?.aircraftModel),conditions.variation,frame.airborne]);
+  const selected=globalThis.B737AircraftProfileStore?.get?.(),oei=conditions.engines===1?globalThis.B737QrhOeiV1:null,oeiConfig=oei?.config?.(conditions.failedSide),oeiInputs=oei?.flightInputs?.({active:a},frame,globalThis.B737UnifiedAvionicsNetworkV1),key=JSON.stringify([conditions.directedTurnState?.turning,Math.round(conditions.directedTurnState?.progress??0),oeiConfig,oeiInputs?.isa,oeiInputs?.tatC,oeiInputs?.mach,index,Math.round(frame.lat*2000),Math.round(frame.lon*2000),Math.round(frame.altitudeFt/20),speedCap(a,'CLIMB',frame.altitudeFt,null),speedCap(a,'DESCENT',frame.altitudeFt,null),speedCap(a,'CRUISE',frame.altitudeFt,null),d.ci,d.crz,a.CLB_MODE,a.CLB_SPEED,a.CLB_REST,a.CLB_MIN,a.CLB_MAX,a.CRZ_MODE,a.CRZ_SPEED,a.CRZ_MIN,a.CRZ_MAX,a.DES_MODE,a.DES_SPEED,a.DES_REST,a.DES_MIN,a.DES_MAX,Math.round(d.fuelKg/10),Math.round(d.gw/25),Math.round(d.isa*4),Math.round(d.windFromDeg),Math.round(d.windKt),finite(conditions.fuelFlowKgHr)?Math.round(conditions.fuelFlowKgHr/50):null,conditions.forecastPhase,Math.floor((conditions.utcMs??0)/1000),conditions.engines,conditions.failedSide,conditions.engineAI,conditions.wingAI,selected?.aircraftModel,selected?.engineVariant,globalThis.B737PerformanceEngineV07?.selectedRating?.(selected?.aircraftModel),conditions.variation,frame.airborne]);
   const cached=cache.get(plan);if(cached?.key===key)return cached.value;
   const provider=performanceProvider(d,conditions);
-  const economy=conditions.engines===2||conditions.engines===undefined?sharedEconomy(a,d,routeEconomyTrack(plan,frame),provider):null;
+  const economy=(conditions.engines===2||conditions.engines===undefined)&&!a.CRZ_SPEED&&a.CRZ_MODE!=='LRC'?
+   sharedEconomy(a,d,routeEconomyTrack(plan,frame),provider):null;
   let prev=frame,prevFt=frame.altitudeFt,complete=true,stopReason=null;const legs=[];
   let cruiseWind=null;const uniqueId=id=>plan.legs.filter(l=>l.ident===id).length===1;
   function updateCruiseWind(l){if(!l?.ident||!uniqueId(l.ident))return;const w=/^(\d{1,3})\/(\d{1,3})$/.exec(a['CRZ_WIND_AT_'+plan.origin+'_'+plan.dest+'_'+l.ident]||'');if(w&&+w[1]<=360&&+w[2]<=250)cruiseWind={from:+w[1]%360,kt:+w[2]};}
@@ -504,19 +521,21 @@
   const stepWind=/^(\d{1,3})\/(\d{1,3})$/.exec(a.CRZ_STEP_WIND||'');
   const value=api.solve({observedFlow:frame.airborne===true&&!rtaBound&&conditions.engines===2?{phase:conditions.forecastPhase,kgHr:conditions.fuelFlowKgHr}:null,engineAI:conditions.engineAI,wingAI:conditions.wingAI,stepAltitudeFt:rtaBound?null:alt(a.CRZ_STEP)?.ft??null,rtaActive:!!(a.RTA_WPT&&a.RTA_TIME),stepWind:stepWind?{from:+stepWind[1]%360,kt:+stepWind[2]}:null,descentWinds,descentIsa:d.descentIsa,legs,startPoint:frame,startFt:frame.altitudeFt,endFt,crz:d.crz,gw:d.gw,fuelKg:d.fuelKg,ci:d.ci,isa:d.isa,windFromDeg:d.windFromDeg,windKt:d.windKt,transitionAltitudeFt:d.transitionAltitudeFt,nowMs:conditions.utcMs,origin:plan.origin,dest:plan.dest,routeRevision:plan.revision,engines:conditions.engines,computeTrip:!rtaBound&&frame.airborne===false,complete,reservesKg:d.res===null?null:d.res*1000,onGround:frame.airborne===false,assumedDestinationAltitude:elevation===undefined,
    speedAt:(phase,ft,course,weight,restriction)=>{
-    const choice=phaseSpeed(a,{...d,gw:weight},phase,ft,course,{speed:restriction?.speed},economy);
+    const choice=phaseSpeed(a,{...d,gw:weight},phase,ft,course,{speed:restriction?.speed,mach:restriction?.mach},economy);
     if(rtaBound&&choice?.bounds){
      const bound=Math.min(choice.limitKt??Infinity,choice.bounds[rtaBound==='FAST'?'max':'min']);
      if(finite(bound))return {...choice,source:'RTA_LIMIT_TRAINING',targetKt:bound,bounds:{...choice.bounds,min:bound,max:bound}};
     }
     // Keep the selected CLB reference and CRZ estimate independent in the
     // predictor. Preserve true RTA bounds in phaseSpeed and the RTA branch.
-    return (choice?.economy||choice?.climbSchedule)?{...choice,bounds:{...choice.bounds,min:choice.targetKt,max:choice.targetKt}}:choice;
+    return choice?{...choice,lockedSchedule:true}:choice;
    }})??empty;
   value.progressTerminalVerified=progressTerminalVerified;value.progressInput=progressInput;
   if(economy)value.economyCruise=economy;
-  const climbSchedule=defaultClassicClimb(a,d);
+  const economyTrack=routeEconomyTrack(plan,frame);
+  const climbSchedule=phaseEconomy(a,d,'CLIMB',economyTrack),descentSchedule=phaseEconomy(a,d,'DESCENT',economyTrack);
   if(climbSchedule)value.climbSpeedSchedule=climbSchedule;
+  if(descentSchedule)value.descentSpeedSchedule=descentSchedule;
   if(stopReason)value.routeStopReason=stopReason;cache.set(plan,{key,value});return value;
  }
  const MOD_ROUTE=/^(?:ORIGIN|DEST|CO_ROUTE|FLIGHT|RUNWAY|SID|STAR|APP|WPT\d+(?:_CONSTRAINT)?|(?:VIA|TO)\d+|LEG_CONSTRAINT_[A-Z0-9_]+|HOLD_(?:[1-5]|PUB_[A-F0-9]{8}))$/;
@@ -615,7 +634,7 @@
   const now=frame.altitudeFt,selected=phaseSpeed(a,d,'DESCENT',now,track,leg);
   if(!selected||!finite(frame.iasKt)||!finite(m))return {valid:false,engage:false,reason:'DESCENT_SPEED_UNAVAILABLE'};
   const restriction=leg?.altitude,lower=finite(restriction?.ft)&&restriction.restriction!=='B'?restriction.ft:-1000;
-  let target=Math.min(now,Math.max(m,lower)),speed=selected.targetKt;
+  let target=Math.min(now,Math.max(m,lower)),speed=Math.min(selected.targetKt,liveMaximumSpeed(conditions.mcp,frame));
   const rest=/^(\d{2,3})\/(\d{3,5})$/.exec(a.DES_REST||'250/10000');
   if(rest&&now>=+rest[2]&&target<+rest[2]){
    if(now-+rest[2]<=Math.max(500,Math.abs(frame.vsFpm||0)/2))speed=Math.min(speed,+rest[1]);
@@ -625,7 +644,7 @@
   const available=finite(p?.thrustN)&&finite(p?.dragN)&&finite(p?.massKg)&&p.massKg>0?(p.thrustN-p.dragN)*velocity/(p.massKg*9.80665)*60/.3048:-1200;
   const accel=finite(p?.accelerationKtSec)?clamp(p.accelerationKtSec,-6,5):0,level=now-target<=50;
   const vs=level?0:Math.max(clamp(available+(frame.iasKt-speed)*90+accel*80,-5000,0),(target-now)*2);
-  return {valid:true,engage:true,phase:level?'LEVEL':'DESCENT',targetKt:speed,targetAltitudeFt:target,vsFpm:vs,mode:level?'VNAV PTH':'VNAV SPD',thrust:level?'FMC SPD':conditions.idle===true?'ARM':'RETARD',reason:level?'MCP_OR_CONSTRAINT_LEVEL':reason,guidanceSource:'TRAINING_SPEED_DESCENT',pathAltitudeFt:null,verticalDeviationFt:null};
+  return {valid:true,engage:true,phase:level?'LEVEL':'DESCENT',targetKt:speed,targetMach:speed===selected.targetKt?selected.targetMach:null,targetMachIasKt:selected.targetKt,speedSource:selected.source,targetAltitudeFt:target,vsFpm:vs,mode:level?'VNAV PTH':'VNAV SPD',thrust:level?'FMC SPD':conditions.idle===true?'ARM':'RETARD',reason:level?'MCP_OR_CONSTRAINT_LEVEL':reason,guidanceSource:'TRAINING_SPEED_DESCENT',pathAltitudeFt:null,verticalDeviationFt:null};
  }
  function liveMaximumSpeed(mcp,frame){
   const limit=mcp?.speedLimit;
@@ -658,11 +677,11 @@
   const verifiedLeg=leg?.type==='FIX'&&coord(leg)&&!leg.hold;
   // Without E/D, speed guidance is possible on an observed executed leg,
   // but must not synthesize a route, TOD, ETA, or a vertical path.
-  if(verifiedLeg&&descending&&(speedRequested||!pathAvailable)&&(!g||!pathAvailable||early&&g.phase!=='DESCENT'))return speedDescentCommand(a,d,leg,frame,m,track,'SPD_DESCENT_WITHOUT_PATH',conditions);
+  if(verifiedLeg&&descending&&(speedRequested||!pathAvailable)&&(!g||!pathAvailable||early&&g.phase!=='DESCENT'))return speedDescentCommand(a,d,leg,frame,m,track,'SPD_DESCENT_WITHOUT_PATH',{...conditions,mcp});
   // Early path descent intercept: approximately 1000 fpm until computed path.
   if(early&&!speedRequested&&pathAvailable&&g.phase!=='DESCENT'&&verifiedLeg&&m<now-50&&now<=g.descentPathFt+100){
    const sp=phaseSpeed(a,d,'DESCENT',now,track,leg),floor=leg.altitude?.restriction!=='B'&&finite(leg.altitude?.ft)?leg.altitude.ft:-1000;
-   if(sp){const target=Math.min(now,Math.max(m,floor));return {valid:true,engage:true,phase:target<now-50?'DESCENT':'LEVEL',targetKt:sp.targetKt,targetAltitudeFt:target,vsFpm:Math.max(-1000,(target-now)*2),mode:'VNAV PTH',thrust:target<now-50?'FMC SPD':'FMC SPD',reason:'DES_NOW_PATH_INTERCEPT',guidanceSource:'TRAINING_EARLY_PATH_DESCENT',pathAltitudeFt:g.descentPathFt,verticalDeviationFt:now-g.descentPathFt};}
+   if(sp){const target=Math.min(now,Math.max(m,floor)),targetKt=Math.min(sp.targetKt,liveMaximumSpeed(mcp,frame));return {valid:true,engage:true,phase:target<now-50?'DESCENT':'LEVEL',targetKt,targetMach:targetKt===sp.targetKt?sp.targetMach:null,targetMachIasKt:sp.targetKt,speedSource:sp.source,targetAltitudeFt:target,vsFpm:Math.max(-1000,(target-now)*2),mode:'VNAV PTH',thrust:target<now-50?'FMC SPD':'FMC SPD',reason:'DES_NOW_PATH_INTERCEPT',guidanceSource:'TRAINING_EARLY_PATH_DESCENT',pathAltitudeFt:g.descentPathFt,verticalDeviationFt:now-g.descentPathFt};}
   }
   // A future minimum is advisory during a valid current climb. When the
   // active SID fix is reached via a directed turn, the predictor's straight
@@ -684,7 +703,7 @@
   const rta=phase==='CRUISE'&&selected.source!=='MANUAL'?rtaCommand(plan,index,frame,conditions,forecast,selected):null;
   const cap=speedCap(a,phase==='LEVEL'?'CRUISE':phase,now,leg);
   // Current CLB schedule is authoritative; keep tighter forecast deceleration.
-  const scheduled=phase==='CLIMB'||selected.economy?Math.min(selected.targetKt,g.targetKt):g.targetKt;
+  const scheduled=Math.min(selected.targetKt,g.targetKt);
   let targetKt=Math.floor(Math.min(rta?rta.targetKt:scheduled,cap,liveMaximumSpeed(mcp,frame))),vs=0;
   if(phase==='DESCENT'){
    if(m>=now-50){phase='LEVEL';commanded=now;vs=0;reason='RESET_MCP_ALT';}

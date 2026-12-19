@@ -69,8 +69,21 @@
   const look=Math.min(1,Math.max(0,dist[1])),pathAltitudeFt=back[0],descentRef=x=>Math.min(cap,descend(back[1],dist[1]-x,1));
   const descentGradientFtNm=look>1e-6?(descentRef(look)-pathAltitudeFt)/look:0,currentGradient=look>1e-6?(altitude(1,look)-hi[0])/look:0;
   let currentPhase=currentGradient>1?"CLIMB":currentGradient< -1?"DESCENT":hi[0]>=cap-100?"CRUISE":"LEVEL";if(startFt>pathAltitudeFt+1)currentPhase="DESCENT";
-  function schedule(phase,ft,course,weight,restriction){const p=phase==="LEVEL"?"CRUISE":phase,b=o.speedAt?.(p,ft,course,weight,restriction),v=provider?.speed(p,ft,course,weight,b);let cas=f(v)?v:f(b)?b:f(b?.targetKt)?b.targetKt:Math.min((p==="CRUISE"?255:250)*Math.sqrt(weight/50000)+ci*.25,casAtMach(.74+ci*.0003,ft),340);if(f(b?.limitKt))cas=Math.min(cas,b.limitKt);else if(ft<10000)cas=Math.min(cas,250);if(f(restriction?.speed))cas=Math.min(cas,restriction.speed);if(f(restriction?.mach))cas=Math.min(cas,casAtMach(restriction.mach,ft));return clamp(cas,100,340);}
-  const phaseSpeeds=Object.fromEntries(["CLIMB","CRUISE","DESCENT"].map(p=>[p,Math.round(schedule(p,p===currentPhase?startFt:p==="CRUISE"?cap:Math.min(cap,12000),legs[0].courseTrueDeg,gw,null))]));
+  function schedule(phase,ft,course,weight,restriction,details=false){
+   const p=phase==="LEVEL"?"CRUISE":phase,b=o.speedAt?.(p,ft,course,weight,restriction),v=provider?.speed(p,ft,course,weight,b);
+   let cas=f(v)?v:f(b)?b:f(b?.targetKt)?b.targetKt:Math.min((p==="CRUISE"?255:250)*Math.sqrt(weight/50000)+ci*.25,casAtMach(.74+ci*.0003,ft),340);
+   if(f(b?.limitKt))cas=Math.min(cas,b.limitKt);else if(ft<10000)cas=Math.min(cas,250);
+   if(f(restriction?.speed))cas=Math.min(cas,restriction.speed);
+   const machCAS=f(restriction?.mach)?casAtMach(restriction.mach,ft):Infinity;
+   cas=clamp(Math.min(cas,machCAS),100,340);
+   if(!details)return cas;
+   const restrictedCAS=f(restriction?.speed)&&cas>=restriction.speed-.5;
+   const activeMach=!restrictedCAS&&Math.abs(cas-machCAS)<.5?restriction.mach:
+     f(b?.targetMach)&&Math.abs(cas-casAtMach(b.targetMach,ft))<1?b.targetMach:null;
+   return {cas,mode:activeMach===null?"IAS":"MACH",mach:activeMach,source:b?.source??null};
+  }
+  const phaseTargets=Object.fromEntries(["CLIMB","CRUISE","DESCENT"].map(p=>[p,schedule(p,p===currentPhase?startFt:p==="CRUISE"?cap:Math.min(cap,12000),legs[0].courseTrueDeg,gw,null,true)]));
+  const phaseSpeeds=Object.fromEntries(Object.entries(phaseTargets).map(([p,v])=>[p,Math.round(v.cas)]));
   const first=cs[1],firstSp=schedule(currentPhase,startFt,legs[0].courseTrueDeg,gw,{speed:first.speed===null?null:Math.sqrt(first.speed**2+3500*dist[1]),mach:dist[1]<2?first.mach:null});
   const guide={phase:currentPhase,plannedAltitudeFt:hi[0],descentPathFt:pathAltitudeFt,verticalDeviationFt:startFt-pathAltitudeFt,descentGradientFtNm,profileGradientFtNm:currentGradient,targetKt:Math.round(firstSp),nextAltitudeFt:hi[1],nextMinimumFt:first.lo,nextMaximumFt:first.hi,nextSpeedKt:first.speed,cruiseTargetFt:cap,source:"UNIFIED_TRAJECTORY_V2",recoverable:conflicts.length===1&&conflicts[0].kind==="ABOVE_PATH",complete};
   if(conflicts.length&&!onGround){
@@ -78,8 +91,8 @@
    // independent LEGS speed schedule for the executed, known route.
    const waypoints=legs.map((l,j)=>{
     const i=j+1,ft=hi[i],phase=ft>hi[i-1]+1?"CLIMB":ft<hi[i-1]-1?"DESCENT":ft>=cap-100?"CRUISE":"LEVEL";
-    const cas=schedule(phase,ft,l.courseTrueDeg,gw,cs[i]),spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa);
-    const speedMode=f(cs[i].speed)&&cas<=cs[i].speed+.5?"IAS":f(cs[i].mach)?"MACH":ft>=(crossover((phase==="CLIMB"?280:phase==="DESCENT"?250:290)+ci*.08,.74+ci*.0002)??Infinity)?"MACH":"IAS";
+    const selected=schedule(phase,ft,l.courseTrueDeg,gw,cs[i],true),cas=selected.cas,spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa);
+    const speedMode=selected.mode;
     return {ident:l.ident,index:l.index??j,lat:l.lat,lon:l.lon,phase,predictedIasKt:Math.round(cas),predictedMach:spd.mach,speedMode};
    });
    // An impossible downstream crossing inhibits VNAV, not the quantified
@@ -91,7 +104,7 @@
     source:'VERIFIED_REACHABLE_PREFIX',waypoints:prefix.waypoints,
     active:prefix.active,next:prefix.next,destination:null,complete:false
    }:null;
-   return {...base,quality:"UNABLE",reason:guide.recoverable?"ABOVE_DESCENT_PATH":"ALTITUDE_CONSTRAINT_UNREACHABLE",advisory:true,conflicts,waypoints,profile:[],destination:null,ready:false,guidance:guide,phaseSpeeds,progressPrefix};
+   return {...base,quality:"UNABLE",reason:guide.recoverable?"ABOVE_DESCENT_PATH":"ALTITUDE_CONSTRAINT_UNREACHABLE",advisory:true,conflicts,waypoints,profile:[],destination:null,ready:false,guidance:guide,phaseSpeeds,phaseTargets,progressPrefix};
   }
   const advisory=conflicts.length>0;
   // Trip starts at takeoff; fuel already burned during taxi arrives via the
@@ -99,7 +112,7 @@
   const records=[],samples=[],markers={},fuelSources=new Set();let burn=0,seconds=0,previousPhase=null,seenCruise=hi[0]>=cap-100,peak=hi[0];
   const utc=ms=>f(ms)?new Date(ms).toISOString().slice(11,16).replace(":","")+"Z":null;
   const marker=(label,d,h)=>{const p=positionAtDistance(o.startPoint,legs,d),etaMs=f(nowMs)?nowMs+seconds*1000:null;return {label,distanceNm:d,altitudeFt:Math.round(h),etaMs,eta:utc(etaMs),fuelKg:Math.max(0,fuelKg-burn),...(p||{})};};
-  const mode=(phase,cas,ft,r)=>f(r?.speed)&&cas<=r.speed+.5?"IAS":f(r?.mach)?"MACH":ft>=(crossover((phase==="CLIMB"?280:phase==="DESCENT"?250:290)+ci*.08,.74+ci*.0002)??Infinity)?"MACH":"IAS";
+
   for(let i=1;i<=last;i++){
    const l=legs[i-1],from=dist[i-1],to=dist[i];let low=from,high=to;
    for(let k=0;k<32;k++){const m=(low+high)/2;if(climb(hi[i-1],m-from,i)<descend(hi[i],to-m,i))low=m;else high=m;}
@@ -125,9 +138,9 @@
     burn+=flow*hours;seconds+=hours*3600;
     samples.push({distanceNm:x2,altitudeFt:h2,phase,gradientFtNm:grad,casKt:Math.round(cas),mach,tasKt:tas,gsKt:gs,fuelKg:Math.max(0,fuelKg-burn),elapsedSec:seconds,legIndex:l.index??i-1});
    }
-   const ft=hi[i],cas=schedule(phase,ft,l.courseTrueDeg,Math.max(gw-fuelKg,gw-burn),cs[i]),spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa),etaMs=f(nowMs)?nowMs+seconds*1000:null;
+   const ft=hi[i],selected=schedule(phase,ft,l.courseTrueDeg,Math.max(gw-fuelKg,gw-burn),cs[i],true),cas=selected.cas,spd=air(cas,ft,phase==="DESCENT"?descentIsa:isa),etaMs=f(nowMs)?nowMs+seconds*1000:null;
    const atWind=phase==='DESCENT'?descentWind(o.descentWinds,ft,fallbackWind):phase==='CRUISE'?cruiseWind(l):fallbackWind;
-   records.push({...l,index:l.index??i-1,distanceNm:to,phase,altitudeFt:Math.round(ft),predictedIasKt:Math.round(cas),predictedMach:spd.mach,speedMode:mode(phase,cas,ft,cs[i]),tasKt:spd.tas,etaMs,eta:utc(etaMs),fuelKg:Math.max(0,fuelKg-burn),grossWeightKg:Math.max(gw-fuelKg,gw-burn),speedRestrictionKt:cs[i].speed,forecastWindFromDeg:atWind.from,forecastWindKt:atWind.kt});
+   records.push({...l,index:l.index??i-1,distanceNm:to,phase,altitudeFt:Math.round(ft),predictedIasKt:Math.round(cas),predictedMach:spd.mach,speedMode:selected.mode,tasKt:spd.tas,etaMs,eta:utc(etaMs),fuelKg:Math.max(0,fuelKg-burn),grossWeightKg:Math.max(gw-fuelKg,gw-burn),speedRestrictionKt:cs[i].speed,forecastWindFromDeg:atWind.from,forecastWindKt:atWind.kt});
   }
   const remaining=fuelKg-burn,reserve=o.reservesKg,warnings=complete?fuelWarnings(remaining,reserve):[],destination=complete&&!advisory?{...records.at(-1),ident:dest,distanceNm:total}:null;
   if(complete)markers.ed=marker("E/D",total,endFt);
@@ -154,7 +167,7 @@
     }
    }
   }
-  return {...base,quality:advisory?"UNABLE":"TRAINING_ESTIMATE",reason:advisory?"ALTITUDE_CONSTRAINT_UNREACHABLE":cap<crz-1?"UNABLE_CRZ_ALT":complete?"DATA_BACKED_TRAINING_APPROXIMATION":"PARTIAL_ROUTE",advisory,conflicts,ready:!advisory,complete:complete&&!advisory,waypoints:records,profile:samples,phaseSpeeds,active:records[0]??null,next:records[1]??null,destination,maxAltitudeFt:peak,cruiseReached:peak>=crz-1,achievableCruiseAltitudeFt:cap,tripAltitudeFt:complete&&o.computeTrip!==false?provider?.tripAltitude(total,startFt,endFt)??null:null,topOfClimb:markers.tc??null,topOfDescent:markers.td??null,endOfDescent:markers.ed??null,altitudeChange:markers.tc??markers.td??null,topOfDescentNm:markers.td?.distanceNm??null,requiredFuelKg:complete&&!advisory?burn:null,remainingFuelRawKg:complete&&!advisory?remaining:null,fuelAtDestinationKg:destination?.fuelKg??null,stepForecast,reserveWarnings:advisory?[]:warnings,reserveWarning:advisory?null:warnings[0]??null,guidance:{...guide,topOfDescentNm:markers.td?.distanceNm??null},fuelSources:[...fuelSources],assumptions:[...(provider?.provenance?.assumptions??["GENERIC_TRAINING_MODEL"]),...(o.assumedDestinationAltitude?["DEST_ALT_ASSUMED"]:[]),...(legs.some(l=>l.estimated)?["ESTIMATED_CONDITIONAL_GEOMETRY"]:[])]};
+  return {...base,quality:advisory?"UNABLE":"TRAINING_ESTIMATE",reason:advisory?"ALTITUDE_CONSTRAINT_UNREACHABLE":cap<crz-1?"UNABLE_CRZ_ALT":complete?"DATA_BACKED_TRAINING_APPROXIMATION":"PARTIAL_ROUTE",advisory,conflicts,ready:!advisory,complete:complete&&!advisory,waypoints:records,profile:samples,phaseSpeeds,phaseTargets,active:records[0]??null,next:records[1]??null,destination,maxAltitudeFt:peak,cruiseReached:peak>=crz-1,achievableCruiseAltitudeFt:cap,tripAltitudeFt:complete&&o.computeTrip!==false?provider?.tripAltitude(total,startFt,endFt)??null:null,topOfClimb:markers.tc??null,topOfDescent:markers.td??null,endOfDescent:markers.ed??null,altitudeChange:markers.tc??markers.td??null,topOfDescentNm:markers.td?.distanceNm??null,requiredFuelKg:complete&&!advisory?burn:null,remainingFuelRawKg:complete&&!advisory?remaining:null,fuelAtDestinationKg:destination?.fuelKg??null,stepForecast,reserveWarnings:advisory?[]:warnings,reserveWarning:advisory?null:warnings[0]??null,guidance:{...guide,topOfDescentNm:markers.td?.distanceNm??null},fuelSources:[...fuelSources],assumptions:[...(provider?.provenance?.assumptions??["GENERIC_TRAINING_MODEL"]),...(o.assumedDestinationAltitude?["DEST_ALT_ASSUMED"]:[]),...(legs.some(l=>l.estimated)?["ESTIMATED_CONDITIONAL_GEOMETRY"]:[])]};
  }
  // FCOM SHI 11.32.5 (kg configuration). Compare the unrounded
  // prediction, independently of display rounding and the reserve entry.

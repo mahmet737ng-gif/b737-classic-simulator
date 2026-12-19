@@ -61,24 +61,30 @@
    return {kgHr:v,source:kind};
   }
   function speed(phase,ft,course,mass,base){
-   if(base?.source==="MANUAL")return base.targetKt;
+   if(base?.lockedSchedule===true||base?.source==="MANUAL")return base.targetKt;
    if(phase==="CRUISE"){
     const l=lrc(ft,mass);if(l){
      const min=Math.max(100,base?.bounds?.min??180),max=Math.min(340,base?.bounds?.max??340,base?.limitKt??340);
      if(max<min)return max;
      if(base?.source==="LRC")return clamp(l.iasKt,min,max);
+     if(ci===200)return max; // Minimum-time endpoint within the training envelope.
      // Simulator ECON: minimize (fuel + time cost) per ground mile using the same LRC-based fuel correction as the trajectory. Not OEM CI.
      const radCourse=f(course)?course:0,head=wind*Math.cos((windFrom-radCourse)*rad),cross=wind*Math.sin((windFrom-radCourse)*rad);
      const temp=Math.max(180,288.15-.0019812*Math.min(ft,36089)+isa),speedOfSound=Math.sqrt(1.4*287.05287*temp)/.514444;
-     let best=null;
-     for(const cas of [...new Set([min,max,clamp(l.iasKt,min,max),...Array.from({length:Math.ceil((max-min)/4)+1},(_,i)=>Math.min(max,min+i*4))])]){
-      const tas=l.mach*speedOfSound*cas/l.iasKt;
+     const qL=(1+.2*l.mach*l.mach)**3.5-1, q0L=(1+.2*(l.iasKt/661.4788)**2)**3.5-1;
+     const cost=cas=>{
+      const impact=(1+.2*(cas/661.4788)**2)**3.5-1;
+      const tas=Math.sqrt(5*((1+impact*qL/q0L)**(2/7)-1))*speedOfSound;
       const gs=Math.sqrt(Math.max(0,tas*tas-cross*cross))-head;
-      const flow=cruiseFuel(l,cas);
-      if(gs<=30)continue;const cost=(flow+ci*12)/gs;
-      if(!best||cost<best.cost)best={cas,cost};
-     }
-     if(best)return best.cas;
+      return gs>30?(cruiseFuel(l,cas)+ci*12)/gs:Infinity;
+     };
+     // Smooth minimization over the usable CAS interval, with the exact source
+     // LRC candidate and both endpoints included. Unit scaling (12) is trainer
+     // calibration; it is not the FCC's proprietary CI mapping.
+     let left=min,right=max;
+     for(let i=0;i<24;i++){const u=(2*left+right)/3,v=(left+2*right)/3;if(cost(u)<=cost(v))right=v;else left=u;}
+     const best=[min,max,clamp(l.iasKt,min,max),(left+right)/2].reduce((a,b)=>cost(b)<cost(a)?b:a);
+     if(f(cost(best)))return best;
     }
    }
    return f(base?.targetKt)?base.targetKt:null;

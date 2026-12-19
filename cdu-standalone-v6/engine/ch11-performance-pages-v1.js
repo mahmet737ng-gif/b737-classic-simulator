@@ -29,8 +29,9 @@
   const qualifiedAdvisory=advisory?.quality==='UNABLE'&&advisory.advisory===true&&
    f.routeMatches===true&&advisory.origin===s.active?.ORIGIN&&advisory.dest===s.active?.DEST&&
    advisory.routeRevision===(s.routeRevision??0)&&!Object.keys(s.pending||{}).length;
-  const phaseSpeed=p?.phaseSpeeds?.[phase]??(qualifiedAdvisory?advisory.phaseSpeeds?.[phase]:null);
-  return manual||(finite(phaseSpeed)?whole(phaseSpeed):'');
+  const source=p??(qualifiedAdvisory?advisory:null),planned=source?.phaseTargets?.[phase];
+  const phaseSpeed=source?.phaseSpeeds?.[phase];
+  return manual||(planned?.mode==='MACH'&&finite(planned.mach)?planned.mach.toFixed(3).replace(/^0/,''):finite(phaseSpeed)?whole(phaseSpeed):'');
  }
  const actualFailedSide=s=>['LT','RT'].includes(s.fmcPageInputs?.engineOut?.actualSide)?s.fmcPageInputs.engineOut.actualSide:null;
  const engineOutPrompt=s=>actualFailedSide(s)?actualFailedSide(s)+' ENG OUT>':'ENG OUT>';
@@ -62,7 +63,7 @@
   const title=(mod?'MOD ':active?'ACT ':'')+(speed?(/^\./.test(speed)?'M'+speed:speed+'KT'):'ECON')+(entered(s,'DES_MODE')==='SPEED'?' SPD DES':' PATH DES');
   const rows=[
    pair('E/D ALT',whole(p?.endOfDescent?.altitudeFt),active&&next?'AT '+next.ident:'',active&&next?next.constraint:''),
-   {...pair('TGT SPD',targetDisplay(s,p,'DESCENT',speed),target?'TO '+(active&&next?next.ident:'T/D'):'',stamp(target)),
+   {...pair(!speed&&(p?.descentSpeedSchedule??f.trainingPerformance?.descentSpeedSchedule)?.quality==='TRAINING_ESTIMATE'?'TGT SPD EST':'TGT SPD',targetDisplay(s,p,'DESCENT',speed),target?'TO '+(active&&next?next.ident:'T/D'):'',stamp(target)),
     reverseL:active&&!mod&&!!targetDisplay(s,p,'DESCENT',speed)},
    pair('SPD REST',rest,'WPT/ALT',ref||'-----/-----'),
    pair(active?'VERT DEV':'',dev,ref?'FPA V/B V/S':'',ref?angles:''),
@@ -174,7 +175,7 @@
   const previewSafe=!Object.keys(s.pending||{}).some(k=>['GW_CG','ZFW','FUEL','CLB_REST','CLB_MIN','CLB_MAX','ORIGIN'].includes(k));
   const target=targetDisplay(s,selected?null:p,'CLIMB',manual)||(selected&&previewSafe&&ref?.quality==='TRAINING_ESTIMATE'?whole(mode==='MAX_RATE'?ref.maxRateKt:ref.maxAngleKt):'');
   const source=s.fmcPageInputs?.trainingPerformance?.climbSpeedSchedule;
-  const targetLabel=selected?'TGT SPD EST':!manual&&source?.displayLabel==='FCTM CLB REF'?'TGT SPD REF':'TGT SPD';
+  const targetLabel=selected||!manual&&source?.quality==='TRAINING_ESTIMATE'?'TGT SPD EST':'TGT SPD';
   const limit=s.fmcPageInputs?.normalLimits?.CLB?.n1Pct;
   return {title:(mod?'MOD ':phase==='CLIMB'?'ACT ':'')+modeTitle+' CLB',number:1,count:1,rows:[
    {...pair('CRZ ALT',entered(s,'CRZ_ALT'),targetLabel,target),reverseR:phase==='CLIMB'&&!mod&&!!target},
