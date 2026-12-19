@@ -6,7 +6,7 @@
  */
 (function(root){
 'use strict';
-const VERSION='PD-ROLLING-FREQUENCY-0004';
+const VERSION='PD-ROLLING-FREQUENCY-0005';
 const CHANNELS={COMM:{min:118000,max:136975,step:25},NAV:{min:108000,max:117950,step:50}};
 const WINDOWS=[
  {id:'comm-capt-left',plate:'vhf-comm-capt',kind:'COMM',seat:'CAPT',rect:[215,167,395,161],dim:[1799,815],index:'bar'},
@@ -18,9 +18,8 @@ const WINDOWS=[
  {id:'nav-capt-auto',plate:'vhf-nav-capt',kind:'NAV',seat:'CAPT',rect:[214,142,458,182],dim:[1799,813],index:'none',automatic:true},
  {id:'nav-fo-auto',plate:'vhf-nav-fo',kind:'NAV',seat:'FO',rect:[214,142,458,182],dim:[1799,813],index:'none',automatic:true}
 ];
-// The legacy mechanical NAV AUTO readout must not show unsupported dashes on
-// initial mount. 110.30 MHz is a training seed until a valid FMC auto-tune
-// event provides the actual current AUTO selection for that seat.
+// 110.30 MHz is only the internal training adjustment seed. It must not be
+// shown as a tuned receiver channel before a real tune command is accepted.
 const DEFAULT_NAV_AUTO_KHZ=110300;
 const live=new Map(),auto=new Map([
  ['CAPT',DEFAULT_NAV_AUTO_KHZ],['FO',DEFAULT_NAV_AUTO_KHZ]
@@ -79,21 +78,27 @@ function refresh(item,khz,motion){
    (item.spec.automatic?' AUTO':'')+' frequency '+(khz===null?'not available':exact(khz)+' megahertz'));
  return true;
 }
-// Keep the black instrument background mounted while blanking the AUTO digits.
+// The AUTO window is a frequency memory, not a mode flag. MANUAL
+// selects the separate knob channel without erasing the last AUTO digits.
+function autoReadout(seat){
+ const source=autoSource.get(seat)??'training-seed';
+ return {source,khz:source==='training-seed'?null:auto.get(seat)};
+}
 function paintNav(item){
  if(!item?.spec.automatic)return;
- const seat=item.spec.seat,source=autoSource.get(seat)??'training-seed';
- const shown=mode.get(seat)==='auto'&&source!=='training-seed';
+ const seat=item.spec.seat,{source,khz}=autoReadout(seat);
+ refresh(item,khz);
  item.root.dataset.autoSource=source;
- item.root.dataset.readout=shown?'frequency':'blank';
- for(const e of item.glass.children)e.style.visibility=shown?'':'hidden';
- if(!shown)item.root.setAttribute('aria-label',seat+' NAV AUTO frequency blank');
+ item.root.dataset.readout=khz===null?'untuned':'frequency';
+ item.root.setAttribute('aria-label',seat+' NAV AUTO frequency '+
+  (khz===null?'not tuned':exact(khz)+' megahertz')+
+  (mode.get(seat)==='manual'?', remembered and inactive':''));
 }
 function setAuto(seat,khz,source){
  if(!mode.has(seat)||!valid('NAV',khz))return false;
  auto.set(seat,khz);autoSource.set(seat,source);
  const item=live.get('nav-'+seat.toLowerCase()+'-auto');
- if(item){refresh(item,khz);setAutoDisplay(item);}
+ if(item)paintNav(item);
  return true;
 }
 function create(spec,frame){
@@ -116,9 +121,8 @@ function create(spec,frame){
  const item={spec,root:box,glass,wheels,shown:null,value:null};
  live.set(spec.id,item);
  const state=root.B737UnifiedVHFDualV1?.getState?.(spec.id);
- const preset=spec.automatic?(auto.get(spec.seat)??DEFAULT_NAV_AUTO_KHZ):
-  (state?.frequencyKhz??(spec.kind==='COMM'?118000:110300));
- refresh(item,preset);paintNav(item);
+ if(spec.automatic)paintNav(item);
+ else refresh(item,state?.frequencyKhz??(spec.kind==='COMM'?118000:110300));
  return true;
 }
 function mount(){
@@ -150,8 +154,8 @@ root.B737UnifiedMechanicalFrequencyV1=Object.freeze({
  getState:id=>{
   const idMatch=/^nav-(capt|fo)-(auto|manual)$/.exec(id);
   if(idMatch?.[2]==='auto'){
-   const seat=idMatch[1].toUpperCase(),frequencyKhz=auto.get(seat),source=autoSource.get(seat)??'training-seed';
-   return {frequencyKhz,display:mode.get(seat)==='auto'&&source!=='training-seed'?display(frequencyKhz):'',source};
+   const seat=idMatch[1].toUpperCase(),frequencyKhz=auto.get(seat),{source,khz}=autoReadout(seat);
+   return {frequencyKhz,display:display(khz),source};
   }
   const item=live.get(id),frequencyKhz=root.B737UnifiedVHFDualV1?.getState?.(id)?.frequencyKhz??item?.value;
   return frequencyKhz==null?null:{frequencyKhz,display:display(frequencyKhz),source:'manual'};
@@ -160,13 +164,8 @@ root.B737UnifiedMechanicalFrequencyV1=Object.freeze({
   if(!mode.has(seat)||!['auto','manual'].includes(next))return;
   mode.set(seat,next);
   const item=live.get('nav-'+seat.toLowerCase()+'-auto');
-  if(item)setAutoDisplay(item);
+  if(item)paintNav(item);
  },
  setNavAuto:(seat,khz)=>setAuto(seat,khz,'training-adjustment')
 });
-function setAutoDisplay(item){
- paintNav(item);
- if(item.root.dataset.readout==='frequency')
-  item.root.setAttribute('aria-label',item.spec.seat+' NAV AUTO frequency '+exact(item.value)+' megahertz');
-}
 })(window);

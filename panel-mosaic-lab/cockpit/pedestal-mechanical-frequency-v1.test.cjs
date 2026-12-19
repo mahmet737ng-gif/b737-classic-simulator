@@ -4,14 +4,14 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const script=fs.readFileSync(path.join(__dirname,'pedestal-mechanical-frequency-v1.js'),'utf8');
-function api(){
- const window={addEventListener:()=>{}};
+function api(events={},manual={}){
+ const window={addEventListener:(name,fn)=>{events[name]=fn},B737UnifiedVHFDualV1:{getState:id=>manual[id]}};
  const document={readyState:'loading',addEventListener:()=>{}};
  vm.runInNewContext(script,{window,document,URL,location:{href:'https://test.local/'},MutationObserver:class{}});return window.B737UnifiedMechanicalFrequencyV1;
 }
 test('LAN COM/NAV published ranges and frequency steps are enforced',()=>{
  const a=api();
- assert.equal(a.version,'PD-ROLLING-FREQUENCY-0004');
+ assert.equal(a.version,'PD-ROLLING-FREQUENCY-0005');
  assert.equal(a.channels.COMM.min,118000);
  assert.equal(a.channels.COMM.max,136975);
  assert.equal(a.channels.COMM.step,25);
@@ -47,18 +47,24 @@ test('all two COM, two NAV sets own radio slots and one AUTO per NAV',()=>{
  }
 });
 
-test('NAV AUTO hides the unqualified training seed and has independent mode and tuning',()=>{
- const a=api();
+test('NAV AUTO shows only tuned values, remembers them in MANUAL, and never overwrites the independent channel',()=>{
+ const events={},manual={'nav-capt-manual':{frequencyKhz:113900},'nav-fo-manual':{frequencyKhz:114400}};
+ const a=api(events,manual);
  assert.equal(a.defaultNavAutoKhz,110300);
- assert(a.valid('NAV',a.defaultNavAutoKhz));
- assert.equal(a.getState('nav-capt-auto').display,'');
- assert(a.setNavAuto('CAPT',113900));
- assert.equal(a.getState('nav-capt-auto').display,'113.90');
+ assert.equal(a.getState('nav-capt-auto').display,'---.--');
+ events['b737:nav-auto-frequency']({detail:{seat:'CAPT',frequencyKhz:114300}});
+ assert.equal(a.getState('nav-capt-auto').source,'fmc');
+ assert.equal(a.getState('nav-capt-auto').display,'114.30');
  a.setNavMode('CAPT','manual');
- assert.equal(a.getState('nav-capt-auto').display,'');
+ assert.equal(a.getState('nav-capt-auto').display,'114.30');
+ assert.equal(a.getState('nav-capt-manual').display,'113.90');
  a.setNavMode('CAPT','auto');
- assert.equal(a.getState('nav-capt-auto').display,'113.90');
- assert.equal(a.getState('nav-fo-auto').display,'');
+ assert.equal(a.getState('nav-capt-auto').display,'114.30');
+ assert.equal(a.getState('nav-fo-auto').display,'---.--');
+ events['b737:nav-auto-frequency']({detail:{seat:'FO',frequencyKhz:117100}});
+ assert.equal(a.getState('nav-fo-auto').display,'117.10');
+ assert.equal(a.getState('nav-fo-manual').display,'114.40');
+ assert.equal(a.getState('nav-capt-auto').display,'114.30');
  assert(!a.setNavAuto('FO',117975));
  assert(!a.setNavAuto('INVALID',110300));
 });

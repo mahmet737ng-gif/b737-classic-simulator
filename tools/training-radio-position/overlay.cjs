@@ -25,6 +25,16 @@ function install({bytes,root}){
   }
   if(found!==1)throw Error('Missing or duplicated pinned NAV readout owner '+short);
  }
+ const navCss='pedestal-vhf-nav-controls-v1.css';
+ const canonicalCss=fs.readFileSync(path.join(root,prefix,navCss),'utf8').trim();
+ const cssBlock=new RegExp('(/\\* BEGIN '+esc(navCss)+' [^\\n]+\\*/\\n)[\\s\\S]*?(\\n/\\* END '+esc(navCss)+' \\*/)','g');
+ let cssOwners=0;
+ for(const [name,body] of bytes){
+  if(!name.startsWith(prefix)||!name.endsWith('.css'))continue;
+  const source=body.toString(),next=source.replace(cssBlock,(_,head,tail)=>{cssOwners++;return head+canonicalCss+tail;});
+  if(next!==source)bytes.set(name,Buffer.from(next));
+ }
+ if(cssOwners!==1)throw Error('Missing or duplicated pinned NAV panel CSS owner');
  let tags='';
  for(const [rel,url,token] of units){
   const filename=path.basename(rel);

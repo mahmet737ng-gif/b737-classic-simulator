@@ -9,6 +9,7 @@ test('NAV AUTO frequency remains readable in MANUAL and the asset is original Sm
  assert.match(css,/background-size:500% 100%/);
  for(const pose of ['25%','75%','100%'])assert(css.includes('background-position:'+pose+' 50%'));
  assert.match(css,/data-nav-mode="manual".*?-auto/);
+ assert.match(css,/top:auto;bottom:2%;width:auto;height:12%/);
  assert.match(html,/PD-NAV-CTRL-0002/);
 });
 test('NAV AUTO and MANUAL independently tune and indicators remain scoped to seat',()=>{
