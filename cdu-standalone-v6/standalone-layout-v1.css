@@ -22,3 +22,16 @@
   width:max-content;max-width:none;gap:12px;padding:12px
  }
 }
+
+/* CAPT CDU source window from assembly.json: x111/y21/866×1277 of 1199×1312.
+   Crop the common stage so photo, glyphs and hitboxes share one transform. */
+.standalone-cockpit-view .cockpit-stack{grid-template-columns:minmax(350px,1fr) minmax(355px,.94fr) minmax(385px,1.10fr)}
+.standalone-cockpit-view .cockpit{position:relative;display:block;aspect-ratio:866/1277;overflow:hidden}
+.standalone-cockpit-view #cdu-stage{position:absolute;width:138.4526559%;max-width:none;left:-12.8175520%;top:-1.6444792%}
+/* Keep the mechanical bezel present in the approved EFIS photograph. */
+.standalone-cockpit-view #efis-control-panel[data-unified-panel]>.uefis-face{border:0;box-shadow:none}
+@media(max-width:700px){
+ .standalone-cockpit-view .cockpit-stack{
+  grid-template-columns:clamp(310px,calc(100vw - 24px),430px) clamp(292px,calc(100vw - 46px),430px) clamp(304px,calc(100vw - 18px),450px)
+ }
+}
