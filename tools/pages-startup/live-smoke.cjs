@@ -117,7 +117,8 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
    await calc.getByRole('tab',{name:'Path',exact:true}).click();
    const lrc=calc.locator('#original-chart .qrh-step').filter({hasText:'Long Range Cruise Control'});
    await lrc.locator('.qrh-markup').waitFor({timeout:15000});
-   assert.equal(await lrc.locator('img[alt="Original QRH chart on PDF page 407"]').count(),1);
+   assert.equal(await lrc.getByAltText('Original QRH chart on PDF page 407, printed folio PI-QRH.12.8',{exact:true}).count(),1);
+   assert.equal(await lrc.getByText('PI-QRH.12.8',{exact:true}).count(),1);
    assert.equal(await lrc.locator('.qrh-cell-hit').count(),20);
    assert.ok(await lrc.locator('.qrh-path').count()>=8);
    assert.match(await lrc.locator('.qrh-legend').innerText(),/48,000 kg \/ 14,000 ft: 86\.2% N1.*52,000 kg \/ 16,000 ft: 89\.5% N1/);

@@ -220,6 +220,7 @@ jobs:
           node tests/mcp-rotary-dom-integration-v1.test.cjs
           node tests/mcp-fcom-ch4-numeric-v1.test.cjs
           node tests/mcp-photo-aperture-center-v1.test.cjs
+          node --test tools/mcp-at-arm-lamp/overlay.test.cjs
           node tests/mcp-knob-native-hole-v1.test.cjs
       - name: Verify demo scripts and model
         run: npm test
