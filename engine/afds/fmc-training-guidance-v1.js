@@ -119,10 +119,67 @@
   return {lat:lat/RAD,lon:delta(0,lon/RAD)};
  }
  const TURN_BANK_DEG=25,TURN_KT_TO_MPS=.514444,TURN_G=9.80665;
- function directedTurnPath(entry,entryTrack,fix,turnSpeedKt){
-  if(!coord(entry)||!coord(fix)||!finite(entryTrack)||!finite(turnSpeedKt)||turnSpeedKt<100||turnSpeedKt>350)return null;
+ // For constant wind, d(track)/d(heading) = TAS*cos(crab)/GS. Together
+ // with the plant's g*tan(bank)/TAS that gives this ground-track radius.
+ const groundTurnRadius=(gs,bank,cosCrab=1)=>(gs*TURN_KT_TO_MPS)**2/
+   (TURN_G*Math.tan(bank*RAD)*clamp(cosCrab,.65,1))/1852;
+ const crabCos=(frame,course)=>Math.cos(delta(course,vectorWind(frame,course).heading)*RAD);
+ const liveTurnSpeed=(frame,course,fallback)=>{
+  if(!finite(fallback))return null;
+  const current=finite(frame.gsKt)&&frame.gsKt>=70&&frame.gsKt<=400?frame.gsKt:null;
+  if(current!==null&&finite(frame.trueTrackDeg)&&Math.abs(delta(frame.trueTrackDeg,course))<5)return current;
+  const projected=vectorWind(frame,course).along;
+  return finite(projected)&&projected>=70&&projected<=400?projected:current??fallback;
+ };
+ // Approximate heading still accumulated during the plant's rate-limited
+ // rollout. Small-step integral uses the same actuator rates as the plant.
+ function rolloutTrackLead(frame,track){
+  let bank=frame.bankDeg,demand=frame.flightControl?.commandedBankDeg??bank;
+  if(!finite(bank)||Math.abs(bank)<.1||!finite(frame.gsKt)||frame.gsKt<60)return 0;
+  const r=globalThis.B737FlightControlLawsV1?.RATES,rate=r?.lnavRollDegSec??6,tau=r?.lnavRollTauSec??.5;
+  const decay=Math.exp(-.25/tau),turnGain=TURN_G*crabCos(frame,track)/(frame.gsKt*TURN_KT_TO_MPS)*.25/RAD;
+  let degrees=0;
+  for(let n=0;n<40&&Math.abs(bank)>.1;n++){
+   demand*=decay;bank+=clamp(demand-bank,-rate*.25,rate*.25);
+   degrees+=Math.tan(bank*RAD)*turnGain;
+  }
+  return degrees;
+ }
+ // Capture angle always shrinks as the lateral error closes, independently
+ // of the separate FCOM arm/capture eligibility check. At 3 NM the two
+ // training schedules meet smoothly (a far-off active LNAV can re-intercept).
+ function lineIntercept(course,xtk,gs){
+  const near=20*clamp(Math.abs(xtk)/.6,0,1);
+  const far=25*clamp((Math.abs(xtk)-3)/2.5,0,1);
+  const horizon=finite(gs)?clamp(gs*22/3600,.8,2.4):1.4;
+  const body=Math.min(near,Math.atan2(Math.abs(xtk),horizon)/RAD);
+  return norm(course+Math.sign(xtk)*(body+far));
+ }
+ // A fly-by is one tangent-to-tangent turn, not sequencing to the next
+ // fix then steering across its outbound leg. Do not shrink the radius to
+ // force a curve into short legs; leave an uncommitted corner in that case.
+ function flyByPath(from,at,next,frame,inbound){
+  if(!coord(from)||!coord(at)||!coord(next)||!inbound||at.directTo||at.flyOver||
+   at.turnDir||at.hold||next.type!=='FIX'||next.turnDir||next.hold||next.directTo)return null;
+  const outbound=bearing(vec(at,next)),deflection=delta(inbound.course,outbound);
+  const sweep=Math.abs(deflection),sign=Math.sign(deflection),course=inbound.course;
+  const gs=liveTurnSpeed(frame,course,at.speed??frame.gsKt);
+  if(!finite(gs)||gs<70||gs>400||sweep<=2||sweep>=150)return null;
+  const radiusNm=groundTurnRadius(gs,TURN_BANK_DEG,crabCos(frame,course));
+  const leadNm=radiusNm*Math.tan(sweep*RAD/2);
+  if(leadNm>inbound.len*.45||leadNm>length(vec(at,next))*.45)return null;
+  const entry=project(at,course+180,leadNm),exit=project(at,outbound,leadNm);
+  const center=project(entry,course+sign*90,radiusNm),start=routeArc(center,entry).trueCourse;
+  const count=Math.max(2,Math.ceil(sweep/3)),points=[entry];
+  for(let i=1;i<count;i++)points.push(project(center,start+sign*sweep*i/count,radiusNm));
+  points.push(exit);
+  return {points,entry,exit,center,start,sweep,sign,radiusNm,turnSpeedKt:gs,
+   bankDeg:TURN_BANK_DEG,exitCourse:outbound,leadNm,flyBy:true};
+ }
+ function directedTurnPath(entry,entryTrack,fix,turnSpeedKt,cosCrab=1){
+  if(!coord(entry)||!coord(fix)||!finite(entryTrack)||!finite(turnSpeedKt)||turnSpeedKt<70||turnSpeedKt>400)return null;
   const sign=fix.turnDir==='Right'?1:fix.turnDir==='Left'?-1:0;if(!sign)return null;
-  const radiusNm=(turnSpeedKt*TURN_KT_TO_MPS)**2/(TURN_G*Math.tan(TURN_BANK_DEG*RAD))/1852;
+  const radiusNm=groundTurnRadius(turnSpeedKt,TURN_BANK_DEG,cosCrab);
   const center=project(entry,entryTrack+sign*90,radiusNm),start=bearing(vec(center,entry));
   const target=vec(center,fix),distance=length(target);if(distance<=radiusNm+.003)return null;
   const angle=Math.acos(radiusNm/distance)/RAD,base=bearing(target);
@@ -995,7 +1052,7 @@ function followHold(points,step,frame,gs){
    const rtaSequenced=sequencedRta(a,frame);
 
    if(!leg||leg.type==='GAP')return {...off,reason:leg?.reason||'END_OF_ROUTE',activeIndex:index,sequence:sequenceState(),rtaSequenced};
-   let track=null,engage=false,remaining=null,course=null,xtk=null,bearingTo=null,headingOnly=false,turnSteering=null;
+   let track=null,engage=false,remaining=null,course=null,xtk=null,bearingTo=null,headingOnly=false,turnSteering=null,pendingFlyby=null;
    const motion=finite(frame.trueTrackDeg)?frame.trueTrackDeg:frame.trueHeadingDeg;
    function conditional(l){
     if(!finite(conditions.variation))return;
@@ -1004,7 +1061,7 @@ function followHold(points,step,frame,gs){
     course=norm(l.headingMag+mag);headingOnly=l.headingOnly;
     const unit={x:Math.sin(course*RAD),y:Math.cos(course*RAD)};
     xtk=headingOnly?null:cross(unit,vec(from,frame));
-    track=headingOnly?course:norm(course+clamp(Math.atan2(xtk,captureLookahead(3,lnavLookahead(frame.gsKt),xtk))/RAD,-38,38));
+    track=headingOnly?course:lineIntercept(course,xtk,frame.gsKt);
     engage=Math.abs(delta(headingOnly?frame.trueHeadingDeg:motion,course))<=90||Math.abs(xtk??Infinity)<=3;
    }
    let holdStatus=null,holdExited=null,holdReturn=null;
@@ -1076,16 +1133,22 @@ function followHold(points,step,frame,gs){
     }
     const captureLook=lnavLookahead(frame.gsKt);
     let s=segment(from,leg,frame,motion,captureLook);remaining=length(vec(frame,leg));
-    const next=plan.legs[index+1],turn=next?.type==='FIX'&&coord(next)?Math.abs(delta(s?.course??0,bearing(vec(leg,next)))):0;
-    // Planned LEGS speed fixes nominal lead; actual directed turn state stays FCC-owned.
-    const turnSpeed=finite(leg.speed)?leg.speed:frame.gsKt;
-    const bank=25*Math.PI/180,radius=finite(turnSpeed)?((turnSpeed*.514444)**2/(9.80665*Math.tan(bank)))/1852:0;
-    const lead=!leg.directTo&&!leg.flyOver&&!leg.turnDir&&!next?.turnDir&&s&&next?.type==='FIX'&&turn>2&&turn<150?Math.min(radius*Math.tan(turn*Math.PI/360),s.len*.45,length(vec(leg,next))*.45):0;
-    if(frame.airborne===true&&!leg.hold&&(remaining<=.16&&(!leg.directTo||!directed?.turning)||s&&(directed?.turning!==true&&s.along>=s.len&&Math.abs(s.xtk)<.23||lead>0&&s.along>=s.len-lead&&Math.abs(s.xtk)<.2))){
+    const next=plan.legs[index+1],flyby=flyByPath(from,leg,next,frame,s);
+    // Roll-in lead covers the reaction of the simulated servo, before the
+    // tangent; never start an anticipatory turn when already off the leg.
+    const rollRate=globalThis.B737FlightControlLawsV1?.RATES?.lnavRollDegSec??6;
+    const rollInNm=flyby?flyby.turnSpeedKt/3600*TURN_BANK_DEG/rollRate*.45:0;
+    const takeTurn=flyby&&directed?.turning!==true&&mcp?.modes?.lateral==='LNAV'&&s.along>=s.len-flyby.leadNm-rollInNm&&s.along<=s.len&&
+     Math.abs(s.xtk)<.15&&Math.abs(delta(motion,s.course))<12;
+    if(frame.airborne===true&&!leg.hold&&(remaining<=.16&&(!leg.directTo||!directed?.turning)||s&&(directed?.turning!==true&&s.along>=s.len&&Math.abs(s.xtk)<.23||takeTurn))){
      pass(leg,frame,conditions);index++;previousCondition=null;from={lat:leg.lat,lon:leg.lon};leg=plan.legs[index];
      if(!leg||leg.type==='GAP')return {...off,reason:leg?.reason||'END_OF_ROUTE',activeIndex:index,sequence:sequenceState(),rtaSequenced};
+     if(takeTurn){
+      directed={index,path:flyby,turning:true,progress:0};
+      turnHistory.set(index,{...flyby,index,ident:leg.ident,status:'CAPTURED'});
+     }
      if(['ALTITUDE','DME','RADIAL'].includes(leg.type))conditional(leg);else{s=segment(from,leg,frame,motion,captureLook);remaining=length(vec(frame,leg));}
-    }
+    }else if(flyby&&directed?.turning!==true&&mcp?.modes?.lateral==='LNAV')pendingFlyby={...flyby,index:index+1,ident:next.ident,status:'PREDICTED'};
     if(leg.type==='FIX'){
      bearingTo=bearing(vec(frame,leg));
      const desiredTurn=leg.turnDir==='Left'?-1:leg.turnDir==='Right'?1:0;
@@ -1093,7 +1156,8 @@ function followHold(points,step,frame,gs){
       const intercept=s?.track??(leg.directTo?bearingTo:null);
       const error=finite(intercept)?delta(frame.trueHeadingDeg,vectorWind(frame,intercept).heading):0;
       const before=plan.legs[index-1],turnSpeed=conditionalTurnSpeed(plan,index,before?.altitude?.ft);
-      const path=turnSpeed&&coord(from)?directedTurnPath(from,motion,leg,turnSpeed):null;
+      const gs=liveTurnSpeed(frame,motion,turnSpeed);
+      const path=gs&&coord(from)?directedTurnPath(from,motion,leg,gs,crabCos(frame,motion)):null;
       directed={index,turning:path?true:!!desiredTurn&&Math.abs(error)>8,path,progress:0};
       if(path)turnHistory.set(index,{...path,index,ident:leg.ident,status:'CAPTURED'});
      }
@@ -1103,19 +1167,21 @@ function followHold(points,step,frame,gs){
       directed.progress=Math.max(directed.progress,directed.progress+p.sign*delta(expected,radial));
       const gs=clamp(frame.gsKt??p.turnSpeedKt,80,400);
       const exitAhead=p.sweep-directed.progress;
-      const lead=Math.min(12,Math.max(3,gs/3600*4/p.radiusNm/RAD));
+      const lead=Math.min(20,Math.max(.5,Math.abs(rolloutTrackLead(frame,motion))));
       if(exitAhead<=lead){
        directed.turning=false;
        from=p.exit;
        s=segment(from,leg,frame,motion,captureLook);
       }else{
-       course=p.directTo?norm((routeArc(frame,p.center).trueCourse??norm(radial+180))-p.sign*90):norm(radial+p.sign*90);
+       course=p.flyBy&&directed.progress===0?norm(p.start+p.sign*90):
+        p.directTo?norm((routeArc(frame,p.center).trueCourse??norm(radial+180))-p.sign*90):norm(radial+p.sign*90);
        const error=(r?.distance??length(relative))-p.radiusNm;
        xtk=error;
-       track=norm(course+p.sign*clamp(Math.atan2(error,.48)/RAD,-28,28));
+       track=lineIntercept(course,p.sign*error,gs);
        // Curvature feed-forward is expressed through the existing LNAV
        // heading-to-bank servo, constrained by its normal 25-degree limit.
-       const bank=Math.min(TURN_BANK_DEG,Math.atan((gs*TURN_KT_TO_MPS)**2/(TURN_G*p.radiusNm*1852))/RAD);
+       const bank=Math.min(TURN_BANK_DEG,Math.atan((gs*TURN_KT_TO_MPS)**2/
+        (TURN_G*p.radiusNm*1852*clamp(crabCos(frame,course),.65,1)))/RAD);
        turnSteering=norm(vectorWind(frame,track).heading+p.sign*bank/1.35);
        engage=true;
       }
@@ -1131,7 +1197,7 @@ function followHold(points,step,frame,gs){
        track=norm(motion+desiredTurn*Math.min(55,Math.max(14,norm(desiredTurn*error))));
       }
      }
-     if(!directed.turning&&s){track=s.track;course=s.course;xtk=s.xtk;engage=segment(from,leg,frame,frame.trueHeadingDeg)?.engage===true;}
+     if(!directed.turning&&s){course=s.course;xtk=s.xtk;track=lineIntercept(course,xtk,frame.gsKt);engage=segment(from,leg,frame,frame.trueHeadingDeg)?.engage===true;}
     }
    }
    const forecastConditions={...conditions,directedTurnState:directed?.index===index?directed:null};
@@ -1152,9 +1218,11 @@ function followHold(points,step,frame,gs){
    const progressEstimate=forecast?.progressPrefix??(forecast?.quality!=='TRAINING_ESTIMATE'?
     progressFromMeasuredClimb(plan,index,frame,conditions,liveAltitudePoints):null);
    const term=liveAltitudePoints.at(-1),next=plan.legs[term?.index+1],before=plan.legs[term?.index];
-   const predicted=before&&finite(term.trackTrueDeg)?directedTurnPath(term,term.trackTrueDeg,next,
-    conditionalTurnSpeed(plan,term.index+1,before.altitude.ft)):null;
+   const plannedTurn=before&&finite(term.trackTrueDeg)?conditionalTurnSpeed(plan,term.index+1,before.altitude.ft):null;
+   const predicted=plannedTurn?directedTurnPath(term,term.trackTrueDeg,next,
+    liveTurnSpeed(frame,term.trackTrueDeg,plannedTurn),crabCos(frame,term.trackTrueDeg)):null;
    if(predicted)sequence.directedTurns.push({...predicted,index:term.index+1,ident:next.ident,status:'PREDICTED'});
+   if(pendingFlyby)sequence.directedTurns.push(pendingFlyby);
    const routeProgress=progressGeometry(plan,index,frame,{course,activeDistance:remaining,
     altitudePoints:liveAltitudePoints,radioPoints:forecast?.quality==='TRAINING_ESTIMATE'?forecast.waypoints:undefined,
     activeTurn:directed?.index===index?directed:null});
@@ -1164,13 +1232,18 @@ function followHold(points,step,frame,gs){
    const observedStart=routePathHistory.get(index-1),arcStart=directed?.path?.points?.[0],arcExit=directed?.path?.exit;
    const near=(a,b)=>coord(a)&&coord(b)&&length(vec(a,b))<.03;
    const anchoredLeg=leg.directTo===true&&(near(explicitDirect?.origin,from)||near(explicitDirect?.path?.exit,from))||
-    coord(leg.from)&&near(leg.from,from)||
+    coord(leg.from)&&(near(leg.from,from)||directed?.path?.flyBy===true&&near(arcExit,from))||
     coord(observedStart)&&(near(observedStart,from)||near(observedStart,arcStart)&&near(arcExit,from));
    const lnavRecenterVerified=frame.airborne===true&&!!plan.origin&&leg.type==='FIX'&&coord(from)&&anchoredLeg&&
     !holdStatus&&directed?.turning!==true&&finite(track)&&finite(course)&&finite(xtk)&&Math.abs(xtk)>.23;
+   const capturedLine=engage&&frame.airborne===true&&finite(xtk)&&Math.abs(xtk)<=3&&finite(course)&&finite(track)&&
+    (leg.type==='FIX'&&!holdStatus&&!holdReturn&&directed?.turning!==true||
+     !headingOnly&&['ALTITUDE','DME','RADIAL'].includes(leg.type));
+   const groundLead=capturedLine?rolloutTrackLead(frame,motion):0;
+   const interceptHeading=finite(track)?norm(vectorWind(frame,track).heading-groundLead):null;
    return {routeProgress,progressEstimate,rtaSequenced,approachEntry,destinationElevationFt:finite(elevation)?elevation:null,fmcTrackValid:finite(track),trackDeg:track,lnavRecenterVerified,
     steeringHeadingDeg:finite(track)?headingOnly?track:turnSteering??(directed?.index===index&&directed.turning?
-     norm(frame.trueHeadingDeg+delta(motion,track)):vectorWind(frame,track).heading):null,lnavEngage:!!plan.origin&&engage&&finite(track),
+     norm(frame.trueHeadingDeg+delta(motion,track)):interceptHeading):null,lnavEngage:!!plan.origin&&engage&&finite(track),
     fmcVerticalValid:v.valid===true,vnavEngage:v.engage===true,
     vsFpm:v.vsFpm,vnavMode:v.mode,targetKt:v.targetKt,thrust:v.thrust,targetAltitudeFt:v.targetAltitudeFt,
     sequence:{...sequence,liveAltitudePoints,retainedLegPlan:retainedLegPlan(plan,forecast,index)},hold:holdStatus,holdExited,holdMetrics:metrics,activeIndex:index,activeIdent:leg.ident,distanceNm:remaining,courseTrueDeg:course,crossTrackNm:xtk,bearingTrueDeg:bearingTo,reason:v.reason||'TRAINING_ROUTE_GUIDANCE',verticalReason:v.reason??null,lateralReason:finite(track)?null:'ACTIVE_LEG_TRACK_UNAVAILABLE',vertical:v,performance:forecast,rta:groundStart?progressRta(plan,0,groundStart,groundConditions,forecast):progressRta(plan,index,frame,forecastConditions,forecast,v.rta,leg,v.phase)};

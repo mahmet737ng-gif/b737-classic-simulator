@@ -24,6 +24,10 @@ function patchSelectedVsPanel(s){
  return once(s,"case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value;","case 'VS':return t.verticalMode==='VS'&&t.vsFpm===action.value&&t.verticalAuthority===action.verticalAuthority;");
 }
 
+function patchLnavBankEnvelope(s){
+ const marker='   // Gravity coordinated-turn relation, using the RATE-LIMITED bank angle.';
+ return once(s,marker,"   if(target.lateralAuthority==='FMC_LNAV')s.bankDeg=clamp(s.bankDeg,-25,25);\n"+marker);
+}
 function patchRotationPolicy(s){
  // Read the one speed setting from the canonical owner; the archived
  // cockpit bundle owns scenario timing, so do not replace the whole module.
@@ -43,6 +47,7 @@ function patchRotationPolicy(s){
  return s.replace('VR=145 kt in this classroom scenario. No pre-rotation at 128 kt.','140 KIAS is this simulator’s takeoff-roll trigger, not a computed VR.');
 }
 function patchCore(s){
+ s=patchLnavBankEnvelope(s);
  s=patchRotationPolicy(s);
  s=once(s,"next.target.lateralMode='HEADING';break;","next.target.lateralMode='HEADING';\n    if(action.source==='FCC_CMD'&&action.lateralAuthority==='FMC_LNAV')next.target.lateralAuthority='FMC_LNAV';\n    else delete next.target.lateralAuthority;break;");
  s=s.replaceAll("next.target.lateralMode='BANK';","next.target.lateralMode='BANK';delete next.target.lateralAuthority;");

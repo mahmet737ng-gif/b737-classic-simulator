@@ -62,7 +62,7 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
   if(l.type==='GAP'||!valid(p)){gap=true;return -1;}
   points.push({lat:p.lat,lon:p.lon,name:l.ident??'',leg:gap?'DISCONTINUITY':'ACTIVE',
    estimated:p.estimated===true,turnDir:l.turnDir,sharedTurn:!gap?sharedTurns.get(l.index):null,
-   turnSpeedKt:l.type==='FIX'&&!l.directTo&&legSpeed(l.turnSpeedKt)&&!l.turnFlyOver&&!l.holdKey?l.turnSpeedKt:null,
+   index:l.index,turnSpeedKt:l.type==='FIX'&&!l.directTo&&legSpeed(l.turnSpeedKt)&&!l.turnFlyOver&&!l.holdKey?l.turnSpeedKt:null,
    altitude:l.altitude?.ft?String(l.altitude.ft)+(l.altitude.restriction??''):null,eta:eta??null});
   gap=false;return points.length-1;
  };
@@ -101,11 +101,12 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
  const engine=globalThis.B737RouteEngine;
  if(valid(anchor)&&typeof engine?.build==='function'&&points.slice(1).some(p=>p.sharedTurn||legSpeed(p.turnSpeedKt)||['Left','Right'].includes(p.turnDir))){
   const input=[];
+  const flybyCorners=new Set([...sharedTurns.values()].filter(t=>t.flyBy).map(t=>t.index-1));
   for(const [i,p] of points.entries()){
    if(i>0&&p.leg==='DISCONTINUITY')input.push({Type:'Discontinuity'});
    input.push({Type:'Normal',Name:p.name||'(ROUTE START)',Latitude:p.lat,Longitude:p.lon,
-    Speed:p.turnSpeedKt??'',Sp_Turn:p.sharedTurn?'Auto':p.turnDir,
-    Flytype:!p.sharedTurn&&legSpeed(p.turnSpeedKt)?'Fly-by':'Fly-over'});
+    Speed:flybyCorners.has(p.index)?'':p.turnSpeedKt??'',Sp_Turn:p.sharedTurn?'Auto':p.turnDir,
+    Flytype:!p.sharedTurn&&!flybyCorners.has(p.index)&&legSpeed(p.turnSpeedKt)?'Fly-by':'Fly-over'});
   }
   const key=JSON.stringify(input),cached=makeSequencedDisplayRoute.turnCache;
   const segments=cached?.key===key&&cached.engine===engine?cached.segments:engine.build({legs:input}).segments;
@@ -120,7 +121,11 @@ function makeSequencedDisplayRoute(q,forecast,own,planCenter,mode,offset,source=
     {turnRadiusNm:p.sharedTurn.radiusNm,points:p.sharedTurn.points.map(x=>offset(anchor,x))},
     {turnRadiusNm:null,points:[p.sharedTurn.exit,tail].map(x=>offset(anchor,x))}
    ];
-   return [{turnRadiusNm:['FLY_BY','TURN'].includes(s.type)?s.radiusNm:null,points:s.points.map(p=>offset(anchor,p))}];
+   const inbound=s.type==='DIRECT'&&points.find((p,i)=>flybyCorners.has(p.index)&&
+    p.name===s.ident&&same(p,tail)&&same(points[i-1],start)&&points[i+1]?.sharedTurn?.flyBy);
+   const inboundTurn=inbound&&sharedTurns.get(inbound.index+1);
+   return [{turnRadiusNm:['FLY_BY','TURN'].includes(s.type)?s.radiusNm:null,
+    points:(inboundTurn?[...s.points.slice(0,-1),inboundTurn.entry]:s.points).map(p=>offset(anchor,p))}];
   });
  }
  // Preserve the established source preview before sequencing when there is

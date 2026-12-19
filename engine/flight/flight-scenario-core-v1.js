@@ -482,6 +482,9 @@
     s.bankDeg=clamp(s.bankDeg+rollBiasDegSec*dt,-45,45);
     s.fuelBalance={imbalanceKg:imbalance,rollBiasDegSec,source:'TRAINING_LATERAL_FUEL_MASS'};
    }else delete s.fuelBalance;
+   // Apply the trainer LNAV envelope after disturbances too, before
+   // feeding the bank back into the turn kinematics.
+   if(lateralTarget.lateralAuthority==='FMC_LNAV')s.bankDeg=clamp(s.bankDeg,-25,25);
    // Gravity coordinated-turn relation, using the RATE-LIMITED bank angle.
    const velocity=Math.max(s.tasKt*KT_TO_MPS,50);
    const turnDegPerSec=(9.80665*Math.tan(s.bankDeg*RAD)/velocity)/RAD;

@@ -16,7 +16,7 @@
  // Instructor-only slew/lag settings, not validated B737 actuator limits.
  // A V/S mode change commands a gradual pitch change then a delayed V/S response.
  const RATES=Object.freeze({rollDegSec:2.3,pitchDegSec:0.65,vsFpmSec:230,
-  pitchCommandTauSec:2.6,rollCommandTauSec:1.5});
+  pitchCommandTauSec:2.6,rollCommandTauSec:1.5,lnavRollDegSec:6,lnavRollTauSec:.5});
  const TRIM_PITCH_DEG=2;
  function bankForHeading(headingTrue,targetTrue,limitDeg=25){
   if(!finite(headingTrue)||!finite(targetTrue))return null;
@@ -84,8 +84,9 @@
    (1-Math.exp(-dt/pitchTau));
   const lnav=target.lateralMode==='HEADING'&&target.lateralAuthority==='FMC_LNAV';
   const bankDemand=previousBank+(desired.desiredBankDeg-previousBank)*
-   (1-Math.exp(-dt/(lnav ? .65 :RATES.rollCommandTauSec)));
-  const bankDeg=move(frame.bankDeg,bankDemand,lnav?4.5:RATES.rollDegSec,dt);
+   (1-Math.exp(-dt/(lnav?RATES.lnavRollTauSec:RATES.rollCommandTauSec)));
+  const trialBank=move(frame.bankDeg,bankDemand,lnav?RATES.lnavRollDegSec:RATES.rollDegSec,dt);
+  const bankDeg=lnav?clamp(trialBank,-25,25):trialBank;
   const pitchDeg=move(frame.pitchDeg,pitchDemand,directPitch?2.2:RATES.pitchDegSec,dt);
   // Loss of lift below the instructor-estimated stall envelope adds sink.
   // This is NOT a certified stall/alpha protection law.
