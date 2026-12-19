@@ -42,7 +42,26 @@ const BASE='https://mahmet737ng-gif.github.io/b737-classic-simulator/panel-mosai
   assert.ok(entered,'Published cockpit failed to enter after START ('+mode+')');
   if(mode==='fresh')await require('./test-labs-browser-qa.cjs').verifyTestLabs(page);
   if(mode==='fresh')await require('./takeoff-rotation-browser-qa.cjs').verifyTakeoffRotation(page);
-  if(mode==='warm')await require('./fmc-browser-qa.cjs').verifyFmcBrowser(page);
+  if(mode==='warm'){
+   await require('./fmc-browser-qa.cjs').verifyFmcBrowser(page);
+   await page.waitForFunction(()=>window.B737CduSgBridgeV1?.source==='PUBLIC_NAVRTE_AIRAC_2611'&&window.B737CduSgBridgeV1.isConnected(),null,{timeout:30000});
+   const terminal=await page.evaluate(async()=>{
+    const b=window.B737CduSgBridgeV1;
+    const cases=await Promise.all([
+     '/api/cdu/airport?icao=OIAW',
+     '/api/cdu/catalog?airport=OIAW&kind=SID',
+     '/api/cdu/catalog?airport=OIAW&kind=STAR',
+     '/api/cdu/catalog?airport=OIAW&kind=APP',
+     '/api/cdu/catalog?airport=OIKK&kind=APP',
+     '/api/cdu/airport?icao=OIZH'
+    ].map(k=>b.request(k).then(async r=>({ok:r.ok,data:await r.json()}))));
+    return {runways:cases[0].data.published_runways,counts:cases.slice(1,5).map(x=>x.data.items?.length??0),outsideAccepted:cases[5].ok};
+   });
+   assert.deepEqual(terminal.runways,['12','30']);
+   assert.deepEqual(terminal.counts,[24,16,11,4]);
+   assert.equal(terminal.outsideAccepted,false);
+   console.log('LIVE_RPL_TERMINAL_EVIDENCE '+JSON.stringify(terminal));
+  }
   if(mode==='mobile'){
    await require('./simulation-rate-toolbar-qa.cjs').verifySimulationRateToolbar(page);
    await require('./rte-origin-browser-qa.cjs').verifyRteOrigin(page);

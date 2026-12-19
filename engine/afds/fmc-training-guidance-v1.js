@@ -51,9 +51,9 @@
      legs.push({type:'ALTITUDE',kind,ident:'('+target+')',headingMag:norm(h),headingOnly:String(l.Hdg_Crs??'').toUpperCase()==='HDG',altitude:{ft:target,restriction:'A'},from:previous,climb:kind==='SID'});previous=null;continue;
     }
     if(['DmeIntc','VorRadialIntc','Intc'].includes(t)){
-     const h=Number(l.Hdg_Crs_value??l.heading),d=Number(l.DMEtoIntercept??l.dme),radial=Number(l.RadialtoIntercept??l.radial),ref={lat,lon,ident:id};
+     const h=Number(l.Hdg_Crs_value??l.heading),d=Number(l.DMEtoIntercept??l.dme),radial=Number(l.RadialtoIntercept??l.radial),ref={lat,lon,ident:id},publishedSpeed=speed(l.Speed??l.speed);
      if(!coord(ref)||!finite(h)||h<0||h>360||!(t==='DmeIntc'?finite(d)&&d>0:finite(radial)&&radial>=0&&radial<=360)){gap('INVALID_INTERCEPT');continue;}
-     legs.push({type:t==='DmeIntc'?'DME':'RADIAL',kind,ident:t==='DmeIntc'?'('+id+'-'+d+')':t==='Intc'?'(INTC)':'('+id+String(radial).padStart(3,'0')+')',headingMag:norm(h),headingOnly:String(l.Hdg_Crs??'').toUpperCase()==='HDG',station:ref,from:previous,target:t==='DmeIntc'?d:norm(radial)});previous=null;continue;
+     legs.push({type:t==='DmeIntc'?'DME':'RADIAL',kind,ident:t==='DmeIntc'?'('+id+'-'+d+')':t==='Intc'?'(INTC)':'('+id+String(radial).padStart(3,'0')+')',headingMag:norm(h),headingOnly:String(l.Hdg_Crs??'').toUpperCase()==='HDG',station:ref,from:previous,target:t==='DmeIntc'?d:norm(radial),...(publishedSpeed!==null?{speed:publishedSpeed}:{})});previous=null;continue;
     }
     gap(t==='Discontinuity'?'ROUTE_DISCONTINUITY':'UNSUPPORTED_'+String(t));
    }

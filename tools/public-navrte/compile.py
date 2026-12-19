@@ -3,13 +3,19 @@ import collections
 import hashlib
 import io
 import json
+from pathlib import Path
 import re
 import sys
 import zipfile
 
 SHA256 = '0d5e4158d13dcd8ce92cc05b155d17488f360981a09bdf1836ecc2110f4864a5'
 CYCLE = 'AIRAC-2611'
-ICAOS = ('OIII', 'OIFM', 'OIMM', 'OISS')
+BASE_ICAOS = ('OIII', 'OIFM', 'OIMM', 'OISS')
+# SHI RPL 25-02, printed pages 2–5: ORIGIN, DESTINATION, and ALTN.
+RPL_ICAOS = ('OIAA', 'OIAW', 'OIBK', 'OICC', 'OIFM', 'OIGG', 'OIIE', 'OIII',
+             'OIKB', 'OIKK', 'OIKQ', 'OIMM', 'OIMS', 'OISS', 'OITT', 'OIZC')
+UPLOAD_ICAOS = frozenset(RPL_ICAOS) - set(BASE_ICAOS)
+TERMINAL_DIR = Path(__file__).with_name('rpl25-02-terminal')
 RWY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 FIX = re.compile(r'[A-Z0-9._-]{1,24}')
 RANGE = lambda a, b: 19 <= a <= 44 and 38 <= b <= 68
@@ -30,9 +36,19 @@ def build(blob):
         m = POSITION.match(s.lstrip())
         return (float(m[1]), float(m[2])) if m else None
 
+    if {p.stem for p in TERMINAL_DIR.glob('*.txt')} != UPLOAD_ICAOS:
+        raise ValueError('Terminal upload set does not equal the RPL allowlist')
+    uploaded = {icao: (TERMINAL_DIR / (icao + '.txt')).read_bytes() for icao in UPLOAD_ICAOS}
+    terminal = {}
+    for icao, data in uploaded.items():
+        raw = data.decode('ascii').splitlines()
+        if not raw or not re.match(r'^//' + icao + r' \(', raw[0]):
+            raise ValueError(f'Terminal ICAO mismatch: {icao}')
+        terminal[icao] = raw
+
     aps = []
     for line in lines('NavAPT.txt'):
-        if len(line) != 74 or line[24:28] not in ICAOS:
+        if len(line) != 74 or line[24:28] not in RPL_ICAOS:
             continue
         xy = coords(line[39:])
         if not xy or not RWY.fullmatch(line[28:31].strip()):
@@ -92,8 +108,8 @@ def build(blob):
     def waypoint(tag, leg):
         return dict(tag=tag, children=[dict(tag=k, text=str(v)) for k, v in leg.items()])
     airports = {}
-    for icao in ICAOS:
-        raw = lines(icao + '.txt')
+    for icao in RPL_ICAOS:
+        raw = terminal[icao] if icao in terminal else lines(icao + '.txt')
         def section(name):
             return [x.strip() for x in raw[raw.index(name)+1:raw.index('END'+name)] if x.strip()]
         runways = {r['runway']: {k:r[k] for k in ('lat','lon','alt')} for r in aps if r['icao'] == icao}
@@ -119,7 +135,9 @@ def build(blob):
                 r'(?P<hold>HOLD AT FIX (?P<hi>[A-Z0-9._-]+) (?P<ht>LEFT|RIGHT) TURN INBOUNDCOURSE (?P<hc>\d+)'
                 r'(?: ALT (?P<ha>\d+))?(?: SPEED (?P<hs>\d+))? LEG(?P<hu>TIME|DIST) (?P<hv>[\d.]+))'
                 r'|(?P<rad>(?:HDG|TRK) (?P<rc>\d+) INTERCEPT RADIAL (?P<rr>\d+) (?:TO|FROM) FIX (?P<ri>[A-Z0-9._-]+))'
-                r'|(?P<dme>(?:HDG|TRK) (?P<dc>\d+) UNTIL (?P<dd>[\d.]+) FROM FIX (?P<di>[A-Z0-9._-]+))'
+                r'|(?P<dme>(?:HDG|TRK) (?P<dc>\d+) UNTIL (?P<dd>[\d.]+) FROM FIX (?P<di>[A-Z0-9._-]+)'
+                + (r'(?: SPEED (?P<ds>\d+))?' if icao in terminal else '') + r')'
+                + (r'|(?P<vectors>(?P<vm>HDG|TRK) (?P<vc>\d+) VECTORS)' if icao in terminal else '') +
                 r'|(?P<alt>(?:HDG|TRK) (?P<ac>\d+) UNTIL (?P<av>\d+))'
                 r'|(?P<fix>(?:TURN (?P<ft>LEFT|RIGHT) DIRECT )?FIX (?:(?P<fo>OVERFLY) )?(?P<fi>[A-Z0-9._-]+)'
                 r'(?: (?:(?P<fr>AT OR ABOVE|AT OR BELOW|AT) )?(?P<fa>\d+))?(?: SPEED (?P<fs>\d+))?)'
@@ -130,7 +148,10 @@ def build(blob):
                 if text[offset:m.start()].strip():
                     out.append(dict(Type='Discontinuity', Name='(SOURCE)'))
                 offset = m.end()
-                if k['rw'] and k['rw_id'] in runways:
+                if k.get('vectors'):
+                    # Radar vector clearance is not published as a fixed leg.
+                    out.append(dict(Type='Discontinuity',Name='(VECTORS)',Hdg_Crs=k['vm'],Hdg_Crs_value=k['vc']))
+                elif k['rw'] and k['rw_id'] in runways:
                     r = runways[k['rw_id']]
                     out.append(dict(Type='Runway',Name='RW'+k['rw_id'],Latitude=r['lat'],Longitude=r['lon'],Altitude=r['alt']))
                 elif k['alt']:
@@ -147,10 +168,12 @@ def build(blob):
                                  Hld_Turn=k['ht'].title(),Hld_Time_or_Dist={'TIME':'Time','DIST':'Dist'}[k['hu']],
                                  Hld_td_value=k['hv'])
                         if k['hs']: w['Speed']=k['hs']
+                        if k['ha'] and icao in terminal: w['Altitude']=k['ha']
                     elif k['rad']:
                         w.update(Type='VorRadialIntc',Hdg_Crs_value=k['rc'], Hdg_Crs=k['rad'].split()[0],RadialtoIntercept=k['rr'])
                     elif k['dme']:
                         w.update(Type='DmeIntc',Hdg_Crs_value=k['dc'], Hdg_Crs=k['dme'].split()[0],DMEtoIntercept=k['dd'])
+                        if k.get('ds'): w['Speed']=k['ds']
                     else:
                         if k['fa']: w.update(Altitude=k['fa'],AltitudeRestriction={'AT OR ABOVE':'Above','AT OR BELOW':'Below'}.get(k['fr'],'At'))
                         if k['fs']: w['Speed']=k['fs']
@@ -200,6 +223,10 @@ def build(blob):
         print(icao, len(runways), *[len({x['name'] for x in procedures if x['kind']==k}) for k in ('SID','STAR')],len(approaches),file=sys.stderr)
 
     return dict(schema='UNIFIED_IRAN_NAVDATA_V2',cycle=CYCLE,training_only=True,source_sha256=SHA256,
+                rpl_scope={'serial':'25-02','roles':['ORIGIN','DESTINATION','ALTERNATE'],'terminal_airports':list(RPL_ICAOS),
+                           'terminal_upload_sha256':{k:hashlib.sha256(uploaded[k]).hexdigest() for k in sorted(uploaded)}},
+                runway_metadata={a:[{k:r[k] for k in ('runway','length_ft','heading_mag')}
+                                    for r in aps if r['icao']==a] for a in sorted(UPLOAD_ICAOS)},
                 procedures={'airports':airports},
                 enroute=dict(metadata={'cycle':CYCLE},airports=aps, fixes=fixes, navaids=aids, airway_segments=segments))
 

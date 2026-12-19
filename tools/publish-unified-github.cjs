@@ -37,7 +37,8 @@ function installLocalNavdata(bytes){
  change("source:'PRIVATE_RAILWAY_AIRAC_2611'","source:'PRIVATE_BROWSER_AIRAC_2611'");
  change("     if(/^\\/api\\/cdu\\/airway-check\\?/.test(path))return root.fetch(path.replace('/api/cdu/','/api/iran-navdata/'),{credentials:'same-origin',cache:'no-store',redirect:'error'});\n     if(/^\\/api\\/iran-navdata\\/fix\\?/.test(path))return root.fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error'});","     if(/^\\/api\\/(?:cdu\\/airway-check|iran-navdata\\/fix)\\?/.test(path)){const r=crewNavFix(path);return {ok:r.status===200,status:r.status,json:async()=>r.body};}");
  change("   let enrouteLookup=null,enroutePromise=null;\n   function preloadEnroute(){\n    if(enrouteLookup)return Promise.resolve(true);\n    if(!enroutePromise)enroutePromise=root.fetch('/api/iran-navdata/enroute-reference',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}}).then(async response=>{if(!response.ok)throw Error('ENROUTE UNAVAILABLE');enrouteLookup=createEnrouteLookup(await response.json());return true;}).catch(()=>{enroutePromise=null;return false;});\n    return enroutePromise;\n   }","   const enrouteLookup=localLookup;\n   function preloadEnroute(){return Promise.resolve(true);}");
- change("   status('AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING');","   status('CONNECTED · AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING ONLY');");
+ change(" for(const icao of ['OIII','OIFM','OIMM','OISS']){"," for(const icao of data.rpl_scope.terminal_airports){");
+ change("   status('AIRAC 2611 · OIII / OIFM / OIMM / OISS · TRAINING');","   status('CONNECTED · AIRAC 2611 · '+localBank.rpl_scope.terminal_airports.length+' RPL AIRPORTS · TRAINING ONLY');");
  change("  }catch(e){status('AIRAC 2611 connection failed: '+e.message);}","  }catch(e){installed=false;shared.setConnected(false);status('AIRAC 2611 connection failed: '+e.message);}finally{connectionPending=false;}");
  const catalogPath='engine/fmc/navrte-2611-v1.json';
  const archive=execFileSync('curl',['--fail','--silent','--show-error','--location','--retry','2','--max-time','45',
@@ -75,6 +76,10 @@ function installLocalNavdata(bytes){
     if(data?.source_sha256!=='0d5e4158d13dcd8ce92cc05b155d17488f360981a09bdf1836ecc2110f4864a5'||
        data?.schema!=='UNIFIED_IRAN_NAVDATA_V2'||data.cycle!==CYCLE||data.training_only!==true||
        data.enroute?.metadata?.cycle!==CYCLE||!Array.isArray(data.enroute.airports))throw Error('INVALID PUBLIC NAV DATA');
+    const scope=data.rpl_scope?.terminal_airports;
+    if(data.rpl_scope?.serial!=='25-02'||!Array.isArray(scope)||!scope.length||new Set(scope).size!==scope.length||
+       scope.some(icao=>!/^OI[A-Z]{2}$/.test(icao)||!Object.hasOwn(data.procedures?.airports??{},icao))||
+       Object.keys(data.procedures.airports).length!==scope.length)throw Error('INVALID RPL TERMINAL SCOPE');
     localBank=data;await connect();return;
    }catch(e){
     if(attempt===2){status('AIRAC 2611 UNAVAILABLE: '+e.message);return;}
@@ -276,6 +281,9 @@ function publish(){
   require('./panel-instruments/gear-overlay.cjs').install(bytes,ROOT);
   require('./flap-dial/overlay.cjs').install(bytes,ROOT);
   require('./missed-approach/overlay.cjs').install(bytes);
+  const rplCoverage=require('./public-navrte/verify-rpl.cjs').verify(bytes.get('engine/fmc/navrte-2611-v1.json'),bytes.get('engine/fmc/iran-navdata-client-v2.js'));
+  console.info('RPL TERMINAL COVERAGE '+JSON.stringify(rplCoverage));
+
   require('./ch11-cdu/direct-entry.cjs').install(bytes);
   require('./fix-info/overlay.cjs').install(bytes,ROOT);
   require('./flt-phase-zfw/overlay.cjs').install(bytes);
