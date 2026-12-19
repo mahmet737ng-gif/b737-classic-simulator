@@ -32,13 +32,14 @@ test('Welcome link mounts immediately below the existing QRH Trainer in Scenario
  assert.match(css,/#unifiedWelcome #unifiedWelcomeTestCenter\{display:none\}/);
  assert.match(css,/#unifiedWelcome\[data-stage="setup"\] #unifiedWelcomeTestCenter\{display:flex\}/);
 });
-test('directory presents each topic once and every system as an accessible disclosure',()=>{
+test('the 15 FCOM chapters remain ordered and each lab belongs to exactly one',()=>{
  const rows=c.targets(source),html=c.center(rows);
- assert.equal((html.match(/<section class="topic"/g)||[]).length,3);
- assert.equal((html.match(/<details class="group"[^>]+open>/g)||[]).length,3);
- assert.equal((html.match(/<details class="group"/g)||[]).length,new Set(rows.map(r=>r.group)).size);
+ assert.equal(rows.length,32);
+ assert.deepEqual([...html.matchAll(/<details class="group" data-group="(\d+)"/g)].map(x=>x[1]),Array.from({length:15},(_,i)=>String(i+1).padStart(2,'0')));
  assert.equal((html.match(/<a class="lab"/g)||[]).length,rows.length);
- assert.match(html,/<svg class="hero-art"[^>]+aria-hidden="true"/);
+ assert.doesNotMatch(html,/<svg|Safety &amp; diagnostics|Aircraft systems|class="topic/);
+ assert.match(html,/<img class="hero-art" src="cockpit-banner.jpg"/);
  assert.match(html,/<label for="lab-search">Search labs/);
- assert.match(html,/label for="lab-system">System/);
+ assert.match(html,/label for="lab-system">Chapter/);
+ for(const [name,chapter] of [['CPCS Cabin Pressurization Lab','02'],['Circuit Breaker Lab','06'],['N1 & EGT Indication Bench','07'],['Fire Handle Lab','08'],['CDU Standalone Trainer','11'],['TCAS Scenario Lab','15']])assert.equal(rows.find(r=>r.title===name).group,chapter);
 });

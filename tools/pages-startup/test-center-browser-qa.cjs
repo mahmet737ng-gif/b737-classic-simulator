@@ -16,6 +16,9 @@ async function verifyWelcomeTestCenter(page){
  try{
   await center.waitForURL(/\/test-lab-center\/$/);
   assert.match(await center.title(),/Test Lab Center/);
+  assert.equal(await center.locator('details[data-group]').count(),15);
+  assert.equal(await center.locator('svg,.topic').count(),0);
+  await center.locator('img.hero-art').evaluate(async img=>{await img.decode();});
   const links=center.locator('.lab');
   assert.ok(await links.count()>=26);
   assert.equal(await center.locator('iframe,#unifiedWelcomeStart').count(),0);
@@ -27,7 +30,7 @@ async function verifyWelcomeTestCenter(page){
   await search.fill('NO_SUITABLE_RESULTS');assert.equal(await center.locator('.lab:visible').count(),0);
   assert.ok(await center.locator('#lab-empty').isVisible());
   await search.fill('');
-  await center.getByRole('combobox',{name:'System'}).selectOption('nav');
+  await center.getByRole('combobox',{name:'Chapter'}).selectOption('11');
   assert.ok(await cdu.isVisible());
   assert.equal(await center.getByRole('link',{name:/TCAS Scenario/}).isVisible(),false);
   await cdu.click();await center.waitForURL(/\/cdu-standalone-v6\/$/);
